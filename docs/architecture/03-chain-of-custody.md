@@ -22,12 +22,8 @@ flowchart TB
 Both failure paths are covered by explicit tests, so the two cases are provably
 distinct rather than merely claimed.
 
-**Tool used here - Docling:** an open-source document parser from IBM Research (now
-under the Linux Foundation's LF AI & Data), built to get documents "ready for gen
-AI". It reads a PDF's real structure - reading order, headings, tables - before any
-model sees it, so structure is extracted, not guessed. OCR is available for scanned
-pages but kept off here (digital PDFs). Layout parsing is memory-heavy, so it runs a
-page at a time with images off; oversized or image-only PDFs fall back to a
-lightweight text-only extractor.
+**Current document path — PDFium and Docling:** native selectable text and original bytes are saved first. Image pages then use a warmed local Docling worker with Heron layout, TableFormer FAST and RapidOCR/ONNX Runtime. PNG/JPEG uploads retain their original image bytes and produce a PDF page for OCR and citation viewing. OCR errors retain the saved original and mark processing recoverable. Image-only pages never claim success through text-only extraction. English printed text is supported; handwriting, poor scans and diagram interpretation remain limitations.
 
-Next: how fields are understood - [04 schema discovery](04-schema-discovery.md).
+After parsing, passage embeddings are indexed for semantic retrieval. Native text can be searched before this finishes. Semantic index status is reported separately. Installed-asset extraction is optional and samples at most 24 narrative passages; a reference manual does not automatically establish installed equipment.
+
+Next: how fields are understood — [04 schema discovery](04-schema-discovery.md).

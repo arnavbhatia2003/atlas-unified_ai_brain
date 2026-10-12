@@ -1,6 +1,8 @@
 # Atlas - Unified Asset Brain
 ### A descriptive walkthrough of the problem, the architecture, and how each part works
 
+**Historical design walkthrough.** Examples and counts below refer to the former demo fixture, which has been cleared. Current behavior differs: Docling OCR is enabled, source changes are archived as revisions, OKF dossiers are materialized, PDF retrieval includes semantic passage search, and grounded answers are validated before display. Private model reasoning is not displayed. See the updated numbered layer notes and [current readiness and evaluation evidence](../project-readiness.md). Historical “always”, “never” and confidence claims below are design intentions, not proofs of industrial correctness.
+
 This document is built to be read once, top to bottom, and understood. It starts
 with the whole system, then peels one layer at a time. Diagrams carry the story;
 text is kept short. Each new tool is named in full and explained only where it is
@@ -158,7 +160,7 @@ flowchart TB
     classDef good fill:#dcfce7,color:#166534,stroke:#16a34a;
 ```
 
-Each identity type carries a fixed, physics-based weight - how strongly a match
+Each identity type carries a fixed, heuristic weight - how strongly a match
 implies "same object": `serial 0.95 · MAC 0.90 · UUID 0.85 · asset tag 0.60`.
 
 > **Worked example - the trap it avoids.** A sequential internal counter (for

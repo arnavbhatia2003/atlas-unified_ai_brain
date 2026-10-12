@@ -13,6 +13,7 @@ from app.workflows.compliance import build_compliance_graph
 from app.workflows.rca import build_rca_graph
 from app.workflows.resolve_mention import resolve_mention
 from app.workflows.retrieval import asset_okf, hybrid_search
+from app.workflows.chat import build_chat_graph
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = ("source_records", "unified_assets", "edges", "okf_documents", "document_parses")
@@ -86,6 +87,15 @@ async def main():
         check("old-period and unrelated completions cannot satisfy the obligation", len(before['at_risk_assets'])==1 and before['narrative']['posture']=='at_risk' and before['narrative'].get('generation_mode')=='llm', result=before)
         empty = (await compliance.ainvoke({"conn":conn,"asset_hint":"SN-900002","stages":[]}))['result']
         check("no rules means unknown, not compliant", empty['assessed_rule_links']==0 and empty['narrative']['posture']=='unknown' and empty['narrative'].get('generation_mode')=='no_evidence')
+        chat = build_chat_graph()
+        graph_chat = (await chat.ainvoke({'conn':conn,'message':'Show the knowledge graph for SN-900001','stages':[]}))['result']
+        check('chat queries canonical facts and graph evidence', graph_chat['intent']=='asset_lookup' and graph_chat['answer_mode']=='llm' and graph_chat['facts']['unified_id']==uid and any(e['relation_type']=='HAS_FAILURE' for e in graph_chat['neighborhood']), result=graph_chat)
+        rca_chat = (await chat.ainvoke({'conn':conn,'message':'What is the root cause of the alarm on SN-900001?','stages':[]}))['result']
+        check('chat dispatches RCA with actual model evidence', rca_chat['intent']=='rca' and rca_chat['report']['generation_mode']=='llm' and rca_chat['report']['hypotheses'], result=rca_chat)
+        compliance_chat = (await chat.ainvoke({'conn':conn,'message':'Check compliance for SN-900001','stages':[]}))['result']
+        check('chat dispatches compliance against recorded obligations', compliance_chat['intent']=='compliance' and compliance_chat['narrative']['generation_mode']=='llm' and compliance_chat['narrative']['posture']=='at_risk', result=compliance_chat)
+        incidents_chat = (await chat.ainvoke({'conn':conn,'message':'Which recent incidents have been logged?','stages':[]}))['result']
+        check('chat incident listing cites current ledger rather than historical PDFs', incidents_chat['answer_mode']=='computed' and 'evaluation operations:incident' in incidents_chat['citations'], result=incidents_chat)
         found = await hybrid_search(conn, "What vibration alarm and inspection obligation are recorded for pump P-101?", k=6)
         sources = [r for r in found if r.system!='OKF']
         check("live dense retrieval and reranking retrieve the incident plus OKF", any(r.citation=='evaluation operations:incident' for r in sources) and any(r.system=='OKF' for r in found) and all(r.raw.get('vector_search_used') and r.raw.get('reranker_used') and not r.raw.get('retrieval_warnings') for r in sources), citations=[r.model_dump() for r in found])
@@ -95,6 +105,9 @@ async def main():
         check("current rule/period completion satisfies only the linked obligation", not after['at_risk_assets'] and after['assessed_rule_links']==1 and after['narrative'].get('generation_mode')=='llm', result=after)
         new_uid = (await resolve_mention(conn,"SN-900001")).asset.unified_id
         check("record revision preserves canonical ID and archives old evidence", new_uid==uid and final['summary']['updated']==1 and await conn.fetchval("select count(*) from source_record_revisions r join source_records s on s.id=r.source_record_id where s.record_id='evaluation operations:old_completion'")==1)
+        await ingest({'evaluation registry':[record('new-observation','SN-900001','Pump P-101','New asset evidence for the same installed Pump P-101 serial SN-900001')]})
+        grown_uid=(await resolve_mention(conn,'SN-900001')).asset.unified_id
+        check('new source evidence preserves existing canonical identity',grown_uid==uid and await conn.fetchval('select count(*) from asset_source_records where unified_id=$1',uid)==6,asset=grown_uid)
     except Exception as exc:
         report['error'] = type(exc).__name__+': '+str(exc)
         raise

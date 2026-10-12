@@ -5,9 +5,9 @@ grounded and the number of LLM calls per turn is bounded:
 
     route -> { ask | asset_lookup | rca | compliance } -> END
 
-- route:         deterministic keyword routing first; a single cheap nano-model
+- route:         deterministic keyword routing first; a single configured model
                  classification only when keywords are inconclusive.
-- asset_lookup:  pure SQL, 0 LLM calls — canonical facts + graph neighborhood.
+- asset_lookup:  SQL facts/graph plus a cited model answer when source records exist.
 - ask:           grounded RAG. Retrieve (pgvector + optional resolved asset),
                  then ONE streamed answer that must cite retrieved sources.
                  Confidence + contradictions are derived deterministically, not
@@ -24,13 +24,16 @@ from __future__ import annotations
 import json
 import operator
 import re
+import os
+import time
+from uuid import uuid4
 import unicodedata
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from app.db import get_pool
 from app.engine.graph.model import asset_node
@@ -62,7 +65,7 @@ _RCA_PAT = re.compile(
     r"\b(root[\s-]?cause|why did|why is|rca|caused? by|failure cause|diagnos)\b", re.I
 )
 _COMPLIANCE_PAT = re.compile(
-    r"\b(complian|at[\s-]?risk|overdue|violat|audit|regulat|inspection due)\b", re.I
+    r"\b(compliance|compliant|at[\s-]?risk|overdue|violations?|violated|audit|regulations?|regulatory|inspection due)\b", re.I
 )
 _LOOKUP_PAT = re.compile(
     r"\b(show|details?|look ?up|what is|info(rmation)? (on|about)|tell me about)\b", re.I
@@ -80,13 +83,40 @@ _OVERVIEW_PAT = re.compile(
 _ID_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*\d[A-Za-z0-9._:-]*")
 
 
-_NODES = ("ask", "asset_lookup", "overview", "rca", "compliance", "guard")
+_NODES = ("ask", "asset_lookup", "overview", "rca", "compliance", "incidents", "guard")
+_INCIDENTS_PAT = re.compile(r"\b(recent|latest|logged|recorded)\b.*\b(incidents|failures)\b|\bincidents\b.*\b(logged|recorded)\b", re.I)
+_GRAPH_PAT = re.compile(r"\b(knowledge graph|graph for|depends on|dependenc|upstream|downstream|relationships for)\b", re.I)
+_REFERENCE_PAT = re.compile(r'\b(according to|from the (pdf|manual|document|guide)|in (this|the) (pdf|manual|document)|generally)\b',re.I)
 _GREETINGS = {"hi", "hello", "hey", "good morning", "good afternoon", "good evening"}
 _ACKNOWLEDGMENTS = {"ok", "okay", "thanks", "thank you", "got it"}
+_CAPABILITY_PAT = re.compile(r"\b(what (can|do) you (do|help)|what .*permissions|what .*can (i|we) do .*chatbot|your capabilities|how (do i|to) use (you|this chatbot))\b", re.I)
+_CAPABILITIES = (
+    "I can answer cited questions and explain uploaded PDFs, compare information across documents, "
+    "look up canonical assets and their source records, show graph relationships, run root-cause analysis "
+    "for a named asset, and check recorded compliance obligations. Ask 'why did P-101 fail?', "
+    "'check compliance for P-101', or 'show the graph for P-101'. PDF scope limits document evidence to "
+    "that upload; choose All sources to compare documents. Uploads and connector syncs happen in Workflows "
+    "and Connectors. I cannot operate equipment, change source records, or certify legal compliance. "
+    "Missing evidence and unavailable model services are reported explicitly."
+)
 
 
 class _Intent(BaseModel):
     intent: Literal["ask", "rca", "compliance", "asset_lookup", "overview"]
+
+
+class _SupportQuote(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    citation: str
+    quote: str = Field(min_length=12, max_length=600)
+
+
+class _GroundedAnswer(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    answerable: StrictBool
+    answer: str
+    citations: list[str] = Field(max_length=6)
+    support: list[_SupportQuote] = Field(default_factory=list)
 
 
 def _keyword_intent(message: str) -> str | None:
@@ -257,7 +287,10 @@ _NO_INJECTION = (
 _ASK_SYSTEM = (
     "You are an operations assistant for an asset knowledge base. Answer using ONLY "
     "the provided sources. If the sources do not contain the answer, say so plainly "
-    "— do not guess." + _NO_INJECTION + _TONE
+    "— do not guess. Answer the entire question, retaining conditions, exceptions and earlier-deadline clauses. "
+    "When asked for a named equation, give its name as well as the relationship. For broad document explanations, "
+    "cover its purpose, main topics and practical procedures or responsibilities, rather than only identifying the title. "
+    "Keep conflicting document versions visible; do not assume that a later upload supersedes earlier evidence or establishes current site conditions." + _NO_INJECTION + _TONE
 )
 
 _ASSET_SYSTEM = (
@@ -270,40 +303,73 @@ _ASSET_SYSTEM = (
 
 
 async def _stream_grounded_answer(system: str, human: str, citations: set[str] | dict[str, str] | None = None, *, retry_support: bool = True) -> str:
-    """Stream a reasoning model's answer, emitting its reasoning as 'thinking'
-    events and the final answer as 'token' events (Claude/ChatGPT-style)."""
-    model = resilient(get_fast_chat_model())
+    """Measure model streaming; publish the answer after citation validation."""
     if citations is not None:
         try:
+            model = get_fast_chat_model()
             properties = {
                 "answerable": {"type": "boolean"}, "answer": {"type": "string"},
-                "citations": {"type": "array", "items": {"type": "string", "enum": sorted(citations)}},
+                "citations": {"type": "array", "maxItems":6, "items": {"type": "string", "enum": sorted(citations)}},
             }
             support_prompt = ""
             if isinstance(citations, dict):
                 properties["support"] = {"type": "array", "items": {
                     "type": "object", "properties": {
-                        "citation": {"type": "string", "enum": sorted(citations)}, "quote": {"type": "string", "maxLength": 240}},
+                        "citation": {"type": "string", "enum": sorted(citations)}, "quote": {"type": "string", "maxLength": 600}},
                     "required": ["citation", "quote"], "additionalProperties": False}}
-                support_prompt = " Include support: [{citation, quote}] with an EXACT verbatim quote, under 25 words, supporting the facts for EVERY cited source. Copy text from that precise source, including punctuation and table separators; do not rewrite it. Cite each factual sentence inline using the source that actually establishes that fact; never cite a merely related page. For unanswerable questions, support is empty."
-            raw = await model.ainvoke([
+                support_prompt = " Include support: [{citation, quote}] with a SHORT exact substring (4-12 words, maximum 100 characters) for EVERY cited source. Choose one short phrase; NEVER join sentences, use ellipses, or replace omitted text with dots. Preserve punctuation and table separators. Cite each factual sentence inline using the source that actually establishes it. Use at most six citations unless the question requires more. For unanswerable questions, support is empty."
+            messages = [
                 SystemMessage(content="detailed thinking off\n" + system + '\nReturn ONLY JSON: {"answerable": true|false, "answer": "answer text", "citations": ["exact source handle"]}. Keep the answer under 180 words. Every answerable answer must cite at least one supplied handle. Use answerable=false when the sources do not establish the requested information.' + support_prompt),
-                HumanMessage(content=human),
-            ], response_format=json_response_format("GroundedAnswer", {
+                HumanMessage(content=human+'\n\nResponse format requirement: Return ONLY a JSON object with answerable (boolean), answer (string), citations (array of exact source handles), and support (array of citation/quote objects). Include all four fields. No prose outside JSON. List ONLY sources actually used to support the answer, at most SIX; never list all retrieved sources. Copy a short exact source phrase for every citation. Give an explanatory answer including names, conditions, exceptions and mechanisms supplied by the sources; do not merely copy a formula or one short sentence when the question requires an explanation.'),
+            ]
+            response_format = json_response_format("GroundedAnswer", {
                 "type": "object", "properties": properties,
                 "required": list(properties), "additionalProperties": False,
-            }))
+            })
+            messages[0].content += '\nThe server validates the JSON object. Include support with citation and quote for each source used. Citation values include document, page AND chunk; copy them from the source labels without surrounding square brackets. Choose at most six relevant sources, not every retrieved passage. Quotes must be literal substrings, not paraphrases. Use answerable=false with empty citations and support if evidence is insufficient.'
+            started = time.perf_counter()
+            first = None
+            output_tokens = None
+            content_chunks = 0
+            if hasattr(model, "astream"):
+                raw = None
+                # The hosted endpoint buffers constrained JSON mode. Stream ordinary
+                # completion JSON, then enforce types, citations and quotes locally.
+                async for chunk in model.astream(messages):
+                    if chunk.content: content_chunks += 1
+                    if chunk.content and first is None:
+                        first = time.perf_counter() - started
+                        emit("generation", "Model output is arriving; citations will be checked before displaying the answer", model_ttft_seconds=round(first, 3))
+                    usage = getattr(chunk, "usage_metadata", None) or {}
+                    if usage.get("output_tokens"):
+                        output_tokens = max(output_tokens or 0, usage["output_tokens"])
+                    raw = chunk if raw is None else raw + chunk
+                if raw is None:
+                    raise ValueError("Model stream returned no output")
+            else:
+                raw = await resilient(model).ainvoke(messages, response_format=response_format)
+            duration = time.perf_counter() - started
+            emit("generation_complete", "Model generation finished; validating evidence", metrics={
+                "model_ttft_seconds": round(first, 3) if first is not None and content_chunks > 1 else None,
+                "model_seconds": round(duration, 3), "output_tokens": output_tokens,
+                "tokens_per_second": round(output_tokens / (duration-first), 2) if output_tokens and first is not None and duration > first and content_chunks > 1 else None,
+                "provider_content_chunks":content_chunks,
+                "answer_delivery": "buffered_until_validated",
+            })
             if getattr(raw, "response_metadata", {}).get("finish_reason") == "length":
                 emit("answer_validation", "Model exhausted its completion budget; showing source excerpts")
                 return ""
-            data = _json_obj(raw.content if isinstance(raw.content, str) else str(raw.content))
+            data = _GroundedAnswer.model_validate(_json_obj(raw.content if isinstance(raw.content, str) else str(raw.content))).model_dump()
             if data.get("answerable") is False:
-                answer = "The retrieved PDF passages do not establish an answer to this question."
+                answer = "The retrieved sources do not establish an answer to this question."
             elif data.get("answerable") is True:
                 cited = data.get("citations", [])
                 if isinstance(cited, list):
                     cited = [c.strip().removeprefix("[").removesuffix("]") if isinstance(c, str) else c for c in cited]
                 if not isinstance(cited, list) or not cited or not all(isinstance(c, str) and c in citations for c in cited):
+                    if retry_support:
+                        emit('answer_validation','Citation handles failed validation; retrying once with the exact source handles')
+                        return await _stream_grounded_answer(system,human+'\nReturn the mandatory JSON including support quotes. Citation values must be exact members of: '+json.dumps(sorted(citations)),citations,retry_support=False)
                     emit("answer_validation", "Model returned missing or unrecognized citations; showing source excerpts")
                     return ""
                 if isinstance(citations, dict):
@@ -313,6 +379,7 @@ async def _stream_grounded_answer(system: str, human: str, citations: set[str] |
                     for item in data.get("support", []):
                         if not isinstance(item, dict): continue
                         source, quote = item.get("citation"), item.get("quote")
+                        if isinstance(source,str): source=source.strip().removeprefix('[').removesuffix(']')
                         if source not in citations or not isinstance(quote, str) or len(quote.strip()) < 12: continue
                         matches = [source] if normalize(quote) in normalize(citations[source]) else [handle for handle,text in citations.items() if normalize(quote) in normalize(text)]
                         if matches:
@@ -323,7 +390,15 @@ async def _stream_grounded_answer(system: str, human: str, citations: set[str] |
                     if not set(cited).issubset(supported):
                         if retry_support:
                             emit("answer_validation", "Supporting quotes failed validation; retrying once against the original passages")
-                            feedback = "\n\nThe last response cited sources without a matching verbatim quote: " + ", ".join(sorted(set(cited)-supported)) + ". Choose the correct source for each fact and copy a SHORT exact substring from it. Do not paraphrase quotes or table formatting."
+                            options=[]
+                            for handle in sorted(set(cited)-supported):
+                                desired=' '.join(s['quote'] for s in data['support'] if s['citation'].strip('[]')==handle)
+                                terms=set(re.findall(r'\w+',normalize(desired or data['answer'])))
+                                words=citations[handle].split()
+                                spans=[' '.join(words[i:i+16]) for i in range(0,len(words),8)]
+                                quote=max(spans,key=lambda s:len(terms.intersection(re.findall(r'\w+',normalize(s))))) if spans else ''
+                                if len(quote)>=12: options.append({'citation':handle,'quote':quote[:600]})
+                            feedback = "\n\nThe last response cited sources without matching verbatim quotes. Correct the answer against the original sources, then COPY the following source-backed support strings exactly for any of these citations you retain (do not paraphrase them):\n"+json.dumps(options)
                             return await _stream_grounded_answer(system, human + feedback, citations, retry_support=False)
                         emit("answer_validation", "Model's supporting quotes could not be verified in the cited passages; showing source excerpts")
                         return ""
@@ -345,25 +420,13 @@ async def _stream_grounded_answer(system: str, human: str, citations: set[str] |
             emit("token", "", text=answer)
             return answer
         except Exception as exc:
+            if retry_support and isinstance(exc, (ValueError, TypeError)):
+                emit('answer_validation','Model output failed the response contract; retrying once before declaring generation unavailable')
+                return await _stream_grounded_answer(system,human+'\nYour response must be a JSON object with answerable (boolean), answer (string), citations (array of at most SIX exact handles actually used, not the full retrieved list), and support (array of citation/quote objects). No prose outside JSON. Copy exact source text per citation; do not invent or paraphrase quotes.',citations,retry_support=False)
             emit("answer_validation", f"Answer service failed ({type(exc).__name__}); showing source excerpts")
             return ""
-    parts: list[str] = []
-    try:
-        async for chunk in model.astream(
-            [SystemMessage(content=system), HumanMessage(content=human)]
-        ):
-            ak = getattr(chunk, "additional_kwargs", {}) or {}
-            rc = ak.get("reasoning_content") or ak.get("reasoning")
-            if rc:
-                emit("thinking", "", text=str(rc))
-            piece = chunk.content or ""
-            if piece:
-                parts.append(piece)
-                if citations is None:
-                    emit("token", "", text=piece)
-    except Exception:
-        return ""
-    return "".join(parts).strip()
+    emit('answer_validation','No citation contract supplied; model generation was not called')
+    return ''
 
 
 async def _answer_from_bundle(
@@ -385,13 +448,17 @@ async def _answer_from_bundle(
         if contradictions else ""
     )
     human = (
-        f"Asset knowledge bundle (Open Knowledge Format):\n{bundle_body}{contra_note}\n\n"
+        f"Asset knowledge bundle (Open Knowledge Format):\n{bundle_body}{contra_note}\n\nGraph edges (only state recorded relationships, not causality):\n{json.dumps(neighborhood)}\n\n"
         f"Question: {message}"
     )
-    answer = await _stream_grounded_answer(_ASSET_SYSTEM, human, set(facts.source_records if facts else []))
-    answer_mode = "llm" if answer else "source_excerpts"
-    if not answer:
-        answer = "A generated answer could not be verified. Source-backed asset bundle:\n\n" + bundle_body
+    if not facts or not facts.source_records:
+        answer = f"Canonical asset {uid}: {facts.asset_name if facts else 'not found'}. No linked source records support a generated description or diagnosis."
+        answer_mode = 'computed'
+    else:
+        answer = await _stream_grounded_answer(_ASSET_SYSTEM, human, set(facts.source_records))
+        answer_mode = "llm" if answer else "source_excerpts"
+        if not answer:
+            answer = "A generated answer could not be verified. Source-backed asset bundle:\n\n" + bundle_body
     result = {
         "intent": "asset_lookup",
         "answer": answer,
@@ -466,7 +533,20 @@ def build_chat_graph() -> Any:
             target = "the selected PDF" if state.get("document_id") else "your documents or assets"
             reply = f"Hi! What would you like to know about {target}?" if conversational in _GREETINGS else f"Ready when you are. Ask another question about {target}."
             return {"stages": ["route"], "intent": "guard", "guard": {"scope": "conversation", "clarify": reply}}
+        if _CAPABILITY_PAT.search(msg):
+            emit("route", "Answering a question about available tools and permissions")
+            return {"stages": ["route"], "intent": "guard", "guard": {"scope": "conversation", "clarify": _CAPABILITIES}}
+        if not state.get('document_id') and _REFERENCE_PAT.search(msg):
+            emit('route','Answering reference-document knowledge; this is not a site diagnosis or compliance verdict')
+            return {'stages':['route'],'intent':'ask','asset_hint':extract_asset_hint(msg)}
+        if not state.get('document_id') and _INCIDENTS_PAT.search(msg):
+            emit('route', 'Querying the operational incident ledger, rather than treating historical reference PDFs as recent events')
+            return {'stages':['route'], 'intent':'incidents'}
+        if not state.get('document_id') and _GRAPH_PAT.search(msg):
+            emit('route', 'Looking up recorded asset relationships')
+            return {'stages':['route'],'intent':'asset_lookup','asset_hint':extract_asset_hint(msg)}
         if state.get("document_id"):
+            emit("route", "Using the selected document for evidence")
             return {"stages": ["route"], "intent": "ask", "asset_hint": None}
         if state.get("intent"):
             intent = state["intent"]
@@ -552,12 +632,23 @@ def build_chat_graph() -> Any:
         if re.match(r"^(and\b|what about\b|how about\b|its\b|their\b)", message, re.I):
             previous = next((t["content"] for t in reversed(state.get("history", [])) if t["role"] == "user"), "")
             query = previous + " " + message
-        records = await document_search(conn, query, document_id)
+        named_documents = []
+        if not document_id:
+            catalog = await conn.fetch('select id,filename from document_parses order by id')
+            named_documents = [d for d in catalog if d['filename'].casefold() in query.casefold()]
+        if named_documents:
+            records = []
+            for d in named_documents[:4]:
+                emit('retrieve_document',f"Searching the explicitly named document {d['filename']}")
+                records += await document_search(conn,query,d['id'],k=8)
+        else:
+            records = await document_search(conn, query, document_id)
         incomplete = sorted({r.system for r in records if r.raw.get("document_status") in {"parsed", "error"} or r.raw.get("unreadable_pages")})
         if incomplete:
             emit("coverage", "Answering from available text; processing incomplete for: " + ", ".join(incomplete))
         if not document_id:
             records += await hybrid_search(conn, message, k=6)
+        emit("retrieved", f"Retrieved {len(records)} passages or asset records", sources=[r.citation for r in records])
         retrieval_warnings = sorted({w for r in records for w in r.raw.get("retrieval_warnings", [])})
         for warning in retrieval_warnings:
             emit("retrieval_warning", warning)
@@ -592,12 +683,14 @@ def build_chat_graph() -> Any:
         system = _ASK_SYSTEM if not document_id else (
             "Answer the question using only the supplied PDF passages. Cite the exact bracketed PDF handles for each factual claim. "
             "Preserve identifiers, dates, numbers and units exactly. Surface conflicting records. If information is absent, say so. "
+            "Answer the full question, including conditions and exceptions. If an equation is requested, name it. "
+            "For an explanation or summary, cover purpose, main topics and practical procedures or responsibilities. "
             "OCR may contain errors. Do not infer diagram meaning from text labels alone. " + _NO_INJECTION
         )
         answer = await _stream_grounded_answer(system, human, {r.citation: r.text for r in records})
         answer_mode = "llm" if answer else "source_excerpts"
         if not answer:
-            answer = "A cited answer could not be verified or the answer service is unavailable. Retrieved passages are shown below; these are source excerpts, not a generated answer.\n\n" + "\n\n".join(f"[{r.citation}] {r.text}" for r in records)
+            answer = "A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.\n\n" + "\n\n".join(f"[{r.citation}] {r.text[:500]}" for r in records[:4])
             emit("token", "", text=answer)
         if incomplete:
             answer += "\n\nPDF processing is incomplete; these available passages may omit images or unreadable pages."
@@ -732,6 +825,28 @@ def build_chat_graph() -> Any:
         emit("complete", "Overview complete", result=result)
         return {"stages": ["overview"], "result": result}
 
+    async def incidents_node(state: ChatState) -> dict[str, Any]:
+        emit('incident_query', 'Reading failure links and their recorded dates from the knowledge graph')
+        rows = await state['conn'].fetch("""
+            select e.source_id,e.target_id,e.metadata,u.asset_name from edges e
+            left join unified_assets u on e.source_id='asset:' || u.unified_id
+            where e.relation_type='HAS_FAILURE'
+            order by coalesce(e.metadata->>'date',e.metadata->>'timestamp','') desc,e.source_id limit 30
+        """)
+        items = []
+        citations = []
+        for r in rows:
+            meta = r['metadata']
+            if isinstance(meta,str): meta=json.loads(meta)
+            citation = meta.get('citation') or meta.get('record_id')
+            if citation: citations.append(citation)
+            items.append(f"{r['asset_name'] or r['source_id']}: {meta.get('detail') or r['target_id']} (date: {meta.get('date') or meta.get('timestamp') or 'not recorded'})" + (f" [{citation}]" if citation else ''))
+        answer = 'Recorded failure links (up to 30, sorted by recorded date; undated entries cannot establish recency):\n'+'\n'.join(items) if items else 'No operational incidents are linked to canonical assets in the current graph. Historical incident PDFs are reference knowledge; they do not establish recently logged site incidents. Upload site incident records or extract identified assets from a relevant report to build those links.'
+        result={'intent':'ask','answer':answer,'answer_mode':'computed','citations':citations,'contradictions':[],'confidence':0.0,'evidence_from':'graph'}
+        emit('token','',text=answer)
+        emit('complete','Incident query complete',result=result)
+        return {'stages':['incidents'],'result':result}
+
     def route_dispatch(state: ChatState) -> str:
         intent = state.get("intent", "ask")
         return intent if intent in _NODES else "ask"
@@ -744,6 +859,7 @@ def build_chat_graph() -> Any:
     g.add_node("rca", rca_node)
     g.add_node("compliance", compliance_node)
     g.add_node("guard", guard_node)
+    g.add_node("incidents", incidents_node)
 
     g.add_edge(START, "route")
     g.add_conditional_edges("route", route_dispatch, list(_NODES))
@@ -771,6 +887,16 @@ async def run_chat_events(
         state: ChatState = {"conn": conn, "message": message, "document_id": document_id, "history": history or [], "stages": []}
         if intent:
             state["intent"] = intent
-        yield sse({"step": "start", "message": "Received your message"})
-        async for chunk in get_chat_graph().astream(state, stream_mode="custom"):
+        run_id = uuid4()
+        started = time.perf_counter()
+        metrics = []
+        tracing = (os.getenv("LANGSMITH_TRACING") or os.getenv("LANGCHAIN_TRACING_V2", "false")).lower() == "true"
+        project = os.getenv("LANGSMITH_PROJECT") or os.getenv("LANGCHAIN_PROJECT", "default")
+        yield sse({"step": "start", "message": "Received your message", "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project})
+        async for chunk in get_chat_graph().astream(state, config={"run_id": run_id, "run_name": "Atlas Copilot", "metadata": {"document_id": document_id}, "tags": ["atlas-chat"]}, stream_mode="custom"):
+            if chunk.get("step") == "generation_complete":
+                metrics.append(chunk["metrics"])
+            if chunk.get("step") == "complete":
+                chunk["result"].update({"run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project,
+                    "metrics": {"total_seconds": round(time.perf_counter()-started,3), "generations": metrics}})
             yield sse(chunk)

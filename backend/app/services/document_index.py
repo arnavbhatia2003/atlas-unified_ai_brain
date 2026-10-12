@@ -11,6 +11,8 @@ create table if not exists document_chunks (
     primary key (document_id, chunk_index)
 );
 create index if not exists document_chunks_tsv_idx on document_chunks using gin(tsv);
+alter table document_chunks add column if not exists embedding vector(2048);
+alter table document_chunks add column if not exists embedding_model text;
 """
 
 
@@ -39,3 +41,28 @@ async def replace_document_chunks(conn, document_id, parsed):
         "insert into document_chunks(document_id,chunk_index,page,section,text) values($1,$2,$3,$4,$5)",
         [(document_id, c.index, c.page, c.section, c.text) for c in parsed.chunks if c.text.strip()],
     )
+
+
+async def index_document_embeddings(pool, document_id):
+    """Index current passages after the native text has become searchable."""
+    import asyncio
+    from app.config import get_settings
+    from app.services.embeddings import get_embedding_client
+    from app.services.persistence import _vector_literal
+    settings = get_settings()
+    if not settings.embeddings_enabled:
+        return "disabled"
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("select chunk_index,text from document_chunks where document_id=$1 and (embedding is null or embedding_model is distinct from $2) order by chunk_index", document_id, settings.embedding_model)
+    # Bound each batch; the shared provider limiter also applies to these calls.
+    for start in range(0, len(rows), 50):
+        batch = rows[start:start+50]
+        vectors = await asyncio.to_thread(get_embedding_client().embed, [r['text'] for r in batch])
+        if vectors is None or len(vectors) != len(batch):
+            return "incomplete"
+        if any(len(v) != 2048 or _vector_literal(v) is None for v in vectors):
+            return "incomplete"
+        async with pool.acquire() as conn:
+            await conn.executemany("update document_chunks set embedding=$3::vector,embedding_model=$4 where document_id=$1 and chunk_index=$2 and text=$5",
+                [(document_id,r['chunk_index'],_vector_literal(v),settings.embedding_model,r['text']) for r,v in zip(batch,vectors)])
+    return "ready"

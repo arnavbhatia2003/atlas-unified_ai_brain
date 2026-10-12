@@ -16,9 +16,7 @@ flowchart LR
 ```
 
 **What OKF stands for - Open Knowledge Format:** a simple convention (a markdown
-file with a small structured header) that originated as a public specification for
-sharing knowledge between tools. Here it is used only as a readable, portable *view*
-built on demand from the database - not as a second place data is stored.
+file with a small structured header) used here as the project's asset-dossier convention. The view is generated from database evidence, materialized in `okf_documents`, and embedded for retrieval. No external interoperability certification is claimed.
 
 Why it helps: the same document serves three readers at once - a person in the UI, a
 retrieval step that searches it, and an audit trail that shows where each fact came

@@ -1,0 +1,72 @@
+[
+  {
+    "id": 5,
+    "filename": "doj-bankruptcy-settlement-press-release-11-657.pdf",
+    "status": "ready",
+    "total": 7,
+    "indexed": 7
+  },
+  {
+    "id": 6,
+    "filename": "csb-final-report-2010-02-i-pr.pdf",
+    "status": "ready",
+    "total": 231,
+    "indexed": 231
+  },
+  {
+    "id": 7,
+    "filename": "epa-site-soil-screening-report-jul-2017.pdf",
+    "status": "ready",
+    "total": 1,
+    "indexed": 1
+  },
+  {
+    "id": 8,
+    "filename": "epa-revised-rfi-report-jan-2016.pdf",
+    "status": "ready",
+    "total": 390,
+    "indexed": 390
+  },
+  {
+    "id": 9,
+    "filename": "epa-groundwater-under-control-determination-sep-2017.pdf",
+    "status": "ready",
+    "total": 46,
+    "indexed": 46
+  },
+  {
+    "id": 22,
+    "filename": "classroom-acceptance-150-pages.pdf",
+    "status": "ready",
+    "total": 446,
+    "indexed": 446
+  },
+  {
+    "id": 23,
+    "filename": "classroom-mixed-scan.pdf",
+    "status": "ready",
+    "total": 3,
+    "indexed": 3
+  },
+  {
+    "id": 25,
+    "filename": "classroom-ocr-scan.pdf",
+    "status": "ready",
+    "total": 1,
+    "indexed": 1
+  },
+  {
+    "id": 27,
+    "filename": "arduino-uno-r3.pdf",
+    "status": "ready",
+    "total": 43,
+    "indexed": 43
+  },
+  {
+    "id": 29,
+    "filename": "atmega328p-datasheet.pdf",
+    "status": "ready",
+    "total": 675,
+    "indexed": 675
+  }
+]

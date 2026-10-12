@@ -161,7 +161,8 @@ class PgDocumentStore:
     async def save_original(self, sha256: str, data: bytes) -> None:
         import base64
         async with self._pool.acquire() as conn:
-            await conn.execute("update document_parses set parsed=jsonb_set(parsed, '{raw,original_pdf_b64}', to_jsonb($2::text)) where sha256=$1", sha256, base64.b64encode(data).decode("ascii"))
+            field = 'original_pdf_b64' if b'%PDF-' in data[:1024] else 'original_image_b64'
+            await conn.execute("update document_parses set parsed=jsonb_set(parsed, array['raw',$3::text], to_jsonb($2::text)) where sha256=$1", sha256, base64.b64encode(data).decode("ascii"), field)
 
     async def save_parse(
         self, system: str, parsed: ParsedDocument, doc_type: str | None
@@ -401,6 +402,10 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 parsed.__dict__.update(enriched.__dict__)
             if not parsed.chunks:
                 raise ValueError("No readable text found; blank pages or unreadable scans need manual transcription")
+            from .document_index import index_document_embeddings
+            parsed.raw['semantic_index'] = await index_document_embeddings(pool, parse_id)
+            if parsed.raw['semantic_index'] != 'ready':
+                progress.put_nowait({'step':'retrieval_warning', 'message':f"{filename}: semantic index {parsed.raw['semantic_index']}; keyword passages remain available"})
             if not extract_assets:
                 async with pool.acquire() as conn:
                     cached = await conn.fetchval("select exists(select 1 from doc_extractions where sha256=$1)", parsed.sha256)

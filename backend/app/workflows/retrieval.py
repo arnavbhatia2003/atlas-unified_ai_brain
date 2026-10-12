@@ -750,11 +750,13 @@ async def most_referenced_asset(conn: asyncpg.Connection) -> str | None:
 
 
 async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12) -> list[RetrievedRecord]:
-    """Read a bounded whole manual, or search the GIN-indexed passage corpus."""
+    """Whole short documents, diverse overview passages, or hybrid passage search."""
+    import re
+    overview = bool(re.search(r"\b(explain|summari[sz]e|overview|main (topics|sections)|what is (this|the) (pdf|document))\b", query, re.I))
     rows = []
     if document_id:
         size = await conn.fetchval("select coalesce(sum(length(text)),0) from document_chunks where document_id=$1", document_id)
-        # shortcut: whole-document context is bounded to 60k characters; long PDFs use lexical retrieval.
+        # shortcut: whole-document context is bounded to 60k characters; larger documents use bounded retrieval.
         if 0 < size <= 60000:
             rows = await conn.fetch("""
                 select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
@@ -763,8 +765,25 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 where c.document_id=$1 order by c.chunk_index
             """, document_id)
     method = "whole_document" if rows else "indexed_keyword"
+    warnings = []
+    if not rows and overview:
+        # First pages plus distributed passages, rather than searching for the word "explain".
+        rows = await conn.fetch("""
+            with passages as (
+                select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
+                       c.chunk_index,c.page,c.text,c.section,0::real as rank,
+                       row_number() over (partition by d.id order by c.chunk_index) as pos,
+                       ntile(16) over (partition by d.id order by c.chunk_index) as bucket
+                from document_chunks c join document_parses d on d.id=c.document_id
+                where ($1::bigint is null or d.id=$1)
+            ), sampled as (
+                select distinct on (id,bucket) * from passages order by id,bucket,pos
+            ) select * from passages where pos <= 8
+              union select * from sampled order by id,chunk_index limit 64
+        """, document_id)
+        method = "document_overview"
+        warnings.append("Overview uses sampled passages across the document; it is not an exhaustive review of every page")
     if not rows:
-        import re
         stop = set("a an the is are was were do does did of to in for and or on with what which who how when where can could would should please tell me give about from this that it its have has had according document manual pdf section compare consistent".split())
         terms = [t for t in re.findall(r"[^\W_]+(?:[-_][^\W_]+)*", query, re.UNICODE)[:80] if t.casefold() not in stop]
         search = ' OR '.join(terms)
@@ -789,10 +808,61 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 order by rank desc,
                     ts_rank_cd(c.tsv,websearch_to_tsquery('english',$1) || websearch_to_tsquery('simple',$1)) desc,
                     c.document_id,c.chunk_index limit $3
-            """, search, document_id, k)
+            """, search, document_id, k*3)
+        settings = get_settings()
+        model = settings.embedding_model
+        indexed = await conn.fetchval("select count(*) from document_chunks where ($1::bigint is null or document_id=$1) and embedding is not null and embedding_model=$2", document_id, model)
+        total = await conn.fetchval('select count(*) from document_chunks where ($1::bigint is null or document_id=$1)',document_id)
+        if indexed and indexed < total:
+            warnings.append(f"PDF semantic index covers {indexed}/{total} passages; remaining passages use keywords")
+        vec_rows = []
+        if settings.embeddings_enabled and indexed:
+            literal = _vector_literal(await asyncio.to_thread(get_embedding_client().embed_query, query))
+            if literal:
+                vec_rows = await conn.fetch("""
+                    select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
+                           c.chunk_index,c.page,c.text,c.section,1-(c.embedding <=> $1::vector) as rank
+                    from document_chunks c join document_parses d on d.id=c.document_id
+                    where ($2::bigint is null or c.document_id=$2) and c.embedding is not null and c.embedding_model=$3
+                    order by c.embedding <=> $1::vector limit $4
+                """, literal, document_id, model, k*3)
+            else:
+                warnings.append("PDF query embedding unavailable; keyword retrieval only")
+        elif not indexed:
+            warnings.append("PDF semantic index unavailable for this corpus; keyword retrieval only")
+        key = lambda r: (r['id'],r['chunk_index'])
+        if vec_rows:
+            by_id = {key(r):r for r in [*vec_rows,*rows]}
+            fused = _rrf_fuse([key(r) for r in rows],[key(r) for r in vec_rows])
+            rows = [by_id[rid] for rid,_ in sorted(fused.items(),key=lambda item:item[1],reverse=True)][:36]
+            method = "pdf_hybrid_rrf"
+            if len(rows)>1:
+                try:
+                    from langchain_core.documents import Document
+                    from app.services.llm import get_reranker
+                    from app.services.rate_limit import get_rate_limiter
+                    await asyncio.to_thread(get_rate_limiter().acquire,blocking=True)
+                    candidates = [Document(page_content=r['text'],metadata={'key':key(r)}) for r in rows]
+                    reranked = await asyncio.to_thread(get_reranker(k).compress_documents,documents=candidates,query=query)
+                    rows = [by_id[tuple(d.metadata['key'])] for d in reranked]
+                    method = "pdf_hybrid_reranked"
+                except Exception as exc:
+                    warnings.append(f"PDF reranking unavailable ({type(exc).__name__}); retaining fused ranking")
+        rows = rows[:k]
+    if method == 'document_overview':
+        # Bound overview context while preserving the original citation handles.
+        bounded = []
+        budget = 60000
+        for r in rows:
+            text = r['text'][:min(1600,budget)]
+            if not text: break
+            bounded.append({**dict(r),'text':text})
+            budget -= len(text)
+        rows = bounded
     return [RetrievedRecord(
         citation=f"PDF:{r['id']}:p{r['page']}:c{r['chunk_index']}", system=r['filename'],
         text=r['text'], similarity=float(r['rank']),
         raw={'document_id':r['id'],'page':r['page'],'filename':r['filename'],'retrieval_method':method,'document_status':r['status'],
+             'retrieval_warnings':warnings,
              'unreadable_pages': json.loads(r['unreadable_pages']) if isinstance(r['unreadable_pages'],str) else r['unreadable_pages']},
     ) for r in rows]

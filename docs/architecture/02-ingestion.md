@@ -19,7 +19,7 @@ flowchart LR
 - **Incremental** - a record is stored once, keyed by source + record id. Re-syncing
   adds nothing.
 - **Accumulative** - after the new batch lands, the full corpus is re-resolved, so
-  the asset picture only grows.
+  asset membership can change as evidence is revised; prior source payloads are archived and stale vectors/enrichment are invalidated.
 
 Only records without an embedding are sent to the embedding model, which keeps the
 request budget small.

@@ -99,6 +99,18 @@ def _parse_vector(text: str) -> list[float]:
         return []
 
 
+def _retain_asset_ids(clusters, previous):
+    """New evidence preserves one existing asset; merges/splits need new lineage."""
+    members = {r['unified_id']:set(r['members']) for r in previous}
+    owner = {rid:uid for uid,ids in members.items() for rid in ids}
+    for cluster in clusters:
+        current = set(cluster.members)
+        prior = {owner[rid] for rid in current if rid in owner}
+        if len(prior)==1:
+            uid = next(iter(prior))
+            if members[uid].issubset(current): cluster.cluster_id=uid
+
+
 def _derive_names(
     all_records: list[SourceRecord],
     result: ResolutionResult,
@@ -329,9 +341,7 @@ async def _ingest_records(
             forced_separate=forced_separate,
         )
         previous = await conn.fetch("select a.unified_id,array_agg(s.record_id order by s.record_id) as members from asset_source_records a join source_records s on s.id=a.source_record_id group by a.unified_id")
-        previous_ids = {tuple(r["members"]): r["unified_id"] for r in previous}
-        for cluster in result.clusters:
-            cluster.cluster_id = previous_ids.get(tuple(sorted(cluster.members)), cluster.cluster_id)
+        _retain_asset_ids(result.clusters, previous)
         yield {
             "step": "resolve",
             "message": f"Resolved into {len(result.clusters)} unified asset(s); "

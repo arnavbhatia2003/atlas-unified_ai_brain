@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ChevronDown, History, Loader2, Maximize2, Square } from 'lucide-react'
 
 import {
@@ -27,8 +27,9 @@ interface UserTurn {
 interface AssistantTurn {
   role: 'assistant'
   id: string
-  thinking: string
-  thoughtMs: number | null
+  activity: string[]
+  runId: string | null
+  tracing: boolean
   answer: string
   result: ChatResult | null
   status: string
@@ -52,7 +53,6 @@ function DocumentChat({ documentId }: { documentId?: number }) {
   const [workflow, setWorkflow] = useState<ChatResult | null>(null)
   const [historyKind, setHistoryKind] = useState<'rca' | 'compliance' | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const thinkStartRef = useRef<number | null>(null)
 
   useEffect(() => () => abortRef.current?.abort(), [])
 
@@ -91,8 +91,9 @@ function DocumentChat({ documentId }: { documentId?: number }) {
       {
         role: 'assistant',
         id: aId,
-        thinking: '',
-        thoughtMs: null,
+        activity: [],
+        runId: null,
+        tracing: false,
         answer: '',
         result: null,
         status: 'Routing your question',
@@ -102,22 +103,14 @@ function DocumentChat({ documentId }: { documentId?: number }) {
     ])
     const controller = new AbortController()
     abortRef.current = controller
-    thinkStartRef.current = null
     let completed = false
     try {
       const history = turns.slice(-6).map(t => ({ role: t.role, content: (t.role === 'user' ? t.text : t.answer).slice(0, 2000) }))
       for await (const ev of streamWorkflow('/api/chat', { message, document_id: documentId, history }, controller.signal)) {
-        if (ev.step === 'thinking') {
-          if (thinkStartRef.current == null) thinkStartRef.current = Date.now()
-          patchAssistant(aId, (t) => ({ ...t, thinking: t.thinking + (ev.text ?? '') }))
+        if (ev.step === 'start') {
+          patchAssistant(aId, t => ({...t, runId: String(ev.run_id ?? ''), tracing: ev.tracing_enabled === true}))
         } else if (ev.step === 'token') {
-          const elapsed =
-            thinkStartRef.current != null ? Date.now() - thinkStartRef.current : null
-          patchAssistant(aId, (t) => ({
-            ...t,
-            thoughtMs: t.thoughtMs ?? elapsed,
-            answer: t.answer + (ev.text ?? ''),
-          }))
+          patchAssistant(aId, t => ({...t, answer: t.answer + (ev.text ?? '')}))
         } else if (ev.step === 'error') {
           throw new Error(ev.message || 'The workflow failed')
         } else if (ev.step === 'complete') {
@@ -126,7 +119,7 @@ function DocumentChat({ documentId }: { documentId?: number }) {
           patchAssistant(aId, (t) => ({ ...t, result: r, answer: r?.answer || t.answer }))
           if (r && (r.intent === 'rca' || r.intent === 'compliance')) setWorkflow(r)
         } else if (ev.message) {
-          patchAssistant(aId, (t) => ({ ...t, status: ev.message as string }))
+          patchAssistant(aId, (t) => ({ ...t, status: ev.message as string, activity: [...t.activity, ev.message as string] }))
         }
       }
       if (!completed) throw new Error("The connection ended before an answer was completed. Please retry.")
@@ -138,7 +131,6 @@ function DocumentChat({ documentId }: { documentId?: number }) {
     } finally {
       patchAssistant(aId, (t) => ({ ...t, streaming: false }))
       abortRef.current = null
-      thinkStartRef.current = null
     }
   }
 
@@ -157,7 +149,7 @@ function DocumentChat({ documentId }: { documentId?: number }) {
 
   return (
     <>
-      {documentId && <p className="mb-3 text-sm text-muted-foreground">Answering only from PDF {documentId}. Citations identify the page and passage.</p>}
+      {documentId && <p className="mb-3 text-sm text-muted-foreground">Document evidence is scoped to PDF {documentId}. <Link className="underline" to="/ask">All sources and asset workflows</Link></p>}
       {!hasThread ? (
         // Empty state: centered composer + quick questions (Claude-style).
         <div className="flex min-h-[62svh] flex-col items-center justify-center">
@@ -316,17 +308,16 @@ function AssistantMessage({
   return (
     <div className="flex justify-start">
       <div className="w-full max-w-[90%] space-y-3 rounded-2xl rounded-bl-md border border-border/60 bg-card px-4 py-3 shadow-soft md:max-w-[85%]">
-        <ThinkingTrace
-          text={turn.thinking}
-          active={turn.streaming && !turn.answer}
-          thoughtMs={turn.thoughtMs}
-        />
-
+        {turn.activity.length > 0 && <details open={turn.streaming} className="border border-border p-3 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">Tool activity & evidence checks</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-4">{turn.activity.map((line,i) => <li key={i}>{line}</li>)}</ol>
+          <p className="mt-2">These are actual processing steps. Model private reasoning is not displayed.</p>
+        </details>}
         {turn.error ? (
           <p className="text-sm text-critical">{turn.error}</p>
         ) : (
           <>
-            {turn.streaming && !turn.answer && !turn.thinking && (
+            {turn.streaming && !turn.answer && (
               <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                 <StatusDot className="motion-safe:animate-pulse" />
                 {turn.status}…
@@ -335,9 +326,16 @@ function AssistantMessage({
             {turn.answer && <AnswerBody text={turn.answer} />}
             {!turn.streaming && result?.answer_mode && (
               <p className="text-xs text-muted-foreground">
-                {{llm: 'Model answer · retrieved sources', source_excerpts: 'Source excerpts · generated answer unavailable', no_sources: 'No matching passages · model not called', conversation: 'Conversation reply', guard: 'Guarded response'}[result.answer_mode]}
+                {{llm: 'Model answer · retrieved sources', source_excerpts: 'Source excerpts · generated answer unavailable', no_sources: 'No matching passages · model not called', conversation: 'Conversation reply', guard: 'Guarded response', computed: 'Computed from recorded graph data · model not called'}[result.answer_mode]}
               </p>
             )}
+            {!turn.streaming && turn.runId && <p className="break-all font-mono text-[10px] text-muted-foreground">
+              Run {turn.runId} · {turn.tracing ? 'LangSmith tracing enabled' : 'LangSmith tracing disabled'}
+              {result?.metrics && ` · ${result.metrics.total_seconds.toFixed(2)}s total`}
+            </p>}
+            {!turn.streaming && result?.metrics?.generations.map((m,i) => <p key={i} className="text-[10px] text-muted-foreground">
+              Model first output: {m.model_ttft_seconds == null ? 'unavailable' : `${m.model_ttft_seconds}s`} · Output tokens: {m.output_tokens ?? 'provider did not report'} · {m.tokens_per_second == null ? 'Token rate unavailable' : `${m.tokens_per_second} tokens/s`} · Answer displayed after validation
+            </p>)}
             {!turn.streaming && result && !turn.answer && <RoutedResult result={result} />}
           </>
         )}
@@ -374,69 +372,6 @@ function AssistantMessage({
             </div>
           )}
       </div>
-    </div>
-  )
-}
-
-/** Collapsible live reasoning trace (streams before the answer, then collapses). */
-function ThinkingTrace({
-  text,
-  active,
-  thoughtMs,
-}: {
-  text: string
-  active: boolean
-  thoughtMs: number | null
-}) {
-  const [open, setOpen] = useState(true)
-  const userToggled = useRef(false)
-  useEffect(() => {
-    if (!active && !userToggled.current) setOpen(false)
-  }, [active])
-  const bodyRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (open && active && bodyRef.current)
-      bodyRef.current.scrollTop = bodyRef.current.scrollHeight
-  }, [text, open, active])
-
-  if (!text) return null
-  const label = active
-    ? 'Thinking'
-    : thoughtMs != null
-      ? `Thought for ${(thoughtMs / 1000).toFixed(1)}s`
-      : 'Thought process'
-
-  return (
-    <div className="rounded-xl border border-border/60 bg-secondary/40">
-      <button
-        onClick={() => {
-          userToggled.current = true
-          setOpen((o) => !o)
-        }}
-        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
-        aria-expanded={open}
-      >
-        <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <StatusDot className={cn(active && 'motion-safe:animate-pulse')} />
-          {label}
-        </span>
-        <ChevronDown
-          className={cn(
-            'size-4 text-muted-foreground transition-transform duration-200',
-            open && 'rotate-180',
-          )}
-        />
-      </button>
-      {open && (
-        <div
-          ref={bodyRef}
-          className="max-h-52 overflow-auto border-t border-border/50 px-3.5 py-3"
-        >
-          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-muted-foreground/90">
-            {text}
-          </p>
-        </div>
-      )}
     </div>
   )
 }

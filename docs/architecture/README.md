@@ -32,8 +32,6 @@ recursive queries (06), OKF (07), Server-Sent Events (13).
   onion layers as above, with all diagrams inline, plus worked examples, facts,
   tech-at-its-layer, a stack-at-a-glance table, and the hard-part decisions. This is
   the source for the PDF. No screenshots.
-- **[manus-brief-pdf.md](manus-brief-pdf.md)** - paste this into Manus (with
-  `atlas-report.md` attached) to render the polished PDF; Manus owns all design.
 
 The numbered files `00`–`13` are the individual diagram sources (edit here; they are
 mirrored inside `atlas-report.md`). The `images/` folder holds product screenshots

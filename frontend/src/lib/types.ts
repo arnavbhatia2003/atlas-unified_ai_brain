@@ -106,6 +106,7 @@ export interface ReviewItem {
 
 /** A durably-stored document parse (chain-of-custody record). */
 export interface DocumentParse {
+  semantic_index?: string
   passages: number
   extraction: { status: string; records?: number; eligible_passages?: number; sampled_passages?: number; coverage?: string } | null
   unreadable_pages?: number[]
@@ -147,8 +148,10 @@ export interface OverviewAsset {
 }
 
 export interface ChatResult {
+  run_id?: string
+  metrics?: {total_seconds: number; generations: {model_ttft_seconds: number | null; output_tokens: number | null; tokens_per_second: number | null}[]}
   intent: 'ask' | 'asset_lookup' | 'rca' | 'compliance' | 'overview' | 'conversation' | 'clarify' | 'off_topic' | 'injection'
-  answer_mode?: 'llm' | 'source_excerpts' | 'no_sources' | 'conversation' | 'guard'
+  answer_mode?: 'llm' | 'source_excerpts' | 'no_sources' | 'conversation' | 'guard' | 'computed'
   answer?: string
   citations?: Citation[] | string[]
   confidence?: number

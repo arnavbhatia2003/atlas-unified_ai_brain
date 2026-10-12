@@ -256,3 +256,53 @@ def test_exact_quote_binds_to_its_actual_page_not_the_models_page(monkeypatch):
     monkeypatch.setattr(chat,"emit",lambda *args,**kwargs:None)
     result=asyncio.run(chat._stream_grounded_answer("","",{wrong:"A different fact.",correct:"Inspection interval is 17 days."}))
     assert f"[{correct}]" in result and f"[{wrong}]" not in result
+
+
+def test_model_ttft_measured_without_publishing_unvalidated_json(monkeypatch):
+    from app.workflows import chat
+    from langchain_core.messages import AIMessageChunk
+    handle='PDF:1:p2:c1'
+    payload=json.dumps({'answerable':True,'answer':'17 days','citations':[handle],'support':[{'citation':handle,'quote':'Inspection interval is 17 days.'}]})
+    events=[]
+    class Model:
+        async def astream(self,*args,**kwargs):
+            yield AIMessageChunk(content=payload[:30])
+            assert not any(e[0]=='token' for e in events)
+            yield AIMessageChunk(content=payload[30:],usage_metadata={'input_tokens':20,'output_tokens':40,'total_tokens':60})
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'resilient',lambda m:m)
+    monkeypatch.setattr(chat,'emit',lambda step,message,**extra:events.append((step,extra)))
+    result=asyncio.run(chat._stream_grounded_answer('','',{handle:'Inspection interval is 17 days.'}))
+    assert '17 days' in result
+    metrics=next(e[1]['metrics'] for e in events if e[0]=='generation_complete')
+    assert metrics['output_tokens']==40
+    assert metrics['model_ttft_seconds'] is not None
+    assert events[-1][0]=='token'
+
+
+def test_png_normalization_preserves_original_source_bytes():
+    from PIL import Image
+    import io,base64
+    from app.services.documents import parse_pdf_fast,sha256_of
+    stream=io.BytesIO();Image.new('RGB',(40,40),'white').save(stream,format='PNG')
+    data=stream.getvalue();parsed=asyncio.run(parse_pdf_fast(data,'note.png'))
+    assert parsed.sha256==sha256_of(data)
+    assert base64.b64decode(parsed.raw['original_image_b64'])==data
+    assert base64.b64decode(parsed.raw['original_pdf_b64']).startswith(b'%PDF')
+    assert parsed.raw['source_mime']=='image/png'
+    assert parsed.raw['image_pages']==[1]
+
+
+def test_phone_photo_orientation_is_applied_before_ocr():
+    import io
+    from PIL import Image
+    import pypdfium2 as pdfium
+    from app.services.documents import _source_pdf
+    image=Image.new('RGB',(40,20),'white');exif=image.getexif();exif[274]=6
+    stream=io.BytesIO();image.save(stream,format='JPEG',exif=exif)
+    data,source=_source_pdf(stream.getvalue())
+    with pdfium.PdfDocument(data) as document:
+        page=document[0]
+        assert page.get_height() > page.get_width()
+        page.close()
+    assert source['source_mime']=='image/jpeg'

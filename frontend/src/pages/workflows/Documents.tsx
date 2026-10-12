@@ -49,16 +49,22 @@ export function Documents() {
   const [status, setStatus] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [docs, setDocs] = useState<DocumentParse[]>([])
+  const [docsLoading, setDocsLoading] = useState(true)
+  const [docsError, setDocsError] = useState<string | null>(null)
   const [ocr, setOcr] = useState<Awaited<ReturnType<typeof api.health>>['checks']['docling'] | null>(null)
   const jobIdRef = useRef<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const logEndRef = useRef<HTMLDivElement>(null)
 
   async function refreshDocs() {
+    setDocsLoading(true)
+    setDocsError(null)
     try {
       setDocs(await api.documents())
-    } catch {
-      /* ignore */
+    } catch (e) {
+      setDocsError(e instanceof Error ? e.message : 'Could not load documents')
+    } finally {
+      setDocsLoading(false)
     }
   }
 
@@ -174,7 +180,7 @@ export function Documents() {
 
   return (
     <>
-      <div className="mb-6 flex items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" size="sm" asChild>
           <Link to="/workflows">
             <ArrowLeft />
@@ -189,7 +195,7 @@ export function Documents() {
 
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
-          Ingest documents (PDF)
+          Ingest documents & scans
         </h1>
       </div>
 
@@ -203,9 +209,9 @@ export function Documents() {
       </Card>
       <Card className="mb-4 gap-4 py-5">
         <div className="px-5">
-          <h2 className="text-base font-semibold">Upload PDFs</h2>
+          <h2 className="text-base font-semibold">Upload PDFs or images</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Upload PDFs with text or scans. Docling reads images and scanned pages; these take longer. Diagrams and handwriting may need manual review.
+            Upload PDF, PNG or JPEG documents. Docling reads scanned text; diagrams and handwriting may need manual review. Image limit: 20 megapixels.
           </p>
         </div>
         <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-center">
@@ -220,11 +226,11 @@ export function Documents() {
             <span className="text-muted-foreground">
               {files.length
                 ? `${files.length} file${files.length === 1 ? '' : 's'} selected`
-                : 'Choose PDF files…'}
+                : 'Choose PDF or image files…'}
             </span>
             <input
               type="file"
-              accept="application/pdf,.pdf"
+              accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"
               multiple
               className="hidden"
               disabled={streaming}
@@ -341,19 +347,19 @@ export function Documents() {
         <div className="flex items-center justify-between px-5">
           <h2 className="text-base font-semibold">Ingested documents</h2>
           <span className="text-xs text-muted-foreground">
-            {docs.length} document{docs.length === 1 ? '' : 's'}
+            {docsLoading ? 'Loading documents…' : `${docs.length} document${docs.length === 1 ? '' : 's'}`}
           </span>
         </div>
-        {docs.length === 0 ? (
+        {docsError ? <p className="px-5 pt-3 text-sm text-critical">{docsError} · Refresh to retry.</p> : docsLoading && docs.length===0 ? <p className="px-5 pt-3 text-sm text-muted-foreground">Loading saved documents…</p> : docs.length === 0 ? (
           <p className="px-5 pt-3 text-sm text-muted-foreground">
             No documents ingested yet. Upload PDFs or ingest a folder above.
           </p>
         ) : (
           <div className="mt-3 divide-y divide-border/60">
             {docs.map((d) => (
-              <div key={d.id} className="flex items-center gap-3 px-5 py-3">
+              <div key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                 <FileText className="size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate text-sm font-medium">{d.filename}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {d.page_count} page{d.page_count === 1 ? '' : 's'} · {d.passages} searchable passages
@@ -362,8 +368,9 @@ export function Documents() {
                     {d.unreadable_pages?.length ? ` · unreadable pages: ${d.unreadable_pages.join(', ')}` : ''}
                   </p>
                   <p className="text-xs text-muted-foreground">{d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.sampled_passages !== undefined ? ` (${d.extraction.sampled_passages}/${d.extraction.eligible_passages} passages sampled)` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
+                  <p className="text-xs text-muted-foreground">Semantic search: {d.semantic_index ?? 'status unavailable'}</p>
                 </div>
-                <Button variant="outline" size="sm" asChild><Link to={`/ask?document=${d.id}`}>Ask this PDF</Link></Button>
+                <Button variant="outline" size="sm" asChild><Link to={`/ask?document=${d.id}`}>Ask document</Link></Button>
                 <Button variant="outline" size="sm" disabled={streaming} onClick={() => reprocess(d.id)}>Reprocess</Button>
                 <Badge variant={statusTone(d.status)}>{d.status}</Badge>
               </div>

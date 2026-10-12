@@ -24,6 +24,7 @@ dataset-final-atlas/
 dataset_train.csv
 MetroPT2.csv
 *.pdf
+demo/hse-maintenance-scan.png
 *.docx
 iki-soft-ui.html
 

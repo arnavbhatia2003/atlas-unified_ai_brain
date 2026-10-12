@@ -24,7 +24,7 @@ Any one signal is fooled easily - a sequential internal counter looks unique
 (cardinality) but is worthless for identity. Requiring agreement across pattern,
 uniqueness, and name catches those traps.
 
-Not every id is equal. Each identity type carries a fixed, physics-based weight -
+Not every id is equal. Each identity type carries a fixed, heuristic weight -
 how strongly a match implies "same object":
 
 `serial 0.95 · MAC 0.90 · UUID 0.85 · asset tag 0.60`

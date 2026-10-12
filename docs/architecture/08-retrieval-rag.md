@@ -1,8 +1,6 @@
 # Layer 8 - Retrieval
 
-A question is answered from evidence, not memory. Three searches run in parallel,
-their rankings are fused, and the top matches are re-scored before anything reaches
-the model.
+A question is answered from evidence, not memory. Asset-record dense and keyword rankings are fused with RRF, then reranked. The best matching OKF dossier is appended as consolidated context. The earlier three-way diagram below describes the design intention, not an exact three-way RRF implementation.
 
 ```mermaid
 flowchart TB
@@ -36,3 +34,7 @@ same PostgreSQL instance - vectors via its `pgvector` extension, keywords via it
 built-in full-text index.
 
 Next, how a user actually asks: [09 Ask copilot](09-ask-copilot.md).
+
+## Document retrieval
+
+Short scoped documents (up to 60,000 characters) supply whole-document context. Larger PDFs use passage embeddings plus GIN full-text retrieval, RRF and NVIDIA reranking. Broad explanations retrieve opening and distributed passages rather than search for the word “explain”; these summaries explicitly state their sampled coverage. Explicitly named documents are retrieved separately for cross-document questions. Missing passage embeddings and reranker outages produce warnings. Dense indexing does not prove retrieval completeness or answer correctness.

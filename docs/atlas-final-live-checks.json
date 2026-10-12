@@ -1,0 +1,188 @@
+{
+  "concurrent": {
+    "requests": 4,
+    "wall_seconds": 5.075,
+    "cases": [
+      {
+        "id": "guide_exclusions",
+        "question": "What equipment is explicitly outside this leaflet's coverage?",
+        "document_id": 59,
+        "answer": "The leaflet does not cover gas cylinders (now called transportable pressure receptacles or transportable pressure vessels), or tanks and tank containers. [PDF:59:p1:c1]",
+        "mode": "llm",
+        "retrieval": "whole_document",
+        "used_citations": [
+          "PDF:59:p1:c1"
+        ],
+        "total_seconds": 4.223,
+        "first_status_seconds": 0.095,
+        "first_validated_answer_seconds": 4.217,
+        "metrics": {
+          "total_seconds": 4.203,
+          "generations": [
+            {
+              "model_ttft_seconds": 1.472,
+              "model_seconds": 3.933,
+              "output_tokens": 119,
+              "tokens_per_second": 48.36,
+              "provider_content_chunks": 32,
+              "answer_delivery": "buffered_until_validated"
+            }
+          ]
+        },
+        "run_id": "60472a58-06c2-40b1-bf89-540b08ff3374",
+        "tracing_enabled": true,
+        "warnings": [],
+        "concepts_ok": true,
+        "pages_ok": true,
+        "scope_ok": true,
+        "citations_ok": true,
+        "passed": true
+      },
+      {
+        "id": "maintenance_preparation",
+        "question": "What must happen to system pressure before maintenance?",
+        "document_id": 59,
+        "answer": "Systems should be depressurised before maintenance work is carried out to ensure safety and prevent injury from released pressure or hazardous substances. [PDF:59:p3:c7]",
+        "mode": "llm",
+        "retrieval": "whole_document",
+        "used_citations": [
+          "PDF:59:p3:c7"
+        ],
+        "total_seconds": 4.132,
+        "first_status_seconds": 0.396,
+        "first_validated_answer_seconds": 4.127,
+        "metrics": {
+          "total_seconds": 3.734,
+          "generations": [
+            {
+              "model_ttft_seconds": 1.244,
+              "model_seconds": 3.673,
+              "output_tokens": 105,
+              "tokens_per_second": 43.24,
+              "provider_content_chunks": 31,
+              "answer_delivery": "buffered_until_validated"
+            }
+          ]
+        },
+        "run_id": "7c315c96-2d81-486a-8926-5be3b1863990",
+        "tracing_enabled": true,
+        "warnings": [],
+        "concepts_ok": true,
+        "pages_ok": true,
+        "scope_ok": true,
+        "citations_ok": true,
+        "passed": true
+      },
+      {
+        "id": "sensor_cjc",
+        "question": "Why is cold-junction compensation needed and which two sensor types may measure the reference junction?",
+        "document_id": 63,
+        "answer": "Cold-junction compensation is needed to correct for the parasitic thermocouple voltage generated at the connection between the thermocouple and measurement hardware terminals, which can skew the intended temperature measurement. The reference junction may be measured using an RTD or thermistor. [PDF:63:p6:c11]",
+        "mode": "llm",
+        "retrieval": "pdf_hybrid_reranked",
+        "used_citations": [
+          "PDF:63:p6:c11"
+        ],
+        "total_seconds": 5.056,
+        "first_status_seconds": 0.397,
+        "first_validated_answer_seconds": 5.05,
+        "metrics": {
+          "total_seconds": 4.657,
+          "generations": [
+            {
+              "model_ttft_seconds": 0.69,
+              "model_seconds": 1.634,
+              "output_tokens": 192,
+              "tokens_per_second": 203.36,
+              "provider_content_chunks": 54,
+              "answer_delivery": "buffered_until_validated"
+            }
+          ]
+        },
+        "run_id": "6cfc57e3-570b-412e-876e-15332919d6e0",
+        "tracing_enabled": true,
+        "warnings": [
+          "Citation handles corrected to the retrieved passages containing the verified verbatim quotes"
+        ],
+        "concepts_ok": true,
+        "pages_ok": true,
+        "scope_ok": true,
+        "citations_ok": true,
+        "passed": true
+      },
+      {
+        "id": "scanned_pdf",
+        "question": "Before maintaining a pressure system, what must happen to its pressure?",
+        "document_id": 68,
+        "answer": "Before maintaining a pressure system, it must be depressurised to ensure safety during maintenance work. [PDF:68:p1:c1]",
+        "mode": "llm",
+        "retrieval": "whole_document",
+        "used_citations": [
+          "PDF:68:p1:c1"
+        ],
+        "total_seconds": 1.692,
+        "first_status_seconds": 0.422,
+        "first_validated_answer_seconds": 1.684,
+        "metrics": {
+          "total_seconds": 1.267,
+          "generations": [
+            {
+              "model_ttft_seconds": 0.583,
+              "model_seconds": 1.217,
+              "output_tokens": 99,
+              "tokens_per_second": 156.16,
+              "provider_content_chunks": 26,
+              "answer_delivery": "buffered_until_validated"
+            }
+          ]
+        },
+        "run_id": "2a35c1ce-4115-4f89-9633-e3f76d5276fc",
+        "tracing_enabled": true,
+        "warnings": [],
+        "concepts_ok": true,
+        "pages_ok": true,
+        "scope_ok": true,
+        "citations_ok": true,
+        "passed": true
+      }
+    ],
+    "passed": true
+  },
+  "follow_up": {
+    "id": "follow_up",
+    "question": "And when is retraining required?",
+    "document_id": 59,
+    "answer": "Additional training or retraining may be required if the job changes, the equipment or operation changes, or skills have not been used for a while. [PDF:59:p3:c7]",
+    "mode": "llm",
+    "retrieval": "whole_document",
+    "used_citations": [
+      "PDF:59:p3:c7"
+    ],
+    "total_seconds": 3.578,
+    "first_status_seconds": 0.002,
+    "first_validated_answer_seconds": 3.574,
+    "metrics": {
+      "total_seconds": 3.574,
+      "generations": [
+        {
+          "model_ttft_seconds": 0.629,
+          "model_seconds": 3.565,
+          "output_tokens": 125,
+          "tokens_per_second": 42.57,
+          "provider_content_chunks": 34,
+          "answer_delivery": "buffered_until_validated"
+        }
+      ]
+    },
+    "run_id": "929d3c09-2951-4764-b0e2-2b9def02ae69",
+    "tracing_enabled": true,
+    "warnings": [],
+    "concepts_ok": true,
+    "pages_ok": true,
+    "scope_ok": true,
+    "citations_ok": true,
+    "passed": true
+  },
+  "invalid_image_rejected": true,
+  "passed": true
+}

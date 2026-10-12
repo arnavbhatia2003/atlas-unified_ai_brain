@@ -131,7 +131,7 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
     status via GET /documents/jobs/{id}/stream."""
     items: list[tuple[str, str, bytes]] = []
     if not 1 <= len(files) <= 5:
-        raise HTTPException(400, "Upload between one and five PDFs")
+        raise HTTPException(400, "Upload between one and five PDF/PNG/JPEG documents")
     if job_registry.running() is not None:
         raise HTTPException(409, "An ingestion job is already running")
     total = 0
@@ -141,8 +141,10 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
         total += len(data)
         if len(data) > 25 * 1024 * 1024 or total > 50 * 1024 * 1024:
             raise HTTPException(413, "Limit: 25 MB per PDF, 50 MB per upload")
-        if not name.lower().endswith(".pdf") or b"%PDF-" not in data[:1024]:
-            raise HTTPException(415, "Only PDF files are accepted")
+        pdf = name.lower().endswith('.pdf') and b'%PDF-' in data[:1024]
+        image = name.lower().endswith(('.png','.jpg','.jpeg')) and (data.startswith(b'\x89PNG\r\n\x1a\n') or data.startswith(b'\xff\xd8\xff'))
+        if not pdf and not image:
+            raise HTTPException(415, "Only PDF, PNG and JPEG files are accepted")
         items.append((_clean_system_name(name), name, data))
     label = (
         items[0][1] if len(items) == 1 else f"{len(items)} documents"
@@ -254,7 +256,7 @@ async def list_documents() -> list[dict[str, Any]]:
             "select id, system, filename, doc_type, parser, page_count, title, "
             "status, error, parsed_at, processed_at, parsed->'raw'->'unreadable_pages' as unreadable_pages, "
             "jsonb_array_length(coalesce(parsed->'chunks','[]'::jsonb)) as passages, "
-            "parsed->'raw'->'asset_extraction' as extraction from document_parses "
+            "parsed->'raw'->'asset_extraction' as extraction, parsed->'raw'->>'semantic_index' as semantic_index from document_parses "
             "order by parsed_at desc, id desc"
         )
     out: list[dict[str, Any]] = []
@@ -271,6 +273,7 @@ async def list_documents() -> list[dict[str, Any]]:
                 "status": r["status"],
                 "passages": r["passages"],
                 "extraction": json.loads(r["extraction"]) if isinstance(r["extraction"], str) else r["extraction"],
+                "semantic_index": r['semantic_index'] or 'not indexed',
                 "unreadable_pages": json.loads(r["unreadable_pages"]) if isinstance(r["unreadable_pages"], str) else r["unreadable_pages"] or [],
                 "error": r["error"],
                 "parsed_at": r["parsed_at"].isoformat() if r["parsed_at"] else None,
@@ -301,7 +304,7 @@ async def reprocess_document(document_id: int, req: ReprocessRequest) -> dict[st
     if job_registry.running() is not None:
         raise HTTPException(409, "An ingestion job is already running")
     async with get_pool().acquire() as conn:
-        row = await conn.fetchrow("select system,filename,parsed->'raw'->>'original_pdf_b64' as original from document_parses where id=$1", document_id)
+        row = await conn.fetchrow("select system,filename,coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64') as original from document_parses where id=$1", document_id)
     if row is None or not row["original"]:
         raise HTTPException(404, "Original PDF unavailable; re-upload to reprocess")
     items = [(row["system"], row["filename"], base64.b64decode(row["original"], validate=True))]

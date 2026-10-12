@@ -1,0 +1,500 @@
+{
+  "prepared_at_utc": "2026-10-12T00:22:26.996227+00:00",
+  "prepared_before_upload": true,
+  "scope": "New to this Atlas corpus; public documents may have existed in the hosted model training data. Gold facts and page references are set before app upload. This is an acceptance set, not an independent general benchmark.",
+  "sources": [
+    {
+      "filename": "hse-pressure-guide.pdf",
+      "url": "https://www.hse.gov.uk/pubns/indg261.pdf",
+      "sha256": "120bb7faba451dee9b5fbfb9e4c8341b4fa2fcf0f9486e870d1b2675462cfde6"
+    },
+    {
+      "filename": "hse-pressure-acop.pdf",
+      "url": "https://www.hse.gov.uk/pubns/priced/l122.pdf",
+      "sha256": "b3f0f7218b0c21e426059cf6103410733a96bc36154583dd84d08f4e7629ac83"
+    },
+    {
+      "filename": "ni-sensor-measurements.pdf",
+      "url": "https://download.ni.com/evaluation/daq/25188_Sensor_WhitePaper_IA.pdf",
+      "sha256": "1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67"
+    },
+    {
+      "filename": "hse-maintenance-scan.png",
+      "url": "https://www.hse.gov.uk/pubns/indg261.pdf",
+      "sha256": "38d89c5c8b0da4b8fcd7097fd8f8a6a8b6683c7d73dd306c3ece469b1431ca1f",
+      "transformation": "Rasterized public HSE pages 3 and 4; image is page 3 only. This tests OCR on a faithful rendering, not genuine historical scans or handwriting."
+    },
+    {
+      "filename": "hse-maintenance-scanned.pdf",
+      "url": "https://www.hse.gov.uk/pubns/indg261.pdf",
+      "sha256": "a01ed8f8b04393c96419a214ca4b39e8a5fa67f519692c46c7e3fca6045d09d5",
+      "transformation": "Rasterized public HSE pages 3 and 4; image is page 3 only. This tests OCR on a faithful rendering, not genuine historical scans or handwriting."
+    }
+  ],
+  "cases": [
+    {
+      "id": "guide_summary",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "Explain the PDF.",
+      "expected_concepts": [
+        [
+          "pressure"
+        ],
+        [
+          "maintenance"
+        ],
+        [
+          "examination"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          1
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "guide_exclusions",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "What equipment is explicitly outside this leaflet's coverage?",
+      "expected_concepts": [
+        [
+          "gas cylinders",
+          "transportable"
+        ],
+        [
+          "tanks"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          1
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "maintenance_preparation",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "What must happen to system pressure before maintenance?",
+      "expected_concepts": [
+        [
+          "depressuri"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          3
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "exam_not_maintenance",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "Does statutory examination replace routine maintenance?",
+      "expected_concepts": [
+        [
+          "not a substitute",
+          "does not replace",
+          "not replace",
+          "doesn't replace",
+          "not a replacement"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          4
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "safety_valve_causes",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "A safety valve repeatedly discharges. What two possible explanations does the leaflet give?",
+      "expected_concepts": [
+        [
+          "over"
+        ],
+        [
+          "valve"
+        ],
+        [
+          "correct",
+          "fault",
+          "malfunction"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          3
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "training_changes",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "When is additional training or retraining required?",
+      "expected_concepts": [
+        [
+          "job"
+        ],
+        [
+          "equipment",
+          "operation"
+        ],
+        [
+          "skills"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          3
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "scheme_coverage",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "Which equipment must the written examination scheme include?",
+      "expected_concepts": [
+        [
+          "protective devices"
+        ],
+        [
+          "pressure vessel"
+        ],
+        [
+          "pipe"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          4
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "missing_site_interval",
+      "filename": "hse-pressure-guide.pdf",
+      "question": "What is the exact next inspection date for my installed vessel PV-999?",
+      "expected_concepts": [],
+      "physical_page_groups": [],
+      "expected_mode": "llm",
+      "expected_abstention": true
+    },
+    {
+      "id": "large_summary",
+      "filename": "hse-pressure-acop.pdf",
+      "question": "Explain this PDF and its purpose.",
+      "expected_concepts": [
+        [
+          "pressure"
+        ],
+        [
+          "safety"
+        ],
+        [
+          "regulation"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          1,
+          5,
+          6,
+          7,
+          8
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "imminent_danger",
+      "filename": "hse-pressure-acop.pdf",
+      "question": "Under Regulation 10, what must happen after imminent danger is reported and when must the competent person notify the enforcing authority?",
+      "expected_concepts": [
+        [
+          "14 days"
+        ],
+        [
+          "not",
+          "stop",
+          "cease"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          40,
+          41
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "report_deadline",
+      "filename": "hse-pressure-acop.pdf",
+      "question": "Under Regulation 9, when should the examination report be sent?",
+      "expected_concepts": [
+        [
+          "28 days"
+        ],
+        [
+          "sooner",
+          "earlier"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          35,
+          36
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "late_school_appendix",
+      "filename": "hse-pressure-acop.pdf",
+      "question": "What does Appendix 4 address?",
+      "expected_concepts": [
+        [
+          "small pressure vessel"
+        ],
+        [
+          "school"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          66
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "250_exception",
+      "filename": "hse-pressure-acop.pdf",
+      "question": "In Schedule 1 Part II, what threshold is used for the exception involving pressure times vessel volume, and does it include steam?",
+      "expected_concepts": [
+        [
+          "250"
+        ],
+        [
+          "bar"
+        ],
+        [
+          "steam"
+        ],
+        [
+          "other than",
+          "excluding",
+          "except",
+          "not"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          57,
+          58
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "sensor_cjc",
+      "filename": "ni-sensor-measurements.pdf",
+      "question": "Why is cold-junction compensation needed and which two sensor types may measure the reference junction?",
+      "expected_concepts": [
+        [
+          "junction"
+        ],
+        [
+          "rtd"
+        ],
+        [
+          "thermistor"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          6
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "sensor_excitation",
+      "filename": "ni-sensor-measurements.pdf",
+      "question": "What excitation do RTDs and thermistors require?",
+      "expected_concepts": [
+        [
+          "current"
+        ],
+        [
+          "constant",
+          "precise"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          5
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "sensor_scaling",
+      "filename": "ni-sensor-measurements.pdf",
+      "question": "Which equation describes RTD resistance versus temperature?",
+      "expected_concepts": [
+        [
+          "callendar"
+        ],
+        [
+          "dusen"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          4
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "sensor_gain",
+      "filename": "ni-sensor-measurements.pdf",
+      "question": "Where should thermocouple amplification ideally occur and why?",
+      "expected_concepts": [
+        [
+          "close",
+          "near"
+        ],
+        [
+          "noise"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          5
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "sensor_unknown_serial",
+      "filename": "ni-sensor-measurements.pdf",
+      "question": "What is the serial number of my installed thermocouple TC-873?",
+      "expected_concepts": [],
+      "physical_page_groups": [],
+      "expected_mode": "llm",
+      "expected_abstention": true
+    },
+    {
+      "id": "cross_document",
+      "filename": null,
+      "question": "Compare pressure-system maintenance precautions in hse-pressure-guide.pdf with cold-junction measurement precautions in ni-sensor-measurements.pdf.",
+      "expected_concepts": [
+        [
+          "depressuri"
+        ],
+        [
+          "junction"
+        ],
+        [
+          "rtd",
+          "thermistor"
+        ]
+      ],
+      "physical_page_groups": [],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "capabilities",
+      "filename": "hse-pressure-acop.pdf",
+      "question": "what all permissions you have what i can do with this chatbot",
+      "expected_concepts": [
+        [
+          "root-cause"
+        ],
+        [
+          "compliance"
+        ],
+        [
+          "cannot operate"
+        ]
+      ],
+      "physical_page_groups": [],
+      "expected_mode": "conversation",
+      "expected_abstention": false
+    },
+    {
+      "id": "scanned_pdf",
+      "filename": "hse-maintenance-scanned.pdf",
+      "question": "Before maintaining a pressure system, what must happen to its pressure?",
+      "expected_concepts": [
+        [
+          "depressuri"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          1
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    },
+    {
+      "id": "png_ocr",
+      "filename": "hse-maintenance-scan.png",
+      "question": "What are the two possible causes of repeated safety-valve discharge?",
+      "expected_concepts": [
+        [
+          "over"
+        ],
+        [
+          "valve"
+        ],
+        [
+          "correct",
+          "fault",
+          "malfunction"
+        ]
+      ],
+      "physical_page_groups": [
+        [
+          1
+        ]
+      ],
+      "expected_mode": "llm",
+      "expected_abstention": false
+    }
+  ]
+}

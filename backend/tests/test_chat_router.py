@@ -39,6 +39,25 @@ def test_asset_hint_extraction():
     assert extract_asset_hint("show the feed pump") is None
 
 
+@pytest.mark.parametrize('document_id', [None,29])
+def test_capability_questions_never_search_pdf(document_id):
+    state=asyncio.run(build_chat_graph().ainvoke({'conn':object(),'message':'what all permissions you have what i can do with this chatbot','document_id':document_id,'stages':[]}))
+    assert state['result']['answer_mode']=='conversation'
+    assert 'root-cause' in state['result']['answer']
+    assert 'cannot operate' in state['result']['answer']
+
+
+def test_recent_incidents_use_ledger_and_do_not_invent_pdf_recency():
+    class Conn:
+        async def fetch(self,query):
+            assert "HAS_FAILURE" in query
+            return []
+    state=asyncio.run(build_chat_graph().ainvoke({'conn':Conn(),'message':'What recent incidents have been logged, and which assets do they affect?','stages':[]}))
+    assert state['result']['answer_mode']=='computed'
+    assert 'No operational incidents' in state['result']['answer']
+    assert state['result']['citations']==[]
+
+
 @pytest.mark.parametrize("message, document_id", [("hi", 22), ("okay", 22), (" Hello!! ", None), ("thank you", None)])
 def test_conversation_does_not_search_documents_or_call_model(message, document_id):
     state = asyncio.run(build_chat_graph().ainvoke({"conn": object(), "message": message, "document_id": document_id, "stages": []}))
@@ -70,7 +89,9 @@ def test_pdf_chat_distinguishes_model_answer_and_fallback(monkeypatch, mode):
     if mode == "source_excerpts": assert "not a generated answer" in state["result"]["answer"]
 
 
-def test_chat_asset_lookup_path_is_grounded_without_llm():
+def test_chat_asset_lookup_path_is_grounded_without_llm(monkeypatch):
+    from app.workflows import chat
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda: (_ for _ in ()).throw(AssertionError('A source-less lookup must not call a model')))
     async def scenario():
         conn = await asyncpg.connect(dsn=DSN, timeout=5)
         tr = conn.transaction()
@@ -93,6 +114,7 @@ def test_chat_asset_lookup_path_is_grounded_without_llm():
             assert state["stages"] == ["route", "asset_lookup"]
             result = state["result"]
             assert result["intent"] == "asset_lookup"
+            assert result['answer_mode']=='computed'
             # grounded to the canonical asset, with its source records as citations
             assert result["facts"]["unified_id"] == LOOKUP_ASSET
             assert result["confidence"] == 1.0

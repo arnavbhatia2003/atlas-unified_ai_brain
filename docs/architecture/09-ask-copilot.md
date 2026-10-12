@@ -21,11 +21,11 @@ keeps answers traceable and cost bounded. Simple counts never touch a model at a
 
 Two things are computed rather than asked of the model, so they can't be
 hallucinated: the **confidence** of an answer and any **contradicting evidence**,
-which is always surfaced, never hidden.
+from open identity-conflict review items. This is not complete semantic contradiction detection across PDFs, and heuristic confidence is not a calibrated correctness probability.
 
-The answer streams as it is written, and the model's reasoning streams separately
-from its final wording - so the UI can show a "thinking" trace above a clean answer,
-with a stop button.
+Actual route, retrieval, model-generation and validation steps stream to the UI. Grounded JSON is validated before the answer is displayed; the UI does not reveal private model reasoning. First model output and validated-answer latency are different measurements. Token rate is unavailable when the provider returns only a completed chunk. LangSmith tracing is configurable; it is now enabled locally with explicit user consent and each chat carries its root run ID.
+
+Capabilities and conversation questions bypass PDF search. Recent logged incidents query operational graph links rather than relabel historical incident reports as recent events. Asset lookup can include graph relationships; RCA and compliance dispatch to their dedicated subgraphs. This remains a bounded read-only router, not an arbitrary write/execution agent.
 
 **How this is wired - LangGraph:** a library for laying out LLM steps as an explicit
 graph of stages. It is used so the route and each handler are inspectable and

@@ -44,7 +44,7 @@ const WORKFLOWS: WF[] = [
   {
     to: '/workflows/documents',
     icon: FileText,
-    title: 'Ingest documents (PDF)',
+    title: 'Ingest documents and scans',
     tone: 'verified',
     cta: 'Open document ingestion',
   },

@@ -191,6 +191,8 @@ create table if not exists document_chunks (
     primary key (document_id, chunk_index)
 );
 create index if not exists document_chunks_tsv_idx on document_chunks using gin(tsv);
+alter table document_chunks add column if not exists embedding vector(2048);
+alter table document_chunks add column if not exists embedding_model text;
 
 -- ---------------------------------------------------------------------------
 -- Document extraction cache — the generic information-extraction output for one

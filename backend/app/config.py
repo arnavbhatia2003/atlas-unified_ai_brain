@@ -57,11 +57,8 @@ class Settings(BaseSettings):
     # Max burst allowed before the steady per-second refill throttles callers.
     nvidia_burst: int = Field(default=5, alias="NVIDIA_BURST")
 
-    # Chat LLM (NVIDIA NIM via ChatNVIDIA) for chatbot + RCA/compliance workflows.
-    # Primary reasoning model: nemotron-3-ultra-550b-a55b — a Mixture-of-Experts
-    # model (~55B active of 550B total, 1M context) that streams first tokens in
-    # ~1.9s despite its size, with strong agentic reasoning. All chat is streamed
-    # (SSE) so perceived latency is time-to-first-token, not full completion.
+    # Hosted chat model. Grounded JSON is streamed internally and validated
+    # before delivery; latency depends on retrieval, rate limiting and the provider.
     chat_model: str = Field(
         default="nvidia/nemotron-3-super-120b-a12b", alias="CHAT_MODEL"
     )

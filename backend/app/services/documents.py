@@ -494,9 +494,31 @@ async def _docling_pages(source: str, output: str, pages: list[int]) -> None:
             raise
 
 
+def _source_pdf(data: bytes) -> tuple[bytes, dict[str, Any]]:
+    """Keep source image bytes; convert a validated PNG/JPEG into one OCR page."""
+    if b'%PDF-' in data[:1024]:
+        return data, {}
+    import io
+    from PIL import Image, ImageOps
+    with Image.open(io.BytesIO(data)) as image:
+        if image.format not in {'PNG','JPEG'} or image.width*image.height > 20_000_000:
+            raise ValueError('Only PNG/JPEG images up to 20 megapixels are supported')
+        mime = 'image/png' if image.format == 'PNG' else 'image/jpeg'
+        output = io.BytesIO()
+        upright = ImageOps.exif_transpose(image).convert('RGBA')
+        paper = Image.new('RGBA', upright.size, 'white')
+        Image.alpha_composite(paper,upright).convert('RGB').save(output,format='PDF',resolution=150)
+    return output.getvalue(), {'original_image_b64':base64.b64encode(data).decode('ascii'), 'source_mime':mime,'source_sha256':sha256_of(data)}
+
+
 async def parse_pdf_fast(data: bytes, filename: str) -> ParsedDocument:
     """Native text plus original bytes, suitable for durable save before OCR."""
-    return await asyncio.to_thread(_parse_pdf_textonly, data, filename, allow_empty=True)
+    pdf, source = await asyncio.to_thread(_source_pdf,data)
+    parsed = await asyncio.to_thread(_parse_pdf_textonly, pdf, filename, allow_empty=True)
+    if source:
+        parsed.sha256 = source['source_sha256']
+        parsed.raw.update(source)
+    return parsed
 
 
 async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False) -> ParsedDocument:
@@ -505,7 +527,12 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False) -> ParsedD
     import tempfile
     from pathlib import Path
 
+    original = data
+    data, source = await asyncio.to_thread(_source_pdf,data)
     parsed = await asyncio.to_thread(_parse_pdf_textonly, data, filename, allow_empty=True)
+    if source:
+        parsed.sha256 = sha256_of(original)
+        parsed.raw.update(source)
     image_pages = parsed.raw.get("image_pages", [])
     if image_pages or ocr:
         if not _docling_enabled():

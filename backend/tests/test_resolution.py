@@ -165,3 +165,17 @@ def test_forced_merge_joins_unrelated_records():
 
     assert set(res.cluster_of("A").members) == {"A", "B"}
     assert res.cluster_of("A").decision == MergeDecision.AUTO_MERGED
+def test_new_evidence_retains_canonical_id_without_reusing_it_for_merges_or_splits():
+    from types import SimpleNamespace
+    from app.services.pipeline import _retain_asset_ids
+    previous=[{'unified_id':'asset-a','members':['r1','r2']},{'unified_id':'asset-b','members':['r3']}]
+    grown=SimpleNamespace(cluster_id='new-hash',members=['r1','r2','new-record'])
+    _retain_asset_ids([grown],previous)
+    assert grown.cluster_id=='asset-a'
+    merged=SimpleNamespace(cluster_id='merged-hash',members=['r1','r2','r3'])
+    _retain_asset_ids([merged],previous)
+    assert merged.cluster_id=='merged-hash'
+    split=[SimpleNamespace(cluster_id='split-1',members=['r1']),SimpleNamespace(cluster_id='split-2',members=['r2'])]
+    _retain_asset_ids(split,previous)
+    assert [c.cluster_id for c in split]==['split-1','split-2']
+
