@@ -1,9 +1,7 @@
-"""Chat router tests: deterministic intent routing + the zero-LLM lookup path.
+"""Routing tests with topic classification stubbed to allow the test questions.
 
-Routing and asset lookup are exercised without any LLM call (keyword routing is
-deterministic; asset_lookup is pure SQL). The ask/rca/compliance branches that
-require the model are covered structurally by the workflow tests with a mocked
-reasoner. Skips (not fails) if Postgres is down for the lookup test.
+Guard tests verify classification failures and ordering. Live evaluation checks
+real model responses. The lookup integration test rolls back its database data.
 """
 
 from __future__ import annotations
@@ -24,6 +22,14 @@ LOOKUP_ASSET = "ua-chat-1"
 LOOKUP_SERIAL = "sn-chat-1"
 
 
+@pytest.fixture(autouse=True)
+def allow_scoped_routing(monkeypatch):
+    from app.workflows import chat
+    async def allowed(message, **context):
+        return {"scope": "in_scope", "intent": "ask", "clarify": ""}
+    monkeypatch.setattr(chat, "_triage", allowed)
+
+
 def test_keyword_routing():
     assert _keyword_intent("why did pump P-101 fail") == "rca"
     assert _keyword_intent("what is the root cause of the seizure") == "rca"
@@ -37,6 +43,19 @@ def test_asset_hint_extraction():
     assert extract_asset_hint("why did pump P-101 fail") == "P-101"
     assert extract_asset_hint("look up SN-INGEST-001 please") == "SN-INGEST-001"
     assert extract_asset_hint("show the feed pump") is None
+
+
+@pytest.mark.parametrize("message", ["Why is flash memory used for firmware?", "Give an overview of the firmware recovery procedure"])
+def test_manual_questions_do_not_become_site_rca_or_inventory(monkeypatch, message):
+    from app.workflows import chat
+    class Conn:
+        async def fetch(self, *args): return []
+    async def empty(*args, **kwargs): return []
+    monkeypatch.setattr(chat, "document_search", empty)
+    monkeypatch.setattr(chat, "hybrid_search", empty)
+    result = asyncio.run(build_chat_graph().ainvoke({"conn": Conn(), "message": message}))["result"]
+    assert result["intent"] == "ask"
+    assert result["answer_mode"] == "no_sources"
 
 
 @pytest.mark.parametrize('document_id', [None,29])
@@ -127,5 +146,5 @@ def test_chat_asset_lookup_path_is_grounded_without_llm(monkeypatch):
         asyncio.run(scenario())
     except AssertionError:
         raise
-    except Exception as e:
+    except (OSError, asyncpg.CannotConnectNowError) as e:
         pytest.skip(f"Postgres not reachable: {e}")

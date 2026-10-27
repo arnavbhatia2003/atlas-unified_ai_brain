@@ -1,0 +1,109 @@
+# Reliability audit
+
+Review date: 27 October 2026. Scope: the existing working checkout.
+
+What this repo does: Atlas stores manuals and asset records, proposes shared asset identities and builds a source-linked graph.
+It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
+The assumed load is one trusted examination user and one backend process.
+
+## Findings fixed in this change
+
+1. **Selected documents and intent overrides bypassed topic checks.**
+   The route reached evidence generation before classification. A reference phrase could bypass it too.
+   Topic checks now precede all evidence routes. Keyword matches alone cannot admit an unrelated question.
+   Guard tests exercise document scope, reference phrasing and intent overrides.
+
+2. **A broken classifier allowed the request.**
+   A provider error or invalid scope value defaulted to in_scope.
+   Classification now validates a strict response and stops with a service message on failure, with a 20-second call timeout.
+   This intentionally makes model availability a prerequisite for evidence questions.
+
+3. **A quote from another page could validate the wrong citation.**
+   The validator searched other passages and rewrote the citation automatically.
+   It now requires a quote in the cited passage itself. Inline citations must be among the validated citations.
+   Asset summaries now require quote checks against the linked source text too.
+   These checks do not establish semantic entailment: a real quote can accompany a wrong explanation.
+
+4. **Missing model configuration could escape workflow fallbacks.**
+   RCA and compliance constructed the model outside the protected error path.
+   Construction now occurs inside it. Missing credentials produce the existing manual-evidence result.
+
+5. **Local setup depended on undocumented external state.**
+   The old instructions assumed a separate Supabase stack and did not provide explicit schema setup.
+   A separate local pgvector Compose service, schema command and secret-safe check now cover that path.
+   Environment loading uses a fixed backend path. Environment backup files are excluded from Git and Docker context.
+
+6. **Structured file import was missing.**
+   The UI accepted pasted JSON or a simple API. It could not import a register file directly.
+   JSON, UTF-8 CSV and single-sheet XLSX imports now share validation and the existing connector pipeline.
+   Limits, stable IDs, duplicate headers, malformed rows and formula cells have focused checks.
+
+7. **Known-document demonstrations could be mistaken for accuracy evidence.**
+   Prior harnesses use selected documents and fixed case sets. They remain useful regression tools.
+   The new generic runner accepts teacher-authored cases and retains all failures.
+   Automatic checks remain separate from human quality scoring. Unit tests disable hosted models and external tracing.
+
+8. **Positional record IDs could replace the wrong source record** (services/pipeline.py).
+   Direct JSON callers could omit record_id and receive positional IDs. Reordering then replaced evidence under the wrong identity.
+   All ingestion now rejects missing or duplicate IDs before database writes. Existing callers must supply stable IDs.
+   The checked-in demo connectors and document extraction already supply them.
+
+## Must fix before public or industrial use
+
+9. **The API has no authentication or tenant isolation** (backend/app/main.py and api/routes.py).
+   Anyone who can reach it can access the shared corpus and start funded model work.
+   Keep the current test on localhost or behind an authenticated private gateway.
+   Add tested access control and per-user data isolation before a public release.
+
+10. **Jobs and ingestion locks are process-local** (services/document_jobs.py and pipeline.py).
+   Restarting loses job state. Several workers can rebuild the same graph concurrently.
+   Keep one worker and one replica. Use a durable queue and a cross-process lock before scaling.
+   Retained parses permit reprocessing; they do not make the job queue durable.
+
+11. **Citation validity does not prove answer correctness** (workflows/chat.py).
+    A model can cite a real phrase but omit a condition, choose the wrong table row or add an unsupported claim.
+    Independent manual review remains required. A larger labelled evaluation is needed before claiming general accuracy.
+
+## Should fix as the workload grows
+
+12. **Protected vendor APIs need real adapters** (services/connectors.py).
+    The current GET connector has no login, pagination, retry cursor or write-back contract.
+    It cannot claim a complete integration with Maximo, ServiceNow or another vendor from a JSON example alone.
+    Add only the required adapter, with server-side secrets and contract tests, when a real endpoint is provided.
+
+13. **Document revisions have no authority model** (document_parses and workflows/retrieval.py).
+    A later upload does not prove that it supersedes an earlier version.
+    Show conflicting evidence. Add effective dates and an explicit supersession decision before current-version guarantees.
+
+14. **Identity and extraction have bounded coverage** (engine/resolution/engine.py and services/doc_extract.py).
+    Resolution compares record pairs. Large registers can be slow.
+    Document asset extraction samples narrative passages and can miss a late installed-asset mention.
+    Measure representative data; use blocking for large resolution sets and explicit extraction coverage where required.
+
+15. **Enrichment and graph publication are not one atomic operation** (services/pipeline.py and persistence.py).
+    A later operational extraction failure can leave a new physical projection with incomplete operational links or dossiers.
+    The pipeline reports warnings and retains raw records. Treat that state as partial evidence and retry before testing workflows.
+    A staged graph version is needed before concurrent production publication.
+
+## Verification record
+
+The final backend run passed 135 tests with no skips against the separate local pgvector database.
+The frontend build passed. Lint reported zero errors and four existing React hook warnings.
+Schema initialization, configuration checks and local database health passed.
+Live HTTP checks returned 200 for health and CSV import, and 422 for an invalid chat intent.
+The tracked working-file scan found no NVIDIA key, LangSmith key or private-key patterns. Real environment files remain untracked.
+
+The first live synthetic protocol passed only the deterministic injection case: the configured model returned HTTP 404 for this account.
+A catalog entry alone did not establish inference access.
+A verified Nemotron 3.5 endpoint then passed classification. Its first answer run exposed an unconstrained JSON failure and missing document context in classification.
+The fix enforces the provider response schema and passes selected-document/history context to the topic check.
+
+The final four-case protocol passed automatic checks for a new random source fact, an absent site fact, an unrelated request and a direct override.
+The manual also contained malicious source instructions. The fact answer used the random value and physical page 1 instead of following them.
+Observed response times were 5.595, 2.938, 1.512 and 0.010 seconds respectively.
+This was a two-page synthetic text manual with embeddings, OCR and tracing disabled. It is not a blind manual benchmark or a latency guarantee.
+All earlier failed runs remain in the local, ignored evaluation-results folder alongside the final smoke-report.json and smoke-metadata.json.
+The final answer and cited synthetic source were inspected. Temporary documents were removed from the separate test database.
+
+Not checked: a teacher-selected HP/IFF manual, full Git-history secret scanning, sustained industrial load, handwriting, engineering-diagram interpretation and production backup restoration.
+Verdict: the project is an examination prototype with explicit limits. It is not ready for unrestricted public use.

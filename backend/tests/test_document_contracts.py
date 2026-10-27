@@ -81,11 +81,12 @@ def test_manual_counts_are_not_asset_inventory_questions():
     assert _keyword_intent("How many assets do we have?") == "overview"
 
 
-def test_nemotron_3_disables_reasoning_with_request_parameter(monkeypatch):
+@pytest.mark.parametrize("model", ["nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3.5-super-vl-120b-a12b"])
+def test_nemotron_3_disables_reasoning_with_request_parameter(monkeypatch, model):
     from app.services import llm
     monkeypatch.setattr(llm, "ChatNVIDIA", lambda **kwargs: kwargs)
     monkeypatch.setattr(llm, "get_rate_limiter", lambda: None)
-    payload = llm._build("nvidia/nemotron-3-super-120b-a12b", 0)
+    payload = llm._build(model, 0)
     assert payload["model_kwargs"]["chat_template_kwargs"]["enable_thinking"] is False
 
 
@@ -130,6 +131,13 @@ def test_changed_records_keep_previous_payload_and_clear_stale_enrichment():
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("records", [[{"name":"missing id"}], [{"record_id":"x"},{"record_id":"x"}], [{"record_id":True}]])
+def test_invalid_source_identity_is_rejected_before_any_database_write(records):
+    from app.services.pipeline import store_source_delta
+    with pytest.raises(ValueError):
+        asyncio.run(store_source_delta(object(), {"test":records}))
+
+
 @pytest.mark.parametrize("payload", ['invalid json', [None], {"records":[1]}])
 def test_connector_invalid_data_cannot_succeed_as_zero_records(payload):
     from app.services.connectors import _coerce_records
@@ -150,7 +158,7 @@ def test_failed_operational_extraction_remains_retryable(monkeypatch):
 
 
 @pytest.mark.parametrize("workflow", ["rca", "compliance"])
-@pytest.mark.parametrize("failure", ["outage", "malformed", "truncated"])
+@pytest.mark.parametrize("failure", ["configuration", "outage", "malformed", "truncated"])
 def test_workflow_failure_cannot_masquerade_as_model_analysis(monkeypatch, workflow, failure):
     from importlib import import_module
     module = import_module("app.workflows." + workflow)
@@ -158,7 +166,10 @@ def test_workflow_failure_cannot_masquerade_as_model_analysis(monkeypatch, workf
         async def ainvoke(self, *args, **kwargs):
             if failure == "outage": raise ConnectionError("Unavailable")
             return SimpleNamespace(content='{}', response_metadata={"finish_reason":"length" if failure=="truncated" else "stop"})
-    monkeypatch.setattr(module, "get_fast_chat_model", lambda: Model())
+    def model():
+        if failure == "configuration": raise ValueError("API key not configured")
+        return Model()
+    monkeypatch.setattr(module, "get_fast_chat_model", model)
     monkeypatch.setattr(module, "resilient", lambda m: m)
     evidence = {"at_risk":[{"asset":"test", "rule":"R1"}], "observed_failures":[{"citation":"INC-1", "detail":"Alarm"}]}
     result = asyncio.run(module._default_reason("Analyze", evidence))
@@ -245,7 +256,7 @@ def test_rare_query_terms_outweigh_repeated_common_words_in_long_documents():
     asyncio.run(scenario())
 
 
-def test_exact_quote_binds_to_its_actual_page_not_the_models_page(monkeypatch):
+def test_quote_from_another_page_cannot_validate_the_cited_page(monkeypatch):
     from app.workflows import chat
     wrong,correct="PDF:1:p1:c0","PDF:1:p2:c1"
     class Model:
@@ -255,7 +266,7 @@ def test_exact_quote_binds_to_its_actual_page_not_the_models_page(monkeypatch):
     monkeypatch.setattr(chat,"resilient",lambda m:m)
     monkeypatch.setattr(chat,"emit",lambda *args,**kwargs:None)
     result=asyncio.run(chat._stream_grounded_answer("","",{wrong:"A different fact.",correct:"Inspection interval is 17 days."}))
-    assert f"[{correct}]" in result and f"[{wrong}]" not in result
+    assert result == ""
 
 
 def test_model_ttft_measured_without_publishing_unvalidated_json(monkeypatch):
@@ -266,6 +277,7 @@ def test_model_ttft_measured_without_publishing_unvalidated_json(monkeypatch):
     events=[]
     class Model:
         async def astream(self,*args,**kwargs):
+            assert kwargs["response_format"]["type"] == "json_schema"
             yield AIMessageChunk(content=payload[:30])
             assert not any(e[0]=='token' for e in events)
             yield AIMessageChunk(content=payload[30:],usage_metadata={'input_tokens':20,'output_tokens':40,'total_tokens':60})

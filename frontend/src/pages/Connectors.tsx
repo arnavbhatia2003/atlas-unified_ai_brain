@@ -30,6 +30,7 @@ export function Connectors() {
   const [addOpen, setAddOpen] = useState(false)
   const [syncId, setSyncId] = useState<number | null>(null)
   const [syncLines, setSyncLines] = useState<string[]>([])
+  const [syncError, setSyncError] = useState<string | null>(null)
   const [busyDelete, setBusyDelete] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -37,6 +38,7 @@ export function Connectors() {
     if (syncId) return
     setSyncId(c.id)
     setSyncLines([])
+    setSyncError(null)
     const controller = new AbortController()
     abortRef.current = controller
     try {
@@ -46,9 +48,11 @@ export function Connectors() {
         controller.signal,
       ) as AsyncGenerator<WorkflowEvent>) {
         if (ev.message) setSyncLines((l) => [...l, `${ev.step}: ${ev.message}`])
+        if (ev.step === 'error') setSyncError(ev.message ?? 'Source sync failed')
       }
       reload()
-    } catch {
+    } catch (error) {
+      setSyncError(error instanceof Error ? error.message : 'Source sync failed')
       setSyncLines((l) => [...l, 'error: sync failed'])
     } finally {
       setSyncId(null)
@@ -71,7 +75,7 @@ export function Connectors() {
       <PageHeader
         eyebrow="Incremental · accumulative"
         title="Connectors"
-        description="JSON/API sync adds and updates asset records, retaining replaced payloads. PDFs supply searchable passages; optional asset extraction is tracked separately."
+        description="Import JSON, CSV or XLSX records, or sync a public JSON API. Changes retain prior record values. Upload manuals in Documents."
         action={
           <Button onClick={() => setAddOpen(true)}>
             <Plus />
@@ -79,6 +83,8 @@ export function Connectors() {
           </Button>
         }
       />
+
+      {syncError && <p role="alert" className="mb-4 text-sm text-critical">{syncError}</p>}
 
       {loading ? (
         <Card className="py-5">
@@ -258,6 +264,7 @@ function AddConnectorModal({
   const [endpoint, setEndpoint] = useState('')
   const [json, setJson] = useState(SAMPLE_JSON)
   const [submitting, setSubmitting] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   const jsonError = useMemo(() => {
@@ -308,7 +315,7 @@ function AddConnectorModal({
       open={open}
       onClose={onClose}
       title="Add connector"
-      description="Name a source, then point it at an API endpoint or paste its records as JSON."
+      description="Name a source, then enter an API URL, paste JSON or import a file. Review records before you save and sync."
     >
       <div className="space-y-4">
         <label className="block text-sm">
@@ -340,7 +347,7 @@ function AddConnectorModal({
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {k === 'manual' ? 'Paste JSON' : 'API endpoint'}
+              {k === 'manual' ? 'Records / file' : 'API endpoint'}
             </button>
           ))}
         </div>
@@ -360,6 +367,31 @@ function AddConnectorModal({
         ) : (
           <label className="block text-sm">
             <span className="mb-1.5 block font-medium">Records (JSON)</span>
+            <Input
+              type="file"
+              aria-label="Import JSON, CSV or XLSX records"
+              accept=".json,.csv,.xlsx"
+              disabled={importing || submitting}
+              className="mb-2"
+              onChange={async (event) => {
+                const file = event.target.files?.[0]
+                if (!file) return
+                event.target.value = ''
+                if (file.size > 5 * 1024 * 1024) { setErr('Structured files must be at most 5 MB'); return }
+                setImporting(true)
+                setErr(null)
+                try {
+                  const result = await api.importRecords(file)
+                  setJson(JSON.stringify(result.records, null, 2))
+                  setName(current => current.trim() ? current : file.name.replace(/\.[^.]+$/, ''))
+                } catch (error) {
+                  setErr(error instanceof Error ? error.message : 'File import failed')
+                } finally { setImporting(false) }
+              }}
+            />
+            <span className="mb-2 block text-xs text-muted-foreground">
+              {importing ? 'Reading file…' : 'Up to 5 MB / 10,000 rows. CSV/XLSX need column names and stable record_id values. XLSX: one sheet, no formulas. Store identifiers as text.'}
+            </span>
             <Textarea
               value={json}
               onChange={(e) => setJson(e.target.value)}
@@ -380,6 +412,7 @@ function AddConnectorModal({
             onClick={submit}
             disabled={
               submitting ||
+              importing ||
               !name.trim() ||
               (kind === 'manual' && !!jsonError) ||
               (kind === 'api' && !endpoint.trim())

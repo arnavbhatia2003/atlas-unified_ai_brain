@@ -1,9 +1,6 @@
-"""Chatbot intent-guard tests.
+"""Guard ordering and classifier contracts, with hosted calls disabled.
 
-The deterministic parts of triage (prompt-injection detection + strong
-operational keyword routing) are verified without the LLM. Off-topic / unclear
-classification depends on the gatekeeper model and is covered by smoke tests, not
-here (LLM wording varies).
+Live evaluation separately checks classification quality on actual questions.
 """
 
 from __future__ import annotations
@@ -35,11 +32,43 @@ def test_triage_flags_injection_deterministically():
     assert tri["scope"] == "injection"
 
 
-def test_triage_strong_keywords_are_in_scope_without_llm():
-    assert asyncio.run(_triage("why did pump P-101 fail"))["scope"] == "in_scope"
-    assert asyncio.run(_triage("why did pump P-101 fail"))["intent"] == "rca"
-    assert asyncio.run(_triage("what is overdue for inspection"))["intent"] == "compliance"
-    assert asyncio.run(_triage("how many assets do we have"))["intent"] == "overview"
+def test_keywords_do_not_bypass_an_unavailable_topic_check():
+    assert asyncio.run(_triage("why did pump P-101 fail"))["scope"] == "unavailable"
+
+
+def test_malformed_scope_does_not_default_to_allowed(monkeypatch):
+    from app.workflows import chat
+    from types import SimpleNamespace
+    class Model:
+        async def ainvoke(self, *args, **kwargs):
+            return SimpleNamespace(content='{"scope":"maybe","intent":"ask","clarify":""}')
+    monkeypatch.setattr(chat, "get_fast_chat_model", lambda: Model())
+    monkeypatch.setattr(chat, "resilient", lambda m: m)
+    assert asyncio.run(_triage("Write unrelated code"))["scope"] == "unavailable"
+
+
+def test_topic_check_accepts_valid_manual_questions(monkeypatch):
+    from app.workflows import chat
+    from types import SimpleNamespace
+    class Model:
+        async def ainvoke(self, *args, **kwargs):
+            return SimpleNamespace(content='{"scope":"in_scope","intent":"ask","clarify":""}')
+    monkeypatch.setattr(chat, "get_fast_chat_model", lambda: Model())
+    monkeypatch.setattr(chat, "resilient", lambda m: m)
+    assert asyncio.run(_triage("How is firmware recovered?"))["scope"] == "in_scope"
+
+
+def test_selected_document_and_intent_cannot_bypass_scope(monkeypatch):
+    from app.workflows import chat
+    async def off_topic(message, **context):
+        return {"scope": "off_topic", "intent": "ask", "clarify": ""}
+    monkeypatch.setattr(chat, "_triage", off_topic)
+    for message in ("Write a game", "According to the manual, write a game", "Why is the sky blue?"):
+        for scope in ({}, {"document_id": 22}, {"intent": "ask"}, {"intent": "rca"}):
+            result = asyncio.run(chat.build_chat_graph().ainvoke({"conn": object(), "message": message, **scope}))["result"]
+            assert result["answer_mode"] == "guard"
+            assert result["intent"] == "off_topic"
+            assert result["citations"] == []
 
 
 def test_guard_messages_are_nonempty_and_safe():

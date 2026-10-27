@@ -178,11 +178,17 @@ async def initialize_source_revisions(pool):
 
 async def store_source_delta(conn, systems):
     """Atomically keep current payloads and archive replaced versions."""
+    for system, records in systems.items():
+        ids = [record.get("record_id") for record in records]
+        if any(not isinstance(rid, (str, int)) or isinstance(rid, bool) or not str(rid).strip() for rid in ids):
+            raise ValueError(f"Source {system}: every record needs a stable, nonempty record_id")
+        if len({str(rid) for rid in ids}) != len(ids):
+            raise ValueError(f"Source {system}: duplicate record_id values are not accepted")
     counts = {"new": 0, "updated": 0, "skipped": 0}
     async with conn.transaction():
         for system, recs in systems.items():
-            for i, rec in enumerate(recs or []):
-                rid = str(rec.get("record_id") or f"r{i}")
+            for rec in recs:
+                rid = str(rec["record_id"])
                 full = f"{system}:{rid}"
                 raw = json.dumps({**rec, "record_id": rid})
                 old = await conn.fetchrow("select id, raw_json <> $3::jsonb as changed from source_records where system=$1 and record_id=$2 for update", system, full, raw)
@@ -215,7 +221,11 @@ async def _ingest_records(
     warnings: list[str] = []
 
     async with pool.acquire() as conn:
-        counts = await store_source_delta(conn, systems)
+        try:
+            counts = await store_source_delta(conn, systems)
+        except ValueError as exc:
+            yield {"step": "error", "message": str(exc)}
+            return
         new_count, skip_count = counts["new"], counts["skipped"]
         yield {
             "step": "delta",

@@ -7,6 +7,7 @@ that streams real per-step status (ui-ux "wait UX" requirement).
 from __future__ import annotations
 
 import json
+import asyncio
 from typing import Any
 from typing import Literal
 
@@ -65,7 +66,7 @@ class ChatTurn(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
     document_id: int | None = Field(default=None, gt=0)
-    intent: str | None = None  # optional override (ask|rca|compliance|asset_lookup)
+    intent: Literal["ask", "rca", "compliance", "asset_lookup", "overview"] | None = None
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
 
 
@@ -736,6 +737,20 @@ async def add_connector(req: ConnectorCreate) -> dict[str, Any]:
     return await connectors.create_connector(
         req.name, req.description, req.kind, req.endpoint, req.payload
     )
+
+
+@router.post("/connectors/import")
+async def import_connector_records(file: UploadFile = File(...)) -> dict[str, Any]:
+    """Parse for review. Records are saved only when the user creates a connector."""
+    from app.services.record_import import MAX_BYTES, parse_record_file
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "Structured files must be at most 5 MB")
+    try:
+        records = await asyncio.to_thread(parse_record_file, file.filename or "", data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return {"records": records}
 
 
 @router.post("/connectors/{connector_id}/sync")

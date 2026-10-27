@@ -76,7 +76,6 @@ def _text_of(raw: Any) -> str:
 
 async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, Any]:
     # The deterministic at-risk list remains authoritative over model narrative.
-    model = resilient(get_fast_chat_model())
     q = question.strip() or (
         "No specific question was asked. Summarize the compliance posture strictly "
         "from the linked evidence and the authoritative at-risk list."
@@ -89,6 +88,7 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
     data: dict[str, Any] | None = None
     error_type = None
     try:
+        model = resilient(get_fast_chat_model())
         raw = await model.ainvoke(
             [SystemMessage(content=_SYSTEM), HumanMessage(content=human)],
             response_format=json_response_format("ComplianceNarrative", ComplianceNarrative.model_json_schema()),

@@ -1,6 +1,10 @@
 # ── Secrets / environment ────────────────────────────────────────────────
 .env
 **/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
 # (.env.example templates ARE committed)
 
 # ── Python ───────────────────────────────────────────────────────────────
@@ -55,3 +59,4 @@ Thumbs.db
 # Local research cache and development logs
 .firecrawl/
 .logs/
+evaluation-results/

@@ -1,8 +1,4 @@
-"""Atlas backend — FastAPI application entrypoint.
-
-Scaffolding only: exposes a health-check endpoint that also confirms the
-service can query Postgres (and that pgvector is available). No feature logic.
-"""
+"""FastAPI entrypoint, database lifecycle, parser warm-up and service health."""
 
 from __future__ import annotations
 
@@ -11,6 +7,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
+from .config import ENV_FILE
 
 # Use uvicorn's configured logger so startup status is visible in the server
 # console (a bare custom logger has no handler under uvicorn).
@@ -19,7 +16,7 @@ logger = logging.getLogger("uvicorn.error")
 # Load .env into os.environ so LangSmith tracing (LANGCHAIN_TRACING_V2, project,
 # API key) and other env-based integrations are active in the server process.
 # pydantic-settings reads .env for Settings, but does not populate os.environ.
-load_dotenv()
+load_dotenv(ENV_FILE)
 
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware
@@ -36,6 +33,8 @@ async def _warm_embeddings() -> None:
     10-20s while warm requests are sub-second. Fire-and-forget: never blocks
     startup and never fails it if the service is unavailable.
     """
+    if not get_settings().embeddings_enabled:
+        return
     try:
         from .services.embeddings import get_embedding_client
 
@@ -50,10 +49,11 @@ async def _warm_embeddings() -> None:
 
 
 async def _warm_docling() -> None:
-    from .services.documents import warm_docling_worker
+    from .services.documents import docling_status, warm_docling_worker
     try:
         await warm_docling_worker()
-        logger.info("Docling OCR worker ready")
+        status = docling_status()
+        logger.info("Docling OCR state: %s", status["state"])
     except Exception as exc:
         logger.warning("Docling OCR warm-up unavailable (%s)", type(exc).__name__)
 

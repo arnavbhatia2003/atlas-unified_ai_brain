@@ -1,19 +1,18 @@
-"""Application configuration loaded from environment / .env.
-
-Only the settings needed for scaffolding are declared here. Feature-specific
-config (LLM, LangSmith, etc.) is read from the environment as those features
-are built out.
-"""
+"""Application settings from process environment or backend/.env."""
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -47,7 +46,7 @@ class Settings(BaseSettings):
     embedding_model: str = Field(
         default="nvidia/nemotron-3-embed-1b", alias="EMBEDDING_MODEL"
     )
-    embedding_dim: int = Field(default=2048, alias="EMBEDDING_DIM")
+    embedding_dim: int = Field(default=2048, ge=2048, le=2048, alias="EMBEDDING_DIM")
 
     # NVIDIA NIM shared rate budget. The free tier caps at 40 requests/minute
     # across ALL calls (embeddings + chat LLM), so a single shared limiter sits
@@ -60,12 +59,12 @@ class Settings(BaseSettings):
     # Hosted chat model. Grounded JSON is streamed internally and validated
     # before delivery; latency depends on retrieval, rate limiting and the provider.
     chat_model: str = Field(
-        default="nvidia/nemotron-3-super-120b-a12b", alias="CHAT_MODEL"
+        default="nvidia/nemotron-3.5-super-vl-120b-a12b", alias="CHAT_MODEL"
     )
     # Optional lightweight model for high-frequency, low-stakes tasks (query
     # routing, quick classification) to conserve the shared rate budget.
     chat_fast_model: str = Field(
-        default="nvidia/nemotron-3-super-120b-a12b", alias="CHAT_FAST_MODEL"
+        default="nvidia/nemotron-3.5-super-vl-120b-a12b", alias="CHAT_FAST_MODEL"
     )
     chat_temperature: float = Field(default=0.2, alias="CHAT_TEMPERATURE")
 

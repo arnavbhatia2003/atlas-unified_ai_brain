@@ -18,3 +18,4 @@ iki-soft-ui.html
 **/.pytest_cache/
 **/.vite/
 **/.env
+**/.env.*

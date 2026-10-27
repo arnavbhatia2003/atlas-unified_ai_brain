@@ -265,7 +265,6 @@ def _calibrate_confidence(
 
 async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, Any]:
     # Request constrained JSON, then apply the workflow's evidence checks.
-    model = resilient(get_fast_chat_model())
     # An empty question is NOT an assertion that the asset failed; it simply asks
     # to diagnose whatever failures are linked (this node only runs when failure
     # evidence exists — otherwise RCA says so and skips the LLM).
@@ -278,6 +277,7 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
     data: dict[str, Any] | None = None
     error_type = None
     try:
+        model = resilient(get_fast_chat_model())
         raw = await model.ainvoke(
             [SystemMessage(content=_SYSTEM), HumanMessage(content=human)],
             response_format=json_response_format("RCAReport", schema),

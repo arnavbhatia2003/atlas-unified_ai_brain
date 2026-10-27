@@ -1,196 +1,78 @@
 <div align="center">
-
 <img src="docs/images/atlas-logo.png" alt="Atlas" height="90" />
 
 # Atlas — Unified Asset Intelligence
 
-**Turn siloed operational data (CMMS, incident logs, registries, compliance
-records, and PDFs) into one grounded knowledge graph — then ask it questions,
-diagnose root causes, and check compliance, with every answer traced to a
-source.**
-
-![License: MIT](https://img.shields.io/badge/License-MIT-F26B34.svg)
-![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white)
-![React + TypeScript](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)
-![Postgres + pgvector](https://img.shields.io/badge/Postgres-pgvector-4169E1?logo=postgresql&logoColor=white)
-![NVIDIA NIM](https://img.shields.io/badge/LLM-NVIDIA%20NIM-76B900?logo=nvidia&logoColor=white)
-
+Source-backed questions over manuals, asset records and an evidence graph.
 </div>
 
-This project combines the backend, tests, demo data, deployment files, and
-architecture documentation from
-[Arnav's Atlas repository](https://github.com/arnavbhatia2003/atlas-unified_ai_brain)
-with the dark industrial UI from
-[Sukhesh's Atlas repository](https://github.com/Sukhesh-Garg07/Atlas_project).
-Work in this repository's existing `frontend/`, `backend/`, and `docs/` folders.
+Atlas is a software engineering examination prototype. It accepts manuals and structured records, proposes shared asset identities, and supports document questions, root-cause hypotheses and recorded compliance checks.
 
-The public landing page is at `/`; the operational dashboard is at `/home`.
-Local development uses frontend port **5173** and backend port **8001**.
-Existing git-ignored `.env` files hold your local credentials and override model
-defaults; keep them when updating the source.
+The chatbot answers from uploaded or synced evidence. It has no web search. NVIDIA-hosted chat, embeddings and reranking still need network access and an active key.
 
----
+## Start here
 
-## Current acceptance and limitations
-
-PDF questions work without asset extraction. Selectable text uses the fast native
-parser; image pages use isolated Docling OCR. Original PDFs remain available at
-cited pages. See [project readiness](docs/project-readiness.md) for the teacher
-demonstration, requirements, setup checks and remaining industrial gaps, and
-[real-document acceptance](docs/atlas-real-document-acceptance.json) for the bounded measured run, and the [interactive architecture](docs/atlas-architecture.html) for implemented branches and source evidence.
-The [interactive assessment](docs/atlas-assessment.html) preserves the earlier
-audit baseline and links current remediation.
-
-## The problem
-
-The same physical asset shows up in a dozen systems under a dozen different
-names — a serial here, an asset tag there, a hostname somewhere else — with **no
-shared key**. So "what do we actually know about this pump / server / line?"
-has no answer, and root-cause and compliance questions turn into manual
-archaeology.
-
-**Atlas proposes canonical asset identities, extracts operational observations,
-and presents source-backed answers. Ambiguous matches and generated reasoning
-require review; the system does not guarantee complete or correct identity.**
-
-## What it does
-
-- **Entity resolution / canonicalization** — stitches the same asset across
-  sources using shared identifiers (validated against real ID standards) plus
-  embedding similarity, with a confidence formula and a human review queue for
-  weak matches.
-- **Generalized ingestion** — structured connectors (JSON/API) *and* PDFs via
-  [Docling](https://github.com/docling-project/docling), with a durable
-  **chain-of-custody** (a parse is stored before anything else, so a source is
-  never lost) and low-memory handling for large reports.
-- **Knowledge graph** — a single Postgres `edges` table (physical + operational
-  layers) walked with recursive SQL, visualized as a revolving 3D sphere.
-- **OKF asset documents** — every asset is projected into a readable document
-  where **every claim cites its source record**.
-- **Ask Copilot** — a hardened intent router (grounded Q&A, asset lookup, RCA,
-  compliance, overview) that resists off-topic questions and prompt injection,
-  and asks a clarifying question only when genuinely unsure. Processing progress streams
-  separately from the answer.
-- **Root-cause analysis** — reasons only when failure evidence exists, follows
-  dependencies for upstream failures, and presents hypotheses and unresolved
-  evidence. Confidence is a heuristic, not a calibrated probability.
-- **Compliance** — the at-risk list is a deterministic graph query, not a guess.
-
-## Screenshots
-
-These screenshots document Arnav's original light interface. The current app
-keeps the same operational features with Sukhesh's dark styling and landing page.
-
-| Home | Knowledge graph |
+| Guide | Contents |
 |---|---|
-| ![Home](docs/images/screen-home.png) | ![Knowledge graph](docs/images/screen-graph-sphere.png) |
+| [Product requirements](docs/PRODUCT.md) | Problem, users, requirements, acceptance and limits. |
+| [System design](docs/SYSTEM.md) | Components, data flow, storage model, trust boundaries and design decisions. |
+| [Operations](docs/OPERATIONS.md) | Local database, environment files, key rotation, development and deployment. |
+| [Evaluation](docs/EVALUATION.md) | Teacher-selected manuals, frozen cases, all results and human scoring. |
+| [Audit](docs/AUDIT.md) | Fixed defects, remaining risks and verification evidence. |
 
-| Ask Copilot | Root-cause analysis |
-|---|---|
-| ![Ask Copilot](docs/images/screen-ask-copilot.png) | ![RCA](docs/images/screen-rca.png) |
+[AGENTS.md](AGENTS.md) holds project memory and rules for future coding agents.
+These five guides describe the current contract. Older architecture notes, screenshots and acceptance JSON files remain historical evidence; they are not current accuracy claims.
 
-## Architecture
+The guides use short sentences, active voice and consistent terms, informed by [ASD-STE100](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf). No STE certification or measured compliance percentage is claimed.
 
-```mermaid
-flowchart LR
-    SRC["Sources<br/>CMMS · registries · incident logs<br/>sensors · PDFs"] --> ING["Ingest<br/>& resolve"]
-    ING --> BRAIN[("Asset brain<br/>one Postgres database")]:::hero
-    BRAIN --> REASON["Reasoning<br/>Ask · Root cause · Compliance"]
-    REASON --> UI["Web app<br/>answers stream live (SSE)"]
-    classDef hero fill:#F26B34,color:#fff,stroke:#F26B34;
+## Local start
+
+Prerequisites: Python 3.13, Node.js 22.12 or later in the 22.x line, and Docker Desktop with Linux containers.
+Follow [Operations](docs/OPERATIONS.md) to create backend/.env and frontend/.env without replacing existing credentials.
+The local database uses port 5434; the backend uses 8001; the frontend uses 5173.
+
+```powershell
+docker compose --env-file backend/.env -f deploy/compose.local.yml up -d --wait
+py -3.13 -m venv backend/.venv
+backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
+backend/.venv/Scripts/python.exe backend/manage.py init-db
+backend/.venv/Scripts/python.exe backend/manage.py check
+backend/.venv/Scripts/python.exe backend/manage.py check-model
+backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1
 ```
 
-- **One database.** PostgreSQL + `pgvector` does identity, vector search, *and*
-  the graph (recursive CTEs). No Neo4j, no Qdrant — a single source of truth.
-- **One backend.** Async FastAPI; every long action streams status over SSE.
-- **One web app.** Vite + React + TypeScript + Tailwind + shadcn/ui.
+In a second terminal:
 
-A full, layer-by-layer walkthrough (with diagrams) lives in
-**[`docs/architecture/`](docs/architecture/)** — start at
-[`01-system-overview.md`](docs/architecture/01-system-overview.md).
-
-## Tech stack
-
-| Layer | Choice |
-|---|---|
-| Database | Supabase (PostgreSQL + `pgvector`); graph via recursive CTEs |
-| Backend | Python 3.13, FastAPI (async), Server-Sent Events |
-| LLM / embeddings / rerank | NVIDIA NIM (Nemotron) via `langchain-nvidia-ai-endpoints` |
-| Orchestration | LangChain + LangGraph (RCA, compliance, chat) |
-| Document parsing | Docling (PDF → structured), pypdfium2 fallback |
-| Frontend | Vite + React + TypeScript, Tailwind CSS, shadcn/ui |
-
-## Getting started
-
-**Prerequisites:** Docker Desktop, Python 3.13, Node 18+, and an
-[NVIDIA NIM API key](https://build.nvidia.com).
-
-**1. Supabase (Postgres + pgvector)** — bring up the self-hosted stack per the
-[Supabase self-hosting guide](https://supabase.com/docs/guides/self-hosting/docker)
-so Postgres is reachable locally, and enable the `vector` extension.
-
-**2. Backend**
-```bash
-cd backend
-py -3.13 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-copy .env.example .env          # then fill in your keys (see below)
-.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+```powershell
+Set-Location frontend
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-**3. Frontend**
-```bash
-cd frontend
-npm install
-copy .env.example .env          # VITE_API_URL=http://localhost:8001
-npm run dev                     # http://localhost:5173
-```
+Open http://localhost:5173. Upload manuals in Workflows → Documents. Import JSON, CSV or XLSX records in Connectors, review them, then sync.
+The API connector accepts a public JSON GET response. It does not implement vendor authentication or pagination.
+PDF questions do not require installed-asset extraction. Scanned pages require the full Docling installation and cached models.
 
-**Environment** — copy `backend/.env.example` → `backend/.env` and
-`frontend/.env.example` → `frontend/.env`, then fill in your NVIDIA key,
-Supabase key, and `DATABASE_URL`. In production only `DATABASE_URL` changes
-(point it at hosted Supabase) — the code is identical.
+## Quality and limits
 
-> Secrets live only in `.env` files, which are git-ignored. Never commit them.
+Run the backend tests and frontend lint/build as described in Operations. Unit tests disable hosted AI calls and external tracing.
+For real answer evaluation, use teacher-authored cases with backend/evaluate.py and inspect every cited page.
+A passing test suite, valid citation or matching quote does not prove answer correctness.
+Known-document demo scripts remain regression tools, not a blind benchmark.
 
-## Demo
+Run this version on localhost or behind an authenticated private gateway. The API has no built-in login or tenant isolation.
+Use one backend process. Jobs are held in memory. RCA produces hypotheses; compliance checks records and does not certify legal compliance.
+See the audit for the remaining work before industrial deployment.
 
-A ready-made, two-industry demo corpus (a manufacturing pump + an IT
-datacenter) shows resolution, anomaly gating, single-asset and **multi-hop**
-RCA, and compliance.
+## Repository
 
-- Reset everything: `demo\reset.bat --reset-only`
-- Then add the connectors in [`demo/connectors/`](demo/connectors/) from the UI
-  (Connectors → add each JSON as a `manual` connector, then Sync), or seed them
-  in one shot: `demo\reset.bat`.
-- Follow the presenter walkthrough in
-  **[`demo/DEMO_SCRIPT.md`](demo/DEMO_SCRIPT.md)** — it lists exactly what to
-  click, what to ask, and what the system should respond.
+- backend/: FastAPI, PostgreSQL/pgvector, LangGraph workflows, parsers, tests and evaluation.
+- frontend/: React, TypeScript and Vite.
+- deploy/: local database and existing VM deployment configuration.
+- demo/: labelled demonstration data and historical walkthroughs.
+- docs/: the current guides plus historical evidence.
 
-## Evaluation
+This repository combines the backend and prior documentation from [Arnav's Atlas repository](https://github.com/arnavbhatia2003/atlas-unified_ai_brain) with the interface from [Sukhesh's Atlas repository](https://github.com/Sukhesh-Garg07/Atlas_project).
+Work remains in the existing checkout. New commits use the configured author, arnavbhatia2003 <bhatiaarnav03@gmail.com>.
 
-`backend/eval_suite.py` is an **honest** harness: it grades resolution F1,
-anomaly gating, answer **grounding** (does every cited hypothesis reference
-evidence that actually exists?), confidence **calibration**, cross-asset
-leakage, and compliance determinism — not keyword matching. Run it with the
-backend up:
-```bash
-cd backend
-.venv\Scripts\python.exe eval_suite.py
-```
-
-## Repository layout
-
-```
-backend/    FastAPI service — ingestion, resolution, graph, workflows, eval
-frontend/   Vite + React + TS single-page app
-demo/       Demo connectors (JSON), reset script, and the demo walkthrough
-docs/       Architecture diagrams (mermaid) + screenshots
-```
-
-## License
-
-[MIT](LICENSE)
-
-The current [readiness and limitations](docs/project-readiness.md) distinguish PDF Q&A from installed-asset workflows. Separate measured evidence covers [real PDF model answers](docs/atlas-real-document-acceptance.json), [matching/OKF/graph/RCA/compliance/RAG](docs/atlas-asset-workflow-acceptance.json), [local Docling readiness and mixed-page OCR](docs/atlas-docling-runtime-acceptance.json), and [cached weight provenance](docs/atlas-docling-weight-verification.json). The Documents page exposes actual local OCR readiness.
+[MIT licence](LICENSE).

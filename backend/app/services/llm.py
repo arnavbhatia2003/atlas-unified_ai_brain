@@ -30,7 +30,7 @@ def _build(model: str, temperature: float, max_tokens: int = 1024) -> ChatNVIDIA
         # together never exceed the free-tier request budget.
         rate_limiter=get_rate_limiter(),
         # Nemotron 3 uses a request parameter; the older textual prefix does not disable reasoning.
-        model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if "nemotron-3-" in model else {},
+        model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if model.startswith("nvidia/nemotron-3") else {},
     )
 
 

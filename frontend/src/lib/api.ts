@@ -58,6 +58,16 @@ export const api = {
   connectors: (signal?: AbortSignal) => getJSON<Connector[]>('/api/connectors', signal),
   createConnector: (body: ConnectorCreate) =>
     sendJSON<Connector>('POST', '/api/connectors', body),
+  importRecords: async (file: File): Promise<{ records: Record<string, unknown>[] }> => {
+    const body = new FormData()
+    body.append('file', file)
+    const response = await fetch(`${API_URL}/api/connectors/import`, { method: 'POST', body })
+    if (!response.ok) {
+      const error = await response.json()
+      throw new Error(error.detail ?? 'File import failed')
+    }
+    return response.json()
+  },
   deleteConnector: (id: number) =>
     sendJSON<{ ok: boolean }>('DELETE', `/api/connectors/${id}`),
   resolveReview: (id: number, action: 'merge' | 'separate' | 'dismiss') =>
