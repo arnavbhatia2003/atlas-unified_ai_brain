@@ -1,6 +1,6 @@
 # Local development, secrets and deployment
 
-Reviewed: 27 October 2026. Commands below use PowerShell from the repository root.
+Reviewed: 28 October 2026. Commands below use PowerShell from the repository root.
 Hosted AI needs network access. The chatbot has no web search.
 
 ## Prepare the environment
@@ -83,6 +83,20 @@ OCR may download model files on first use. Cache them before the examination.
 
 For a text-only installation, use backend/requirements-slim.txt and DOCLING_ENABLED=false.
 That mode supports selectable text, structured records and hosted chat. It does not provide OCR.
+
+### Test the built frontend
+
+Keep the database and backend running. In the frontend folder, use the following instead of the development server:
+
+```powershell
+npm run build
+npm run preview -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open http://localhost:5173. Upload a manual in Workflows → Documents, wait for processing, then use Ask document.
+Import and sync site records through Connectors before testing asset graphs, RCA or recorded compliance.
+A manual alone does not establish an installed asset or an observed failure.
+The preview serves the local build; use the deployment section for a hosted release.
 
 ## Import data
 

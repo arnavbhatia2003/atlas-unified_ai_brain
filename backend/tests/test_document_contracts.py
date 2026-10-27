@@ -187,6 +187,28 @@ def test_dead_ocr_worker_cannot_report_model_readiness(monkeypatch):
     assert documents.docling_status()["ok"] is False
 
 
+def test_ocr_worker_uses_backend_directory_when_api_starts_elsewhere(monkeypatch):
+    from pathlib import Path
+    from app.services import documents
+
+    launched = {}
+    async def ready():
+        return b"ATLAS_DOCLING_READY\n"
+    worker = SimpleNamespace(returncode=None, stdout=SimpleNamespace(readline=ready))
+    async def create_worker(*args, **kwargs):
+        launched.update(kwargs)
+        return worker
+    monkeypatch.setattr(documents.asyncio, "create_subprocess_exec", create_worker)
+    monkeypatch.setattr(documents, "_ocr_worker", None)
+    monkeypatch.setattr(documents, "_ocr_ready", False)
+    monkeypatch.setattr(documents, "_ocr_error", None)
+
+    asyncio.run(documents._start_docling_worker())
+
+    assert Path(launched["cwd"]) == Path(documents.__file__).resolve().parents[2]
+    assert documents._ocr_ready is True
+
+
 def test_rca_cannot_accept_a_fabricated_model_citation(monkeypatch):
     from app.workflows import rca
     class Model:

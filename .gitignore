@@ -49,6 +49,8 @@ SECURITY_INCIDENT_SUMMARY.md
 # ── IDE / tooling / OS ───────────────────────────────────────────────────
 .kiro/
 .playwright-mcp/
+.playwright-cli/
+output/playwright/
 .DS_Store
 Thumbs.db
 *.log

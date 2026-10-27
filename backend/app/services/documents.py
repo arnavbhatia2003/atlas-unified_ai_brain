@@ -452,12 +452,14 @@ async def close_docling_worker() -> None:
 async def _start_docling_worker() -> None:
     global _ocr_worker, _ocr_ready, _ocr_error
     import sys
+    from pathlib import Path
     if _ocr_worker and _ocr_worker.returncode is None:
         return
     _ocr_ready = False
     _ocr_error = None
     _ocr_worker = await asyncio.create_subprocess_exec(
         sys.executable, "-m", "app.services.document_worker", "--server",
+        cwd=Path(__file__).resolve().parents[2],
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
     try:

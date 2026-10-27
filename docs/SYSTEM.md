@@ -1,6 +1,6 @@
 # System design and architecture
 
-Status: implemented prototype, with limits listed below. Reviewed: 27 October 2026.
+Status: implemented prototype, with limits listed below. Reviewed: 28 October 2026.
 
 ## Data flow
 
@@ -95,6 +95,7 @@ An overview uses sampled sections. It is not an exhaustive document review.
 Vector columns require 2048 dimensions. Changing the embedding model requires a deliberate reindexing plan.
 
 Topic classification runs before selected-document and explicit-intent routing.
+It classifies the topic and requested information. Retrieval determines whether the records contain the answer.
 Known instruction overrides have an additional deterministic guard.
 Missing credentials, timeout or invalid classification produce a guarded service message.
 The answer model receives source text and bounded conversation history. History is context, not evidence.
@@ -137,6 +138,7 @@ Use the [evaluation protocol](EVALUATION.md#compare-a-baseline-and-a-candidate) 
 - Use installed parsers. CSV uses Python's standard library; XLSX uses openpyxl without formula execution.
 - Require stable record IDs for file imports. Row position is not a reliable source identity.
 - Keep partial extraction and provider failures visible.
+- Start the isolated Docling worker from the backend directory, including when the API starts from the repository root.
 
 Public access control, durable jobs, document supersession rules, semantic claim checking and calibrated confidence remain open work.
 See AUDIT.md for their effect on the supported use case.

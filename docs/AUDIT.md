@@ -1,6 +1,6 @@
 # Reliability audit
 
-Review date: 27 October 2026. Scope: the existing working checkout.
+Review date: 28 October 2026. Scope: the existing working checkout.
 
 What this repo does: Atlas stores manuals and asset records, proposes shared asset identities and builds a source-linked graph.
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
@@ -85,7 +85,7 @@ The assumed load is one trusted examination user and one backend process.
     The pipeline reports warnings and retains raw records. Treat that state as partial evidence and retry before testing workflows.
     A staged graph version is needed before concurrent production publication.
 
-## Verification record
+## Verification record — 27 October 2026
 
 The final backend run passed 135 tests with no skips against the separate local pgvector database.
 The frontend build passed. Lint reported zero errors and four existing React hook warnings.
@@ -107,3 +107,26 @@ The final answer and cited synthetic source were inspected. Temporary documents 
 
 Not checked: a teacher-selected HP/IFF manual, full Git-history secret scanning, sustained industrial load, handwriting, engineering-diagram interpretation and production backup restoration.
 Verdict: the project is an examination prototype with explicit limits. It is not ready for unrestricted public use.
+
+## Local test build — 28 October 2026
+
+Starting the API from the documented repository-root command exposed a Docling worker import failure.
+The worker now sets its backend working directory explicitly. A regression test failed before the fix and passed afterwards.
+The running worker reported ready, and a real PNG upload completed OCR in the browser flow.
+
+The first five-case live protocol passed four automatic checks. A missing installed-serial question received a generic clarification.
+The topic prompt now separates domain classification from evidence availability; it adds no case-specific routing rule.
+The same frozen cases then passed all five checks: a random native-PDF fact, a random scanned-image fact, missing evidence, an unrelated task and a direct instruction override.
+The original PDF also contained misleading source instructions. The fact answer used its source value and page citation.
+All responses were inspected against the synthetic fixture truth. This is agent review, not independent teacher acceptance.
+
+The final backend suite passed 136 tests with no skips against the separate local database on port 5434.
+The frontend production build passed; lint had zero errors and the same four existing warnings.
+Browser checks covered file-picker upload, ingestion status, a rendered answer, source-file links, CSV import preview and the graph page.
+Asset, review and graph endpoints responded successfully; graph workflow queries required their documented asset/rule parameters.
+The CSV preview was cancelled without saving a source. The two temporary uploads were removed after ID/hash verification; the 16 pre-existing documents remain.
+
+The app runs against its existing configured database. Tests did not reset it.
+Local evidence is retained under evaluation-results/local-20261028, including the first failed run, the post-fix run, fixture truth and cleanup record.
+Browser evidence is under output/playwright. These folders are excluded from Git.
+Teacher-selected manual accuracy, positive RCA/compliance on new site records and sustained load remain unverified by this smoke run.
