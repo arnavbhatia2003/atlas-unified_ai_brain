@@ -1,10 +1,11 @@
 # Industry practices for building and testing Atlas
 
-Research date: 27 October 2026. Scope: document ingestion, data integration, entity resolution, knowledge graphs, grounded chat, RCA and compliance.
+Research dates: 27–28 October 2026. Scope: document ingestion, data integration, entity resolution, knowledge graphs, grounded chat, RCA and compliance.
 
 This is a research and implementation guide. It does not claim that Atlas already implements each practice.
 Company examples below come from primary sources. They establish reported use, not independent proof of performance.
 Section 9 adds scholarly evidence, with publication status, method limits and implications for Atlas.
+Section 10 reviews the supplied books and primary engineering sources, then maps them to the next documentation and implementation decisions.
 Recommendations for Atlas are engineering judgments based on those sources and the current codebase.
 The examination permits hosted AI, but answers must use uploaded or synced evidence. Researching this guide does not add internet search to chat.
 
@@ -231,3 +232,77 @@ and [baseline comparison protocol](EVALUATION.md#compare-a-baseline-and-a-candid
 
 The selected studies support targeted tests and comparisons. They do not justify replacing the current stack, adding agents by default,
 or claiming industrial accuracy before evaluation on unfamiliar manuals and labelled site records.
+
+## 10. Engineering reading review
+
+Reviewed: 28 October 2026. Relevant sections of the primary articles were read before selecting book passages.
+This is a targeted review of the supplied editions: front matter, contents and the physical PDF pages listed below. It is not a cover-to-cover review.
+Books and engineering posts provide design advice. Their examples and scores do not establish Atlas performance.
+PDF extraction used local tools. This review did not import books into Atlas or submit them to its NVIDIA/LangSmith pipeline.
+
+### Supplied books and reading coverage
+
+Page numbers below are one-based physical PDF pages, including covers. They can differ from printed page numbers.
+The local reading manifest in .firecrawl/reading-books-index.json records file identities and SHA-256 hashes; it is excluded from Git.
+
+| ID | Supplied edition | Pages reviewed for this decision | Application to Atlas |
+|---|---|---|---|
+| B1 | Chip Huyen, *AI Engineering*. O'Reilly; first edition December 2024, copyright 2025. | 224–227, evaluation pipeline. | Evaluate intermediate stages and complete tasks. Define domain-specific rubrics before comparing implementations. |
+| B2 | Paul Iusztin and Maxime Labonne, *LLM Engineer's Handbook*. Packt, 2024. | 300–302, RAG evaluation; 497, monitoring. | Separate retrieval, context use and final output. Record configuration and intermediate results. A retrieval failure does not by itself justify model retraining. |
+| B3 | Victor Dibia, *Designing Multi-Agent Systems*. First edition, November 2025. | 261–264, evaluation planning and trajectories; 287, optimisation priorities. | Evaluate the sequence of actions and outcomes, with explicit baselines and stopping conditions. The educational framework is not an Atlas dependency decision. |
+| B4 | Michael Albada, *Building Applications with AI Agents*. O'Reilly, copyright 2025. | 53–54, architecture trade-offs; 306, validation; 332, monitoring. | Treat coordination and communication as costs to measure. Combine offline checks with feedback from actual runs. |
+| B5 | Ofer Mendelevitch and Forrest Sheng Bao, *Hands-On RAG for Production*. O'Reilly, first edition May 2026. | 250–254, retrieval and generation failures. | Distinguish missing evidence, noisy evidence and misuse of available evidence. Include questions requiring several supporting passages. |
+| B6 | Ranajoy Bose, *Mastering Retrieval-Augmented Generation*. Supplied Apress edition, copyright 2025. | 735–737, evaluation metrics and diagnosis. | Separate context precision, context recall, faithfulness and relevance. Illustrative score cutoffs require local validation. |
+| B7 | Nir Diamant, *RAG Made Simple*. Supplied 2026 PDF, 319 physical pages. | 99–102, contextual headers; 278, evaluation. | Test deterministic document/section headers as a low-complexity retrieval candidate. Preserve the source identity of each passage. |
+| B8 | Valliappa Lakshmanan and Hannes Hapke, *Generative AI Design Patterns*. O'Reilly; first edition October 2025, copyright 2026. | 189–192, trustworthy generation and citations; 292, LLM judges. | Keep domain checks, source lineage and human review separate. Judge output and similarity thresholds need validation. |
+| B9 | Rush Shahani, *Building Reliable AI Systems*. Supplied Manning edition. | 258–259, evaluation and performance; 294, deployment/monitoring. | Measure incorrect output and operational cost together. Added orchestration introduces additional failure paths. |
+| B10 | Ben O'Mahony and Fabian Nonnenmacher, *Building AI Agent Platforms*. Early release dated 15 January 2026; supplied file has 80 pages. | 30–31, operations; 48, platform anti-patterns. | Keep operational and quality feedback connected. Avoid building a platform before the current application's needs justify it. |
+
+The supplied Bose book identifies Apress; the reading list's O'Reilly listing does not identify this file.
+B10 is an incomplete early release with a future planned first-edition date. Later chapters and final-release claims were not reviewed.
+The evaluation table in B3 and the contextual-header illustration in B7 were also checked visually.
+
+### Primary engineering sources
+
+These are engineering articles and tutorials, not peer-reviewed comparative trials.
+
+| Source | Finding used | Decision for Atlas |
+|---|---|---|
+| Anthropic, [Building effective agents](https://www.anthropic.com/research/building-effective-agents) | Distinguishes predefined workflows from model-directed agents; recommends complexity only where needed. The page flags its older tooling discussion. | Retain bounded workflows. Compare any agentic variant against the same tasks and resource budget. |
+| Anthropic, [Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents) | Treats tools as contracts; evaluates task success, errors, descriptions and response usefulness. | Specify inputs, scope, output evidence, errors, limits and side effects for each boundary. Inspect actual calls, not only model explanations. |
+| Anthropic, [Effective context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Treats context as a limited resource and discusses retrieval, compaction and isolated subtasks. | Keep evidence relevant and bounded. A compacted conversation remains context, not a replacement for original manual evidence. |
+| Manus, [Context Engineering for AI Agents](https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus) | Describes stable prefixes, append-only histories, retained errors and masking tool availability in its stateful agent. | Preserve failed attempts. Test cache benefits only where the provider supports them; do not infer a cache hit from a fast answer. |
+| Cognition, [Don't Build Multi-Agents](https://cognition.ai/blog/dont-build-multi-agents) | Critiques independent decision-making with incomplete shared context. | Keep one owner of workflow state and explicit evidence handoffs. Treat the essay as a design argument with a dated setting. |
+| Thorsten Ball, [How to Build an Agent](https://ampcode.com/how-to-build-an-agent) | Demonstrates an understandable model/tool loop with file tools. | Use it to understand mechanics. Its coding-agent tools do not belong in the examination chatbot's runtime. |
+
+Read Manus and Cognition together: prefix reuse addresses repeated context cost; shared decision context addresses coordination failures.
+They do not supply an Atlas benchmark or require opposite framework choices. B3/B4 and Anthropic discuss useful multi-agent patterns, but their applicability still needs a controlled comparison.
+
+Anthropic's [Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval) adds a short, chunk-specific description before embedding and BM25 indexing.
+It reports top-20 retrieval failure rates of 5.7% for its baseline, 3.7% with contextual embeddings, 2.9% with contextual embeddings plus contextual BM25, and 1.9% with reranking.
+These are vendor benchmark results. They are not answer-accuracy percentages or expected Atlas gains.
+First test document/section metadata. If generated context is later tested, keep it separate from original text, label it as derived and retain its generation version.
+It must not become a supporting quote or establish a manual fact.
+
+### Repositories, monitoring and source corrections
+
+- [RAG_Techniques](https://github.com/NirDiamant/RAG_Techniques) and [agents-towards-production](https://github.com/NirDiamant/agents-towards-production) were inspected as tutorial catalogues. Selected README sections were read; the notebooks were not executed or accepted as deployment templates.
+- [hamelsmu/evals-skills](https://github.com/hamelsmu/evals-skills) is deprecated and points to [ai-evals-course/evals-skills](https://github.com/ai-evals-course/evals-skills). The current [evaluate-rag](https://github.com/ai-evals-course/evals-skills/blob/main/skills/evaluate-rag/SKILL.md) and [validate-evaluator](https://github.com/ai-evals-course/evals-skills/blob/main/skills/validate-evaluator/SKILL.md) sources informed the component metrics and judge checks. These files were reviewed as reading material; no plugin was installed or invoked.
+- [OpenLLMetry](https://github.com/traceloop/openllmetry) is instrumentation built on OpenTelemetry. [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python) supplies an agent runtime with tool permissions. Neither has been added to Atlas. The original cookbook README fetch failed; the Contextual Retrieval article links the official [contextual embeddings recipe](https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide).
+- OTel's GenAI conventions have moved to [semantic-conventions-genai](https://github.com/open-telemetry/semantic-conventions-genai). Its [GenAI overview](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/README.md) is marked **Development**. A later implementation must select a version or commit and record it, rather than assume a stable schema.
+
+| Monitoring option | Verified scope | Atlas decision |
+|---|---|---|
+| Existing LangSmith | Live export and model spans were verified in the local audit. | Keep it for the current examination build. Backend migration is not required by this review. |
+| Langfuse | [OTLP ingestion](https://langfuse.com/integrations/native/opentelemetry); [MIT licensing outside specified enterprise directories](https://github.com/langfuse/langfuse/blob/main/LICENSE). | Candidate if self-hosting or workflow requirements justify comparison. |
+| Arize Phoenix | [OpenTelemetry tracing setup](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing); [Elastic License 2.0](https://github.com/Arize-ai/phoenix/blob/main/LICENSE), including managed-service restrictions. | Candidate with its deployment and licence requirements assessed for the intended use. |
+| Opik | [Apache 2.0 licence](https://github.com/comet-ml/opik/blob/main/LICENSE). | Another candidate; no migration or performance comparison was performed. |
+
+Do not treat instrumentation, a semantic schema and a storage/review backend as the same component.
+Relative maturity, one-container deployment and course rankings were not evaluated. Courses and the unsupplied Haystack book were not reviewed.
+
+### Changes to the next code pass
+
+The review refines D1–D5; it does not implement them. Start with the observed failures in [AUDIT.md](AUDIT.md).
+Use the [implementation order](SYSTEM.md#next-code-pass-from-the-reading-review), [component measurements](EVALUATION.md#component-measurements-to-add) and [trace record](OPERATIONS.md#planned-trace-and-release-record).
+Keep the teacher holdout separate. No book example, tutorial score or vendor result is an Atlas acceptance threshold.

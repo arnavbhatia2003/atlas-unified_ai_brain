@@ -144,6 +144,20 @@ Guarded replies, greetings and computed lookups are distinct answer modes. They 
 The app buffers generated answers until validation. When the provider delivers one content chunk, first-token time and token rate remain unavailable.
 Use reported generation time, token usage and the real trace to inspect execution; response speed alone does not establish quality.
 
+### Planned trace and release record
+
+Status: a target for the next code pass. Existing LangSmith spans and HTTP metrics provide part of this record; complete retrieval lineage, cost accounting and stage coverage still need verification or instrumentation.
+Keep LangSmith as the current backend. OTel is a possible common schema; OpenLLMetry is instrumentation; Langfuse, Phoenix and Opik are backend candidates. The [source review](INDUSTRY_PRACTICES.md#repositories-monitoring-and-source-corrections) records their current boundaries and licences.
+
+- Link one request/task ID to classification, parsing/index version, retrieval candidates, selected context, generation, validation/retry and final answer mode.
+- Record source hashes/revisions, scope, gold-case version, prompt version, requested/reported model, settings, retrieved handles/order/scores and passages actually supplied. Keep generated context labelled as derived.
+- Record failures and each retry, stage/total duration, provider-reported token usage and cost where available. Missing usage or cost remains unknown. A fast guard reply and a validated model answer are separate outcomes.
+- Pin a convention/instrumentation version if OTel is added. GenAI conventions remain in development; avoid silently mixing attribute versions or duplicate automatic/manual spans.
+- Keep secret redaction, evidence permissions, retention and content-export controls explicit. Trace observable calls and outputs; do not require hidden model reasoning. Provider errors, invalid citations, fallback and false refusals need review alongside latency.
+
+Bind a release record to the Git revision, corpus/parse/index versions, prompt/model settings, evaluation report and known failures.
+After a key/model/index change, check startup and trace export with a representative case, then inspect the stored child model span. Preserve the earlier run for comparison.
+
 ### Routine checks
 
 ```powershell

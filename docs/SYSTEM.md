@@ -111,6 +111,7 @@ The current answer prompt asks for fewer than 180 words. This can constrain long
 
 These decisions apply [P1–P10 in the research guide](INDUSTRY_PRACTICES.md#9-research-evidence-from-scholar-and-nature).
 The direction is accepted for planning. Pending work below is not implemented by this documentation update.
+The [book and primary-source review](INDUSTRY_PRACTICES.md#10-engineering-reading-review) refines these decisions without changing the current runtime.
 
 | Decision | Keep as the baseline | Next change only after measurement | Basis |
 |---|---|---|---|
@@ -132,6 +133,25 @@ Start with table and procedure fidelity, retrieval coverage, then evidence use i
 Use graph-assisted retrieval for cases that need relationships and test its benefit against the same questions.
 The papers do not require a new framework, graph database or additional agent.
 Use the [evaluation protocol](EVALUATION.md#compare-a-baseline-and-a-candidate) to record each comparison.
+
+### Next code pass from the reading review
+
+Status: proposed implementation order. The retained ten-case run passed seven automatic checks; the table, citation-coverage and summary failures remain open.
+
+1. **Establish source fidelity and component labels.** Inspect the rendered page, native text, OCR/table output and supplied context for each failed case. Preserve units, headers, footnotes and cross-page steps. Compare parser strategies on development data. Report undecodable text; do not guess a font mapping or alter source values to satisfy the validator.
+2. **Keep one evidence contract across stages.** Define source hash/revision, document or record identity, physical page/span, section/table context and exact source text. Keep retrieval text and any generated descriptions in separate derived fields. Preserve every original page link when grouping passages. A retriever, generator or retry must not silently change a source identity.
+3. **Diagnose available-evidence failures.** Compare the normal pipeline with compact, human-selected supporting evidence in an offline component harness. If both receive sufficient evidence and still omit facts or cite the wrong page, investigate generation/validation rather than expanding retrieval. Keep exact-quote checks and label fallback output honestly.
+4. **Compare context and ranking candidates.** Start with deterministic title/section headers and procedure/table grouping. Then compare the current lexical, vector, fusion and reranking options at fixed evidence budgets. Trial generated contextual descriptions only when measured retrieval misses remain. Each candidate needs a fresh index identity and the same frozen cases.
+
+Atlas uses PostgreSQL full-text ranking (`ts_rank` / `ts_rank_cd`); a BM25 implementation is not part of the current contract.
+The short-document path supplies the whole bounded document. Record that method separately from ranked top-k retrieval.
+Generated headers, summaries, propositions and hypothetical answers are retrieval aids, not authoritative evidence or quotable source text.
+
+Keep one workflow state and explicit typed boundaries. For future model-callable tools, specify input schema, scope, evidence-bearing output, errors, limits, timeout and side effects; enforce access and limits in code.
+Retain the current bounded retry. A multi-agent candidate must define task boundaries, shared decisions, evidence handoffs and termination limits, then beat the existing workflow under the same quality/cost criteria.
+
+Stable prompt prefixes may help provider caching, but this review establishes no cache benefit for the configured NVIDIA service.
+Provider prefix caching and cached answers are different mechanisms. Any later result cache needs source/index/prompt/model/scope invalidation tests before reuse.
 
 ## Runtime and design decisions
 

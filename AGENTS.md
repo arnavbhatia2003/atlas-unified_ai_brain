@@ -36,6 +36,9 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Keep development, regression and teacher holdout cases separate. Record critical errors and false abstentions as well as answer quality and cost.
 - Semantic claim checking, the proposed procedure/table grouping, oracle-evidence diagnostics and semantic entropy are not implemented by the research documents. Verify code and measurement coverage before claiming any of them.
 - Keep the current stack until a controlled comparison supports a change. Paper results are motivation, not Atlas accuracy evidence.
+- Use docs/INDUSTRY_PRACTICES.md section 10 for the reviewed books and primary sources. Follow the proposed next-code order in SYSTEM.md; planned measurements are not current runner features.
+- Separate exact source text from derived retrieval context. Never validate a quote against generated headers, summaries or hypothetical answers.
+- Keep LangSmith for current inspection. Do not add an agent framework, telemetry backend or cache from a reading example without a measured need.
 
 ## Component map
 

@@ -177,6 +177,45 @@ It does not implement extraction accuracy, retrieval recall, an oracle-evidence 
 Use manual review for page, table, claim and omission labels now. Component comparisons and resource instrumentation need implementation before they can produce automated results.
 Documentation, benchmark names and plausible examples do not count as that implementation.
 
+## Component measurements to add
+
+Status: planned; the HTTP runner does not calculate the metrics below. The [reading review](INDUSTRY_PRACTICES.md#10-engineering-reading-review) supplies rationale, not results.
+Begin with failed traces and a varied sample of successful traces. Label the first failed stage, severity, required facts and support before choosing an evaluator.
+The current table/summary failures already received document passages. Inspect their content and use before assuming a retrieval miss.
+
+### Ground truth and retrieval units
+
+Label evidence against source versions: file hash, physical page and supporting text span/table cell, or record ID/revision/field.
+List acceptable alternative support and every prerequisite needed for a complete procedure. When chunking changes, map these labels to the new chunks; old chunk IDs alone are not portable gold labels.
+Freeze the label set and mapping rules before comparison. Record the retrieval unit, duplicate policy, k, returned count and context token/character budget.
+
+| Measurement | Definition and use |
+|---|---|
+| Source fidelity | Check required facts, table/header/unit relationships and procedure conditions against original pages before retrieval scoring. Count unreadable and omitted evidence explicitly. |
+| Recall@k | Relevant labelled retrieval units found in the first k results divided by all relevant labelled units for that query. Prioritise coverage in first-pass retrieval; specify the relevance-label universe. |
+| Complete support@k | Count a case as covered only when the retrieved set contains a complete acceptable support set. This catches a missing warning or second page that a single hit would conceal. |
+| Precision@k | Relevant results among the first k positions divided by k. Report actual returned count; missing positions count as nonrelevant. Use with recall to detect noise and incomplete results. |
+| MRR | Average reciprocal rank of the first relevant result, with zero for no hit; use for single-fact lookups. It does not establish complete support for a multi-part answer. |
+| NDCG@k | Discounted gain normalised by the ideal ordering for the same graded labels. State the gain function and judgement scale before comparison. |
+| Generation and citations | Review correctness, claim support, required-fact coverage and claim-to-source/page attribution separately. Exact quotes and citation syntax remain distinct checks. |
+| Task completion | Test upload → processing → scoped question → cited answer → source inspection, including follow-ups, abstention, refusal and provider failure. Count failed stages and extra turns. |
+
+For whole-document retrieval, report evidence coverage and context size rather than presenting physical page order as a learned ranking result.
+Do not equate labelled retrieval Recall@k with an LLM-estimated Ragas context-recall score. Record each evaluator's definition and version.
+Sufficient retrieval does not guarantee correct generation; source-backed correctness still requires support for every required claim.
+
+### Judge validation and experiment gates
+
+Use deterministic checks for objective contracts and human review for meaning, omissions and source attribution.
+An optional LLM judge needs independent human Pass/Fail examples for each failure mode, with separate judge-development and judge-test splits.
+Define Pass as the positive class. Report pass sensitivity and failure specificity, their denominators and false-pass cases. Do not accept a judge from agreement on only easy or passing answers.
+Keep judge tuning separate from the teacher's application holdout. A numeric cutoff in a book or skill is not an agreed Atlas threshold.
+
+For parser, chunking, contextual-header and ranking experiments, change one stage, retain index/configuration versions and preserve all paired outcomes.
+Assess critical errors and false abstentions first, then context use, model calls, cost and p50/p95 latency with sample counts.
+If the sample is too small for a useful percentile or uncertainty estimate, report the individual observations and that limit.
+Promote a candidate only against criteria agreed before the run. Retain rejected candidates and newly exposed failures.
+
 ## Regression and historical results
 
 Existing eval_manual_qa.py, eval_unseen_qa.py and saved acceptance JSON files use known documents and known questions.
