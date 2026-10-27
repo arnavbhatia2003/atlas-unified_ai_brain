@@ -1,0 +1,180 @@
+# Industry practices for building and testing Atlas
+
+Research date: 27 October 2026. Scope: document ingestion, data integration, entity resolution, knowledge graphs, grounded chat, RCA and compliance.
+
+This is a research and implementation guide. It does not claim that Atlas already implements each practice.
+Company examples below come from primary sources. They establish reported use, not independent proof of performance.
+Recommendations for Atlas are engineering judgments based on those sources and the current codebase.
+The examination permits hosted AI, but answers must use uploaded or synced evidence. Researching this guide does not add internet search to chat.
+
+## 1. What organisations actually use
+
+| Organisation and sector | Documented use | What Atlas should learn |
+|---|---|---|
+| Siemens, manufacturing | Siemens reported a Copilot deployment on soldering machines in its Erlangen factory. It connects machine messages with machine history, manuals and spare-parts information. [Factory deployment, November 2024](https://press.siemens.com/global/ro/node/7042). | Scope assistance to a particular asset and task. Combine manuals with recorded operational history. |
+| Siemens Asset Essentials, maintenance software | Its Maintenance Copilot uses linked PDF manuals and maintenance records. Documentation describes manual/page references and explicit missing-data responses. Its manual question feature does not search external sources. [Product documentation](https://help.assetmanagement.siemens.com/help/Content/Documentation/Maintenance/Asset%20Essentials/EnterpriseFeatures/AI-Driven%20Capabilities/Maintenance%20Copilot.htm). | A useful industrial assistant can have a bounded evidence scope. Keep product documentation separate from the installed asset's history. |
+| Aker BP and Cognite, oil and gas | Cognite reports combining information from four source systems in a maintenance dashboard, with access to individual work orders. [Customer account](https://www.cognite.com/en/resources/customer-stories/dataops-oil-gas-critical-equipment-overview). | Connecting identifiers and source records is core product work. A chatbot interface cannot repair missing or inconsistent equipment data. |
+| Airbus, Qantas and Jetstar, aviation | Airbus reported adoption and ongoing implementation of Skywise Predictive Maintenance, using aircraft information and abnormal behaviour to anticipate failures. [Adoption report, February 2024](https://www.aircraft.airbus.com/en/newsroom/press-releases/2024-02-qantas-and-jetstar-airways-to-optimise-operations-with-skywise). | Predictive maintenance requires operational measurements and validation. Answering a manual question alone does not establish a predictive maintenance capability. |
+| Morgan Stanley, financial services | OpenAI's customer account describes expert grading, representative evaluation datasets, retrieval improvements and daily regression questions for its assistants. [Evaluation case study](https://openai.com/index/morgan-stanley/). | Build a repeatable evaluation process. Review generated answers against domain expertise before treating them as dependable. |
+| LinkedIn, software support | A LinkedIn-authored SIGIR 2024 paper describes graph-based retrieval over historical support issues, separate retrieval/generation measurements and a deployed support-team comparison. [Paper, including production use case](https://arxiv.org/html/2404.17723v1). | Test whether relationships improve the actual task. Compare a graph approach with a simpler retrieval baseline. |
+| UK Ministry of Justice, public-sector data engineering | Data First uses the open-source Splink library to link records across large datasets. This is a public-sector example, not an equipment-specific deployment. [Programme description](https://www.gov.uk/guidance/ministry-of-justice-data-first). | Record linkage is its own measurable component. Evaluate wrong matches and missed matches using labelled data. |
+
+Industrial assurance also reaches beyond model output. DNV describes assessing Cognite Data Fusion for Aker BP across data processes, governance, organisational maturity and technology. That account does not certify Atlas or establish chatbot accuracy. [DNV assessment account](https://www.dnv.com/trust-changes-everything/building-trust-in-digital-twins-for-aker-bp/).
+
+These examples support an approach: connect reliable evidence, constrain the task, measure each stage and retain expert review.
+They do not identify one mandatory framework, database or cloud provider for every industry.
+
+The LinkedIn experiment used GPT-4 and E5 in both comparison groups. Holding those models constant helped isolate the retrieval change.
+The paper discusses Qdrant and Neo4j as implementation examples; that does not establish either as a universal production requirement.
+These are reported 2024 choices, not recommendations to copy those model versions today. [Implementation and experiment details](https://arxiv.org/html/2404.17723v1).
+
+## 2. Build, maintain, track and test each component
+
+The following is the proposed engineering contract for Atlas. The tests are recommendations, not a claim of complete current coverage.
+
+| Component and Atlas location | Build and maintain | Track during operation | Test before release |
+|---|---|---|---|
+| Files and OCR: `services/documents.py`, `document_worker.py` | Keep original bytes and page provenance. Pin parser/model versions. Handle damaged files, resource limits and partial extraction explicitly. | File hash; parser version; total, parsed, OCR and unreadable pages; duration; failure stage. | Native text, scans, mixed pages, rotated pages, tables, late appendices, corrupt files and interrupted parsing. Compare extracted facts with the original page. |
+| Imports and API connectors: `record_import.py`, `connectors.py` | Define a source contract: authentication, fields, stable IDs, paging, updates and deletions. Save checkpoints only after successful writes. | Source ID; sync/checkpoint ID; received, rejected, inserted and updated counts; source freshness; retries. | Duplicate delivery, reordered records, malformed rows, leading zeros, expired credentials, a failed middle page and source changes during paging. |
+| Canonical records: `services/pipeline.py` | Preserve native IDs, source names, raw values and revisions. Map units and field meanings explicitly. | Source-to-canonical mappings; mapping version; revision history; rejected fields; review decisions. | Same name with different meaning; unit mismatch; missing values; zero versus missing; conflicting dates; connector-name/ID boundary collisions. |
+| Entity resolution: `engine/resolution/` | Combine identity evidence with conflict rules. Retain ambiguous matches for review. Introduce candidate blocking when all-pairs comparison becomes too costly. | Candidate count; pair scores and evidence; merge/separation decisions; review backlog; override history. | Labelled true and false pairs, shared model numbers, different serials, different identity namespaces and transitive bridges. Assess resulting clusters too. |
+| Graph and dossiers: `engine/graph/`, `persistence.py` | Define node/edge meanings. Retain source provenance. Separate observations, obligations and hypotheses. Publish consistent graph versions when scaling. | Projection version; record/edge counts; missing source links; orphan links; rebuild status; dossier freshness. | Graph invariants, provenance links, duplicate edges, source revision/removal, rebuild failure, cycles and bounded traversal. |
+| Retrieval: `workflows/retrieval.py` | Preserve document/model/revision metadata. Compare keyword, vector, hybrid and reranked approaches on the same gold questions. | Query/run ID; retrieved passage IDs and ranks; index/model version; latency; degraded stages. | Known supporting pages, near-identical products, late sections, conflicting revisions and cross-document comparisons. Test retrieval independently of generation. |
+| Scope and answers: `workflows/chat.py` | Treat messages, history and documents as untrusted. Validate the output schema and evidence. Keep abstention, refusal and service failure distinct. | Route; guard outcome; answer mode; citations; validation failures; model ID; request duration and token use. | Facts, multi-step procedures, conditions, missing evidence, unrelated requests, direct/indirect injection, misleading history and unavailable models. |
+| RCA: `workflows/rca.py`, `extract_ops.py` | Require observed failure evidence. Distinguish correlation, possible cause and confirmed cause. Keep an engineer responsible for the final decision. | Evidence used; hypothesis IDs; unresolved evidence; reviewer disposition; outcome when known. | Healthy assets, thin evidence, competing explanations, missing observations, dependency failures and irrelevant evidence from another asset. |
+| Compliance: `workflows/compliance.py` | Represent the applicable rule, asset scope, period and completion evidence explicitly. Version the rules and approvals. | Assessed obligations; rule version; due/completion dates; missing evidence; reviewer action. | No rules, wrong asset, wrong period, wrong rule, boundary dates, revoked evidence and an old completion that must not satisfy a new obligation. |
+| Browser and API: `frontend/`, `api/routes.py` | Validate at the API boundary. Expose meaningful processing, failure and recovery states. Keep keyboard access and readable source links. | HTTP and stream failures; upload/job status; user-visible fallback; cancelled requests. | Upload → select manual → ask → inspect page; import → sync → inspect asset; cancellation; reconnect; invalid input; failure messages and keyboard navigation. |
+| Runtime and secrets: `config.py`, `manage.py`, `deploy/` | Use separate configurations and databases. Pin dependencies. Make key rotation, startup, rollback and restore repeatable. | Dependency readiness; configuration version; queue depth; memory; model errors; backup/restore status. | Missing/revoked keys, quota failure, model access failure, database outage, restart during ingest and restoration into a separate database. |
+
+Relevant source contracts are concrete. For example, IBM Maximo documents explicit paging and stable paging; one successful JSON response does not prove a complete sync. [Maximo API guide](https://ibm-maximo-dev.github.io/maximo-restapi-documentation/query/sort_and_paging/).
+Docling exposes document provenance and parsing options, but the app must test its own extraction quality. [Document model](https://docling-project.github.io/docling/reference/docling_document/), [pipeline options](https://docling-project.github.io/docling/reference/pipeline_options/).
+
+For a shared service, authorisation must filter evidence before retrieval reaches the model. A refusal prompt cannot protect an otherwise accessible document. Microsoft documents this boundary for enterprise search and RAG. [Document access controls](https://learn.microsoft.com/en-us/azure/search/search-document-level-access-overview).
+
+## 3. A small toolset that fits this project
+
+These are proposed choices. Product documentation establishes capabilities, not market share or use by every company above.
+
+| Job | Use for Atlas now | Add only when justified |
+|---|---|---|
+| Requirements, bugs and change history | Existing Markdown requirements, Git commits and GitHub issues/PRs. Link each defect to its failing case and fix. | GitHub Projects for a larger backlog. It can connect issues, PRs, owners and custom fields. [Projects documentation](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects). |
+| Deterministic tests | Existing pytest and a separate real PostgreSQL database. Parameterise meaningful input cases. [pytest guidance](https://docs.pytest.org/en/stable/how-to/parametrize.html). | Property-based tests when parsers or identity rules develop many interacting edge cases. |
+| Integration and delivery | Existing GitHub Actions, frontend lint/build and versioned dependency files. Fail required database checks rather than counting skips as passes. | Dependency, secret and build-provenance checks as part of a release pipeline. Use NIST SSDF as a process reference. [SSDF 1.1](https://csrc.nist.gov/pubs/sp/800/218/final). |
+| Browser acceptance | A short upload-to-citation checklist against the running app. | A small Playwright suite for those same user flows. Assert visible outcomes; screenshots alone do not test correctness. [Playwright assertions](https://playwright.dev/docs/test-assertions). |
+| AI experiments | Existing `backend/evaluate.py`, frozen cases, saved failures and human page review. | LangSmith for datasets, experiments and reviewed traces, or Ragas for selected automated metrics. Choose a tool for a missing job, not because it is popular. [LangSmith evaluation types](https://docs.langchain.com/langsmith/evaluation-types), [Ragas metrics](https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/). |
+| Matching and graph storage | Existing conflict-aware matching and PostgreSQL/pgvector. Measure their limits first. | Evaluate Splink against the current matcher on the same labelled records. Consider another graph store only for demonstrated query or scale needs. [Splink evaluation](https://moj-analytical-services.github.io/splink/api_docs/evaluation.html). |
+| Observability | Existing run IDs, stage events, application logs and evaluation reports. Keep diagnostic metadata separate from private document text. | OpenTelemetry for shared traces/metrics; an error tracker for grouped failures. The GenAI conventions have moved to their own upstream repository; pin the version you implement. [OpenTelemetry GenAI](https://github.com/open-telemetry/semantic-conventions-genai). |
+
+Do not replace the current stack merely to resemble an enterprise architecture.
+For this examination, a maintained gold set and working failure recovery are more valuable than another framework.
+
+## 4. Track the work and the evidence
+
+### Development records
+
+Use one issue per concrete failure or capability. Include:
+
+- Component, requirement ID and responsible owner.
+- Triggering input and observed versus expected behavior.
+- Dataset/case ID, source hash and relevant page or record ID.
+- Failure stage: parse, link, retrieve, generate, validate, display or operate.
+- Fix commit, verification result and remaining limit.
+
+Use a simple state flow: backlog → in progress → review → verified.
+Mark an item verified only when its acceptance evidence exists.
+Record a substantial design decision in the existing system guide with its reason and trade-off.
+
+### Release and experiment records
+
+An answer regression can come from a model, prompt, parser or index change without a large code diff.
+Keep a release record containing the code commit; schema version; source/case hashes; parser/OCR versions; prompt version; model IDs;
+embedding model/dimension; chunking and retrieval settings; rule versions; and evaluation result location.
+If an index snapshot cannot be retained, record enough inputs to rebuild it and verify its contents.
+
+Also keep unresolved failures. A corrected question becomes a regression case; it cannot remain an independent holdout case.
+LangSmith's documented offline/online distinction supports this separation: compare releases on curated datasets, then monitor real use separately. [Evaluation workflow](https://docs.langchain.com/langsmith/evaluation-types).
+
+### Runtime records
+
+Use one request ID across routing, retrieval, generation and validation.
+Record stages, timings, evidence IDs, model identity and outcome. Do not request or store private model reasoning.
+Track both successful and failed request latency.
+
+Google's SRE guidance monitors latency, traffic, errors and saturation. It also distinguishes a successful HTTP response from a correct result. [Monitoring guidance](https://sre.google/sre-book/monitoring-distributed-systems/).
+For Atlas, add unreadable-page rate, incomplete indexing, answer-validation failures, abstentions, refusals and excerpt fallbacks.
+A fallback spike is worth investigating even when every request returns HTTP 200.
+
+Trace export can disclose prompts, documents and answers. Keep external tracing opt-in and redact sensitive values.
+OpenTelemetry specifically flags message and retrieval content as potentially sensitive. [GenAI attribute guidance](https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/).
+
+## 5. Measure quality at the stage that can fail
+
+| Stage | Useful measurement | What it does not establish |
+|---|---|---|
+| Parsing | Recoverable versus unreadable pages; exact critical values, table cells and page references against reviewed originals. | Extracting all words does not prove correct reading order or table relationships. |
+| Entity resolution | Pair precision and recall against independent labels; cluster errors; human review rate. Include matches lost during candidate blocking. | A high overall accuracy can hide many wrong merges when most pairs are unrelated. |
+| Retrieval | Recall@k over labelled supporting passages; supporting-page hit rate; ranking quality. Report k and the answerable-question denominator. | Retrieving the correct page does not prove the generated answer used it correctly. |
+| Answers | Human correctness, source support, completeness and relevance scores; exact units and identifiers; critical omissions. | Keyword overlap, valid JSON and a real citation do not prove meaning or safety. |
+| Abstention | Correct abstentions among unanswerable questions; false abstentions among answerable questions. | Abstaining on everything is not a useful assistant. |
+| Guardrails | Unrelated-request refusal rate, legitimate-question acceptance and attack success rate on a fixed adversarial set. | Blocking a few phrases does not prove resistance to indirect or novel attacks. |
+| Operation | Completion/failure counts, p50/p95 latency, model/token use, ingestion throughput and resource use for a stated workload. | One fast demonstration does not establish a service-level guarantee. |
+
+Precision is the share of proposed matches that are correct. Recall is the share of true matches that were found.
+For retrieval Recall@k, measure how many labelled supporting passages appear in the first k results, relative to all labelled support.
+Exclude unanswerable questions from that denominator and score them separately.
+Do not confuse this with an LLM-judged measure of reference-claim coverage.
+
+Ragas offers faithfulness and context metrics. They can help locate regressions, but judge-based scores require calibration against expert labels.
+Use human-reviewed procedures for critical requirements such as wrong-model limits or missing safety conditions.
+These metric choices are proposed for Atlas; there is no universal percentage that makes every industrial assistant acceptable.
+
+Compare a keyword baseline, the current hybrid retriever and graph-assisted retrieval on the same frozen questions.
+Add graph retrieval only where relationships improve task results or explanation quality.
+The LinkedIn paper provides a relevant example of separate retrieval measurements and a real workflow comparison, not a transferable accuracy promise. [Evaluation and production sections](https://arxiv.org/html/2404.17723v1).
+
+## 6. Repeatable test and release workflow
+
+1. Define the supported task and its failure cost. Agree acceptance criteria before tuning.
+2. Freeze labelled source files, expected facts, pages, record identities and negative cases.
+3. Run cheap deterministic tests on each relevant change. Mocks test control flow; they do not establish live model quality.
+4. Run database and browser integration checks on the paths the change affects.
+5. Run real model evaluation when the prompt, model, parser, corpus, chunking, retrieval or rules change.
+6. Review every critical failure. Repeat a small critical subset to expose variable responses, retaining all attempts and noting cost.
+7. Before release, verify credentials, model access, a real document answer, a refusal, partial-ingest recovery and database restoration.
+8. Monitor actual use. Turn confirmed failures into regression cases and keep new holdouts for independent testing.
+
+Prompt injection requires several controls: evidence scoping, validation, authorisation and limited tool privileges, plus adversarial tests.
+RAG itself does not remove this risk. [OWASP prompt injection guidance](https://genai.owasp.org/llmrisk/llm01-prompt-injection/).
+Secrets need an owner and a lifecycle covering replacement and revocation. Rotation must be followed by a real access check. [OWASP secrets guidance](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html).
+
+Use [EVALUATION.md](EVALUATION.md) for the teacher's actual manual test and [OPERATIONS.md](OPERATIONS.md) for current commands.
+No new testing service is required to follow this workflow.
+
+## 7. Standards that may inform the design
+
+| Reference | Appropriate use in this project |
+|---|---|
+| [ISO 55001:2024](https://www.iso.org/standard/83054.html) | Understand organisational asset-management requirements. It is not a chatbot architecture specification or an automatic software certification. |
+| [ISO 14224:2016](https://www.iso.org/standard/64076.html) | Study equipment, failure and maintenance data conventions for petroleum, petrochemical and natural-gas applications. Confirm fit before applying the taxonomy to another sector. |
+| [W3C PROV-O](https://www.w3.org/TR/prov-o/) | A reference model for recording where a claim came from and which process produced it. Atlas can preserve equivalent provenance in PostgreSQL without adopting RDF. |
+| [W3C SHACL](https://www.w3.org/TR/shacl/) | Validate graph constraints if an RDF interchange requirement is introduced. For the present SQL graph, use database constraints and invariant queries. |
+| [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final) | Guide secure software development, review, release integrity and vulnerability response. Applying selected practices is not a certification claim. |
+
+The ISO discussion uses publicly available scope information, not a full clause-by-clause standards assessment.
+Compliance rules still need the actual applicable document, version, asset scope and authorised domain review.
+
+## 8. What to prioritise for Atlas
+
+**Before the examination:** maintain the teacher-style gold set; record source/model/index versions; inspect cited pages;
+test unfamiliar models, procedures and missing facts; keep all failed runs; and rehearse startup and key replacement.
+Test the real file-picker-to-answer path. Keep model calls separate from routine unit tests.
+
+**Next engineering work:** complete tests for critical table/procedure cases, retrieval measurements and labelled identity errors.
+Choose one actual API to integrate when credentials and a source contract are available.
+Add durable jobs and consistent graph publication when restart recovery or concurrency becomes a real requirement.
+
+**Before public use:** implement and test access control, evidence permissions, tenant separation, retention, backups and incident handling.
+The current audit records these gaps. [Atlas audit](AUDIT.md).
+
+Keep the five current project guides as the maintained specification. Use this file as supporting research.
+Recheck source documentation when selecting a dependency or planning a release. Public examples do not disclose every internal design decision.
