@@ -96,11 +96,14 @@ Vector columns require 2048 dimensions. Changing the embedding model requires a 
 
 Topic classification runs before selected-document and explicit-intent routing.
 It classifies the topic and requested information. Retrieval determines whether the records contain the answer.
+For a selected upload, classification receives its filename and title (200 characters each) and first passage excerpt (1600 characters).
+This bounded context is untrusted data. It resolves document references and permits questions about that document's subject while unrelated tasks remain guarded.
 Known instruction overrides have an additional deterministic guard.
 Missing credentials, timeout or invalid classification produce a guarded service message.
 The answer model receives source text and bounded conversation history. History is context, not evidence.
 Generated text is buffered until its schema, citation handles and supporting quotes pass checks.
 One corrective attempt is allowed. Invalid output falls back to labelled excerpts.
+The corrective attempt receives the earlier answer as an unverified draft. It must correct or remove invalid citations; the server does not silently move quotes to other pages.
 Quote validation does not check whether every claim logically follows from the quote.
 The current answer prompt asks for fewer than 180 words. This can constrain long procedures; completeness needs explicit testing.
 

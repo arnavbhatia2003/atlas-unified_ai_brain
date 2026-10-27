@@ -130,3 +130,24 @@ The app runs against its existing configured database. Tests did not reset it.
 Local evidence is retained under evaluation-results/local-20261028, including the first failed run, the post-fix run, fixture truth and cleanup record.
 Browser evidence is under output/playwright. These folders are excluded from Git.
 Teacher-selected manual accuracy, positive RCA/compliance on new site records and sustained load remain unverified by this smoke run.
+
+## Uploaded-PDF tests and live tracing — 28 October 2026
+
+The user's short document-explanation request returned an unclear-topic guard in 0.48 seconds. That reply did not call the answer-generation model.
+The classifier previously knew only that a document was selected, not its subject. It now receives bounded, untrusted filename/title/excerpt context.
+The classification prompt distinguishes selected-document questions from unrelated tasks and resolves unqualified document references.
+The answer prompt uses the same document scope. A failed quote retry retains the draft as unverified data and still requires exact support in the cited passage.
+
+The first eight live cases on the user's 12-page PDF passed six automatic checks. A ten-case diagnostic run after the first context change passed six.
+The final ten-case regression run passed seven. Three failures remain visible: a deliverables-table answer fell back to excerpts, a pruning answer omitted one expected supporting-page citation, and the broad explanation still failed quote validation.
+The scope fix routes the explanation to the real model; it does not establish that the final answer passes validation.
+Do not present these tuned cases as independent acceptance or conceal the earlier failures.
+
+A separate live NVIDIA probe returned a newly generated diagnostic identifier with 45 input tokens and 17 output tokens in 2.948 seconds.
+The configured model was nvidia/nemotron-3.5-super-vl-120b-a12b. LangSmith records confirm real ChatNVIDIA classification, generation and retry calls.
+The old LangSmith credential returned HTTP 403. The user supplied a replacement; a readiness trace was accepted and read back, then application traces were verified.
+Tracing is now enabled for the local session. Keys remain in backend/.env; no credential is included in these records.
+
+The final backend suite passed 139 tests with no skips, with hosted calls and tracing disabled in tests.
+Evidence is retained privately under evaluation-results/langsmith-20261028, including all runs, the original source hash, provider proof and trace verification.
+Remaining work includes table/text fidelity, citation completeness and broad-summary support on independently selected documents.

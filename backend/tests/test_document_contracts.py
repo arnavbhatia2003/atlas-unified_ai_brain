@@ -256,6 +256,26 @@ def test_citation_requires_verbatim_support_in_that_passage(monkeypatch,quote,ac
     assert bool(result) is accepted
 
 
+def test_quote_retry_keeps_unverified_draft_but_requires_correct_source(monkeypatch):
+    from app.workflows import chat
+    wrong, correct = "PDF:1:p1:c0", "PDF:1:p2:c1"
+    calls = []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            calls.append(messages)
+            handle = wrong if len(calls) == 1 else correct
+            if len(calls) == 2:
+                assert '"unverified_draft"' in messages[1].content
+                assert "17 days" in messages[1].content
+            return SimpleNamespace(content=json.dumps({"answerable": True, "answer": f"17 days [{handle}]", "citations": [handle], "support": [{"citation": handle, "quote": "Inspection interval is 17 days."}]}))
+    monkeypatch.setattr(chat, "get_fast_chat_model", lambda: Model())
+    monkeypatch.setattr(chat, "resilient", lambda model: model)
+    monkeypatch.setattr(chat, "emit", lambda *args, **kwargs: None)
+    answer = asyncio.run(chat._stream_grounded_answer("", "What is the interval?", {wrong: "This page describes a different model.", correct: "Inspection interval is 17 days."}))
+    assert correct in answer and wrong not in answer
+    assert len(calls) == 2
+
+
 def test_rare_query_terms_outweigh_repeated_common_words_in_long_documents():
     import asyncpg
     from uuid import uuid4

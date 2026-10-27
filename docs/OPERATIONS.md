@@ -131,6 +131,21 @@ Do not place database passwords in shell history.
 
 ## Verify changes
 
+### Inspect live model calls with LangSmith
+
+Set LANGSMITH_TRACING=true and LANGCHAIN_TRACING_V2=true in backend/.env only when source-text export is intended.
+Configure a LangSmith key in LANGSMITH_API_KEY or the existing LANGCHAIN_API_KEY setting, and set the project with LANGSMITH_PROJECT or LANGCHAIN_PROJECT.
+Restart the backend after changes. Confirm that its chat run ID exists in LangSmith and inspect the child ChatNVIDIA calls, inputs, outputs, errors and token usage.
+A tracing-enabled flag alone does not prove that export succeeded. HTTP 401/403 requires checking the credential, workspace permission and account region.
+Use the provider's [tracing and region guidance](https://docs.langchain.com/langsmith/trace-with-langchain).
+
+The current model disables thinking mode and requests answers below 180 words. A short model answer can complete quickly.
+Guarded replies, greetings and computed lookups are distinct answer modes. They do not establish that an answer-generation model ran.
+The app buffers generated answers until validation. When the provider delivers one content chunk, first-token time and token rate remain unavailable.
+Use reported generation time, token usage and the real trace to inspect execution; response speed alone does not establish quality.
+
+### Routine checks
+
 ```powershell
 Push-Location backend
 .venv/Scripts/python.exe -m pytest -q -rs

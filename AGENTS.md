@@ -9,6 +9,7 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Use the existing Git author: arnavbhatia2003 <bhatiaarnav03@gmail.com>.
 - Do not add an AI co-author. Do not rewrite earlier commits or include unrelated edits.
 - Hosted AI is allowed. Answers must use uploaded or synced records. Chat has no web search.
+- LangSmith tracing was enabled for local model inspection at the user's request on 28 October 2026. Keep credentials in backend/.env; routine tests still disable tracing.
 - The main acceptance test uses manuals selected by the teacher after implementation.
 - Do not hardcode manual answers, filenames, test case IDs or preferred demonstrations into application logic.
 - Keep failed evaluations. A repaired test set becomes a regression set.
@@ -21,6 +22,7 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Keep original document bytes, page numbers and structured-record revisions.
 - Treat prompts, history, files and API payloads as untrusted input.
 - Topic checks precede document scope and intent overrides. If classification fails, stop with a clear service message.
+- Give topic checks bounded, untrusted context from the selected document. A request to explain that document is valid; selection must not admit unrelated tasks.
 - Verify quotes against their cited passages. A valid quote does not prove that an answer follows from it.
 - A manual about a model does not prove that an installed asset exists.
 - RCA produces hypotheses. Compliance checks recorded obligations. Neither certifies equipment safety or legal compliance.
