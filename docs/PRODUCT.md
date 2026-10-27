@@ -38,6 +38,21 @@ If generation fails, label the output as source excerpts.
 If topic classification fails, report that service failure and ask the user to retry.
 Do not treat a reference manual as proof of current site conditions.
 
+## Research-derived acceptance targets
+
+The following targets apply the [reviewed papers](INDUSTRY_PRACTICES.md#9-research-evidence-from-scholar-and-nature) to the requirements above.
+They are criteria to test, not achieved results or features already added to the evaluator.
+
+| Requirements | Target | Evidence needed |
+|---|---|---|
+| R1, R6 | Preserve a table value with its model, row, header, unit and qualifying footnote. Preserve procedure order, prerequisites, warnings and exceptions. | Independently labelled pages, including scanned tables and procedures that cross page boundaries. |
+| R6, R7 | Support each substantive factual claim with its cited evidence. Cover the facts needed to answer the question. | Human claim review and required-fact review, scored separately. A matching quote alone is insufficient. |
+| R7, R8 | Answer supported questions, abstain when evidence is absent, and refuse unrelated tasks. Report provider failures separately. | Counts for each outcome, including false abstentions on answerable questions and attacks in each routing scope. |
+| R4, R5, R9 | Preserve asset identity and source links through graph construction and workflow answers. | Labelled matches and conflicts, false-merge counts, and review of each RCA hypothesis or obligation result against the original records. |
+
+A wrong product model, a wrong required unit or an omitted critical prerequisite fails that case.
+Do not offset that failure with fluent wording, valid citations or good results on simpler questions.
+
 ## Acceptance method
 
 The teacher selects manuals and questions without prior tuning of the application.

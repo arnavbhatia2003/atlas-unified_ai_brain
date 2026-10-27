@@ -226,6 +226,8 @@ No paywall credentials were used. Claims are paraphrased; inaccessible material 
 These are proposed applications of P1–P10, not experiments already performed on Atlas.
 The exact diagnostic protocol and scoring choices in the evaluation guide are project decisions; they are not a reproduction of any paper's headline results.
 See [research-informed evaluation checks](EVALUATION.md#research-informed-evaluation-checks).
+The [product targets](PRODUCT.md#research-derived-acceptance-targets), [design decisions D1–D5](SYSTEM.md#research-decisions-and-next-changes)
+and [baseline comparison protocol](EVALUATION.md#compare-a-baseline-and-a-candidate) turn these findings into the next engineering work.
 
 The selected studies support targeted tests and comparisons. They do not justify replacing the current stack, adding agents by default,
 or claiming industrial accuracy before evaluation on unfamiliar manuals and labelled site records.

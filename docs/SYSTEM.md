@@ -30,6 +30,10 @@ Chat, embeddings and reranking use NVIDIA's hosted service.
 Selected source text leaves the computer for those requests.
 Optional LangSmith tracing can also export prompts, evidence and answers. It is off in the example configuration.
 
+Two evidence paths serve different questions. Manual questions use document passages directly.
+Installed-asset questions use retained site records, reviewed identities and graph links.
+A graph link can connect evidence; it does not establish causation or turn a product description into a site observation.
+
 ## Components and contracts
 
 | Component | Code | Responsibility |
@@ -86,6 +90,7 @@ Source records survive a graph rebuild. A graph rebuild can still leave incomple
 
 Short selected documents use complete text up to a 60,000-character limit.
 Long documents use keyword and optional vector retrieval, with optional reranking.
+Passage construction currently uses character windows with overlap inside page sections.
 An overview uses sampled sections. It is not an exhaustive document review.
 Vector columns require 2048 dimensions. Changing the embedding model requires a deliberate reindexing plan.
 
@@ -96,6 +101,33 @@ The answer model receives source text and bounded conversation history. History 
 Generated text is buffered until its schema, citation handles and supporting quotes pass checks.
 One corrective attempt is allowed. Invalid output falls back to labelled excerpts.
 Quote validation does not check whether every claim logically follows from the quote.
+The current answer prompt asks for fewer than 180 words. This can constrain long procedures; completeness needs explicit testing.
+
+## Research decisions and next changes
+
+These decisions apply [P1–P10 in the research guide](INDUSTRY_PRACTICES.md#9-research-evidence-from-scholar-and-nature).
+The direction is accepted for planning. Pending work below is not implemented by this documentation update.
+
+| Decision | Keep as the baseline | Next change only after measurement | Basis |
+|---|---|---|---|
+| D1: preserve useful context | Retain originals, page references and the current passage builder. | Test grouping a procedure with its warnings and conditions, and table cells with headers, units and footnotes. Keep links to every source page when a group spans pages. Choose passage size from manual tests. | P2, P5 |
+| D2: measure retrieval separately | Use the current whole-document and hybrid paths as the baseline. | Compare keyword, hybrid and graph-assisted variants on the same frozen questions. Use compact human-selected evidence to diagnose retrieval failures. The diagnostic needs a component harness; it is not an HTTP option today. | P1, P2, P3, P10 |
+| D3: check meaning and omissions | Keep schema, citation-handle and exact-quote validation. | Review claim support and required facts independently. Test a procedure-aware answer budget if the 180-word prompt omits necessary steps. Trial an automated judge only after comparison with human labels. | P3, P4, P9 |
+| D4: protect identity before graph use | Keep identifier-conflict and identity-scope checks, retained source records and human review decisions. | Compare optional semantic matching with the identifier baseline on labelled clean and noisy records. Add candidate blocking only when scale requires it; measure missed true pairs as well as speed. | P6, P7, P10 |
+| D5: report uncertainty honestly | Keep abstention, refusal and service-failure outcomes separate. | Repeat a prespecified difficult subset offline within a fixed budget. Report variability and correctness separately. This is not semantic entropy or a calibrated correctness probability. | P8, P9 |
+
+### Where optimisation starts
+
+1. Freeze a development corpus, expected facts and baseline configuration. Keep the teacher's holdout separate.
+2. Inspect original pages, extracted content, retrieved passages and the final answer in that order. Fix the first failed stage.
+3. Change one stage at a time. Keep the other settings and test inputs fixed; record the changed setting.
+4. Accept changes using the quality criteria agreed before the comparison. Check critical errors and false abstentions separately from average scores.
+5. Then compare context size, model calls, elapsed time, cost and memory. Keep an optional stage only when its measured benefit justifies its cost within the agreed budget.
+
+Start with table and procedure fidelity, retrieval coverage, then evidence use in answers.
+Use graph-assisted retrieval for cases that need relationships and test its benefit against the same questions.
+The papers do not require a new framework, graph database or additional agent.
+Use the [evaluation protocol](EVALUATION.md#compare-a-baseline-and-a-candidate) to record each comparison.
 
 ## Runtime and design decisions
 

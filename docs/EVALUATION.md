@@ -13,6 +13,11 @@ Review date: 27 October 2026.
 6. Freeze the questions. Record the Git revision, app settings without secrets, parser status and provider/model names.
 7. Run all cases once. Retain failures, excerpts, timeouts and corrections. Do not discard unfavourable responses.
 
+Use development cases for tuning, regression cases for known failures, and a sealed teacher holdout for independent acceptance.
+Keep these roles explicit in each report. A holdout case used to choose a change becomes a regression case.
+If testing variability, choose the repeated subset and number of repetitions before the run.
+Keep the first response and every repeat; do not retry until a case passes.
+
 No HP or IFF model is assumed by the application. Confirm the actual manual's product and revision before creating expected answers.
 Public manuals can be present in a hosted model's training data. They are new to this app's corpus, not provably unseen by the model.
 Use teacher-authored or controlled changed-value cases to test whether the answer follows the supplied source instead of memory.
@@ -133,6 +138,44 @@ Do not tune on the holdout set or let the answer-generating model be the only au
 Repeated sampling alone is not an implementation of semantic entropy.
 Atlas currently has no calibrated answer-correctness probability. Do not convert retrieval scores or RCA heuristics into one without validation.
 These papers motivate checks; none supplies a passing accuracy score for this project.
+
+## Compare a baseline and a candidate
+
+Use development cases for these comparisons. Do not select a candidate using the sealed teacher holdout.
+
+1. Record the decision being tested, such as D1 or D2 in [SYSTEM.md](SYSTEM.md#research-decisions-and-next-changes), and the failure it should fix.
+2. Freeze source files, cases, expected facts and supporting pages. Record parser/index versions, model names, prompts, generation settings and context limits without secrets.
+3. Run the current baseline. Change one stage for the candidate. Keep the other settings fixed and record the actual context size for each run.
+4. Agree acceptable quality, critical-error and false-abstention limits before comparing results. Use the same case mix and review rubric for both variants.
+5. Keep both outputs and all failures. Compare extraction, retrieval and answer results separately, then compare time, request/token cost and memory where measured.
+6. Accept or reject the candidate against those criteria. Record unresolved failures. Use fresh holdout cases for the later independent acceptance run.
+
+For retrieval comparisons, fix the maximum evidence budget and generation settings, and record the passages actually supplied.
+Human-selected evidence tests generation with known supporting passages. It does not establish a production retrieval score or a passing end-to-end result.
+Reviewers should not see which variant produced an answer while scoring it where practical.
+Report counts and denominators; do not hide a critical failure inside an average.
+
+### Find the first failed stage
+
+| Observation | Stage to investigate | Evidence to retain |
+|---|---|---|
+| The source page has the fact, but the extracted content loses it or its table/header relationship. | Parsing and OCR. | Original page, extracted text/table and parser warning. |
+| Extraction contains the needed evidence, but the supplied context omits it. | Passage construction and retrieval. | Expected supporting passages, retrieved handles, ordering and context size. |
+| Context contains the evidence, but the answer changes a value, omits a prerequisite or makes an unsupported claim. | Generation and answer checks. | Exact model input, answer, cited passages and human claim/omission review. |
+| Distinct assets become one, or a graph link lacks source support. | Identity resolution and graph projection. | Source record revisions, match evidence, conflict/review decision and affected links. |
+| A supported question is refused, an unrelated task is accepted, or a provider fails. | Routing or service availability. | Expected outcome, route/events, actual outcome and provider error without credentials. |
+| Quality meets the agreed criteria, but the run exceeds its resource budget. | The measured slow or expensive stage. | Per-stage timing where available, model calls, context size, cost and peak memory where measured. |
+
+Save these artefacts beside the run report under evaluation-results. Include case ID, source/case hashes, Git revision, reviewer, first failed stage and the accept/reject decision.
+Record an unavailable measurement as not measured. Do not infer zero cost from a missing provider usage field.
+Keep evidence private and exclude credentials from inputs, error exports and reports.
+
+### Current measurement coverage
+
+The HTTP runner records end-to-end responses, events, citations, elapsed time and structural/phrase/page checks.
+It does not implement extraction accuracy, retrieval recall, an oracle-evidence mode, semantic claim scoring, token-cost accounting or peak-memory measurement.
+Use manual review for page, table, claim and omission labels now. Component comparisons and resource instrumentation need implementation before they can produce automated results.
+Documentation, benchmark names and plausible examples do not count as that implementation.
 
 ## Regression and historical results
 

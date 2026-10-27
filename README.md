@@ -25,6 +25,10 @@ These five guides describe the current contract. Older architecture notes, scree
 
 For component planning, see [industry practices](docs/INDUSTRY_PRACTICES.md): documented deployments, peer-reviewed research, development tools, monitoring and tests mapped to Atlas.
 
+To understand the approach, read Product requirements, then System design, then Evaluation.
+Start optimisation with the [stage-by-stage plan](docs/SYSTEM.md#where-optimisation-starts) and [baseline comparison protocol](docs/EVALUATION.md#compare-a-baseline-and-a-candidate).
+Research-derived targets and pending changes are marked separately from implemented behavior.
+
 The guides use short sentences, active voice and consistent terms, informed by [ASD-STE100](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf). No STE certification or measured compliance percentage is claimed.
 
 ## Local start

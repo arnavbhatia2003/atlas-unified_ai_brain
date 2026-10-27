@@ -28,6 +28,13 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Tests must not use hosted AI or external tracing. Live evaluation is separate and can spend credit.
 - Run backend tests and frontend lint/build for changes that reach those components.
 
+## Research decisions
+
+- Follow docs/SYSTEM.md decisions D1–D5 and docs/EVALUATION.md for optimisation. Fix the first failed evidence stage, then compare one changed stage against the retained baseline.
+- Keep development, regression and teacher holdout cases separate. Record critical errors and false abstentions as well as answer quality and cost.
+- Semantic claim checking, the proposed procedure/table grouping, oracle-evidence diagnostics and semantic entropy are not implemented by the research documents. Verify code and measurement coverage before claiming any of them.
+- Keep the current stack until a controlled comparison supports a change. Paper results are motivation, not Atlas accuracy evidence.
+
 ## Component map
 
 - backend/app/api/routes.py: HTTP validation, uploads and streamed workflows.
