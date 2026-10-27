@@ -23,7 +23,7 @@ The chatbot answers from uploaded or synced evidence. It has no web search. NVID
 [AGENTS.md](AGENTS.md) holds project memory and rules for future coding agents.
 These five guides describe the current contract. Older architecture notes, screenshots and acceptance JSON files remain historical evidence; they are not current accuracy claims.
 
-For component planning, see [industry practices](docs/INDUSTRY_PRACTICES.md): documented deployments, development tools, monitoring and tests mapped to Atlas.
+For component planning, see [industry practices](docs/INDUSTRY_PRACTICES.md): documented deployments, peer-reviewed research, development tools, monitoring and tests mapped to Atlas.
 
 The guides use short sentences, active voice and consistent terms, informed by [ASD-STE100](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf). No STE certification or measured compliance percentage is claimed.
 

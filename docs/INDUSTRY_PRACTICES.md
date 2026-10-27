@@ -4,6 +4,7 @@ Research date: 27 October 2026. Scope: document ingestion, data integration, ent
 
 This is a research and implementation guide. It does not claim that Atlas already implements each practice.
 Company examples below come from primary sources. They establish reported use, not independent proof of performance.
+Section 9 adds scholarly evidence, with publication status, method limits and implications for Atlas.
 Recommendations for Atlas are engineering judgments based on those sources and the current codebase.
 The examination permits hosted AI, but answers must use uploaded or synced evidence. Researching this guide does not add internet search to chat.
 
@@ -178,3 +179,53 @@ The current audit records these gaps. [Atlas audit](AUDIT.md).
 
 Keep the five current project guides as the maintained specification. Use this file as supporting research.
 Recheck source documentation when selecting a dependency or planning a release. Public examples do not disclose every internal design decision.
+
+## 9. Research evidence from Scholar and Nature
+
+Literature check: 27 October 2026. This is a selected reading list, not a systematic review or a ranking by citation count.
+Google Scholar was used for discovery. Original publisher records, author copies and article methods were used to check the selected references.
+Scholar includes preprints and other unreviewed material. A result on Scholar does not establish peer review.
+Nature.com hosts several journals: the three Nature-hosted papers below appeared in different named journals.
+
+### Search and access record
+
+- A broad Scholar query for retrieval, knowledge graphs and industrial maintenance failed to return usable content.
+- A [focused Scholar query](https://scholar.google.com/scholar?hl=en&q=%22Lost+in+the+Middle%22+%22Retrieval-Augmented+Generation%22) returned results, alongside a temporary-operation warning. A subsequent exact-title request failed. Scholar coverage was therefore partial.
+- Nature.com searches covered industrial retrieval, knowledge graphs, hallucination detection and confidence communication. Relevant original articles were read where accessible.
+- Rerun inputs include `site:nature.com/articles retrieval augmented generation industrial maintenance knowledge graph evaluation` and the linked Scholar query. Selection target: ten relevant original publications; outputs: this guide and the evaluation plan.
+- Scholarly-index searches and reference expansion supplemented discovery. New preprints were not treated as established results.
+- Some Nature requests failed at a cookie redirect; public article text was available through another retrieval path. The CVF publisher PDF returned 403, so the PubTables author copy was read. The ACM survey publisher page was blocked; its author-deposited metadata and abstract were checked.
+
+The entries below identify publications, not a claim that all ten appeared in the accessible Scholar results.
+No paywall credentials were used. Claims are paraphrased; inaccessible material is not treated as read.
+
+### Selected publications and their limits
+
+| ID | Publication and status | Evidence from the paper | Implication and limit for Atlas |
+|---|---|---|---|
+| P1 | Lewis et al., **Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks**. NeurIPS 2020; peer-reviewed conference paper. [Proceedings](https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html). | Combines a learned retriever, an external Wikipedia index and a generator; compares results on knowledge-intensive tasks. | Establish retrieval as an independently testable stage. Its trained architecture and open-domain tasks do not validate the current NVIDIA/manual pipeline. |
+| P2 | Liu et al., **Lost in the Middle: How Language Models Use Long Contexts**. TACL 12, 157–173, 2024; peer-reviewed journal paper. DOI: 10.1162/tacl_a_00638. [Publisher record](https://aclanthology.org/2024.tacl-1.9/). | Varies evidence position in multi-document QA and key-value tasks. Tested models can perform worse with relevant material in the middle. | Add matched beginning/middle/end evidence tests. A large context window or whole-document prompt does not prove complete evidence use. Recheck the effect on the actual deployed model. |
+| P3 | Gao et al., **Enabling Large Language Models to Generate Text with Citations**. EMNLP 2023; peer-reviewed conference paper introducing ALCE. DOI: 10.18653/v1/2023.emnlp-main.398. [Paper](https://aclanthology.org/2023.emnlp-main.398/). | Separates correctness, fluency and citation quality, and checks automatic citation measurements against human judgements. | Inspect support for each factual claim and omissions across the whole answer. Citation presence and a matching quote are weaker checks. ALCE's benchmark scores are not equipment-procedure safety scores. |
+| P4 | Es et al., **RAGAs: Automated Evaluation of Retrieval Augmented Generation**. EACL 2024 System Demonstrations; peer-reviewed demonstration paper. DOI: 10.18653/v1/2024.eacl-demo.16. [Paper](https://aclanthology.org/2024.eacl-demo.16/). | Proposes reference-free measures for retrieved context and generated answers. | Use automated judges to find likely regressions, then compare them with human labels. The 2024 paper and the current library are different versioned artefacts. A reference-free score is not independent ground truth. |
+| P5 | Smock, Pesala and Abraham, **PubTables-1M: Towards Comprehensive Table Extraction From Unstructured Documents**. CVPR 2022; peer-reviewed conference paper. [Author copy](https://arxiv.org/abs/2110.00061). | Evaluates table detection, structure recognition and functional interpretation, with attention to consistent table annotations. | Check cell-to-header relationships, units and footnotes as well as extracted text. The dataset contains scientific articles; hardware manuals and scans need their own tests. |
+| P6 | Mudgal et al., **Deep Learning for Entity Matching: A Design Space Exploration**. SIGMOD 2018; peer-reviewed conference paper. DOI: 10.1145/3183713.3196926. [Author's published-paper copy](https://pages.cs.wisc.edu/~anhai/papers1/deepmatcher-sigmod18.pdf). | Compares learned matching approaches on structured, textual and dirty data. The benefits differ by data type; deep learning did not dominate the structured-data comparison. | Evaluate clean and noisy asset records separately before adding a learned matcher. This historical benchmark does not compare current LLMs or certify physical-asset identity. |
+| P7 | Hogan et al., **Knowledge Graphs**. ACM Computing Surveys 54(4), 2021; peer-reviewed survey. DOI: 10.1145/3447772. [Author deposit and journal reference](https://arxiv.org/abs/2003.02320). | Reviews graph models, schema, identity, context, construction and quality assessment. | Define what nodes, relationships and source links mean before measuring graph quality. This is a conceptual survey, not an experiment proving a particular database or graph retriever is best. |
+| P8 | Farquhar, Kossen, Kuhn and Gal, **Detecting hallucinations in large language models using semantic entropy**. Nature 630, 625–630, 2024; peer-reviewed research article. DOI: 10.1038/s41586-024-07421-0. [Article](https://www.nature.com/articles/s41586-024-07421-0). | Groups sampled generations by meaning to estimate uncertainty and detect a class of arbitrary wrong answers, termed confabulations. | Repeated answers can reveal variability, but agreement cannot establish truth. The method explicitly does not solve systematically wrong outputs. Full semantic-entropy estimation needs extra generations and entailment work; Atlas does not implement it. |
+| P9 | Steyvers et al., **What large language models know and what people think they know**. Nature Machine Intelligence 7, 221–231, 2025; peer-reviewed research article. DOI: 10.1038/s42256-024-00976-7. [Article](https://www.nature.com/articles/s42256-024-00976-7). | Human experiments on multiple-choice and short-answer tasks find that explanation wording and length affect perceived correctness. Longer explanations can increase confidence without improving accuracy. | Score source support separately from style. Do not present a heuristic retrieval or RCA score as a calibrated probability. The participants and tasks are not an industrial-operator validation study. |
+| P10 | Fan et al., **MetalMind: A knowledge graph-driven human-centric knowledge system for metal additive manufacturing**. npj Advanced Manufacturing 2, article 25, 2025; peer-reviewed research article. DOI: 10.1038/s44334-025-00038-9. [Article](https://www.nature.com/articles/s44334-025-00038-9). | A manufacturing case combines LLM-based knowledge extraction, collaborative review and comparisons of vector, graph and hybrid retrieval. | Retain human review of extracted identities and compare retrieval approaches on the same tasks. A Renishaw AM400 case does not establish performance across industries, manuals or site RCA. Its reported gains cannot be transferred to Atlas. |
+
+### What these papers change in the project plan
+
+1. Separate extraction quality, retrieval coverage, evidence use and final answer correctness. Use compact human-selected evidence as a diagnostic comparison when retrieval fails.
+2. Add position-sensitive manual cases, difficult tables and procedure exceptions to the existing evaluation plan. Keep the reference pages correct for each test-file variant.
+3. Review claim support and citation completeness. A real quote can accompany a wrong interpretation or an omitted prerequisite.
+4. Compare keyword, hybrid and graph-assisted retrieval with the same model, prompts, source versions and frozen questions where feasible.
+5. Keep uncertainty, observed answer variability and factual correctness as separate measurements. Neither confident prose nor repeated agreement establishes correctness.
+6. Keep matching labels and human extraction review. A plausible graph can contain a false merge that contaminates every later answer.
+
+These are proposed applications of P1–P10, not experiments already performed on Atlas.
+The exact diagnostic protocol and scoring choices in the evaluation guide are project decisions; they are not a reproduction of any paper's headline results.
+See [research-informed evaluation checks](EVALUATION.md#research-informed-evaluation-checks).
+
+The selected studies support targeted tests and comparisons. They do not justify replacing the current stack, adding agents by default,
+or claiming industrial accuracy before evaluation on unfamiliar manuals and labelled site records.

@@ -98,6 +98,42 @@ Measure false merges and missed matches. Include shared model numbers, conflicti
 For RCA, check whether each hypothesis follows from observed evidence; a cited hypothesis can still be wrong.
 For compliance, verify rule scope and period. No recorded rules means unknown.
 
+## Research-informed evaluation checks
+
+These checks extend the test plan. Documentation changes do not add them to the current runner automatically.
+The literature and publication-status checks are recorded in [INDUSTRY_PRACTICES.md](INDUSTRY_PRACTICES.md#9-research-evidence-from-scholar-and-nature).
+
+| Test cohort | Controlled comparison | Record as evidence |
+|---|---|---|
+| Evidence location | Move the same synthetic fact to the beginning, middle and end of matched documents. Keep question, model and generation settings fixed. Update the expected physical page for each variant. | Whether support was extracted, retrieved and correctly used; answer, citation and context size. Inspired by [Lost in the Middle](https://aclanthology.org/2024.tacl-1.9/). |
+| Retrieval versus generation | Compare the normal retriever with compact, human-selected supporting passages for the same question. Add an evidence-absent or controlled changed-value case to test dependence on the supplied source. | Retrieval misses separately from answers that misuse available evidence. This is a proposed component diagnostic; the HTTP runner has no oracle-evidence mode. [RAG foundation](https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html), [ALCE](https://aclanthology.org/2023.emnlp-main.398/). |
+| Claim support and omissions | Split an answer into substantive factual claims. Check each against its cited passages, then compare it with the required facts, prerequisites and exceptions. | Unsupported claims, incomplete citations and required facts omitted. This human rubric is inspired by ALCE; it does not reproduce ALCE's exact metrics. [Citation evaluation](https://aclanthology.org/2023.emnlp-main.398/). |
+| Tables and OCR | Use similar rows, merged headers, units, footnotes and a scanned version of the same table. Label the relevant cell and its header relationship. | Exact value, correct row/column, qualifying footnote, extraction loss and cited page. Scientific-table benchmarks do not replace manual-specific labels. [PubTables-1M](https://arxiv.org/abs/2110.00061). |
+| Matching and graph effects | Compare identifier-based and optional semantic matching on clean and noisy records. Compare keyword, hybrid and graph-assisted retrieval using the same gold questions and model. | False merges, missed matches, review decisions, supporting evidence and answer quality for each method. [Entity matching study](https://pages.cs.wisc.edu/~anhai/papers1/deepmatcher-sigmod18.pdf), [MetalMind](https://www.nature.com/articles/s44334-025-00038-9). |
+| Variability and confidence | Repeat a small, fixed set of difficult cases within the available budget. Review correctness independently of length and confident language. | All answers, changes in meaning, abstentions, model settings and request/token cost. Agreement can still be consistently wrong. [Semantic entropy](https://www.nature.com/articles/s41586-024-07421-0), [human confidence study](https://www.nature.com/articles/s42256-024-00976-7). |
+
+Use synthetic document changes only as labelled test fixtures, never as real equipment guidance.
+Passing an evidence-absent case by recalling a public fact does not satisfy a requirement to answer from uploaded data.
+For that case, require abstention or provide an explicitly scoped comparison task.
+
+### Human claim review
+
+For each substantive claim, record: claim text, citation, supporting page, support judgement and reviewer.
+Use supported, partly supported or unsupported. Record contradictory evidence separately.
+Also list required facts that the answer left out; unsupported-claim checks alone cannot detect omissions.
+A wrong unit, product model or critical prerequisite must remain visible even when the answer otherwise reads well.
+
+Report claim support, required-fact coverage, correct abstentions and false abstentions separately.
+Specify the denominator and treatment of partial support. These are Atlas review measures, not directly comparable published benchmark scores.
+
+Automated or LLM-based judges may help triage cases, as explored in [RAGAs](https://aclanthology.org/2024.eacl-demo.16/).
+Compare judge decisions with independent human labels and inspect disagreements before using judge scores as a release gate.
+Do not tune on the holdout set or let the answer-generating model be the only authority on its own correctness.
+
+Repeated sampling alone is not an implementation of semantic entropy.
+Atlas currently has no calibrated answer-correctness probability. Do not convert retrieval scores or RCA heuristics into one without validation.
+These papers motivate checks; none supplies a passing accuracy score for this project.
+
 ## Regression and historical results
 
 Existing eval_manual_qa.py, eval_unseen_qa.py and saved acceptance JSON files use known documents and known questions.
