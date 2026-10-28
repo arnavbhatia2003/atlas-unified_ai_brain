@@ -3,6 +3,11 @@ import os
 
 import pytest
 
+test_database = os.environ.get("ATLAS_TEST_DATABASE_URL", "").strip()
+if not test_database:
+    raise pytest.UsageError("Set ATLAS_TEST_DATABASE_URL to a dedicated test database. Tests must not inherit backend/.env's application database.")
+os.environ["DATABASE_URL"] = test_database
+
 # Set before test modules import Settings or LangChain. Database tests still
 # use the configured Postgres connection and roll back their fixtures.
 os.environ["LANGCHAIN_TRACING_V2"] = "false"

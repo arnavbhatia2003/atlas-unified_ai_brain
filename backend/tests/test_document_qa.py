@@ -153,8 +153,9 @@ def test_docling_enrichment_keeps_original_page_numbers(monkeypatch, tmp_path):
     source=pdfium.PdfDocument(scanned_pdf_bytes());mixed.import_pages(source);source.close()
     stream=io.BytesIO();mixed.save(stream);mixed.close()
     async def fake_worker(source, output, selected, **kwargs):
-        assert selected == [1, 2]
-        Path(output).write_text(json.dumps({"chunks":[{"index":0,"text":"Selectable first page with inspection details.","page":1,"section":""},{"index":1,"text":"Scanned inspection interval is 17 days.","page":2,"section":""}],"tables":[],"sections":[]}),encoding="utf-8")
+        assert len(selected) == 1
+        text = 'Selectable first page with inspection details.' if selected == [1] else 'Scanned inspection interval is 17 days.'
+        Path(output).write_text(json.dumps({"chunks":[{"index":0,"text":text,"page":selected[0],"section":""}],"tables":[],"sections":[]}),encoding="utf-8")
     from pathlib import Path
     monkeypatch.setattr(documents, "_docling_pages", fake_worker)
     monkeypatch.setattr(documents, "_docling_enabled", lambda: True)

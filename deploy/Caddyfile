@@ -12,7 +12,7 @@
 		Referrer-Policy same-origin
 	}
 	request_body {
-		max_size 51MB
+		max_size 101MiB
 	}
 	handle /api/* {
 		reverse_proxy backend:7860 {

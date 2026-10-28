@@ -137,7 +137,7 @@ async def run(args):
                         evidence = {}
                         for record in records:
                             evidence[record.citation] = record.text
-                        answer = await chat._stream_grounded_answer(chat._ASK_SYSTEM, 'Sources:\n'+chat._sources_block(records, None)+'\n\nQuestion: '+case['question'], evidence)
+                        answer = await chat._stream_grounded_answer(chat._ASK_SYSTEM, 'Sources:\n'+chat._sources_block(records, None)+'\n\nQuestion: '+case['question'], evidence, question=case['question'])
                     finally:
                         chat.emit = original_emit
                     result = {'answer': answer, 'answer_mode': 'llm' if answer else 'source_excerpts', 'citations': [{'id': r.citation} for r in records]}

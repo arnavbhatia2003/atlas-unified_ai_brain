@@ -1,0 +1,317 @@
+"""Large custody records must not be expanded once for every candidate passage."""
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+
+def test_overview_reads_large_custody_metadata_once_after_passage_selection():
+    from app.workflows.retrieval import document_search
+    queries = []
+    class Conn:
+        async def fetchval(self, query, *args):
+            return 900000
+        async def fetch(self, query, *args):
+            queries.append(query)
+            if 'from document_parses where id=any' in query:
+                assert args == ([91],)
+                return [{'id':91, 'parse_warnings':'["One table needs review"]', 'unreadable_pages':'[7]'}]
+            assert 'parsed' not in query
+            assert 'ntile(16)' in query
+            return [{'id':91, 'filename':'arbitrary-long-book.pdf', 'status':'processed', 'sha256':'a'*64,
+                     'evidence':'{}', 'chunk_index':i, 'page':i+1, 'text':'A source passage. '*90,
+                     'section':'Chapter', 'rank':0} for i in range(24)]
+    rows = asyncio.run(document_search(Conn(), 'explain this', 91))
+    assert len(queries) == 2
+    assert len(rows) == 24
+    assert sum(len(r.text) for r in rows) <= 60000
+    assert all(r.raw['unreadable_pages'] == [7] and r.raw['parse_warnings'] == ['One table needs review'] for r in rows)
+
+
+def test_named_explanation_uses_ranked_search_instead_of_a_document_overview():
+    from app.workflows.retrieval import document_search
+    class Conn:
+        async def fetchval(self, query, *args):
+            if 'sum(length(text))' in query: return 900000
+            return 0 if 'embedding is not null' in query else 1
+        async def fetch(self, query, *args):
+            assert 'ntile' not in query
+            if 'from document_parses where id=any' in query:
+                return [{'id':91, 'parse_warnings':None, 'unreadable_pages':None}]
+            assert 'frequencies' in query
+            return [{'id':91,'filename':'unfamiliar.pdf','status':'processed','sha256':'a'*64,'evidence':'{}',
+                     'chunk_index':900,'page':501,'text':'Isolate power before removing the recovery module.','section':'Recovery','rank':1}]
+    rows = asyncio.run(document_search(Conn(),'Explain the firmware recovery procedure.',91))
+    assert rows[0].raw['retrieval_method'] == 'indexed_keyword'
+    assert rows[0].raw['page'] == 501
+
+
+def test_forced_ocr_changes_only_runtime_options_without_reloading_models():
+    from app.services.documents import _set_ocr_mode
+    from pydantic import BaseModel
+    class Options(BaseModel):
+        force_full_page_ocr: bool = False
+    source = Options()
+    model = SimpleNamespace(options=source, reader=object())
+    converter = SimpleNamespace(initialized_pipelines={'same-cache-key':SimpleNamespace(ocr_model=model)})
+    original_reader = model.reader
+    _set_ocr_mode(converter, True)
+    assert model.options.force_full_page_ocr is True
+    assert source.force_full_page_ocr is False
+    _set_ocr_mode(converter, False)
+    assert model.options.force_full_page_ocr is False
+    assert model.reader is original_reader
+    assert list(converter.initialized_pipelines) == ['same-cache-key']
+
+
+def test_duplicate_and_blank_table_headers_do_not_discard_cells():
+    import pandas as pd
+    from app.services.documents import _extract_tables
+    frame = pd.DataFrame([['A', '12', '21', 'bar']], columns=['', 'Limit', 'Limit', 'Unit'])
+    table = SimpleNamespace(export_to_dataframe=lambda **kwargs:frame, prov=[], data=SimpleNamespace(table_cells=[]))
+    result = _extract_tables(SimpleNamespace(tables=[table]))[0]
+    assert result.columns == ['', 'Limit', 'Limit', 'Unit']
+    assert list(result.rows[0].values()) == ['A', '12', '21', 'bar']
+    assert len(result.rows[0]) == 4
+
+
+def test_only_damaged_or_scanned_pages_receive_forced_ocr():
+    from app.services.document_worker import _page_batches
+    assert list(_page_batches(list(range(1, 14)), [2, 3, 12])) == [([1],False),([2,3],True),(list(range(4,12)),False),([12],True),([13],False)]
+    assert [len(pages) for pages,_ in _page_batches(list(range(1,24)), [])] == [10,10,3]
+
+
+def test_word_ocr_keeps_unsegmented_lines_and_separates_column_words():
+    import numpy as np
+    from app.services.documents import _word_ocr
+    a, b, c = np.zeros((4,2)), np.ones((4,2)), np.ones((4,2))*2
+    value = SimpleNamespace(boxes=np.asarray([a,c]), txts=('A 12 bar','unsplit line'), scores=(0.9,0.8), word_results=[(('A',0.9,a),('12 bar',0.9,b)),()])
+    def reader(image, **kwargs):
+        assert kwargs['return_word_box'] is True
+        return value
+    result = _word_ocr(reader, object())
+    assert result.txts == ('A','12 bar','unsplit line')
+    assert len(result.boxes) == 3
+
+
+@pytest.mark.parametrize('ambiguous', [False,True])
+def test_cell_crop_ocr_retains_original_text_and_refuses_overlapping_grids(ambiguous):
+    from PIL import Image
+    from app.services.documents import DocTable
+    from app.services.document_worker import _refine_ocr_table
+    cells = [{'start_row_offset_idx':r, 'end_row_offset_idx':r+1, 'start_col_offset_idx':c, 'end_col_offset_idx':c+1,
+              'row_span':1, 'col_span':1, 'column_header':r==0, 'text':'old source',
+              'bbox':{'l':1+c*9, 'r':(12 if ambiguous and c==0 else 4+c*11), 't':2+r*7, 'b':5+r*7, 'coord_origin':'TOPLEFT'}} for r in range(2) for c in range(2)]
+    table = DocTable(1,'',['','Limit'],[],cells=cells)
+    values = iter(['ID','Limit','A','12 bar'])
+    def reader(image): return SimpleNamespace(txts=(next(values),), scores=(0.99,))
+    with Image.new('RGB',(24,24),'white') as image:
+        _refine_ocr_table(table,image,reader,scale=1)
+    if ambiguous:
+        assert table.rows == []
+        assert all(c['text']=='old source' for c in table.cells)
+    else:
+        assert table.rows == [{'ID':'A','Limit':'12 bar'}]
+        assert all(c['original_text']=='old source' for c in table.cells)
+        assert all('ocr_crop_bbox' in c for c in table.cells)
+        assert table.warnings
+
+
+def test_uncertain_cell_does_not_replace_its_value_or_discard_other_improved_cells():
+    from PIL import Image
+    from app.services.documents import DocTable
+    from app.services.document_worker import _refine_ocr_table
+    cells=[{'start_row_offset_idx':r,'end_row_offset_idx':r+1,'start_col_offset_idx':c,'end_col_offset_idx':c+1,
+            'row_span':1,'col_span':1,'column_header':r==0,'text':'12 bar' if (r,c)==(1,1) else 'original',
+            'bbox':{'l':1+c*9,'r':4+c*11,'t':2+r*7,'b':5+r*7,'coord_origin':'TOPLEFT'}} for r in range(2) for c in range(2)]
+    values=iter([('ID',0.99),('Limit',0.99),('A',0.99),('21 bar',0.2)])
+    def reader(image):
+        text,score=next(values)
+        return SimpleNamespace(txts=(text,),scores=(score,))
+    table=DocTable(1,'',['',''],[],cells=cells)
+    with Image.new('RGB',(24,24),'white') as image:_refine_ocr_table(table,image,reader,scale=1)
+    assert table.rows==[{'ID':'A','Limit':'12 bar'}]
+    assert any('row 2, column 2' in w for w in table.warnings)
+
+
+@pytest.mark.parametrize('error', [TimeoutError('sensitive query'), RuntimeError('secret provider token')])
+def test_chat_failure_is_an_explicit_event_and_does_not_leak_exception_text(monkeypatch, error):
+    from app.workflows import chat
+    class Context:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        def transaction(self, **kwargs): return self
+    class Graph:
+        async def astream(self, *args, **kwargs):
+            yield {'step':'retrieval', 'message':'Retrieving source passages'}
+            raise error
+    monkeypatch.setattr(chat, 'get_pool', lambda:SimpleNamespace(acquire=Context))
+    monkeypatch.setattr(chat, 'get_chat_graph', lambda:Graph())
+    async def collect():
+        return [json.loads(event.removeprefix('data: ')) async for event in chat.run_chat_events('explain this', document_id=91)]
+    events = asyncio.run(collect())
+    assert events[0]['step'] == 'start'
+    assert events[-1]['step'] == 'error'
+    assert events[-1]['error_type'] == type(error).__name__
+    assert str(error) not in json.dumps(events)
+    assert not any(event['step'] == 'complete' for event in events)
+
+
+def test_cancelled_chat_is_not_converted_into_an_application_error(monkeypatch):
+    from app.workflows import chat
+    def cancelled(): raise asyncio.CancelledError()
+    monkeypatch.setattr(chat, 'get_pool', cancelled)
+    async def collect():
+        return [event async for event in chat.run_chat_events('explain this', document_id=91)]
+    with pytest.raises(asyncio.CancelledError): asyncio.run(collect())
+
+
+@pytest.mark.parametrize('claims', [[], [{'text':'Use external power.', 'support':[{'citation':'p1', 'quote':'Use external power.'}]}]])
+def test_answer_review_detects_source_backed_omissions_including_false_abstentions(monkeypatch, claims):
+    from app.workflows import chat
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            data = json.loads(messages[1].content)
+            if kwargs['response_format']['json_schema']['name'] == 'ClaimSupport':
+                assert data['passages'] == {'p1':'Use external power.'}
+                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':True,'reason':''}]}))
+            assert data['question'] == 'What precautions apply?'
+            assert 'p2' in data['passages']
+            return SimpleNamespace(content=json.dumps({'requirements':[{'fact':'Do not interrupt power.', 'evidence':[data['passages']['p2'][0]['id']], 'covered':False}]}))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda:Model())
+    issues = asyncio.run(chat._check_claim_support(claims, {'p1':'Use external power.', 'p2':'Do not interrupt power.'}, 'What precautions apply?'))
+    assert issues[0]['error'] == 'Missing required fact: Do not interrupt power.'
+    assert issues[0]['source_fragments'][0]['quote'] == 'Do not interrupt power.'
+    assert issues[0]['source_fragments'][0]['citation'] == 'p2'
+
+
+def test_answer_review_rejects_invented_omission_evidence(monkeypatch):
+    from app.workflows import chat
+    class Model:
+        async def ainvoke(self, *args, **kwargs):
+            return SimpleNamespace(content=json.dumps({'requirements':[{'fact':'A guessed prerequisite', 'evidence':['unknown-source'], 'covered':False}]}))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda:Model())
+    with pytest.raises(ValueError, match='omission evidence'):
+        asyncio.run(chat._check_claim_support([], {'p1':'Use external power.'}, 'What precautions apply?'))
+
+
+def test_support_checker_cannot_see_another_claims_sources(monkeypatch):
+    from app.workflows import chat
+    seen = []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            data = json.loads(messages[1].content)
+            assert len(data['claims']) == 1
+            index = data['claims'][0]['index']
+            assert data['passages'] == ({'a':'Model A has a 12 bar limit.'} if index == 0 else {'b':'Model B has a 3 bar limit.'})
+            seen.append(index)
+            return SimpleNamespace(content=json.dumps({'verdicts':[{'index':index,'supported':True,'reason':''}]}))
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    claims = [{'text':'Model A limit is 12 bar.','support':[{'citation':'a'}]}, {'text':'Model B limit is 3 bar.','support':[{'citation':'b'}]}]
+    assert asyncio.run(chat._check_claim_support(claims,{'a':'Model A has a 12 bar limit.','b':'Model B has a 3 bar limit.','unrelated':'A tempting extra fact.'})) == []
+    assert sorted(seen) == [0,1]
+
+
+def test_overview_budget_allows_a_complete_point_beyond_the_soft_length_target():
+    from app.workflows.chat import _OverviewClaim, _ClaimReferences
+    from pydantic import ValidationError
+    sentence='The procedure requires checking the model, revision, power supply and prerequisites before starting. '
+    text=(sentence*5).strip()
+    assert len(text)>400
+    assert _OverviewClaim(text=text,evidence=['source']).text==text
+    assert _ClaimReferences(text='x'*1201,evidence=['source']).text
+    with pytest.raises(ValidationError):_OverviewClaim(text='x'*1201,evidence=['source'])
+
+
+def test_overview_generation_cannot_borrow_an_unselected_passage(monkeypatch):
+    from app.workflows import chat
+    from app.services.evidence import evidence_spans
+    spans=evidence_spans({'a':'Inspect the filter every 17 days.','b':'Model B contains a different fact.'})
+    selected=next(id for id,s in spans.items() if s['citation']=='a')
+    class Model:
+        async def ainvoke(self,messages,**kwargs):
+            sources=json.loads(messages[1].content)['sources']
+            assert all(s['citation']=='a' for s in sources.values())
+            return SimpleNamespace(content=json.dumps({'text':'Inspect the filter every 17 days.','evidence':[selected]}))
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    draft=chat._ReferencedAnswer(answerable=True,claims=[chat._ClaimReferences(text='A draft with extra unsupported facts.',evidence=[selected])])
+    result=asyncio.run(chat._ground_overview_points(draft,spans,1))
+    assert result.claims[0].text=='Inspect the filter every 17 days.'
+
+
+def test_partial_layout_retains_native_pages_and_reports_its_actual_status(monkeypatch):
+    from app.services import documents
+    from test_document_qa import pdf_bytes
+    from pathlib import Path
+    data=pdf_bytes(['First readable page.','Second readable page.'])
+    async def worker(source,output,pages,**kwargs):
+        chunks=[{'index':0,'page':1,'text':'First readable page.','section':''}] if pages==[1] else []
+        Path(output).write_text(json.dumps({'chunks':chunks,
+            'tables':[],'sections':[],'documents':[{'physical_pages':pages,'status':'partial_success','document':{}}]}),encoding='utf-8')
+    monkeypatch.setattr(documents,'_docling_pages',worker)
+    monkeypatch.setattr(documents,'_docling_enabled',lambda:True)
+    parsed=asyncio.run(documents.parse_pdf(data,'unfamiliar.pdf'))
+    assert parsed.sha256==documents.sha256_of(data)
+    assert any(c.page==2 and 'Second readable page.' in c.text for c in parsed.chunks)
+    assert any('partially completed' in w for w in parsed.raw['parse_warnings'])
+    assert parsed.raw['unreadable_pages']==[2]
+
+
+def test_small_table_keeps_an_atomic_source_passage_and_individual_rows(monkeypatch,tmp_path):
+    from app.services import document_worker as worker
+    from app.services.documents import DocTable
+    from test_document_qa import pdf_bytes
+    source=tmp_path/'unfamiliar.pdf';source.write_bytes(pdf_bytes(['A source table.']))
+    output=tmp_path/'parsed.json'
+    document=SimpleNamespace(export_to_dict=lambda:{})
+    converter=SimpleNamespace(convert=lambda path:SimpleNamespace(status=SimpleNamespace(value='success'),document=document))
+    table=DocTable(1,'',['Model','Limit'],[{'Model':'A','Limit':'12 bar'},{'Model':'B','Limit':'3 bar'}])
+    monkeypatch.setattr(worker,'_get_converter',lambda *args,**kwargs:converter)
+    monkeypatch.setattr(worker,'_extract_tables',lambda doc:[table])
+    monkeypatch.setattr(worker,'_extract_chunks_and_outline',lambda doc:([],[]))
+    worker.convert_pages(str(source),str(output),[1])
+    chunks=json.loads(output.read_text(encoding='utf-8'))['chunks']
+    assert len(chunks)==3
+    assert 'Model: A' in chunks[0]['text'] and 'Model: B' in chunks[0]['text']
+    assert chunks[1]['text']=='Model: A | Limit: 12 bar'
+    assert chunks[2]['text']=='Model: B | Limit: 3 bar'
+    assert {c['page'] for c in chunks}=={1}
+
+
+def test_live_evaluation_rejects_an_old_backend_before_sending_questions(monkeypatch, tmp_path):
+    import evaluate
+    class Client:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def get(self, route): return SimpleNamespace(raise_for_status=lambda:None, json=lambda:{'checks':{'api':{'source_sha256':'old-build'}}})
+        def stream(self, *args, **kwargs): raise AssertionError('Do not evaluate a stale backend')
+    cases = tmp_path/'cases.json'
+    cases.write_text(json.dumps([{'id':'unseen-document', 'question':'Explain this', 'expected':'answer'}]))
+    report = tmp_path/'report.json'
+    monkeypatch.setattr(evaluate.httpx, 'Client', Client)
+    assert evaluate.run(cases,report,'http://localhost') == 2
+    assert json.loads(report.read_text())['setup_error'] == 'stale_or_unidentified_backend'
+    with pytest.raises(ValueError, match='overwrite'):
+        evaluate.run(cases,report,'http://localhost')
+
+
+@pytest.mark.parametrize('total_limit', [False,True])
+def test_upload_size_boundary_rejects_before_job_creation(monkeypatch,total_limit):
+    from app.api import routes
+    from fastapi import HTTPException
+    async def idle(): return None
+    class File:
+        filename='unfamiliar.pdf'
+        async def read(self,limit):
+            assert limit == 51
+            return b'%PDF-' + b'x'*(35 if total_limit else 46)
+    async def start(*args,**kwargs): raise AssertionError('Oversized input must not start a job')
+    monkeypatch.setattr(routes.job_registry,'running',idle)
+    monkeypatch.setattr(routes,'_DOCUMENT_FILE_LIMIT',50)
+    monkeypatch.setattr(routes,'_DOCUMENT_BATCH_LIMIT',70)
+    monkeypatch.setattr(routes,'_start_document_job',start)
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(routes.documents_ingest([File(),File()] if total_limit else [File()]))
+    assert error.value.status_code == 413

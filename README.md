@@ -66,6 +66,7 @@ Run the backend tests and frontend lint/build as described in Operations. Unit t
 For real answer evaluation, use teacher-authored cases with backend/evaluate.py and inspect every cited page.
 A passing test suite, valid citation or matching quote does not prove answer correctness.
 Known-document demo scripts remain regression tools, not a blind benchmark.
+The latest local check passed 193 backend tests. Long-document, real-model and table checks exposed remaining omissions and OCR defects; see [the current audit](docs/AUDIT.md#current-long-document-review--28-october-2026) before the examination.
 
 Run this version on localhost or through the configured authenticated gateway. Hosted Compose serves the interface and API through an authenticated HTTPS gateway. It is a shared workspace, with no tenant isolation.
 Use one backend process. Postgres retains upload jobs and events; interrupted jobs resume after restart. RCA produces hypotheses; compliance checks records and does not certify legal compliance.

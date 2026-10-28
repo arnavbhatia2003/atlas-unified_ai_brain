@@ -80,7 +80,7 @@ The runner does not upload files, choose favourable questions or change the corp
 backend/.venv/Scripts/python.exe backend/evaluate.py --cases evaluation-results/teacher-cases.json --output evaluation-results/teacher-run-01.json
 ```
 
-The runner first checks API health. A failed setup stops the run before cases start and is recorded separately; it is not counted as a model answer.
+The runner first checks API health and compares the running backend's startup source fingerprint with this checkout. A stale/unidentified process or failed setup stops the run before cases start and is recorded separately. Reports cannot overwrite an earlier output file. Restart the server after source edits; do not interpret old-process results as tests of new code.
 The report includes the frozen case hash, application source hashes, every answer, citations, events, elapsed time and failed checks.
 It reports automatic checks, not an accuracy percentage. Keyword overlap is not semantic correctness.
 Excerpts, wrong document scope and unrecognised citations fail answer cases.
@@ -248,5 +248,19 @@ Use AUDIT.md for the complete verification record and remaining limits.
 
 ### Current model support check
 
-The runtime now has an additional, fallible claim-support check. It receives each claim and that claim's own cited passages, and may reject changed values, wrong units/assets, unconditional versions of conditional rules, and unsupported totals. Missing verdicts or checker failure do not produce a model-answer success. It shares the existing single correction budget and is logged separately from generation.
-Eight simple frozen development fixtures matched their expected labels. This is not independent human judge validation, a completeness evaluator or a release-accuracy score. Review false rejections and false passes on representative manuals before making broader claims. The application holdout and independent human review remain necessary.
+The runtime has isolated, fallible claim-support checks. Each model invocation receives one claim and only that claim's cited passages. It can reject changed values, wrong units/assets, unconditional rules, unsupported identities and totals. A separate required-fact checklist sees the retrieved context and chooses immutable source spans; it also reviews false abstentions. Overview points are rewritten from their selected passages before these checks. Missing verdicts or checker failure do not count as successful answers. The existing single correction limit remains, and every model invocation is retained separately.
+Eight simple frozen development fixtures matched their expected labels. This is not independent human validation of support or completeness, or a release-accuracy score. Review false rejections and false passes on representative manuals before making broader claims. The application holdout and independent human review remain necessary.
+
+### Long-document and table review — 28 October 2026
+
+The authorised ten-book corpus contains 4,679 pages and 8,016 native passages. All ten completed native parsing and indexed retrieval stress checks in an isolated database. Full layout/OCR and answer correctness were not tested on every page. The teacher holdout remains separate.
+
+The final public-manual regression passed 13/15 automatic checks; the rasterised table passed 2/2. A BIOS selection answer omitted a preparation prerequisite and its source page. A supply-voltage comparison failed support checks and returned labelled excerpts. Both failures remain recorded. The earlier baseline and all rejected candidates remain available; the case set was not pruned.
+
+One source-page label was reviewed against the original and versioned separately: the BIOS identification prerequisite can be supported on physical page 8 or 9. The revised case also requires the omitted newer-version criterion, so relaxing the page alternative does not hide that substantive failure.
+
+Visual transcription of one development table produced 33 cell labels. After whitespace and line-wrap hyphen normalization, 32 matched exactly; one cell contained an extra OCR character. All three headers and ten numbered row labels matched. This is an agent review of one table, not an independent parser-accuracy estimate.
+
+The approved 33.5 MB file passed HTTP admission, native-save, health-during-processing, explicit-cancellation and original-byte SHA-256 checks after fixing the write timeout. The first timed-out write remains a failure. Cancellation deliberately stopped full OCR. Do not count the native-only and cancelled runs as successful all-page layout processing.
+
+Private evidence is retained in `evaluation-results/source-review-20261028/`. AUDIT.md identifies the retained reports, browser defects and remaining release limits. The support/coverage model has made false-pass and false-rejection errors; its verdict is not independent acceptance.

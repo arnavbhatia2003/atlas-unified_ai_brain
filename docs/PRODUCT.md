@@ -31,7 +31,7 @@ The supported operating load is one trusted user, one backend process and one in
 
 An answer must cite its evidence. Every generated answer is checked for known citation handles.
 Document and asset answers require a source-span selection for each factual point. The server copies the selected literal text, checks its source and offsets, and attaches the citation. It does not ask the model to retype quotes.
-A separate fallible model check reviews claim support against the cited passages. Rejected output receives at most one correction before labelled excerpts. These checks do not prove factual correctness or complete reasoning.
+Each fallible support check sees one claim and only its cited passages. A separate source-span checklist checks required facts, conditions and omissions. Overviews are rewritten point by point from their selected sources before verification. Rejected output receives at most one correction before labelled excerpts. These checks do not prove factual correctness or complete reasoning.
 
 If the answer is absent, say that the sources do not establish it.
 If generation fails, label the output as source excerpts.

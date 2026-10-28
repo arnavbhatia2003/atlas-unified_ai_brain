@@ -254,7 +254,7 @@ export function Documents() {
           <h2 className="text-base font-semibold">Ingest a server folder</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Reads PDFs from a path on the machine running the backend. Handy for a
-            local dataset inside this project. Limit: five PDFs per batch, 25 MB each, 50 MB total.
+            local dataset inside this project. Limit: five PDFs per batch, 50 MB each, 100 MB total.
           </p>
         </div>
         <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-end">

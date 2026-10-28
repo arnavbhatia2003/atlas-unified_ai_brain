@@ -43,6 +43,8 @@ router = APIRouter(prefix="/api", tags=["unified-assets"])
 _graph = GraphStore()
 
 _SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+_DOCUMENT_FILE_LIMIT = 50 * 1024 * 1024
+_DOCUMENT_BATCH_LIMIT = 100 * 1024 * 1024
 
 
 async def _require_current_graph(conn):
@@ -151,11 +153,11 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
         raise HTTPException(409, "An ingestion job is already running")
     total = 0
     for f in files:
-        data = await f.read(25 * 1024 * 1024 + 1)  # must read while the request is open
+        data = await f.read(_DOCUMENT_FILE_LIMIT + 1)  # must read while the request is open
         name = (f.filename or "document.pdf").replace("\\", "/").split("/")[-1]
         total += len(data)
-        if len(data) > 25 * 1024 * 1024 or total > 50 * 1024 * 1024:
-            raise HTTPException(413, "Limit: 25 MB per PDF, 50 MB per upload")
+        if len(data) > _DOCUMENT_FILE_LIMIT or total > _DOCUMENT_BATCH_LIMIT:
+            raise HTTPException(413, "Limit: 50 MB per document, 100 MB per upload")
         pdf = name.lower().endswith('.pdf') and b'%PDF-' in data[:1024]
         image = name.lower().endswith(('.png','.jpg','.jpeg')) and (data.startswith(b'\x89PNG\r\n\x1a\n') or data.startswith(b'\xff\xd8\xff'))
         if not pdf and not image:
@@ -190,14 +192,14 @@ def _read_path_items(path: str) -> tuple[list[tuple[str, str, bytes]], str | Non
     for fp in pdfs:
         if not Path(fp).resolve().is_relative_to(Path(__file__).resolve().parents[3]):
             return [], "PDF paths must stay inside the project folder"
-        if not fp.lower().endswith(".pdf") or os.path.getsize(fp) > 25 * 1024 * 1024:
-            return [], "Only PDFs up to 25 MB are accepted"
+        if not fp.lower().endswith(".pdf") or os.path.getsize(fp) > _DOCUMENT_FILE_LIMIT:
+            return [], "Only PDFs up to 50 MB are accepted"
         name = os.path.basename(fp)
         try:
             with open(fp, "rb") as fh:
-                data = fh.read(25 * 1024 * 1024 + 1)
+                data = fh.read(_DOCUMENT_FILE_LIMIT + 1)
                 total += len(data)
-                if len(data) > 25 * 1024 * 1024 or total > 50 * 1024 * 1024 or b"%PDF-" not in data[:1024]:
+                if len(data) > _DOCUMENT_FILE_LIMIT or total > _DOCUMENT_BATCH_LIMIT or b"%PDF-" not in data[:1024]:
                     return [], "Invalid PDF or upload size limit exceeded"
                 items.append((_clean_system_name(name), name, data))
         except OSError:

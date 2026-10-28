@@ -6,6 +6,38 @@ What this repo does: Atlas stores manuals and asset records, proposes shared ass
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
 
+## Current long-document review — 28 October 2026
+
+This record supersedes earlier counts and parser observations below. It does not establish industrial readiness or independent teacher acceptance.
+
+**Fixed:** long-document queries no longer decompress the original-file JSON for every candidate passage. Term frequencies are computed once per query. Broad overviews sample introductory and distributed passages; named procedures keep ranked retrieval. Streamed workflow failures now return an explicit error event with a run ID, without exposing exception text.
+
+**Source processing:** Docling reuses one pipeline, isolates physical pages and retains usable partial results with warnings. OCR word boxes separate table columns. Simple tables can be re-read from cell crops, retaining prior text and crop provenance. Blank or repeated headers no longer discard cells. Small tables retain both whole-table and row passages. No document-specific value replacement was added.
+
+**Answer review:** each claim is checked with only its own cited passages. A separate source-span checklist reviews omitted facts, including false abstentions. Overview points are rewritten from their selected sources before checking. These checks remain fallible; failed checks return labelled excerpts after one correction. A browser run exposed a point cut off at 400 characters; that result was rejected and the hard schema limit was relaxed while retaining concise complete-sentence guidance.
+
+**Approved upload limits:** 50 MiB per file, 100 MiB per batch, at most five files. The gateway allows 101 MiB for multipart overhead. The first 33.5 MB upload exposed a ten-second custody-write timeout. Those writes now have a bounded 60-second budget; normal queries keep their existing timeout. The repeated upload saved 1,067 native passages in 27.497 seconds from upload start. Health responded in 0.018 seconds during processing; cancellation stayed terminal and the downloaded original matched its SHA-256. Full OCR was deliberately cancelled in this test.
+
+| Check | Measured result and limit |
+|---|---|
+| Offline backend | 193 passed, no skips, dedicated database; hosted models and tracing disabled. One upstream Starlette/httpx deprecation warning. |
+| Frontend and gateway | Build passed; lint had zero errors and four existing hook warnings. Gateway image built and Caddy validation passed. No public TLS deployment. |
+| Authorised long corpus | Ten books, 4,679 pages, 8,016 native passages. Native parsing and indexed queries completed. Not full OCR or answer accuracy on all ten. |
+| Query stress | Ten overview queries completed in 0.111–1.899 seconds; one cross-corpus query in 1.698 seconds. This small run is not a capacity or recall estimate. |
+| Public manuals | HP, TI and Raspberry Pi PDFs from official publishers; 13/15 automatic checks on the versioned case set. Two failures retained. |
+| Rasterised table | 2/2 automatic checks on a rasterised TI page. Complex grid/header warnings remain visible. |
+| Original development table | 32/33 cells matched after declared layout normalization; one extra OCR character remains. Three headers and all ten numbered row labels matched. Agent review only. |
+| Main development manual | Original hash unchanged; 12 pages, 117 passages, processed. Cell-OCR warnings remain. |
+| User book | The final browser overview completed in 95.02 seconds after one correction. Its LangSmith trace was read back: 35 model spans, no recorded call errors. Sentences were complete; this is not independent semantic acceptance. Earlier timeouts, false passes and excerpt fallbacks remain recorded. Full layout processing of all 539 pages has not completed. |
+
+The two public failures matter: the BIOS answer included the newer-version condition but omitted identification preparation and its page; the voltage comparison could not establish the recommended range from its selected passages and fell back to excerpts. The latter avoided a verified-answer claim, but did not complete the requested comparison. These remain release limitations, not successful answers.
+
+Reports stay private under `evaluation-results/source-review-20261028/`: `public-final-reviewed-v2-report.json`, `scan-final-report.json`, `table-cell-review.json`, `query-stress-final.json`, both large-upload reports and the retained book/browser comparisons. Originals, prompt/model metadata, source hashes and failed variants remain available. The source-page correction has its own reviewed case version and adds the newer-version criterion; it does not replace the original baseline.
+
+Tests now require `ATLAS_TEST_DATABASE_URL`. An earlier focused run inherited the application configuration and hit its active queue lock; it was not counted as a pass. Subsequent full runs used the explicit separate test database. Application originals were retained.
+
+Next acceptance work: independently review representative procedures and merged tables; fix the measured missing-precondition and retrieval failures; complete long-file layout tests within a stated resource budget. Do not claim that model checks prove semantic support, completeness or calibrated confidence. No additional paid tool, plugin or framework is required to carry out these checks.
+
 ## Findings fixed in this change
 
 1. **Selected documents and intent overrides bypassed topic checks.**

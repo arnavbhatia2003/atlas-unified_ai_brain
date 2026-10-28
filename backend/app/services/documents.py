@@ -45,8 +45,8 @@ def _docling_enabled() -> bool:
         "off",
     )
 
-_converters: dict[tuple[bool, bool], Any] = {}
-PARSER_VERSION = "atlas-evidence-2"
+_converters: dict[bool, Any] = {}
+PARSER_VERSION = "atlas-evidence-3"
 _BAD_GLYPHS = re.compile(r"[\ue000-\uf8ff\ufffd\ufffe]")
 
 
@@ -58,6 +58,7 @@ class DocTable:
     rows: list[dict[str, Any]]
     provenance: list[dict[str, Any]] = field(default_factory=list)
     cells: list[dict[str, Any]] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -101,9 +102,10 @@ def sha256_of(data: bytes) -> str:
 
 def _get_converter(ocr: bool, *, force_ocr: bool = False) -> Any:
     """Cache CPU converters by OCR mode; retain the measured TableFormer FAST baseline."""
-    key = (ocr, force_ocr)
-    if key in _converters:
-        return _converters[key]
+    if ocr in _converters:
+        converter = _converters[ocr]
+        _set_ocr_mode(converter, force_ocr)
+        return converter
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
         PdfPipelineOptions,
@@ -119,7 +121,7 @@ def _get_converter(ocr: bool, *, force_ocr: bool = False) -> Any:
     opts.ocr_batch_size = opts.layout_batch_size = opts.table_batch_size = 1
     opts.queue_max_size = 2
     opts.do_ocr = ocr
-    opts.ocr_options = RapidOcrOptions(lang=["english"], backend="onnxruntime", force_full_page_ocr=force_ocr)
+    opts.ocr_options = RapidOcrOptions(lang=["english"], backend="onnxruntime")
     opts.document_timeout = 180
     opts.do_table_structure = True
     # We never need rendered page/figure images — skip them to save memory.
@@ -139,8 +141,37 @@ def _get_converter(ocr: bool, *, force_ocr: bool = False) -> Any:
     converter = DocumentConverter(
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=opts)}
     )
-    _converters[key] = converter
+    converter.initialize_pipeline(InputFormat.PDF)
+    _set_ocr_mode(converter, force_ocr)
+    _converters[ocr] = converter
     return converter
+
+
+def _set_ocr_mode(converter: Any, force_ocr: bool) -> None:
+    # Worker requests are serial. Copy runtime options so the converter's cache hash stays stable.
+    from functools import partial
+    for pipeline in converter.initialized_pipelines.values():
+        pipeline.ocr_model.options = pipeline.ocr_model.options.model_copy(update={"force_full_page_ocr": force_ocr})
+        if getattr(pipeline.ocr_model, "enabled", False) and not getattr(pipeline, "_atlas_word_ocr", False):
+            pipeline.ocr_model.reader = partial(_word_ocr, pipeline.ocr_model.reader)
+            pipeline._atlas_word_ocr = True
+
+
+def _word_ocr(reader, image, **kwargs):
+    """Give TableFormer word boxes so one detected line cannot merge adjacent columns."""
+    import numpy as np
+    result = reader(image, return_word_box=True, **kwargs)
+    if result.boxes is None or len(result.word_results or ()) != len(result.boxes):
+        return result
+    words = []
+    for i, line in enumerate(result.word_results):
+        valid = [w for w in line if isinstance(w, tuple) and len(w) == 3 and w[2] is not None]
+        words.extend(valid or [(result.txts[i], result.scores[i], result.boxes[i])])
+    if words:
+        result.boxes = np.asarray([w[2] for w in words])
+        result.txts = tuple(w[0] for w in words)
+        result.scores = tuple(w[1] for w in words)
+    return result
 
 
 def _page_of(item: Any) -> int | None:
@@ -169,8 +200,10 @@ def _extract_tables(doc: Any) -> list[DocTable]:
         try:
             df = t.export_to_dataframe(doc=doc)
             cols = [str(c) for c in df.columns]
-            for rec in df.to_dict(orient="records"):
-                rows.append({str(k): ("" if v is None else str(v)) for k, v in rec.items()})
+            # A dict keyed by repeated/blank headers silently loses cells. Keep their ordinal identity.
+            keys = [c if c.strip() and cols.count(c) == 1 else f"{c or 'Unlabelled'} [column {i+1}]" for i, c in enumerate(cols)]
+            for values in df.itertuples(index=False, name=None):
+                rows.append({k: ("" if v is None else str(v)) for k, v in zip(keys, values)})
         except Exception:
             continue
         if rows:
@@ -577,12 +610,15 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False) -> ParsedD
             with tempfile.NamedTemporaryFile(suffix=".json", dir=Path(__file__).parents[2], delete=False) as f:
                 output_path = Path(f.name)
             enriched = {"chunks": [], "tables": [], "sections": [], "documents": []}
-            for start in range(0, len(selected), 10):
-                pages = selected[start:start+10]
-                damaged = sorted(set(pages).intersection(parsed.raw.get("text_quality_pages", [])))
+            for start in range(len(selected)):
+                pages = selected[start:start+1]
+                scans = set(parsed.raw.get("image_pages", [])).intersection(parsed.raw.get("empty_pages", []))
+                damaged = sorted(set(pages).intersection(set(parsed.raw.get("text_quality_pages", [])) | scans))
                 await _docling_pages(str(input_path), str(output_path), pages, force_ocr_pages=damaged)
                 batch = json.loads(output_path.read_text(encoding="utf-8"))
                 if "error_type" in batch:
+                    import logging
+                    logging.getLogger("uvicorn.error").warning("Docling worker failed (%s), status=%s, pages=%s; source-free frames: %s", batch['error_type'], batch.get('conversion_status'), batch.get('physical_pages'), batch.get('error_frames', []))
                     raise ValueError(f"Docling processing failed ({batch['error_type']}); original and native text retained for retry")
                 for key in enriched:
                     enriched[key].extend(batch.get(key, []))
@@ -604,12 +640,15 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False) -> ParsedD
             parsed.raw["unreadable_pages"] = sorted(set(selected) - replaced_pages)
             parsed.raw["text_quality_pages"] = sorted({c.page for c in parsed.chunks if _BAD_GLYPHS.search(c.text) and c.page})
             parsed.raw["parse_warnings"] = []
+            parsed.raw["parse_warnings"].extend("Docling layout/OCR partially completed on pages " + ", ".join(map(str,d['physical_pages']))
+                                              for d in enriched['documents'] if d.get('status', 'success') != 'success')
             if parsed.raw["unreadable_pages"]:
                 parsed.raw["parse_warnings"].append("Some pages yielded no layout text; inspect the originals")
             if parsed.raw["text_quality_pages"]:
                 parsed.raw["parse_warnings"].append("Some extracted text has undecodable glyphs; inspect the original pages")
             if any(not str(column).strip() or len(table.columns) != len(set(table.columns)) for table in parsed.tables for column in table.columns):
                 parsed.raw["parse_warnings"].append("Some table headers are missing or repeated; verify column relationships on the original pages")
+            parsed.raw["parse_warnings"].extend(f"Page {table.page}: {warning}" for table in parsed.tables for warning in table.warnings)
             extracted_numbers = {}
             for chunk in parsed.chunks:
                 extracted_numbers.setdefault(chunk.page, set()).update(re.findall(r"\d+(?:\.\d+)?", chunk.text))
@@ -661,6 +700,7 @@ def parsed_from_dict(d: dict[str, Any]) -> ParsedDocument:
                 rows=list(t.get("rows", []) or []),
                 provenance=list(t.get("provenance", []) or []),
                 cells=list(t.get("cells", []) or []),
+                warnings=list(t.get("warnings", []) or []),
             )
             for t in (d.get("tables") or [])
         ],

@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+import hashlib
+import json
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
@@ -99,6 +102,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Atlas API", version="0.1.0", lifespan=lifespan)
+_source_root = Path(__file__).resolve().parents[2]
+_runtime_sources = {p.relative_to(_source_root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in sorted(Path(__file__).parent.rglob('*.py'))}
+RUNTIME_SOURCE_SHA256 = hashlib.sha256(json.dumps(_runtime_sources, sort_keys=True).encode()).hexdigest()
 
 settings = get_settings()
 
@@ -159,7 +166,7 @@ async def health() -> JSONResponse:
             content={
                 "status": "healthy" if registry.healthy else "unhealthy",
                 "checks": {
-                    "api": {"ok": True},
+                    "api": {"ok": True, "source_sha256": RUNTIME_SOURCE_SHA256},
                     "database": {"ok": True, **db},
                     "docling": ocr,
                     "upload_worker": {"ok": registry.healthy},
@@ -172,7 +179,7 @@ async def health() -> JSONResponse:
             content={
                 "status": "unhealthy",
                 "checks": {
-                    "api": {"ok": True},
+                    "api": {"ok": True, "source_sha256": RUNTIME_SOURCE_SHA256},
                     "database": {"ok": False, "error_type": type(exc).__name__},
                     "docling": ocr,
                 },

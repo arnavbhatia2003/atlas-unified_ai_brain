@@ -61,19 +61,30 @@ def load_cases(data):
 
 
 def run(cases_path, output, base_url):
+    if output.exists():
+        raise ValueError("Refusing to overwrite a retained evaluation; choose a new output path")
     data = cases_path.read_bytes()
     cases = load_cases(data)
     report = {"started_utc": datetime.now(timezone.utc).isoformat(), "cases_sha256": hashlib.sha256(data).hexdigest(), "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               "scope": "Structural and phrase checks only. Independently review factual correctness, completeness, relevance and cited pages.",
-              "code_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "backend/app").rglob("*.py"))}, "cases": []}
+              "code_sha256": {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "backend/app").rglob("*.py"))}, "cases": []}
     output.parent.mkdir(parents=True, exist_ok=True)
     def save():
         output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     save()
     with httpx.Client(base_url=base_url, timeout=120) as client:
         try:
-            client.get("/api/health").raise_for_status()
-        except httpx.HTTPError as exc:
+            health = client.get("/api/health")
+            health.raise_for_status()
+            runtime_hash = health.json().get('checks', {}).get('api', {}).get('source_sha256')
+            source_hash = hashlib.sha256(json.dumps(report['code_sha256'], sort_keys=True).encode()).hexdigest()
+            report['runtime_source_sha256'] = runtime_hash
+            if runtime_hash != source_hash:
+                report.update({'setup_error':'stale_or_unidentified_backend', 'total':0, 'human_review_complete':False})
+                save()
+                print('Evaluation not started: restart Atlas so its loaded source fingerprint matches this checkout.', flush=True)
+                return 2
+        except (httpx.HTTPError, ValueError) as exc:
             report.update({"setup_error": type(exc).__name__, "total": 0, "human_review_complete": False})
             save()
             print("Evaluation not started: backend health is unavailable. Start Atlas and check /api/health before a new run.", flush=True)

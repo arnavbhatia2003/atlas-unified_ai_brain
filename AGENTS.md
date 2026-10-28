@@ -15,6 +15,8 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Keep failed evaluations. A repaired test set becomes a regression set.
 - Never call mock responses or source excerpts successful model answers.
 - Keep documentation small. Use short, active sentences and consistent terms. Do not claim a measured STE compliance percentage.
+- Test only authorised project fixtures, the user-provided PDF folder and public documents from official publishers. Do not inspect other personal files or download executables.
+- The user approved 50 MB per document and 100 MB per upload. Keep the API, local path reader, interface and gateway limits consistent.
 
 ## Required checks
 
@@ -28,13 +30,14 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - RCA produces hypotheses. Compliance checks recorded obligations. Neither certifies equipment safety or legal compliance.
 - Keep secrets in backend/.env or the host's secret settings. Never put secrets in VITE_* variables, commits or reports.
 - Tests must not use hosted AI or external tracing. Live evaluation is separate and can spend credit.
+- Set ATLAS_TEST_DATABASE_URL to a dedicated database. Tests must not inherit the application database from backend/.env.
 - Run backend tests and frontend lint/build for changes that reach those components.
 
 ## Research decisions
 
 - Follow docs/SYSTEM.md decisions D1–D5 and docs/EVALUATION.md for optimisation. Fix the first failed evidence stage, then compare one changed stage against the retained baseline.
 - Keep development, regression and teacher holdout cases separate. Record critical errors and false abstentions as well as answer quality and cost.
-- A fallible model support check is implemented; independent human calibration, automated omission checking and semantic entropy remain unimplemented. Structural page/heading/table grouping and offline component diagnostics now exist; see SYSTEM.md and EVALUATION.md for their exact limits. Verify code and measurements before making claims.
+- Each claim has an isolated, fallible model support check. A separate source-span checklist checks required facts and omissions. Independent human calibration and semantic entropy remain unimplemented. Verify code and measurements before making claims.
 - Keep the current stack until a controlled comparison supports a change. Paper results are motivation, not Atlas accuracy evidence.
 - Use docs/INDUSTRY_PRACTICES.md section 10 for the reviewed books and primary sources. Use the implementation status in SYSTEM.md and the measurement coverage in EVALUATION.md; do not present remaining targets as implemented features.
 - Separate exact source text from derived retrieval context. Never validate a quote against generated headers, summaries or hypothetical answers.
@@ -57,6 +60,8 @@ Update the existing guide when a decision changes. Do not create a new report fo
 
 - Process document layout and tables independently of installed-asset extraction. Keep Docling JSON, table cells and physical-page coordinates. Surface extraction warnings; do not silently repair values.
 - The answer model selects immutable evidence-span IDs. The server resolves the literal quote and offsets against the same passage. A selected span is not proof of semantic support or completeness.
+- Overview points are rewritten from their selected passages before isolated verification. Keep the one-correction limit and fail visibly when evidence cannot support an answer.
+- Large-document queries must select passages before reading custody JSON. Keep term frequencies materialized once per query. Live evaluation must match the running backend fingerprint and must not overwrite earlier reports.
 - Upload jobs, source inputs and events are in Postgres. One advisory-lock owner runs jobs; interrupted work resumes, explicit cancellation stays terminal. Keep one backend worker.
 - Publish physical/operational edges and dossiers in one transaction. The publication source fingerprint must match current records before asset workflows run.
 - Local mode allows loopback clients only. Hosted mode requires the Caddy login and an internal gateway token. Unsafe browser requests require configured origins. Never put the internal token in frontend variables.

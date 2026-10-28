@@ -107,7 +107,7 @@ The preview serves the local build; use the deployment section for a hosted rele
 - CSV/XLSX: use one header row, unique field names and stable, unique record_id values. Store serials and tags as text.
 - Every ingestion path requires stable, nonempty record_id values. Missing or duplicate IDs fail before source records change.
 - XLSX: use one worksheet and verified values. Formula and error cells are rejected. Export the intended sheet as CSV if necessary.
-- Limits: manual upload accepts five files, 25 MB each and 50 MB total. Structured import accepts 5 MB, 10,000 rows and 128 tabular columns.
+- Limits: manual upload accepts five files, 50 MB each and 100 MB total. Structured import accepts 5 MB, 10,000 rows and 128 tabular columns.
 - API: supply a public HTTP(S) endpoint with a JSON array, records wrapper or supported system map. Responses are capped at 5 MB.
 
 The API connector supports GET only. It has no vendor login, pagination or write-back.
@@ -163,6 +163,8 @@ After a key/model/index change, check startup and trace export with a representa
 ### Routine checks
 
 ```powershell
+# Set this to a dedicated database; never use the app database or paste its URL into chat.
+$env:ATLAS_TEST_DATABASE_URL = 'postgresql://TEST_USER:URL_ENCODED_TEST_PASSWORD@127.0.0.1:5434/atlas_tests'
 Push-Location backend
 .venv/Scripts/python.exe -m pytest -q -rs
 Pop-Location
@@ -172,9 +174,15 @@ npm run build
 Pop-Location
 ```
 
-Tests disable hosted models and tracing. Database tests use transactions and report unavailable databases as skipped tests.
-Use a separate test database. CI creates its own database; a local run must not mistake skips for passes.
+Tests require ATLAS_TEST_DATABASE_URL and cannot inherit the application database from backend/.env.
+Create that database and apply app/db/schema.sql before the first run. CI creates its own database.
+Tests disable hosted models and tracing. Database tests use transactions and report unavailable databases as skipped tests; do not mistake skips for passes.
+On Windows, asyncio requires a local socket pair even for offline tests. A sandbox that denies loopback sockets can stall event-loop creation; this is separate from hosted-model access.
 Use EVALUATION.md for real model checks. Those checks send selected source text to the provider and can spend credit.
+
+After backend source edits, restart the process before live evaluation. `/api/health` reports its startup source fingerprint. The evaluator refuses a mismatched process and refuses to overwrite an existing report.
+OCR keeps one model pipeline per worker. Partial Docling results remain visibly partial; original bytes and readable native pages remain available. Cell-crop OCR retains its original extraction and warnings. Worker errors log exception type and source-free stack locations, without copying source text or exception messages into logs.
+Custody writes have a bounded 60-second database timeout for the approved large files. Ordinary queries keep the ten-second default. The 33.5 MB upload test saved its native passages, remained responsive during processing and retained identical original bytes after explicit cancellation. This does not establish completion time for all-page OCR.
 
 ## Deployment and recovery
 

@@ -90,8 +90,11 @@ Source records survive a graph rebuild. Physical links, operational links, asset
 
 Short selected documents use complete text up to a 60,000-character limit.
 Long documents use keyword and optional vector retrieval, with optional reranking.
-Passage construction groups headings and their following text within a physical page, then uses character windows with overlap. Table rows carry extracted column labels and links to the retained cells. Automatic table/header fidelity still needs source-page review.
-An overview uses sampled sections. It is not an exhaustive document review.
+Passage construction groups headings and following text within a physical page, then uses character windows with overlap. Table rows retain labels and cells. Tables of at most 6,000 characters also have a complete-table passage alongside individual rows. Repeated or blank headers do not discard values.
+OCR uses word boxes to separate adjacent columns. Simple OCR tables can be re-read from cell crops; originals, crop bounds and OCR scores remain available. Merged or overlapping grids retain warnings. OCR scores are not correctness probabilities.
+The worker reuses one model pipeline and forces full-page OCR only on damaged or scanned pages. Usable partial conversions retain native fallback pages and visible warnings; they are not reported as complete extraction.
+An overview combines the first 32 passages with 16 distributed samples, with at most 64 passages and 60,000 characters. Each overview passage uses at most 1,100 characters. This is not an exhaustive review. Named procedures use ranked search rather than this sample.
+Retrieval reads large custody JSON once per selected document, after passage selection. Query term frequencies are materialized once rather than recalculated for each candidate passage.
 Vector columns require 2048 dimensions. Changing the embedding model requires a deliberate reindexing plan.
 
 Topic classification runs before selected-document and explicit-intent routing.
@@ -103,10 +106,11 @@ Missing credentials, timeout or invalid classification produce a guarded service
 The answer model receives source text and bounded conversation history. History is context, not evidence.
 The answer model selects exact source-span IDs for each factual point. Each span has an immutable source handle, character range and text hash. The server copies the quote from that slice and validates it against the same passage before rendering the claim and citations.
 Unknown or stale span IDs fail validation. Generated retrieval descriptions and derived asset dossiers cannot supply quotable evidence.
-The response is bounded to 16 points, eight supporting spans per point and 4096 output tokens. Unqualified document-overview requests use separate purpose and requirements fields plus at most six topic groups, each with its own evidence; named procedures retain the larger budget. Each model attempt has a 90-second timeout. One contract correction is allowed; failed generation produces labelled source excerpts.
+The response is bounded to 16 points, eight supporting spans per point and 4096 output tokens. Overviews reserve purpose, requirements and at most six topic groups. Each overview point is rewritten from only its selected passages. The prompt targets concise, complete sentences below 400 characters; the schema allows 1,200 to avoid cutting a clause at that target. Named procedures retain the larger budget. Global generation has a 90-second timeout; source-local overview generation has a 60-second group timeout. One correction is allowed; failed generation produces labelled excerpts.
 Broad summaries request concise coverage; procedures retain prerequisites, order and exceptions. Larger exhaustive tasks can exceed the output budget and require narrower questions.
-A separate model check reviews every claim against its own cited passages, including units, conditions, scope and total-count claims. A rejected claim uses the same single correction budget; a failed/unavailable check produces excerpts. Verification has a 60-second timeout. At most two generation attempts and two support checks follow topic classification. Check timing/usage is recorded separately.
-This fallible check does not prove entailment or required-fact coverage. Eight simple development fixtures matched their expected support labels; there is no independent human judge calibration or calibrated correctness probability.
+Each support-check call receives one claim and only its cited passages. It checks units, conditions, scope, identities and counts. A separate checklist reviews required facts against all retrieved evidence and selects exact span IDs. This also checks false abstentions. Both checks are fallible.
+Verification uses at most three concurrent calls and a 60-second group timeout per attempt. The 16-point answer and eight-point overview limits allow at most 36 scheduled generation/review invocations across two attempts. Classification has its own bounded retries; provider/framework network retries can add attempts. Timing and usage remain separate from generation. Checker failure produces labelled excerpts.
+These checks do not prove entailment or completeness. There is no independent human judge calibration or calibrated correctness probability. Retained comparisons and source reviews are in AUDIT.md.
 
 ## Research decisions and next changes
 
@@ -165,5 +169,5 @@ Keep the teacher holdout separate from these repaired regression and synthetic d
 - Keep partial extraction and provider failures visible.
 - Start the isolated Docling worker from the backend directory, including when the API starts from the repository root.
 
-Hosted access uses a Caddy HTTPS login and internal token. Local mode accepts loopback clients only; unsafe browser requests require a configured origin. Server-path ingestion is disabled in gateway mode. Tenant isolation, document supersession authority, independent semantic-check calibration, required-fact coverage and calibrated confidence remain open work.
+Hosted access uses a Caddy HTTPS login and internal token. Local mode accepts loopback clients only; unsafe browser requests require a configured origin. Server-path ingestion is disabled in gateway mode. Tenant isolation, document supersession authority, independent semantic-check calibration and calibrated confidence remain open work. Required-fact coverage now has an automated checklist but still needs independent acceptance.
 See AUDIT.md for their effect on the supported use case.

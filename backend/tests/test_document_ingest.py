@@ -172,3 +172,36 @@ def test_storage_failure_is_reported_without_claiming_success():
     assert result.status=="error"
     assert result.parse_id is None
     assert "Durable save failed" in result.error
+
+
+def test_custody_writes_have_a_bounded_large_file_budget_and_atomic_index(monkeypatch):
+    import json
+    from app.services.document_ingest import PgDocumentStore
+    from app.services import document_index
+    calls=[]
+    class Conn:
+        async def __aenter__(self):return self
+        async def __aexit__(self,*args):calls.append('exit')
+        def transaction(self):return self
+        async def fetchval(self,sql,*args,timeout):
+            assert timeout==60
+            assert json.loads(args[-1])['sha256']=='arbitrary-source'
+            calls.append('save')
+            return 47
+        async def execute(self,sql,*args,timeout):
+            assert timeout==60
+            assert args[1]=='JVBERi1vcmlnaW5hbA=='
+            calls.append('original')
+    class Pool:
+        def acquire(self):return Conn()
+    async def index(conn,docid,parsed):
+        assert docid==47 and calls[-1]=='save'
+        calls.append('index')
+    monkeypatch.setattr(document_index,'replace_document_chunks',index)
+    async def run():
+        store=PgDocumentStore(Pool())
+        assert await store.save_parse('test',_mk_parsed('arbitrary-source'),None)==47
+        await store.save_original('arbitrary-source',b'%PDF-original')
+    asyncio.run(run())
+    assert calls[:2]==['save','index']
+    assert 'original' in calls

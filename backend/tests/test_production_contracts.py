@@ -282,11 +282,13 @@ def test_overview_contract_reserves_separate_evidence_for_topic_groups(monkeypat
     from app.workflows import chat
     async def checked(*args): return []
     monkeypatch.setattr(chat,'_check_claim_support',checked)
+    async def grounded(references,*args): return references
+    monkeypatch.setattr(chat,'_ground_overview_points',grounded)
     class Model:
         async def ainvoke(self,messages,**kwargs):
             schema=kwargs['response_format']['json_schema']['schema']
             assert set(schema['required']) == {'answerable','purpose','requirements','topics'}
-            span=schema['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum'][0]
+            span=schema['$defs']['_OverviewClaim']['properties']['evidence']['items']['enum'][0]
             return SimpleNamespace(content=json.dumps({'answerable':True,'purpose':{'text':'A calibration manual.','evidence':[span]},'requirements':None,'topics':[{'text':'Covers calibration checks.','evidence':[span]}]}))
     monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
     monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)

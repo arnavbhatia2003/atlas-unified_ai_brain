@@ -96,7 +96,7 @@ def test_pdf_chat_distinguishes_model_answer_and_fallback(monkeypatch, mode):
     async def search(conn, message, document_id):
         assert document_id == 22
         return [] if mode == "no_sources" else [RetrievedRecord(citation="PDF:22:p3:c6", system="test.pdf", text="Inspection interval: 3 days.", raw={"document_status":"processed","parse_warnings":["A table header is missing"]})]
-    async def answer(system, human, citations):
+    async def answer(system, human, citations, **kwargs):
         calls.append(citations)
         return "3 days [PDF:22:p3:c6]" if mode == "llm" else ""
     monkeypatch.setattr(chat, "document_search", search)

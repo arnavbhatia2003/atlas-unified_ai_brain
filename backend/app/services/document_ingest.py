@@ -162,7 +162,7 @@ class PgDocumentStore:
         import base64
         async with self._pool.acquire() as conn:
             field = 'original_pdf_b64' if b'%PDF-' in data[:1024] else 'original_image_b64'
-            await conn.execute("update document_parses set parsed=jsonb_set(parsed, array['raw',$3::text], to_jsonb($2::text)) where sha256=$1", sha256, base64.b64encode(data).decode("ascii"), field)
+            await conn.execute("update document_parses set parsed=jsonb_set(parsed, array['raw',$3::text], to_jsonb($2::text)) where sha256=$1", sha256, base64.b64encode(data).decode("ascii"), field, timeout=60)
 
     async def save_parse(
         self, system: str, parsed: ParsedDocument, doc_type: str | None
@@ -189,6 +189,8 @@ class PgDocumentStore:
                 parsed.page_count,
                 parsed.title,
                 json.dumps(parsed_to_dict(parsed)),
+                # Original bytes can reach 50 MiB; keep a bounded write budget without slowing query failure.
+                timeout=60,
             )
             await replace_document_chunks(conn, parse_id, parsed)
             return parse_id
@@ -413,7 +415,7 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                     cached = await conn.fetchval("select exists(select 1 from doc_extractions where sha256=$1)", parsed.sha256)
                 parsed.raw["asset_extraction"] = {"status": "cached" if cached else "not_requested", "coverage": "unknown (legacy cache)" if cached else "none"}
                 async with pool.acquire() as conn:
-                    await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, json.dumps(parsed_to_dict(parsed)))
+                    await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, json.dumps(parsed_to_dict(parsed)), timeout=60)
                 return
             try:
                 records, doc_type = await _extract_and_cache(pool, parsed)
@@ -423,7 +425,7 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 raise
             finally:
                 async with pool.acquire() as conn:
-                    await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, json.dumps(parsed_to_dict(parsed)))
+                    await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, json.dumps(parsed_to_dict(parsed)), timeout=60)
             await _set_parse_doc_type(pool, parse_id, doc_type)
             state["records"] = stored if stored else len(records)
             state["doc_type"] = doc_type

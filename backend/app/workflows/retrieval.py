@@ -750,18 +750,23 @@ async def most_referenced_asset(conn: asyncpg.Connection) -> str | None:
     return row["unified_id"] if row else None
 
 
+def document_overview_request(message: str) -> bool:
+    import re
+    reference = r"(?:this|the|my|the selected)(?:\s+(?:pdf|document|manual|upload|book))?"
+    return bool(re.fullmatch(r"\s*(?:please\s+)?(?:(?:explain|summari[sz]e|give (?:me )?an? overview of)\s+" + reference + r"|what is\s+" + reference + r"(?:\s+about)?|what are (?:the )?main (?:topics|sections) (?:of|in)\s+" + reference + r")(?:\s+and cite (?:the )?relevant pages)?[.!?]*\s*", message, re.I))
+
+
 async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12) -> list[RetrievedRecord]:
     """Whole short documents, diverse overview passages, or hybrid passage search."""
     import re
-    overview = bool(re.search(r"\b(explain|summari[sz]e|overview|main (topics|sections)|what is (this|the) (pdf|document))\b", query, re.I))
+    overview = document_overview_request(query)
     rows = []
     if document_id:
         size = await conn.fetchval("select coalesce(sum(length(text)),0) from document_chunks where document_id=$1", document_id)
         # shortcut: whole-document context is bounded to 60k characters; larger documents use bounded retrieval.
         if 0 < size <= 60000:
             rows = await conn.fetch("""
-                select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                       d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,0::real as rank
+                select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,0::real as rank
                 from document_chunks c join document_parses d on d.id=c.document_id
                 where c.document_id=$1 order by c.chunk_index
             """, document_id)
@@ -771,15 +776,14 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         # First pages plus distributed passages, rather than searching for the word "explain".
         rows = await conn.fetch("""
             with passages as (
-                select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                       d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,0::real as rank,
+                select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,0::real as rank,
                        row_number() over (partition by d.id order by c.chunk_index) as pos,
                        ntile(16) over (partition by d.id order by c.chunk_index) as bucket
                 from document_chunks c join document_parses d on d.id=c.document_id
                 where ($1::bigint is null or d.id=$1)
             ), sampled as (
                 select distinct on (id,bucket) * from passages order by id,bucket,pos
-            ) select * from passages where pos <= 8
+            ) select * from passages where pos <= 32
               union select * from sampled order by id,chunk_index limit 64
         """, document_id)
         method = "document_overview"
@@ -790,17 +794,16 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         search = ' OR '.join(terms)
         if search:
             rows = await conn.fetch("""
-                with terms as (
+                with terms as materialized (
                     select distinct unnest(tsvector_to_array(to_tsvector('english',$1) || to_tsvector('simple',$1))) as term
-                ), frequencies as (
+                ), frequencies as materialized (
                     select term, count(c.document_id)::real as frequency
                     from terms left join document_chunks c
                       on ($2::bigint is null or c.document_id=$2)
                      and c.tsv @@ plainto_tsquery('simple',term)
                     group by term
                 )
-                select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                    d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,
+                select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,
                     (select coalesce(sum(1.0/(frequency+1)),0) from frequencies
                      where c.tsv @@ plainto_tsquery('simple',term)) as rank
                 from document_chunks c join document_parses d on d.id=c.document_id
@@ -825,8 +828,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 warnings.append(f"PDF query embedding failed ({type(exc).__name__}); keyword retrieval only")
             if literal:
                 vec_rows = await conn.fetch("""
-                    select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                           d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,1-(c.embedding <=> $1::vector) as rank
+                    select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,1-(c.embedding <=> $1::vector) as rank
                     from document_chunks c join document_parses d on d.id=c.document_id
                     where ($2::bigint is null or c.document_id=$2) and c.embedding is not null and c.embedding_model=$3
                     order by c.embedding <=> $1::vector limit $4
@@ -859,15 +861,21 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         bounded = []
         budget = 60000
         for r in rows:
-            text = r['text'][:min(1600,budget)]
+            text = r['text'][:min(1100,budget)]
             if not text: break
             bounded.append({**dict(r),'text':text})
             budget -= len(text)
         rows = bounded
+    # Large custody JSON includes original bytes. Read quality once per selected document, never per passage.
+    quality = {r['id']: r for r in await conn.fetch("""
+        select id, parsed->'raw'->'unreadable_pages' as unreadable_pages,
+               parsed->'raw'->'parse_warnings' as parse_warnings
+        from document_parses where id=any($1::bigint[])
+    """, sorted({r['id'] for r in rows}))} if rows else {}
     return [RetrievedRecord(
         citation=f"PDF:{r['id']}:p{r['page']}:c{r['chunk_index']}", system=r['filename'],
         text=r['text'], similarity=float(r['rank']),
-        raw={**_loads(r['evidence']), 'source_sha256':r['sha256'], 'text_sha256':text_hash(r['text']), 'parse_warnings':_loads(r['parse_warnings']) or [], 'document_id':r['id'],'page':r['page'],'filename':r['filename'],'retrieval_method':method,'document_status':r['status'],
+        raw={**_loads(r['evidence']), 'source_sha256':r['sha256'], 'text_sha256':text_hash(r['text']), 'parse_warnings':_loads(quality[r['id']]['parse_warnings']) or [], 'document_id':r['id'],'page':r['page'],'filename':r['filename'],'retrieval_method':method,'document_status':r['status'],
              'retrieval_warnings':warnings,
-             'unreadable_pages': json.loads(r['unreadable_pages']) if isinstance(r['unreadable_pages'],str) else r['unreadable_pages']},
+             'unreadable_pages': _loads(quality[r['id']]['unreadable_pages']) or []},
     ) for r in rows]
