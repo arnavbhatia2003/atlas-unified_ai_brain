@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from app.config import get_settings
 from app.services.embeddings import get_embedding_client
 from app.services.persistence import _vector_literal
+from app.services.evidence import retrieval_text, text_hash
 
 
 class RetrievedRecord(BaseModel):
@@ -90,7 +91,7 @@ async def semantic_search(
             system=r["system"],
             text=r["semantic_text"] or "",
             similarity=round(float(r["similarity"]), 4),
-            raw=_loads(r["raw_json"]),
+            raw={"source_record": _loads(r["raw_json"])},
         )
         for r in rows
     ]
@@ -720,9 +721,9 @@ async def hybrid_search(
         out.append(
             RetrievedRecord(
                 citation=r["record_id"], unified_id=r["unified_id"],
-                system=r["system"], text=r["semantic_text"] or "",
+                system=r["system"], text=(r["semantic_text"] or "") + "\n" + json.dumps(_loads(r["raw_json"]), ensure_ascii=False, sort_keys=True),
                 similarity=round(sim_by_id.get(rid, 0.0), 4),
-                raw={**_loads(r["raw_json"]), "retrieval_method": "hybrid_rrf",
+                raw={"source_record": _loads(r["raw_json"]), "source_revision_sha256":text_hash(json.dumps(_loads(r["raw_json"]), sort_keys=True, ensure_ascii=False)), "retrieval_method": "hybrid_rrf",
                      "vector_search_used": literal is not None, "reranker_used": reranker_used,
                      "retrieval_warnings": retrieval_warnings},
             )
@@ -734,7 +735,7 @@ async def hybrid_search(
             RetrievedRecord(
                 citation=f"okf:{b['unified_id']}", unified_id=b["unified_id"],
                 system="OKF", text=(b["body"] or "")[:1500],
-                similarity=round(float(b["sim"]), 4), raw={},
+                similarity=round(float(b["sim"]), 4), raw={"derived": True},
             )
         )
     return out
@@ -760,7 +761,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         if 0 < size <= 60000:
             rows = await conn.fetch("""
                 select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                       c.chunk_index,c.page,c.text,c.section,0::real as rank
+                       d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,0::real as rank
                 from document_chunks c join document_parses d on d.id=c.document_id
                 where c.document_id=$1 order by c.chunk_index
             """, document_id)
@@ -771,7 +772,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         rows = await conn.fetch("""
             with passages as (
                 select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                       c.chunk_index,c.page,c.text,c.section,0::real as rank,
+                       d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,0::real as rank,
                        row_number() over (partition by d.id order by c.chunk_index) as pos,
                        ntile(16) over (partition by d.id order by c.chunk_index) as bucket
                 from document_chunks c join document_parses d on d.id=c.document_id
@@ -799,7 +800,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                     group by term
                 )
                 select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                    c.chunk_index,c.page,c.text,c.section,
+                    d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,
                     (select coalesce(sum(1.0/(frequency+1)),0) from frequencies
                      where c.tsv @@ plainto_tsquery('simple',term)) as rank
                 from document_chunks c join document_parses d on d.id=c.document_id
@@ -817,11 +818,15 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
             warnings.append(f"PDF semantic index covers {indexed}/{total} passages; remaining passages use keywords")
         vec_rows = []
         if settings.embeddings_enabled and indexed:
-            literal = _vector_literal(await asyncio.to_thread(get_embedding_client().embed_query, query))
+            try:
+                literal = _vector_literal(await asyncio.to_thread(get_embedding_client().embed_query, query))
+            except Exception as exc:
+                literal = None
+                warnings.append(f"PDF query embedding failed ({type(exc).__name__}); keyword retrieval only")
             if literal:
                 vec_rows = await conn.fetch("""
                     select d.id,d.filename,d.status,d.parsed->'raw'->'unreadable_pages' as unreadable_pages,
-                           c.chunk_index,c.page,c.text,c.section,1-(c.embedding <=> $1::vector) as rank
+                           d.sha256,c.evidence,d.parsed->'raw'->'parse_warnings' as parse_warnings,c.chunk_index,c.page,c.text,c.section,1-(c.embedding <=> $1::vector) as rank
                     from document_chunks c join document_parses d on d.id=c.document_id
                     where ($2::bigint is null or c.document_id=$2) and c.embedding is not null and c.embedding_model=$3
                     order by c.embedding <=> $1::vector limit $4
@@ -842,7 +847,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                     from app.services.llm import get_reranker
                     from app.services.rate_limit import get_rate_limiter
                     await asyncio.to_thread(get_rate_limiter().acquire,blocking=True)
-                    candidates = [Document(page_content=r['text'],metadata={'key':key(r)}) for r in rows]
+                    candidates = [Document(page_content=retrieval_text(r['text'],r['section']),metadata={'key':key(r)}) for r in rows]
                     reranked = await asyncio.to_thread(get_reranker(k).compress_documents,documents=candidates,query=query)
                     rows = [by_id[tuple(d.metadata['key'])] for d in reranked]
                     method = "pdf_hybrid_reranked"
@@ -862,7 +867,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
     return [RetrievedRecord(
         citation=f"PDF:{r['id']}:p{r['page']}:c{r['chunk_index']}", system=r['filename'],
         text=r['text'], similarity=float(r['rank']),
-        raw={'document_id':r['id'],'page':r['page'],'filename':r['filename'],'retrieval_method':method,'document_status':r['status'],
+        raw={**_loads(r['evidence']), 'source_sha256':r['sha256'], 'text_sha256':text_hash(r['text']), 'parse_warnings':_loads(r['parse_warnings']) or [], 'document_id':r['id'],'page':r['page'],'filename':r['filename'],'retrieval_method':method,'document_status':r['status'],
              'retrieval_warnings':warnings,
              'unreadable_pages': json.loads(r['unreadable_pages']) if isinstance(r['unreadable_pages'],str) else r['unreadable_pages']},
     ) for r in rows]

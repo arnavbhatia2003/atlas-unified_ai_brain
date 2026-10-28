@@ -494,7 +494,11 @@ async def run_rca_events(
 ) -> AsyncIterator[str]:
     """Run RCA, streaming per-stage status (SSE)."""
     pool = get_pool()
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read"):
+        from app.services.persistence import graph_is_current, GRAPH_PENDING_MESSAGE
+        if not await graph_is_current(conn):
+            yield sse({"step": "complete", "result": {"resolved": False, "message": GRAPH_PENDING_MESSAGE, "report": None}})
+            return
         state: RCAState = {
             "conn": conn,
             "question": question,

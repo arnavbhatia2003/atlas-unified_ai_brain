@@ -1,5 +1,4 @@
-# Only the backend is needed in the image; keep the context small.
-frontend/
+# The backend and authenticated gateway use the same source context.
 supabase/
 docs/
 demo/
@@ -17,5 +16,10 @@ iki-soft-ui.html
 **/__pycache__/
 **/.pytest_cache/
 **/.vite/
+**/dist/
+.logs/
+.firecrawl/
+evaluation-results/
+output/
 **/.env
 **/.env.*

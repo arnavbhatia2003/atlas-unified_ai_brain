@@ -1,0 +1,395 @@
+"""Failure-oriented checks for source custody, claim evidence, jobs and deployment."""
+import asyncio
+import json
+import math
+from pathlib import Path
+from types import SimpleNamespace
+from uuid import uuid4
+
+import asyncpg
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr, ValidationError
+
+from app.config import Settings, get_settings
+from app.services.documents import DocChunk, ParsedDocument, _extract_chunks_and_outline, parsed_from_dict, parsed_to_dict
+from app.services.evidence import chunk_metadata, index_version, normalized_quote, text_hash
+from app.workflows.chat import _validate_claims
+from evaluate_components import label_coverage, load_component_cases, map_labels, retrieval_metrics
+
+
+def test_evidence_version_changes_with_structure_but_source_identity_stays():
+    parsed = ParsedDocument('arbitrary.pdf', 'b'*64, 'test', 2, '', '', [], chunks=[DocChunk(0, 'Pressure limit is 12 bar.', 2, 'Limits')])
+    first = index_version(parsed)
+    parsed.raw['index_version'] = first
+    metadata = chunk_metadata(parsed, parsed.chunks[0])
+    assert metadata['source_sha256'] == 'b'*64
+    assert metadata['text_sha256'] == text_hash(parsed.chunks[0].text)
+    parsed.chunks[0].section = 'Model B limits'
+    assert index_version(parsed) != first
+    assert normalized_quote('12 bar') != normalized_quote('17 bar')
+    assert parsed_from_dict(parsed_to_dict(parsed)) == parsed
+
+
+def test_heading_and_warning_keep_their_physical_pages():
+    def item(text, page, label):
+        return SimpleNamespace(text=text, label=label, prov=[SimpleNamespace(page_no=page)])
+    chunks, _ = _extract_chunks_and_outline(SimpleNamespace(texts=[item('Recovery', 1, 'section_header'), item('Disconnect power first.', 1, 'text'), item('Reconnect after step 3.', 2, 'text')]))
+    assert [(c.page, c.text) for c in chunks] == [(1, 'Recovery\nDisconnect power first.'), (2, 'Reconnect after step 3.')]
+    assert chunks[0].provenance[0]['page_no'] == 1
+
+
+def test_claim_support_is_local_and_rejects_unsupported_inline_citations():
+    a, b = 'PDF:3:p1:c0', 'PDF:3:p2:c1'
+    claim = {'answerable': True, 'claims': [{'text': 'Inspect every 12 days.', 'support': [{'citation': a, 'quote': 'Inspect every 12 days.'}]}]}
+    answer, claims = _validate_claims(claim, {a: 'Inspect every 12 days.', b: 'Disconnect power before service.'})
+    assert answer.endswith(f'[{a}]') and claims[0]['support'][0]['quote'] == 'Inspect every 12 days.'
+    claim['claims'][0]['support'][0]['citation'] = b
+    with pytest.raises(ValueError, match='source validation'): _validate_claims(claim, {a: 'Inspect every 12 days.', b: 'Disconnect power before service.'})
+    claim['claims'][0]['support'][0]['citation'] = a
+    claim['claims'][0]['text'] += f' [{b}]'
+    with pytest.raises(ValueError, match='unsupported'): _validate_claims(claim, {a: 'Inspect every 12 days.', b: 'Disconnect power before service.'})
+
+
+@pytest.mark.parametrize('payload', [
+    {'answerable': True, 'claims': []},
+    {'answerable': True, 'claims': [{'text': 'A guess', 'support': []}]},
+    {'answerable': False, 'claims': [{'text': 'A guess', 'support': [{'citation': 'x', 'quote': 'Arbitrary text.'}]}]},
+])
+def test_unquoted_claims_and_disguised_abstentions_fail(payload):
+    with pytest.raises(ValueError): _validate_claims(payload, {'x': 'Arbitrary text.'})
+
+
+def test_component_metrics_count_missing_positions_and_do_not_reward_duplicates():
+    metrics = retrieval_metrics(['a', 'a', 'irrelevant', 'b'], {'a': 3, 'b': 1, 'c': 1}, 4)
+    assert metrics['recall_at_k'] == 2/3
+    assert metrics['precision_at_k'] == 0.5
+    assert metrics['reciprocal_rank'] == 1
+    assert 0 < metrics['ndcg_at_k'] < 1
+    assert metrics['returned_count'] == 3
+    absent = retrieval_metrics([], {}, 3)
+    assert absent['recall_at_k'] is None and absent['ndcg_at_k'] is None
+    assert absent['precision_at_k'] == 0 and absent['reciprocal_rank'] == 0
+
+
+def test_labels_require_the_right_source_version_page_and_complete_support_set():
+    labels = [{'id': 'condition', 'source_sha256': 'a'*64, 'page': 3, 'text': 'Disconnect power'},
+              {'id': 'step', 'source_sha256': 'a'*64, 'page': 4, 'text': 'Press recovery'}]
+    passages = [{'citation': 'p3', 'source_sha256': 'a'*64, 'page': 3, 'text': 'Disconnect power before opening.'},
+                {'citation': 'wrong-page', 'source_sha256': 'a'*64, 'page': 2, 'text': 'Press recovery'},
+                {'citation': 'wrong-version', 'source_sha256': 'b'*64, 'page': 4, 'text': 'Press recovery'}]
+    mapping = map_labels(labels, passages)
+    assert mapping == {'condition': ['p3'], 'step': []}
+    assert label_coverage(mapping, ['p3'], [['condition', 'step']])['complete_support'] is False
+    assert label_coverage(mapping, ['p3'], [['condition']])['complete_support'] is True
+
+
+def test_component_labels_cannot_silently_use_unknown_support_or_missing_hash():
+    case = {'id': 'case', 'question': 'What is required?', 'expected': 'answer', 'evidence_labels': [
+        {'id': 'fact', 'source_sha256': 'a'*64, 'page': 1, 'text': 'Disconnect power'}], 'support_sets': [['fact']]}
+    assert load_component_cases(json.dumps([case])) == [case]
+    with pytest.raises(ValueError): load_component_cases(json.dumps([{**case, 'support_sets': [['missing']]}]))
+    case['evidence_labels'][0]['source_sha256'] = 'unknown'
+    with pytest.raises(ValueError): load_component_cases(json.dumps([case]))
+
+
+def test_gateway_needs_a_secret_and_remote_local_requests_cannot_spoof_loopback(monkeypatch):
+    with pytest.raises(ValidationError): Settings(DATABASE_URL='postgresql://local', ATLAS_ACCESS_MODE='gateway', ATLAS_GATEWAY_TOKEN='', _env_file=None)
+    from app import main
+    monkeypatch.setattr(main, 'settings', SimpleNamespace(access_mode='local'))
+    client = TestClient(main.app, client=('198.51.100.9', 1234))
+    assert client.get('/', headers={'X-Forwarded-For': '127.0.0.1'}).status_code == 403
+    monkeypatch.setattr(main, 'settings', SimpleNamespace(access_mode='gateway', gateway_token=SecretStr('x'*40)))
+    assert client.get('/').status_code == 403
+    assert client.get('/', headers={'X-Atlas-Gateway-Token': 'wrong'}).status_code == 403
+    assert client.get('/', headers={'X-Atlas-Gateway-Token': 'x'*40}).status_code == 200
+
+
+def test_hosted_server_path_ingestion_is_disabled(monkeypatch):
+    from fastapi import HTTPException
+    from app import config
+    from app.api.routes import documents_ingest_path, IngestPathRequest
+    monkeypatch.setattr(config, 'get_settings', lambda: SimpleNamespace(access_mode='gateway'))
+    with pytest.raises(HTTPException) as error: asyncio.run(documents_ingest_path(IngestPathRequest(path='.')))
+    assert error.value.status_code == 403
+
+
+def test_durable_job_restart_cancellation_and_single_worker(monkeypatch):
+    from app.services import document_ingest
+    from app.services.document_jobs import JobRegistry, JobBusy
+    async def scenario():
+        pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=5, timeout=5)
+        first, recovered, competing = JobRegistry(), JobRegistry(), JobRegistry()
+        seen = asyncio.Event()
+        calls = []
+        async def ingest(items, **options):
+            calls.append(items)
+            yield {'step': 'saved', 'message': 'Custody retained'}
+            seen.set()
+            if len(calls) == 1:
+                await asyncio.Event().wait()
+            yield {'step': 'done', 'message': 'Finished'}
+        monkeypatch.setattr(document_ingest, 'ingest_documents_events', ingest)
+        jid = None
+        try:
+            await first.initialize(pool)
+            with pytest.raises(RuntimeError, match='Another'): await competing.initialize(pool)
+            job = await first.start('upload', 'Test document', [('test', 'test.pdf', b'original bytes')])
+            jid = job['job_id']
+            await asyncio.wait_for(seen.wait(), 5)
+            with pytest.raises(JobBusy): await first.start('upload', 'Concurrent', [('test', 'other.pdf', b'other')])
+            await first.close()
+            await recovered.initialize(pool)
+            events = await asyncio.wait_for(_events(recovered.stream(jid)), 8)
+            assert events[-1]['status'] == 'done'
+            assert any(e['step'] == 'recovered' for e in events)
+            assert calls == [[('test', 'test.pdf', b'original bytes')]]*2
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select inputs is null from document_jobs where id=$1', jid)
+            seen.clear()
+            async def blocked(items, **options):
+                yield {'step': 'saved', 'message': 'Saved'}
+                seen.set()
+                await asyncio.Event().wait()
+            monkeypatch.setattr(document_ingest, 'ingest_documents_events', blocked)
+            cancelled = await recovered.start('upload', 'Cancelled', [('test', 'cancel.pdf', b'cancel')])
+            await asyncio.wait_for(seen.wait(), 5)
+            assert await recovered.cancel(cancelled['job_id'])
+            assert (await recovered.get(cancelled['job_id']))['status'] == 'cancelled'
+            events = await _events(recovered.stream(cancelled['job_id']))
+            assert events[-1]['status'] == 'cancelled'
+        finally:
+            await recovered.close()
+            if first._owner: await first.close()
+            async with pool.acquire() as conn:
+                await conn.execute("delete from document_jobs where label in ('Test document','Cancelled')")
+            await pool.close()
+    asyncio.run(scenario())
+
+
+async def _events(stream):
+    return [event async for event in stream]
+
+
+def test_graph_publication_failure_preserves_previous_projection_and_saved_source(monkeypatch):
+    from contextlib import asynccontextmanager
+    from app.services import pipeline
+    from app.workflows import retrieval
+    async def scenario():
+        conn = await asyncpg.connect(get_settings().database_url, timeout=5)
+        transaction = conn.transaction()
+        await transaction.start()
+        uid, system = 'ua-'+uuid4().hex, '__publish_'+uuid4().hex
+        class Pool:
+            @asynccontextmanager
+            async def acquire(self):
+                yield conn
+        async def failed_bundle(*args):
+            raise RuntimeError('Injected publication failure')
+        monkeypatch.setattr(pipeline, 'get_pool', lambda: Pool())
+        monkeypatch.setattr(retrieval, 'materialize_okf_bundles', failed_bundle)
+        try:
+            await conn.execute("insert into unified_assets(unified_id,asset_name) values($1,'Previous asset')", uid)
+            before = await conn.fetch('select unified_id,asset_name from unified_assets order by unified_id')
+            events = [event async for event in pipeline.ingest_records({system: [{'record_id': 'one', 'serial_number': 'SN-123456', 'description': 'Installed test unit'}]})]
+            assert events[-1]['step'] == 'error'
+            assert 'previous graph retained' in events[-1]['message']
+            assert await conn.fetch('select unified_id,asset_name from unified_assets order by unified_id') == before
+            assert await conn.fetchval('select count(*) from source_records where system=$1', system) == 1
+        finally:
+            await transaction.rollback()
+            await conn.close()
+    asyncio.run(scenario())
+
+
+def test_derived_context_never_masquerades_as_source_text():
+    from app.workflows.chat import _sources_block
+    from app.workflows.retrieval import RetrievedRecord
+    source = RetrievedRecord(citation='real:1', system='register', text='Source fact', raw={'retrieval_context': 'Generated search terms'})
+    derived = RetrievedRecord(citation='okf:1', system='OKF', text='Derived summary', raw={'derived': True})
+    block = _sources_block([source, derived], None)
+    data = json.loads(block)
+    assert data['sources'][0]['citation'] == 'real:1'
+    assert 'source_text' not in data['sources'][0]
+    assert data['sources'][1]['citation'] is None and 'source_text' not in data['sources'][1]
+    assert data['sources'][1]['retrieval_context_not_quotable'] == 'Derived summary'
+
+
+def test_browser_cannot_start_work_from_an_untrusted_origin(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, 'settings', SimpleNamespace(access_mode='local', allowed_origins=['http://localhost:5173']))
+    client = TestClient(main.app, client=('127.0.0.1', 4321))
+    assert client.post('/api/documents/ingest', headers={'Origin': 'https://attacker.example'}).status_code == 403
+    # A trusted origin reaches request validation; this is not an authentication bypass.
+    assert client.post('/api/documents/ingest', headers={'Origin': 'http://localhost:5173'}).status_code == 422
+
+
+def test_span_catalogue_preserves_exact_offsets_values_and_source_identity():
+    from app.services.evidence import evidence_spans
+    source = 'Header | Pressure: 12 bar\nWarning: isolate power before opening. ' + 'A long source sentence. '*25
+    passages = {'PDF:1:p2:c0': source, 'PDF:1:p3:c1': source}
+    spans = evidence_spans(passages)
+    assert spans
+    assert {s['citation'] for s in spans.values()} == set(passages)
+    for span in spans.values():
+        original = passages[span['citation']]
+        assert span['quote'] == original[span['start']:span['end']]
+        assert 12 <= len(span['quote']) <= 160
+        assert span['text_sha256'] == text_hash(original)
+    changed = evidence_spans({'PDF:1:p2:c0': source.replace('12 bar', '14 bar')})
+    assert not set(changed).intersection(spans)
+
+
+def test_graph_fingerprint_detects_unpublished_source_changes():
+    from app.services.persistence import graph_is_current, source_fingerprint
+    async def scenario():
+        conn = await asyncpg.connect(get_settings().database_url, timeout=5)
+        tx = conn.transaction(); await tx.start()
+        try:
+            system = '__snapshot_'+uuid4().hex
+            await conn.execute("insert into source_records(system,record_id,raw_json) values($1,$2,'{\"value\":1}')", system, system+':1')
+            rows = await conn.fetch('select record_id,raw_json from source_records')
+            await conn.execute('insert into graph_publication(id,source_sha256) values(1,$1) on conflict(id) do update set source_sha256=excluded.source_sha256', source_fingerprint(rows))
+            assert await graph_is_current(conn)
+            await conn.execute("update source_records set raw_json='{\"value\":2}' where system=$1",system)
+            assert not await graph_is_current(conn)
+        finally:
+            await tx.rollback(); await conn.close()
+    asyncio.run(scenario())
+
+
+def test_topic_guard_still_precedes_stale_graph_guard(monkeypatch):
+    from app.workflows import chat
+    async def off_topic(*args,**kwargs): return {'scope':'off_topic','intent':'ask','clarify':''}
+    monkeypatch.setattr(chat,'_triage',off_topic)
+    result=asyncio.run(chat.build_chat_graph().ainvoke({'conn':object(),'message':'An unrelated task','graph_current':False}))['result']
+    assert result['intent']=='off_topic'
+
+
+def test_unavailable_upload_worker_cannot_accept_a_job_that_will_never_run():
+    from app.services.document_jobs import JobRegistry, JobUnavailable
+    with pytest.raises(JobUnavailable):
+        asyncio.run(JobRegistry().start('upload','Not admitted',[('test','test.pdf',b'bytes')]))
+
+
+@pytest.mark.parametrize('question,overview', [('explain this',True),('Summarize this PDF and cite the relevant pages.',True),('Explain the firmware recovery procedure.',False),('Explain the pruning sparsity values.',False)])
+def test_overview_budget_does_not_shorten_named_procedures(question,overview):
+    from app.workflows.chat import _document_overview_request
+    assert _document_overview_request(question) is overview
+
+
+def test_overview_contract_reserves_separate_evidence_for_topic_groups(monkeypatch):
+    from app.workflows import chat
+    async def checked(*args): return []
+    monkeypatch.setattr(chat,'_check_claim_support',checked)
+    class Model:
+        async def ainvoke(self,messages,**kwargs):
+            schema=kwargs['response_format']['json_schema']['schema']
+            assert set(schema['required']) == {'answerable','purpose','requirements','topics'}
+            span=schema['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum'][0]
+            return SimpleNamespace(content=json.dumps({'answerable':True,'purpose':{'text':'A calibration manual.','evidence':[span]},'requirements':None,'topics':[{'text':'Covers calibration checks.','evidence':[span]}]}))
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)
+    answer=asyncio.run(chat._stream_grounded_answer('','Explain this',{'PDF:1:p1:c0':'Manual describes calibration checks.'},overview=True))
+    assert 'A calibration manual.' in answer and 'Covers calibration checks.' in answer
+
+
+def test_connector_removal_cannot_report_success_after_publication_failure(monkeypatch):
+    from fastapi import HTTPException
+    from app.api import routes
+    async def failure(*args): yield {'step':'error','message':'Publication failed'}
+    monkeypatch.setattr(routes.connectors,'delete_connector',failure)
+    with pytest.raises(HTTPException) as error: asyncio.run(routes.remove_connector(1))
+    assert error.value.status_code == 503
+
+
+def test_repeatedly_interrupted_job_is_terminal_instead_of_a_restart_loop():
+    from app.services.document_jobs import JobRegistry, JOB_SQL
+    async def scenario():
+        pool=await asyncpg.create_pool(get_settings().database_url,min_size=1,max_size=5,timeout=5)
+        registry=JobRegistry();jid=uuid4().hex
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute(JOB_SQL)
+                await conn.execute("insert into document_jobs(id,kind,label,status,inputs,attempts) values($1,'upload','Restart limit','running','[]',3)",jid)
+            await registry.initialize(pool)
+            assert (await registry.get(jid))['status']=='error'
+            events=await _events(registry.stream(jid))
+            assert any('limit reached' in event.get('message','') for event in events)
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select inputs is not null from document_jobs where id=$1',jid)
+        finally:
+            await registry.close()
+            async with pool.acquire() as conn: await conn.execute('delete from document_jobs where id=$1',jid)
+            await pool.close()
+    asyncio.run(scenario())
+
+
+def test_review_failure_retains_decision_and_blocks_old_projection(monkeypatch):
+    from contextlib import asynccontextmanager
+    from fastapi import HTTPException
+    from app.api import routes
+    from app.services.persistence import source_fingerprint, graph_is_current
+    async def scenario():
+        conn=await asyncpg.connect(get_settings().database_url,timeout=5)
+        tx=conn.transaction();await tx.start()
+        name='__review_'+uuid4().hex
+        class Pool:
+            @asynccontextmanager
+            async def acquire(self): yield conn
+        async def failed(*args): yield {'step':'error','message':'Injected publication failure'}
+        monkeypatch.setattr(routes,'get_pool',lambda:Pool())
+        monkeypatch.setattr(routes.pipeline,'ingest_records',failed)
+        try:
+            ids=[name+':a',name+':b']
+            for rid in ids: await conn.execute("insert into source_records(system,record_id,raw_json) values($1,$2,'{}')",name,rid)
+            rows=await conn.fetch('select record_id,raw_json from source_records')
+            await conn.execute('insert into graph_publication(id,source_sha256) values(1,$1) on conflict(id) do update set source_sha256=excluded.source_sha256',source_fingerprint(rows))
+            item=await conn.fetchval("insert into review_queue(kind,payload,reason) values('manual',$1::jsonb,'test') returning id",json.dumps({'records':ids}))
+            with pytest.raises(HTTPException) as error: await routes.resolve_review(item,routes.ReviewAction(action='merge'))
+            assert error.value.status_code==503
+            assert await conn.fetchval('select count(*) from manual_decisions where record_a=$1 and record_b=$2',*sorted(ids))==1
+            assert not await graph_is_current(conn)
+        finally: await tx.rollback();await conn.close()
+    asyncio.run(scenario())
+
+
+def test_claim_checker_requires_every_index_and_reports_unsupported_facts(monkeypatch):
+    from app.workflows import chat
+    class Model:
+        async def ainvoke(self,messages,**kwargs):
+            assert kwargs['response_format']['json_schema']['name']=='ClaimSupport'
+            return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':False,'reason':'A row number is not a total.'}]}))
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)
+    claim={'text':'There are nine rows.','support':[{'citation':'p1','quote':'9 | Reproducible code'}]}
+    issues=asyncio.run(chat._check_claim_support([claim],{'p1':'9 | Reproducible code'}))
+    assert issues[0]['claim']==0
+    with pytest.raises(ValueError,match='omitted or duplicated'):
+        asyncio.run(chat._check_claim_support([claim,claim],{'p1':'9 | Reproducible code'}))
+
+
+def test_support_check_failure_cannot_emit_a_model_answer(monkeypatch):
+    from app.workflows import chat
+    class Model:
+        async def ainvoke(self,messages,**kwargs):
+            span=kwargs['response_format']['json_schema']['schema']['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum'][0]
+            return SimpleNamespace(content=json.dumps({'answerable':True,'claims':[{'text':'Unsupported conclusion.','evidence':[span]}]}))
+    async def rejected(*args): return [{'claim':0,'error':'Unsupported conclusion.'}]
+    events=[]
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'_check_claim_support',rejected)
+    monkeypatch.setattr(chat,'emit',lambda step,*args,**kwargs:events.append(step))
+    assert asyncio.run(chat._stream_grounded_answer('','Question',{'p1':'A source passage with a different fact.'}))==''
+    assert 'token' not in events
+
+
+def test_asset_payload_fields_cannot_override_retrieval_or_citation_metadata():
+    from app.workflows.retrieval import hybrid_search
+    class Conn:
+        async def fetch(self,query,*args):
+            return [{'record_id':'source:1','system':'source','semantic_text':'Pressure is 12 bar.','raw_json':json.dumps({'id':'forged','derived':True,'parse_warnings':None}), 'unified_id':None}] if 'ts_rank(' in query else []
+    records=asyncio.run(hybrid_search(Conn(),'pressure'))
+    assert records[0].citation=='source:1'
+    assert records[0].raw['source_record']['id']=='forged'
+    assert 'derived' not in records[0].raw and 'id' not in records[0].raw and 'parse_warnings' not in records[0].raw

@@ -302,7 +302,11 @@ async def run_compliance_events(
 ) -> AsyncIterator[str]:
     """Run compliance analysis, streaming per-stage status (SSE)."""
     pool = get_pool()
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read"):
+        from app.services.persistence import graph_is_current, GRAPH_PENDING_MESSAGE
+        if not await graph_is_current(conn):
+            yield sse({"step": "complete", "result": {"resolved": False, "message": GRAPH_PENDING_MESSAGE, "narrative": None, "at_risk_assets": []}})
+            return
         state: ComplianceState = {
             "conn": conn,
             "question": question,

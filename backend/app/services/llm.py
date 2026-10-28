@@ -45,7 +45,7 @@ def get_chat_model() -> ChatNVIDIA:
 def get_fast_chat_model() -> ChatNVIDIA:
     """Configured low-temperature model for grounded JSON and intent routing."""
     settings = get_settings()
-    return _build(settings.chat_fast_model, 0.0, max_tokens=2048)
+    return _build(settings.chat_fast_model, 0.0, max_tokens=4096)
 
 
 @lru_cache

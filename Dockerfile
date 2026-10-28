@@ -1,6 +1,6 @@
 # Atlas backend — portable image (Hugging Face Spaces, Render, Fly, any Docker
-# host). Single worker on purpose: the in-memory ingest-job registry and the
-# asyncpg pool assume one process. Listens on $PORT (HF Spaces sets 7860).
+# host). One process owns the durable upload worker and shared model rate budget.
+# Listens on $PORT (HF Spaces sets 7860).
 FROM python:3.13-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -31,4 +31,4 @@ RUN python -m docling.cli.models download 2>/dev/null \
 
 EXPOSE 7860
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --workers 1"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --workers 1 --no-proxy-headers"]

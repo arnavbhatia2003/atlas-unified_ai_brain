@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: local academic prototype. Owner: Arnav Bhatia. Reviewed: 27 October 2026.
+Status: shared-workspace release candidate; independent acceptance pending. Owner: Arnav Bhatia. Reviewed: 27 October 2026.
 
 ## Problem and users
 
@@ -30,8 +30,8 @@ The supported operating load is one trusted user, one backend process and one in
 ## Answer contract
 
 An answer must cite its evidence. Every generated answer is checked for known citation handles.
-Document and asset answers also require exact supporting text from each cited passage.
-These checks detect missing evidence links. They do not prove factual correctness or complete reasoning.
+Document and asset answers require a source-span selection for each factual point. The server copies the selected literal text, checks its source and offsets, and attaches the citation. It does not ask the model to retype quotes.
+A separate fallible model check reviews claim support against the cited passages. Rejected output receives at most one correction before labelled excerpts. These checks do not prove factual correctness or complete reasoning.
 
 If the answer is absent, say that the sources do not establish it.
 If generation fails, label the output as source excerpts.
@@ -64,9 +64,9 @@ Use EVALUATION.md for the process. Passing unit tests is not a chatbot accuracy 
 
 ## Limits
 
-The prototype does not control equipment or write to source asset systems.
+Atlas does not control equipment or write to source asset systems.
 It does not provide safety approval, legal certification or a guarantee of complete identity resolution.
 The current API connector supports a public, unauthenticated JSON GET response.
 Vendor authentication, pagination, webhooks and write-back need separate adapters and acceptance tests.
 Handwriting, diagram interpretation and all file formats are outside the tested contract.
-Public multi-user operation requires access control and tenant isolation before release.
+Hosted operation uses a Caddy HTTPS login and an internal gateway token. All authorised users share one corpus. A public multi-tenant service still requires an identity and isolation design.

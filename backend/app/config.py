@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,18 +16,26 @@ class Settings(BaseSettings):
         env_file=ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     # Postgres connection string (Supabase, via Supavisor pooler on :5432).
-    database_url: str = Field(alias="DATABASE_URL")
+    database_url: str = Field(alias="DATABASE_URL", repr=False)
+    access_mode: Literal["local", "gateway"] = Field(default="local", alias="ATLAS_ACCESS_MODE")
+    gateway_token: SecretStr = Field(default=SecretStr(""), alias="ATLAS_GATEWAY_TOKEN")
+
+    @model_validator(mode="after")
+    def validate_gateway(self):
+        if self.access_mode == "gateway" and len(self.gateway_token.get_secret_value()) < 32:
+            raise ValueError("Gateway mode requires an ATLAS_GATEWAY_TOKEN of at least 32 characters")
+        return self
 
     # Supabase gateway (Kong) URL — kept for later feature use.
     supabase_url: str = Field(default="http://localhost:8000", alias="SUPABASE_URL")
 
     # CORS: the frontend origin(s) allowed to call this API. In production set
     # FRONTEND_ORIGIN to your deployed frontend URL (e.g. the Vercel domain);
-    # FRONTEND_ORIGINS may hold extra comma-separated origins. localhost is
-    # always allowed via a regex for dev.
+    # FRONTEND_ORIGINS may hold extra comma-separated origins.
     frontend_origin: str = Field(
         default="http://localhost:5173", alias="FRONTEND_ORIGIN"
     )

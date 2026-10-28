@@ -458,6 +458,24 @@ function AssessmentDetails({ result }: { result: ChatResult }) {
 
       {open && (
         <div className="mt-4 space-y-5">
+          {!!result.claims?.length && (
+            <div className="space-y-3">
+              <p className="text-xs font-medium text-muted-foreground">Quoted evidence for each answer point</p>
+              {result.claims.map((claim, index) => (
+                <div key={index} className="space-y-1 text-sm">
+                  <p>{claim.text}</p>
+                  {claim.support.map((support, supportIndex) => (
+                    <blockquote key={supportIndex} className="border-l-2 border-border pl-3 text-muted-foreground">
+                      <p className="whitespace-pre-wrap">{support.quote}</p>
+                      {support.citation.startsWith('PDF:') ? (
+                        <a className="text-xs underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${support.citation.split(':')[1]}/file#page=${support.citation.split(':')[2].slice(1)}`}>{support.citation}</a>
+                      ) : <span className="text-xs">{support.citation}</span>}
+                    </blockquote>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
           {citations.length > 0 && (
             <div>
               <p className="mb-2 text-xs font-medium text-muted-foreground">

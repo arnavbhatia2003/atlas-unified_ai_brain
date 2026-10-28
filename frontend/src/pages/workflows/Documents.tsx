@@ -120,7 +120,7 @@ export function Documents() {
       if (!jid) {
         try {
           const { jobs } = await api.documentJobs()
-          jid = jobs.find((j) => j.status === 'running')?.id ?? null
+          jid = jobs.find((j) => j.status === 'running' || j.status === 'queued')?.id ?? null
         } catch {
           /* ignore */
         }
@@ -369,6 +369,8 @@ export function Documents() {
                   </p>
                   <p className="text-xs text-muted-foreground">{d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.sampled_passages !== undefined ? ` (${d.extraction.sampled_passages}/${d.extraction.eligible_passages} passages sampled)` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
                   <p className="text-xs text-muted-foreground">Semantic search: {d.semantic_index ?? 'status unavailable'}</p>
+                  {d.parse_warnings?.map((warning) => <p key={warning} className="text-xs text-critical">{warning}</p>)}
+                  {!!d.text_quality_pages?.length && <p className="text-xs text-critical">Check source text on pages {d.text_quality_pages.join(', ')}.</p>}
                 </div>
                 <Button variant="outline" size="sm" asChild><Link to={`/ask?document=${d.id}`}>Ask document</Link></Button>
                 <Button variant="outline" size="sm" disabled={streaming} onClick={() => reprocess(d.id)}>Reprocess</Button>

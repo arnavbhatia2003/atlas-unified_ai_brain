@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
@@ -18,7 +19,7 @@ logger = logging.getLogger("uvicorn.error")
 # pydantic-settings reads .env for Settings, but does not populate os.environ.
 load_dotenv(ENV_FILE)
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -74,7 +75,7 @@ async def lifespan(app: FastAPI):
             "Check DATABASE_URL — for Supabase use the IPv4 'Session pooler' "
             "string (user postgres.<ref>), not the IPv6 'Direct connection'.",
             host,
-            exc,
+            type(exc).__name__,
         )
         raise
     # Warm the embedding endpoint in the background (does not block readiness).
@@ -82,6 +83,8 @@ async def lifespan(app: FastAPI):
     await initialize_document_index(get_pool())
     from .services.pipeline import initialize_source_revisions
     await initialize_source_revisions(get_pool())
+    from .services.document_jobs import registry
+    await registry.initialize(get_pool())
     warmup_task = asyncio.create_task(_warm_embeddings())
     docling_task = asyncio.create_task(_warm_docling())
     try:
@@ -89,6 +92,7 @@ async def lifespan(app: FastAPI):
     finally:
         warmup_task.cancel()
         docling_task.cancel()
+        await registry.close()
         from .services.documents import close_docling_worker
         await close_docling_worker()
         await close_pool()
@@ -97,12 +101,30 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Atlas API", version="0.1.0", lifespan=lifespan)
 
 settings = get_settings()
+
+
+@app.middleware("http")
+async def access_boundary(request: Request, call_next):
+    if settings.access_mode == "gateway":
+        supplied = request.headers.get("x-atlas-gateway-token", "")
+        allowed = secrets.compare_digest(supplied.encode(), settings.gateway_token.get_secret_value().encode())
+    else:
+        allowed = request.client is not None and request.client.host in {"127.0.0.1", "::1"}
+    if not allowed:
+        return JSONResponse(status_code=403, content={"detail": "Use the authenticated Atlas gateway or the local loopback server"})
+    origin = request.headers.get("origin")
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and origin and origin.rstrip("/") not in settings.allowed_origins:
+        return JSONResponse(status_code=403, content={"detail": "This browser origin cannot change Atlas data or start model work"})
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
-    # Configured production origin(s), plus any localhost port for dev
-    # (Vite may fall back from :5173 to :5174 if the port is taken).
+    # Browser origins are explicit, including any alternate local development port.
     allow_origins=settings.allowed_origins,
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -129,16 +151,18 @@ async def health() -> JSONResponse:
     """
     from .services.documents import docling_status
     ocr = docling_status()
+    from .services.document_jobs import registry
     try:
         db = await check_database()
         return JSONResponse(
-            status_code=200,
+            status_code=200 if registry.healthy else 503,
             content={
-                "status": "healthy",
+                "status": "healthy" if registry.healthy else "unhealthy",
                 "checks": {
                     "api": {"ok": True},
                     "database": {"ok": True, **db},
                     "docling": ocr,
+                    "upload_worker": {"ok": registry.healthy},
                 },
             },
         )
@@ -149,7 +173,7 @@ async def health() -> JSONResponse:
                 "status": "unhealthy",
                 "checks": {
                     "api": {"ok": True},
-                    "database": {"ok": False, "error": str(exc)},
+                    "database": {"ok": False, "error_type": type(exc).__name__},
                     "docling": ocr,
                 },
             },

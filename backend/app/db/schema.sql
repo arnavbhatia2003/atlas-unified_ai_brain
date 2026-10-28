@@ -193,6 +193,7 @@ create table if not exists document_chunks (
 create index if not exists document_chunks_tsv_idx on document_chunks using gin(tsv);
 alter table document_chunks add column if not exists embedding vector(2048);
 alter table document_chunks add column if not exists embedding_model text;
+alter table document_chunks add column if not exists evidence jsonb not null default '{}';
 
 -- ---------------------------------------------------------------------------
 -- Document extraction cache — the generic information-extraction output for one
@@ -253,3 +254,24 @@ create table if not exists manual_decisions (
     created_at timestamptz not null default now(),
     unique (kind, record_a, record_b)
 );
+
+-- Durable document queue and replayable events.
+create table if not exists graph_publication (
+    id smallint primary key check(id=1), source_sha256 text not null,
+    published_at timestamptz not null default now()
+);
+
+create table if not exists document_jobs (
+    id text primary key, kind text not null, label text not null,
+    status text not null check(status in ('queued','running','done','error','cancelled')),
+    inputs jsonb, extract_assets boolean not null default false, force boolean not null default false,
+    started_at timestamptz not null default now(), finished_at timestamptz
+);
+create unique index if not exists document_jobs_one_active on document_jobs((true)) where status in ('queued','running');
+create table if not exists document_job_events (
+    id bigserial primary key, job_id text not null references document_jobs(id) on delete cascade,
+    event jsonb not null
+);
+create index if not exists document_job_events_job on document_job_events(job_id,id);
+
+alter table document_jobs add column if not exists attempts integer not null default 0;

@@ -6,7 +6,7 @@
 Source-backed questions over manuals, asset records and an evidence graph.
 </div>
 
-Atlas is a software engineering examination prototype. It accepts manuals and structured records, proposes shared asset identities, and supports document questions, root-cause hypotheses and recorded compliance checks.
+Atlas is a software engineering application with a tested local release candidate. It accepts manuals and structured records, proposes shared asset identities, and supports document questions, root-cause hypotheses and recorded compliance checks.
 
 The chatbot answers from uploaded or synced evidence. It has no web search. NVIDIA-hosted chat, embeddings and reranking still need network access and an active key.
 
@@ -24,7 +24,7 @@ The chatbot answers from uploaded or synced evidence. It has no web search. NVID
 These five guides describe the current contract. Older architecture notes, screenshots and acceptance JSON files remain historical evidence; they are not current accuracy claims.
 
 For component planning, see [industry practices](docs/INDUSTRY_PRACTICES.md): documented deployments, peer-reviewed research, development tools, monitoring and tests mapped to Atlas.
-The [engineering reading review](docs/INDUSTRY_PRACTICES.md#10-engineering-reading-review) records selected pages from the supplied books, primary-source findings, corrections and the proposed next code pass.
+The [engineering reading review](docs/INDUSTRY_PRACTICES.md#10-engineering-reading-review) records selected pages from the supplied books, primary-source findings, corrections and the implementation decisions.
 
 To understand the approach, read Product requirements, then System design, then Evaluation.
 Start optimisation with the [stage-by-stage plan](docs/SYSTEM.md#where-optimisation-starts) and [baseline comparison protocol](docs/EVALUATION.md#compare-a-baseline-and-a-candidate).
@@ -45,7 +45,7 @@ backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 backend/.venv/Scripts/python.exe backend/manage.py init-db
 backend/.venv/Scripts/python.exe backend/manage.py check
 backend/.venv/Scripts/python.exe backend/manage.py check-model
-backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1
+backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1 --no-proxy-headers
 ```
 
 In a second terminal:
@@ -67,8 +67,8 @@ For real answer evaluation, use teacher-authored cases with backend/evaluate.py 
 A passing test suite, valid citation or matching quote does not prove answer correctness.
 Known-document demo scripts remain regression tools, not a blind benchmark.
 
-Run this version on localhost or behind an authenticated private gateway. The API has no built-in login or tenant isolation.
-Use one backend process. Jobs are held in memory. RCA produces hypotheses; compliance checks records and does not certify legal compliance.
+Run this version on localhost or through the configured authenticated gateway. Hosted Compose serves the interface and API through an authenticated HTTPS gateway. It is a shared workspace, with no tenant isolation.
+Use one backend process. Postgres retains upload jobs and events; interrupted jobs resume after restart. RCA produces hypotheses; compliance checks records and does not certify legal compliance.
 See the audit for the remaining work before industrial deployment.
 
 ## Repository

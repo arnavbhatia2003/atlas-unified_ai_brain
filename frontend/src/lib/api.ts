@@ -23,7 +23,10 @@ async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
     headers: { Accept: 'application/json' },
     signal,
   })
-  if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`)
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null)
+    throw new Error(typeof detail?.detail === 'string' ? detail.detail : `GET ${path} failed: ${res.status}`)
+  }
   return (await res.json()) as T
 }
 
@@ -33,7 +36,10 @@ async function sendJSON<T>(method: string, path: string, body?: unknown): Promis
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
-  if (!res.ok) throw new Error(`${method} ${path} failed: ${res.status}`)
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null)
+    throw new Error(typeof detail?.detail === 'string' ? detail.detail : `${method} ${path} failed: ${res.status}`)
+  }
   return (await res.json()) as T
 }
 

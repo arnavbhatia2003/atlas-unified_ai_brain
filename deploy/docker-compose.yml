@@ -5,8 +5,7 @@
 #
 # The backend reads its secrets from backend/.env (create it on the VM from
 # backend/.env.example — DATABASE_URL, NVIDIA_API_KEY, FRONTEND_ORIGIN, ...).
-# Single worker on purpose (in-memory job registry + asyncpg pool assume one
-# process). restart: always keeps everything up across reboots = no cold start.
+# One database-owned upload worker per deployment. Restart resumes retained jobs.
 
 services:
   backend:
@@ -17,12 +16,17 @@ services:
       - ../backend/.env
     environment:
       - PORT=7860
+      - ATLAS_ACCESS_MODE=gateway
+      - FRONTEND_ORIGIN=https://${DOMAIN:?Set the public HTTPS domain}
+      - ATLAS_GATEWAY_TOKEN=${ATLAS_GATEWAY_TOKEN:?Set a random internal gateway token of at least 32 characters}
     expose:
       - "7860"
     restart: always
 
   caddy:
-    image: caddy:2
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.gateway
     depends_on:
       - backend
     ports:
@@ -30,6 +34,9 @@ services:
       - "443:443"
     environment:
       - DOMAIN=${DOMAIN}
+      - ATLAS_GATEWAY_USER=${ATLAS_GATEWAY_USER:?Set the gateway login name}
+      - ATLAS_GATEWAY_PASSWORD_HASH=${ATLAS_GATEWAY_PASSWORD_HASH:?Set a Caddy password hash}
+      - ATLAS_GATEWAY_TOKEN=${ATLAS_GATEWAY_TOKEN:?Set the same internal gateway token}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

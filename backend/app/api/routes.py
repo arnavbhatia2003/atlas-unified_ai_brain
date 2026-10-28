@@ -22,9 +22,8 @@ from app.engine.resolution import SourceRecord
 from app.services import connectors, pipeline
 from app.services.document_ingest import (
     _clean_system_name,
-    ingest_documents_events,
 )
-from app.services.document_jobs import registry as job_registry
+from app.services.document_jobs import JobBusy, JobUnavailable, registry as job_registry
 from app.workflows.chat import run_chat_events
 from app.workflows.compliance import run_compliance_events
 from app.workflows.rca import run_rca_events
@@ -44,6 +43,12 @@ router = APIRouter(prefix="/api", tags=["unified-assets"])
 _graph = GraphStore()
 
 _SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+
+
+async def _require_current_graph(conn):
+    from app.services.persistence import graph_is_current, GRAPH_PENDING_MESSAGE
+    if not await graph_is_current(conn):
+        raise HTTPException(503, GRAPH_PENDING_MESSAGE)
 
 
 class DiscoverRequest(BaseModel):
@@ -119,6 +124,15 @@ async def ingest(req: IngestRequest) -> StreamingResponse:
     )
 
 
+async def _start_document_job(kind, label, items, **options):
+    try:
+        return await job_registry.start(kind, label, items, **options)
+    except JobBusy as exc:
+        raise HTTPException(409, str(exc)) from None
+    except JobUnavailable as exc:
+        raise HTTPException(503, str(exc)) from None
+
+
 class IngestPathRequest(BaseModel):
     path: str  # a server-side PDF file OR a folder of PDFs (local dev only)
     extract_assets: bool = False
@@ -133,7 +147,7 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
     items: list[tuple[str, str, bytes]] = []
     if not 1 <= len(files) <= 5:
         raise HTTPException(400, "Upload between one and five PDF/PNG/JPEG documents")
-    if job_registry.running() is not None:
+    if await job_registry.running() is not None:
         raise HTTPException(409, "An ingestion job is already running")
     total = 0
     for f in files:
@@ -150,10 +164,7 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
     label = (
         items[0][1] if len(items) == 1 else f"{len(items)} documents"
     ) if items else "documents"
-    job = job_registry.start(
-        "upload", label, lambda: ingest_documents_events(items, extract_assets=extract_assets)
-    )
-    return {"job_id": job.id, "status": job.status, "label": job.label}
+    return await _start_document_job("upload", label, items, extract_assets=extract_assets)
 
 
 def _read_path_items(path: str) -> tuple[list[tuple[str, str, bytes]], str | None]:
@@ -198,12 +209,15 @@ def _read_path_items(path: str) -> tuple[list[tuple[str, str, bytes]], str | Non
 async def documents_ingest_path(req: IngestPathRequest) -> dict[str, Any]:
     """Ingest PDFs from a server-side path (file or folder) as a BACKGROUND job.
     Returns a job id; tail via GET /documents/jobs/{id}/stream. Local-dev only."""
+    from app.config import get_settings
+    if get_settings().access_mode != "local":
+        raise HTTPException(403, "Server-path ingestion is disabled on hosted servers; upload the file")
     from pathlib import Path
     candidate = Path(req.path).resolve()
     root = Path(__file__).resolve().parents[3]
     if not candidate.is_relative_to(root):
         raise HTTPException(403, "Server paths must stay inside the project folder; use PDF upload for other files")
-    if job_registry.running() is not None:
+    if await job_registry.running() is not None:
         raise HTTPException(409, "An ingestion job is already running")
     items, err = _read_path_items(str(candidate))
     if err:
@@ -211,23 +225,20 @@ async def documents_ingest_path(req: IngestPathRequest) -> dict[str, Any]:
     import os
 
     label = os.path.basename(req.path.rstrip("/\\")) or req.path
-    job = job_registry.start(
-        "path", f"{label} ({len(items)} PDF)", lambda: ingest_documents_events(items, extract_assets=req.extract_assets)
-    )
-    return {"job_id": job.id, "status": job.status, "label": job.label, "count": len(items)}
+    return {**await _start_document_job("path", f"{label} ({len(items)} PDF)", items, extract_assets=req.extract_assets), "count": len(items)}
 
 
 @router.get("/documents/jobs")
 async def documents_jobs() -> dict[str, Any]:
     """List ingestion jobs (so the UI can reconnect to one still running)."""
-    return {"jobs": job_registry.list(), "running": job_registry.running() is not None}
+    return {"jobs": await job_registry.list(), "running": await job_registry.running() is not None}
 
 
 @router.get("/documents/jobs/{job_id}/stream")
 async def documents_job_stream(job_id: str) -> StreamingResponse:
     """Tail a background ingestion job's status (SSE). Reconnect-safe: replays the
     full buffer then follows the live tail. Disconnecting does NOT stop the job."""
-    job = job_registry.get(job_id)
+    job = await job_registry.get(job_id)
     if job is None:
 
         async def _missing():
@@ -236,7 +247,7 @@ async def documents_job_stream(job_id: str) -> StreamingResponse:
         return StreamingResponse(_sse(_missing()), media_type="text/event-stream", headers=_SSE_HEADERS)
 
     return StreamingResponse(
-        _sse(job_registry.stream(job)),
+        _sse(job_registry.stream(job_id)),
         media_type="text/event-stream",
         headers=_SSE_HEADERS,
     )
@@ -256,6 +267,7 @@ async def list_documents() -> list[dict[str, Any]]:
         rows = await conn.fetch(
             "select id, system, filename, doc_type, parser, page_count, title, "
             "status, error, parsed_at, processed_at, parsed->'raw'->'unreadable_pages' as unreadable_pages, "
+            "parsed->'raw'->'parse_warnings' as parse_warnings, parsed->'raw'->'text_quality_pages' as text_quality_pages, "
             "jsonb_array_length(coalesce(parsed->'chunks','[]'::jsonb)) as passages, "
             "parsed->'raw'->'asset_extraction' as extraction, parsed->'raw'->>'semantic_index' as semantic_index from document_parses "
             "order by parsed_at desc, id desc"
@@ -273,6 +285,8 @@ async def list_documents() -> list[dict[str, Any]]:
                 "title": r["title"],
                 "status": r["status"],
                 "passages": r["passages"],
+                "parse_warnings": json.loads(r["parse_warnings"]) if isinstance(r["parse_warnings"], str) else r["parse_warnings"] or [],
+                "text_quality_pages": json.loads(r["text_quality_pages"]) if isinstance(r["text_quality_pages"], str) else r["text_quality_pages"] or [],
                 "extraction": json.loads(r["extraction"]) if isinstance(r["extraction"], str) else r["extraction"],
                 "semantic_index": r['semantic_index'] or 'not indexed',
                 "unreadable_pages": json.loads(r["unreadable_pages"]) if isinstance(r["unreadable_pages"], str) else r["unreadable_pages"] or [],
@@ -302,21 +316,21 @@ class ReprocessRequest(BaseModel):
 @router.post("/documents/{document_id}/reprocess")
 async def reprocess_document(document_id: int, req: ReprocessRequest) -> dict[str, Any]:
     import base64
-    if job_registry.running() is not None:
+    if await job_registry.running() is not None:
         raise HTTPException(409, "An ingestion job is already running")
     async with get_pool().acquire() as conn:
         row = await conn.fetchrow("select system,filename,coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64') as original from document_parses where id=$1", document_id)
     if row is None or not row["original"]:
         raise HTTPException(404, "Original PDF unavailable; re-upload to reprocess")
     items = [(row["system"], row["filename"], base64.b64decode(row["original"], validate=True))]
-    job = job_registry.start("reprocess", row["filename"], lambda: ingest_documents_events(items, extract_assets=req.extract_assets, force=True))
-    return {"job_id": job.id, "status": job.status, "label": job.label}
+    return await _start_document_job("reprocess", row["filename"], items, extract_assets=req.extract_assets, force=True)
 
 
 @router.get("/assets")
 async def list_assets() -> list[dict[str, Any]]:
     pool = get_pool()
     async with pool.acquire() as conn:
+        await _require_current_graph(conn)
         assets = await conn.fetch(
             "select unified_id, asset_name, needs_review, review_reason "
             "from unified_assets order by unified_id"
@@ -349,6 +363,7 @@ async def review_queue() -> list[dict[str, Any]]:
     pool = get_pool()
     out: list[dict[str, Any]] = []
     async with pool.acquire() as conn:
+        await _require_current_graph(conn)
         rows = await conn.fetch(
             "select id, kind, payload, reason, status from review_queue "
             "where status = 'open' order by id"
@@ -422,7 +437,8 @@ async def resolve_review(item_id: int, req: ReviewAction) -> dict[str, Any]:
     Decisions live in manual_decisions and are re-applied on every sync.
     """
     pool = get_pool()
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():
+        await _require_current_graph(conn)
         row = await conn.fetchrow(
             "select payload from review_queue where id=$1 and status='open'", item_id
         )
@@ -442,6 +458,9 @@ async def resolve_review(item_id: int, req: ReviewAction) -> dict[str, Any]:
         if isinstance(payload, str):
             payload = json.loads(payload)
         records = payload.get("records", []) if isinstance(payload, dict) else []
+        if len(records) < 2:
+            raise HTTPException(400, "This review item has fewer than two source records")
+        await conn.execute("update graph_publication set source_sha256='' where id=1")
         for i in range(len(records)):
             for j in range(i + 1, len(records)):
                 a, b = sorted((records[i], records[j]))
@@ -456,8 +475,9 @@ async def resolve_review(item_id: int, req: ReviewAction) -> dict[str, Any]:
         )
 
     # Re-resolve the corpus so the decision takes effect immediately.
-    async for _ in pipeline.ingest_records({}):
-        pass
+    async for event in pipeline.ingest_records({}):
+        if event.get("step") == "error":
+            raise HTTPException(503, "Decision saved; graph publication failed. Sync sources to retry.")
     return {"ok": True, "status": "resolved", "action": req.action}
 
 
@@ -465,6 +485,7 @@ async def resolve_review(item_id: int, req: ReviewAction) -> dict[str, Any]:
 async def rca(asset: str = Query(..., description="unified asset id, e.g. ua-0001")) -> dict[str, Any]:
     pool = get_pool()
     async with pool.acquire() as conn:
+        await _require_current_graph(conn)
         rows = await _graph.rca(conn, asset_node(asset))
     return {"asset": asset, "chain": rows}
 
@@ -473,6 +494,7 @@ async def rca(asset: str = Query(..., description="unified asset id, e.g. ua-000
 async def compliance(rule: str = Query(..., description="rule id, e.g. RULE-LUBE-001")) -> dict[str, Any]:
     pool = get_pool()
     async with pool.acquire() as conn:
+        await _require_current_graph(conn)
         at_risk = await _graph.compliance_at_risk(conn, rule_node(rule))
     return {"rule": rule, "at_risk_assets": at_risk}
 
@@ -552,6 +574,7 @@ async def graph(
     """Return nodes + links for the knowledge-graph visualization."""
     pool = get_pool()
     async with pool.acquire() as conn:
+        await _require_current_graph(conn)
         if asset:
             rows = await _graph.traverse(conn, asset_node(asset), None, max_depth=4)
             links_raw = [
@@ -670,6 +693,7 @@ async def asset_detail(unified_id: str) -> dict[str, Any]:
     """
     pool = get_pool()
     async with pool.acquire() as conn:
+        await _require_current_graph(conn)
         doc = await asset_okf(conn, unified_id)
     if doc is None:
         return {"error": "not_found", "unified_id": unified_id}
@@ -773,8 +797,9 @@ async def sync_connector(connector_id: int, req: SyncRequest) -> StreamingRespon
 async def remove_connector(connector_id: int) -> dict[str, Any]:
     """Delete a connector, drop its records, and re-resolve what remains."""
     try:
-        async for _ in connectors.delete_connector(connector_id):
-            pass
+        async for event in connectors.delete_connector(connector_id):
+            if event.get("step") == "error":
+                raise HTTPException(503, "Source removal or graph publication failed. Refresh connectors and sync the remaining sources to retry.")
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
     return {"ok": True}

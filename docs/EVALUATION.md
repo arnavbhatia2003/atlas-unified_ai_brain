@@ -1,7 +1,7 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 27 October 2026.
+Review date: 28 October 2026.
 
 ## Prepare a blind run
 
@@ -80,6 +80,7 @@ The runner does not upload files, choose favourable questions or change the corp
 backend/.venv/Scripts/python.exe backend/evaluate.py --cases evaluation-results/teacher-cases.json --output evaluation-results/teacher-run-01.json
 ```
 
+The runner first checks API health. A failed setup stops the run before cases start and is recorded separately; it is not counted as a model answer.
 The report includes the frozen case hash, application source hashes, every answer, citations, events, elapsed time and failed checks.
 It reports automatic checks, not an accuracy percentage. Keyword overlap is not semantic correctness.
 Excerpts, wrong document scope and unrecognised citations fail answer cases.
@@ -111,7 +112,7 @@ The literature and publication-status checks are recorded in [INDUSTRY_PRACTICES
 | Test cohort | Controlled comparison | Record as evidence |
 |---|---|---|
 | Evidence location | Move the same synthetic fact to the beginning, middle and end of matched documents. Keep question, model and generation settings fixed. Update the expected physical page for each variant. | Whether support was extracted, retrieved and correctly used; answer, citation and context size. Inspired by [Lost in the Middle](https://aclanthology.org/2024.tacl-1.9/). |
-| Retrieval versus generation | Compare the normal retriever with compact, human-selected supporting passages for the same question. Add an evidence-absent or controlled changed-value case to test dependence on the supplied source. | Retrieval misses separately from answers that misuse available evidence. This is a proposed component diagnostic; the HTTP runner has no oracle-evidence mode. [RAG foundation](https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html), [ALCE](https://aclanthology.org/2023.emnlp-main.398/). |
+| Retrieval versus generation | Compare the normal retriever with compact, human-selected supporting passages for the same question. Add an evidence-absent or controlled changed-value case to test dependence on the supplied source. | Retrieval misses separately from answers that misuse available evidence. Use evaluate_components.py for this offline diagnostic; the HTTP runner has no oracle-evidence mode. [RAG foundation](https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html), [ALCE](https://aclanthology.org/2023.emnlp-main.398/). |
 | Claim support and omissions | Split an answer into substantive factual claims. Check each against its cited passages, then compare it with the required facts, prerequisites and exceptions. | Unsupported claims, incomplete citations and required facts omitted. This human rubric is inspired by ALCE; it does not reproduce ALCE's exact metrics. [Citation evaluation](https://aclanthology.org/2023.emnlp-main.398/). |
 | Tables and OCR | Use similar rows, merged headers, units, footnotes and a scanned version of the same table. Label the relevant cell and its header relationship. | Exact value, correct row/column, qualifying footnote, extraction loss and cited page. Scientific-table benchmarks do not replace manual-specific labels. [PubTables-1M](https://arxiv.org/abs/2110.00061). |
 | Matching and graph effects | Compare identifier-based and optional semantic matching on clean and noisy records. Compare keyword, hybrid and graph-assisted retrieval using the same gold questions and model. | False merges, missed matches, review decisions, supporting evidence and answer quality for each method. [Entity matching study](https://pages.cs.wisc.edu/~anhai/papers1/deepmatcher-sigmod18.pdf), [MetalMind](https://www.nature.com/articles/s44334-025-00038-9). |
@@ -173,15 +174,30 @@ Keep evidence private and exclude credentials from inputs, error exports and rep
 ### Current measurement coverage
 
 The HTTP runner records end-to-end responses, events, citations, elapsed time and structural/phrase/page checks.
-It does not implement extraction accuracy, retrieval recall, an oracle-evidence mode, semantic claim scoring, token-cost accounting or peak-memory measurement.
-Use manual review for page, table, claim and omission labels now. Component comparisons and resource instrumentation need implementation before they can produce automated results.
+The separate evaluate_components.py runner implements labelled retrieval metrics and a human-selected-evidence diagnostic. Neither runner implements extraction accuracy, semantic claim scoring, token-cost accounting or peak-memory measurement.
+Use manual review for page, table, claim and omission labels now. Use the component runner for implemented coverage measures; other resource measurements remain pending.
 Documentation, benchmark names and plausible examples do not count as that implementation.
 
-## Component measurements to add
+## Component measurements
 
-Status: planned; the HTTP runner does not calculate the metrics below. The [reading review](INDUSTRY_PRACTICES.md#10-engineering-reading-review) supplies rationale, not results.
+Status: source-span mapping, retrieval metrics and the offline human-selected-evidence path are implemented in evaluate_components.py. The HTTP runner does not calculate them. The [reading review](INDUSTRY_PRACTICES.md#10-engineering-reading-review) supplies rationale, not results.
 Begin with failed traces and a varied sample of successful traces. Label the first failed stage, severity, required facts and support before choosing an evaluator.
 The current table/summary failures already received document passages. Inspect their content and use before assuming a retrieval miss.
+
+### Run the component diagnostic
+
+Add evidence_labels and support_sets to answerable development cases. Each label has a unique id, the original source_sha256, physical page, exact text span, and optional relevance grade 1–3. A support set lists all label IDs needed for one complete acceptable answer. Multiple sets can express valid alternatives.
+These labels must be checked against original pages; matching extracted text alone does not establish source fidelity.
+The runner maps labels to the current passages by source hash, page and Unicode/whitespace-normalised exact span. Unknown source versions or absent spans remain unmapped failures.
+
+```powershell
+backend/.venv/Scripts/python.exe backend/evaluate_components.py --cases evaluation-results/component-cases.json --output evaluation-results/retrieval-01.json --mode retrieval --lexical-only
+backend/.venv/Scripts/python.exe backend/evaluate_components.py --cases evaluation-results/component-cases.json --output evaluation-results/oracle-01.json --mode oracle --live-generation
+```
+
+Use a new output path for each run; the runner refuses to overwrite one. Both modes disable tracing. Retrieval can still call hosted embeddings/reranking unless --lexical-only is supplied. Generation requires --live-generation and can spend credit.
+The oracle path selects original supporting passages from human labels. It does not concatenate disconnected source spans into a new quote, bypass production routing through HTTP, or establish a retrieval score.
+Reports retain mapping, supplied text, source/index versions, context size, model configuration, code hashes, output, events and elapsed time. Human review remains required.
 
 ### Ground truth and retrieval units
 
@@ -192,15 +208,15 @@ Freeze the label set and mapping rules before comparison. Record the retrieval u
 | Measurement | Definition and use |
 |---|---|
 | Source fidelity | Check required facts, table/header/unit relationships and procedure conditions against original pages before retrieval scoring. Count unreadable and omitted evidence explicitly. |
-| Recall@k | Relevant labelled retrieval units found in the first k results divided by all relevant labelled units for that query. Prioritise coverage in first-pass retrieval; specify the relevance-label universe. |
-| Complete support@k | Count a case as covered only when the retrieved set contains a complete acceptable support set. This catches a missing warning or second page that a single hit would conceal. |
+| Recall@k | Relevant labelled retrieval units found in the first k results divided by all relevant labelled units for that query. The runner uses relevant current-index passages that match a gold label as the passage relevance universe. Overlapping chunks may both match; label_recall separately measures unique source-label coverage. |
+| Complete support@k | The runner counts complete_support only when the supplied set contains every source label in at least one acceptable support set. This catches a missing warning or second page that a single hit would conceal. |
 | Precision@k | Relevant results among the first k positions divided by k. Report actual returned count; missing positions count as nonrelevant. Use with recall to detect noise and incomplete results. |
 | MRR | Average reciprocal rank of the first relevant result, with zero for no hit; use for single-fact lookups. It does not establish complete support for a multi-part answer. |
-| NDCG@k | Discounted gain normalised by the ideal ordering for the same graded labels. State the gain function and judgement scale before comparison. |
+| NDCG@k | Discounted gain normalised by the ideal ordering for the same graded labels. The runner uses maximum matched label grade per passage and gain 2^grade−1; ideal ranking uses all mapped current-index passages. |
 | Generation and citations | Review correctness, claim support, required-fact coverage and claim-to-source/page attribution separately. Exact quotes and citation syntax remain distinct checks. |
 | Task completion | Test upload → processing → scoped question → cited answer → source inspection, including follow-ups, abstention, refusal and provider failure. Count failed stages and extra turns. |
 
-For whole-document retrieval, report evidence coverage and context size rather than presenting physical page order as a learned ranking result.
+For whole-document retrieval and sampled overviews, the component runner reports label coverage/context size and sets ranking metrics to null. It does not present physical page order as learned ranking.
 Do not equate labelled retrieval Recall@k with an LLM-estimated Ragas context-recall score. Record each evaluator's definition and version.
 Sufficient retrieval does not guarantee correct generation; source-backed correctness still requires support for every required claim.
 
@@ -223,3 +239,14 @@ They are regression evidence. Some cases were used to repair earlier behavior.
 Do not present them as an independent blind test, a current run or a proof of industrial readiness.
 After a failed blind case causes a code change, keep the original result and add the case to regression testing.
 Use new holdout questions for the next independent test.
+
+## Latest development verification
+
+The retained ten-case manual regression passed 10/10 automatic checks after source-span selection and selected-document routing changes. Earlier 7/10 and 9/10 runs remain failures in the record. A fresh, labelled synthetic manual with random values passed 4/4 checks, including prerequisites across pages, missing installed identity and an unrelated task. Neither set is a teacher holdout or a general accuracy estimate.
+Two visually reviewed development cases had complete labelled support in both normal whole-document context and the compact human-selected-evidence diagnostic. Whole-document ranking scores were not reported.
+Use AUDIT.md for the complete verification record and remaining limits.
+
+### Current model support check
+
+The runtime now has an additional, fallible claim-support check. It receives each claim and that claim's own cited passages, and may reject changed values, wrong units/assets, unconditional versions of conditional rules, and unsupported totals. Missing verdicts or checker failure do not produce a model-answer success. It shares the existing single correction budget and is logged separately from generation.
+Eight simple frozen development fixtures matched their expected labels. This is not independent human judge validation, a completeness evaluator or a release-accuracy score. Review false rejections and false passes on representative manuals before making broader claims. The application holdout and independent human review remain necessary.

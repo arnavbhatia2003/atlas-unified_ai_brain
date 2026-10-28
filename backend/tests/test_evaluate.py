@@ -30,6 +30,23 @@ def test_case_validation_does_not_silently_drop_bad_cases():
     with pytest.raises(ValueError): load_cases(json.dumps([{**case, "expected": "always_pass"}]))
 
 
+def test_evaluation_does_not_turn_startup_failure_into_model_case_results(monkeypatch, tmp_path):
+    import httpx
+    import evaluate
+    class Client:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def get(self, path): raise httpx.ConnectError("Service not listening")
+        def stream(self, *args, **kwargs): raise AssertionError("Cases must not start before health passes")
+    monkeypatch.setattr(evaluate.httpx, "Client", lambda **kwargs: Client())
+    cases = tmp_path / "cases.json"
+    cases.write_text(json.dumps([{"id":"case","question":"What is stated?","expected":"answer"}]))
+    output = tmp_path / "result.json"
+    assert evaluate.run(cases, output, "http://localhost") == 2
+    result = json.loads(output.read_text(encoding="utf-8"))
+    assert result["setup_error"] == "ConnectError" and result["cases"] == []
+
+
 def test_readiness_failure_does_not_print_a_database_password(monkeypatch, capsys):
     import asyncio
     import manage

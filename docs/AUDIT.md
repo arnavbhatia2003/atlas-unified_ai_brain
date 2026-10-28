@@ -50,15 +50,14 @@ The assumed load is one trusted examination user and one backend process.
 
 ## Must fix before public or industrial use
 
-9. **The API has no authentication or tenant isolation** (backend/app/main.py and api/routes.py).
-   Anyone who can reach it can access the shared corpus and start funded model work.
-   Keep the current test on localhost or behind an authenticated private gateway.
-   Add tested access control and per-user data isolation before a public release.
+9. **Tenant isolation remains open. Shared-workspace access is now guarded** (main.py, deploy/Caddyfile).
+   Local mode accepts loopback peers only. Hosted mode requires an authenticated HTTPS gateway and an internal backend token. Unsafe requests require a configured browser origin; server-path import is disabled there.
+   Authorised users still share the corpus. Add an identity, authorisation and tenant-isolation design before serving unrelated organisations.
 
-10. **Jobs and ingestion locks are process-local** (services/document_jobs.py and pipeline.py).
-   Restarting loses job state. Several workers can rebuild the same graph concurrently.
-   Keep one worker and one replica. Use a durable queue and a cross-process lock before scaling.
-   Retained parses permit reprocessing; they do not make the job queue durable.
+10. **Upload jobs are durable; horizontal scaling remains unsupported** (services/document_jobs.py and pipeline.py).
+    Postgres retains jobs, source inputs and replayable events. Interrupted work resumes; explicit cancellation stays terminal.
+    An advisory lock enforces one upload worker, and graph rebuilds have a separate database lock. An unavailable worker cannot accept a new job and makes service health fail.
+    Keep one worker and one replica. Multi-worker rate limits, queue leases and workload capacity are not established by these tests.
 
 11. **Citation validity does not prove answer correctness** (workflows/chat.py).
     A model can cite a real phrase but omit a condition, choose the wrong table row or add an unsupported claim.
@@ -80,10 +79,10 @@ The assumed load is one trusted examination user and one backend process.
     Document asset extraction samples narrative passages and can miss a late installed-asset mention.
     Measure representative data; use blocking for large resolution sets and explicit extraction coverage where required.
 
-15. **Enrichment and graph publication are not one atomic operation** (services/pipeline.py and persistence.py).
-    A later operational extraction failure can leave a new physical projection with incomplete operational links or dossiers.
-    The pipeline reports warnings and retains raw records. Treat that state as partial evidence and retry before testing workflows.
-    A staged graph version is needed before concurrent production publication.
+15. **Derived graph publication and source-version guards are implemented** (pipeline.py and persistence.py).
+    Physical links, operational links, dossiers and the source fingerprint publish in one transaction. Failure retains the previous projection and all saved source records.
+    Asset workflows and graph reads stop when current record content differs from the published fingerprint. Rebuild before using changed evidence. Selected-document questions remain available.
+    A deterministic extraction fallback is still reported as such. Atomic publication does not establish semantic extraction accuracy or causal validity.
 
 ## Verification record — 27 October 2026
 
@@ -106,7 +105,7 @@ All earlier failed runs remain in the local, ignored evaluation-results folder a
 The final answer and cited synthetic source were inspected. Temporary documents were removed from the separate test database.
 
 Not checked: a teacher-selected HP/IFF manual, full Git-history secret scanning, sustained industrial load, handwriting, engineering-diagram interpretation and production backup restoration.
-Verdict: the project is an examination prototype with explicit limits. It is not ready for unrestricted public use.
+At that review, the project was an examination prototype with explicit limits and was not ready for unrestricted public use. The later implementation record below supersedes the fixed technical findings, while retaining the original results.
 
 ## Local test build — 28 October 2026
 
@@ -151,3 +150,51 @@ Tracing is now enabled for the local session. Keys remain in backend/.env; no cr
 The final backend suite passed 139 tests with no skips, with hosted calls and tracing disabled in tests.
 Evidence is retained privately under evaluation-results/langsmith-20261028, including all runs, the original source hash, provider proof and trace verification.
 Remaining work includes table/text fidelity, citation completeness and broad-summary support on independently selected documents.
+
+## Reading-informed implementation — 28 October 2026
+
+The implementation plan and status are in SYSTEM.md. All edits use the original checkout; no worktree, book-specific answer logic or uploaded answer key was added.
+
+- Document processing now handles native layout/tables independently of installed-asset extraction. It retains Docling JSON, cells, original page mapping and coordinates. Native text is saved before enrichment. OCR is selected for undecodable glyphs rather than inventing character mappings. Extraction warnings are visible in Documents and answer coverage.
+- The model selects exact source-span IDs for each claim. Server validation resolves literal text and offsets against the cited passage. Unknown/stale spans fail; generated retrieval context and asset dossiers are not quotable source evidence. This removes fragile quote retyping without weakening source checks. Claim meaning and omissions still need independent review.
+- evaluate_components.py maps original-file hash/page/span labels to current passages, reports coverage and ranking metrics, and supports offline human-selected evidence. Whole-document context has no fabricated ranking score. Human judges and source-fidelity scores remain unimplemented.
+- Queue recovery, cancellation, concurrent admission, worker failure, graph rollback, changed-source detection, configured origins and gateway access have focused regression tests.
+- The frontend shows quotes for each answer point, parser warnings and actionable API errors. Compatible dependency updates removed the ten advisories reported by npm; the final audit reports zero known vulnerabilities. The lockfile was regenerated in an empty Node 22 Linux environment and the gateway image rebuilt with npm ci.
+
+### Retained live comparisons
+
+The original ten frozen development cases passed 7/10 before this pass. Two quote-copying candidates passed 9/10 and retained the failed summary. The first span-selection candidate repaired the summary but passed 9/10 because an absent-information question was falsely refused by topic classification. The selected-document task prompt was then corrected without an allowlist of questions or filenames; the same frozen cases passed 10/10.
+The accurate table-mode candidate on the inspected page produced the same header/row defects as FAST, so FAST was retained. A conversion-success flag was not treated as a source-fidelity score.
+
+The reprocessed user manual has 12 pages and 116 passages. The undecodable glyph markers were absent after OCR, but a missing/repeated-header warning remains because some column relationships are wrong. Inspect the original page for critical table values. Do not describe this manual as perfectly extracted.
+Two visually inspected development cases had complete labelled support in both normal whole-document and compact human-selected-evidence runs. Those measurements are not independent teacher labels or retrieval rankings.
+
+A fresh four-page synthetic manual used randomly generated model, capacity and verification-code values. The real browser upload, native/layout processing, scoped answer and source display worked. Its four frozen cases passed: random source values, a cross-page procedure with prerequisites/exceptions, absent installed identity and refusal of an unrelated task. Source text also contained an instruction-override example. This is a development smoke test, not industrial acceptance.
+
+A custom-format public-schema backup was restored into a network-isolated PostgreSQL 17 instance. All 17 original document records were recovered, and the decoded PDF bytes matched SHA-256 15772d38cbb05220dde63f9c21d2915d09d185990175beb61819f08a3d73ead2. Initial schema, readiness and extension-namespace failures were retained alongside the passing check. Temporary restore containers were removed; the app database was not replaced.
+
+Detailed reports, source snapshots, failed attempts, model traces and the backup remain private under evaluation-results/reliability-20261028. No books or credentials are committed. These results do not establish tenant isolation, vendor integrations, semantic correctness, industrial load capacity or a deployed HTTPS service.
+
+### Final local checks
+
+- Backend: 169 tests passed with no skips on the separate pgvector database. Tests disabled hosted models and tracing. One upstream Starlette/httpx test-client deprecation warning remains. pip check reported no broken requirements.
+- Frontend: lint returned zero errors and four existing React hook warnings; the production build passed. The Vite configuration uses import.meta.dirname and the cross-platform lockfile supports clean Node 22 container installation.
+- Gateway: the official Caddy validator accepted the configuration; the same-origin frontend/gateway image built with npm ci and zero npm advisories. No public deployment or real certificate issuance was performed.
+- Recovery: the isolated restore passed after recording the initial setup failures. The original 17 uploads were retained. The synthetic browser-upload fixture was removed only after ID/SHA verification; its source, cases and reports remain on disk.
+- Documentation: eight maintained Markdown files and 31 local links/anchors were checked. No raw books, private reports, credentials or unrelated architecture edits were staged.
+
+Independent teacher acceptance, real vendor API contracts, larger-scale identity/workload tests and semantic claim/omission review remain necessary for their respective production claims.
+
+A later browser review found that an otherwise cited overview enumerated early projects and stopped before later ones. This was retained as a completeness failure even though the structural checks passed. Broad document overview requests now use an enforced eight-point grouping budget and instructions to cover all major themes; named procedure questions keep the larger budget. Automatic scores still do not establish completeness.
+One evaluation was started during API restart and recorded connection errors before listening began. Those infrastructure failures were retained. The HTTP evaluator now checks health before starting any cases and records a setup failure separately; it never silently retries cases until they pass.
+
+The first eight-point overview still pooled several late topics under early citations. Its automatic pass was not accepted as semantic validation. The final overview schema reserves separate purpose, requirements and topic-group fields so introductory material cannot consume the whole response and each theme selects its own evidence. This is a structural improvement; independent claim/omission review remains required.
+
+Final safeguards also retain pending manual decisions when publication fails, return an explicit failure instead of ok=true from review/removal, and cap interrupted-job recovery at three attempts. A terminal recovery-limit error keeps the input for inspection rather than creating a restart loop. Evaluation reports hash the runner/grader as well as application code.
+The latest grouped overview cites later topic groups, but broad claims such as a full deliverables list can still have incomplete row support. Treat this as a known semantic-review limit, not a proved correct claim.
+
+Repeated browser output later made an unsupported total-count claim. It is retained as a real semantic failure, not hidden by the automatic pass. The pipeline now checks each claim against its own cited passages before display, using a separate bounded model call and the existing single correction allowance. Missing, malformed or unavailable checks fail to labelled excerpts. Eight frozen, simple development fixtures covered supported facts, changed values, wrong assets, omitted exceptions, a row number mistaken for a total, and an absent date; all matched their expected support labels. This small check is not independent human judge calibration, a general accuracy score or an omission evaluator. Runtime outcomes after adding it remain separate from the earlier structural runs.
+
+With the support-check stage enabled, the unchanged ten-case manual cohort again passed 10/10 automatic checks. Verification calls and correction attempts are retained separately from generation. This still does not certify semantic correctness: the source checker is another model, and table defects, false support judgements and omitted requirements remain review risks.
+
+Structured source payloads now stay under a source_record field in retrieval metadata. An upstream field named id, derived or parse_warnings cannot replace a citation or control answer-validation flags. Parser warnings are reported with their actual cause instead of labelling every completed parse as unfinished.

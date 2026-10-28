@@ -303,6 +303,6 @@ Relative maturity, one-container deployment and course rankings were not evaluat
 
 ### Changes to the next code pass
 
-The review refines D1–D5; it does not implement them. Start with the observed failures in [AUDIT.md](AUDIT.md).
-Use the [implementation order](SYSTEM.md#next-code-pass-from-the-reading-review), [component measurements](EVALUATION.md#component-measurements-to-add) and [trace record](OPERATIONS.md#planned-trace-and-release-record).
+The review refined D1–D5. The subsequent implementation and retained comparisons are now recorded in SYSTEM.md and AUDIT.md. Start with observed failures in [AUDIT.md](AUDIT.md).
+Use the [implementation order](SYSTEM.md#implementation-plan-and-outcome--28-october-2026), [component measurements](EVALUATION.md#component-measurements) and [trace record](OPERATIONS.md#planned-trace-and-release-record).
 Keep the teacher holdout separate. No book example, tutorial score or vendor result is an Atlas acceptance threshold.

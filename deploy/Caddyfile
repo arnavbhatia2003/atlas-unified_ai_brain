@@ -4,5 +4,25 @@
 # are reachable and $DOMAIN resolves to this VM's public IP.
 {$DOMAIN} {
 	encode gzip
-	reverse_proxy backend:7860
+	basic_auth {
+		{$ATLAS_GATEWAY_USER} {$ATLAS_GATEWAY_PASSWORD_HASH}
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	request_body {
+		max_size 51MB
+	}
+	handle /api/* {
+		reverse_proxy backend:7860 {
+			header_up X-Atlas-Gateway-Token {$ATLAS_GATEWAY_TOKEN}
+			flush_interval -1
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
 }

@@ -1,6 +1,6 @@
 # System design and architecture
 
-Status: implemented prototype, with limits listed below. Reviewed: 28 October 2026.
+Status: shared-workspace release candidate, with limits listed below. Reviewed: 28 October 2026.
 
 ## Data flow
 
@@ -20,7 +20,7 @@ flowchart TD
     T --> W[RCA and compliance workflows]
     G --> W
     R --> L[Hosted model]
-    L --> V[Citation and quote checks]
+    L --> V[Claim, span and citation checks]
     V --> U
     W --> U
 ```
@@ -39,7 +39,7 @@ A graph link can connect evidence; it does not establish causation or turn a pro
 | Component | Code | Responsibility |
 |---|---|---|
 | API | backend/app/api/routes.py | Validate requests; expose uploads, imports, queries and event streams. |
-| Documents | services/documents.py, document_worker.py | Extract selectable text; use isolated Docling OCR for image pages. |
+| Documents | services/documents.py, document_worker.py | Save native text first; process all pages with isolated Docling layout, tables and OCR. |
 | Document custody | services/document_ingest.py, document_index.py | Save source bytes and parse before enrichment; index passages. |
 | Structured input | services/record_import.py, connectors.py, pipeline.py | Validate records, save changed payloads and retain prior values. |
 | Identity | engine/schema_discovery.py, engine/resolution/ | Classify fields; compare identifiers and optional embeddings; flag conflicts. |
@@ -67,7 +67,7 @@ erDiagram
     DOCUMENT_PARSES ||--o| DOC_EXTRACTIONS : caches
 ```
 
-`document_parses` retains original bytes and parsed content. `document_chunks` retains page and chunk numbers.
+`document_parses` retains original bytes and parsed content. `document_chunks` retains page and chunk numbers, source SHA-256, parser/index versions, exact-text hash and item coordinates. Docling JSON and table cells remain in the custody record. Source labels stay separate from derived retrieval context.
 PDF citations use `PDF:<document ID>:p<physical page>:c<chunk index>`.
 Structured source citations include the connector name and record ID.
 `manual_decisions` retains review decisions. `workflow_runs` retains RCA and compliance reports.
@@ -83,40 +83,41 @@ The current candidate comparison is quadratic. Measure it before using a large a
 
 A manual model or component type does not establish an installed asset.
 Document asset extraction is optional and samples at most 24 eligible narrative passages, plus eligible tables.
-Full-text document questions do not require that extraction.
-Source records survive a graph rebuild. A graph rebuild can still leave incomplete enrichment after a later failure.
+Full-text document questions do not require asset extraction. Layout/table processing is independent of that option. Undecodable native glyphs trigger OCR from the rendered page; no invented glyph mapping is applied. Missing/repeated table headers, unreadable text and numeric-token discrepancies produce visible warnings.
+Source records survive a graph rebuild. Physical links, operational links, asset dossiers and the published source fingerprint commit together. A publication failure rolls back the derived changes. Asset workflows check the published fingerprint against current records and stop when they differ; raw updates remain available for retry.
 
 ## Retrieval and answer checks
 
 Short selected documents use complete text up to a 60,000-character limit.
 Long documents use keyword and optional vector retrieval, with optional reranking.
-Passage construction currently uses character windows with overlap inside page sections.
+Passage construction groups headings and their following text within a physical page, then uses character windows with overlap. Table rows carry extracted column labels and links to the retained cells. Automatic table/header fidelity still needs source-page review.
 An overview uses sampled sections. It is not an exhaustive document review.
 Vector columns require 2048 dimensions. Changing the embedding model requires a deliberate reindexing plan.
 
 Topic classification runs before selected-document and explicit-intent routing.
 It classifies the topic and requested information. Retrieval determines whether the records contain the answer.
-For a selected upload, classification receives its filename and title (200 characters each) and first passage excerpt (1600 characters).
+For a selected upload, classification receives its filename and title (200 characters each) and a 1600-character excerpt from the first eight passages. A separate selected-document task prompt admits factual questions about the upload, including missing facts, while guarding unrelated creation tasks.
 This bounded context is untrusted data. It resolves document references and permits questions about that document's subject while unrelated tasks remain guarded.
 Known instruction overrides have an additional deterministic guard.
 Missing credentials, timeout or invalid classification produce a guarded service message.
 The answer model receives source text and bounded conversation history. History is context, not evidence.
-Generated text is buffered until its schema, citation handles and supporting quotes pass checks.
-One corrective attempt is allowed. Invalid output falls back to labelled excerpts.
-The corrective attempt receives the earlier answer as an unverified draft. It must correct or remove invalid citations; the server does not silently move quotes to other pages.
-Quote validation does not check whether every claim logically follows from the quote.
-The current answer prompt asks for fewer than 180 words. This can constrain long procedures; completeness needs explicit testing.
+The answer model selects exact source-span IDs for each factual point. Each span has an immutable source handle, character range and text hash. The server copies the quote from that slice and validates it against the same passage before rendering the claim and citations.
+Unknown or stale span IDs fail validation. Generated retrieval descriptions and derived asset dossiers cannot supply quotable evidence.
+The response is bounded to 16 points, eight supporting spans per point and 4096 output tokens. Unqualified document-overview requests use separate purpose and requirements fields plus at most six topic groups, each with its own evidence; named procedures retain the larger budget. Each model attempt has a 90-second timeout. One contract correction is allowed; failed generation produces labelled source excerpts.
+Broad summaries request concise coverage; procedures retain prerequisites, order and exceptions. Larger exhaustive tasks can exceed the output budget and require narrower questions.
+A separate model check reviews every claim against its own cited passages, including units, conditions, scope and total-count claims. A rejected claim uses the same single correction budget; a failed/unavailable check produces excerpts. Verification has a 60-second timeout. At most two generation attempts and two support checks follow topic classification. Check timing/usage is recorded separately.
+This fallible check does not prove entailment or required-fact coverage. Eight simple development fixtures matched their expected support labels; there is no independent human judge calibration or calibrated correctness probability.
 
 ## Research decisions and next changes
 
 These decisions apply [P1–P10 in the research guide](INDUSTRY_PRACTICES.md#9-research-evidence-from-scholar-and-nature).
-The direction is accepted for planning. Pending work below is not implemented by this documentation update.
+D1–D5 guide controlled comparisons. Implemented changes and remaining targets are distinguished in the plan below.
 The [book and primary-source review](INDUSTRY_PRACTICES.md#10-engineering-reading-review) refines these decisions without changing the current runtime.
 
 | Decision | Keep as the baseline | Next change only after measurement | Basis |
 |---|---|---|---|
 | D1: preserve useful context | Retain originals, page references and the current passage builder. | Test grouping a procedure with its warnings and conditions, and table cells with headers, units and footnotes. Keep links to every source page when a group spans pages. Choose passage size from manual tests. | P2, P5 |
-| D2: measure retrieval separately | Use the current whole-document and hybrid paths as the baseline. | Compare keyword, hybrid and graph-assisted variants on the same frozen questions. Use compact human-selected evidence to diagnose retrieval failures. The diagnostic needs a component harness; it is not an HTTP option today. | P1, P2, P3, P10 |
+| D2: measure retrieval separately | Use the current whole-document and hybrid paths as the baseline. | Compare keyword, hybrid and graph-assisted variants on the same frozen questions. Use compact human-selected evidence to diagnose retrieval failures. The offline component harness supports this diagnostic; it is not an HTTP option. | P1, P2, P3, P10 |
 | D3: check meaning and omissions | Keep schema, citation-handle and exact-quote validation. | Review claim support and required facts independently. Test a procedure-aware answer budget if the 180-word prompt omits necessary steps. Trial an automated judge only after comparison with human labels. | P3, P4, P9 |
 | D4: protect identity before graph use | Keep identifier-conflict and identity-scope checks, retained source records and human review decisions. | Compare optional semantic matching with the identifier baseline on labelled clean and noisy records. Add candidate blocking only when scale requires it; measure missed true pairs as well as speed. | P6, P7, P10 |
 | D5: report uncertainty honestly | Keep abstention, refusal and service-failure outcomes separate. | Repeat a prespecified difficult subset offline within a fixed budget. Report variability and correctness separately. This is not semantic entropy or a calibrated correctness probability. | P8, P9 |
@@ -134,28 +135,29 @@ Use graph-assisted retrieval for cases that need relationships and test its bene
 The papers do not require a new framework, graph database or additional agent.
 Use the [evaluation protocol](EVALUATION.md#compare-a-baseline-and-a-candidate) to record each comparison.
 
-### Next code pass from the reading review
+### Implementation plan and outcome — 28 October 2026
 
-Status: proposed implementation order. The retained ten-case run passed seven automatic checks; the table, citation-coverage and summary failures remain open.
+This pass targets a reliable shared workspace for a trusted organisation. A public multi-tenant service needs a separate identity and isolation design.
+No manual-specific answers, filenames or question identifiers enter application logic.
 
-1. **Establish source fidelity and component labels.** Inspect the rendered page, native text, OCR/table output and supplied context for each failed case. Preserve units, headers, footnotes and cross-page steps. Compare parser strategies on development data. Report undecodable text; do not guess a font mapping or alter source values to satisfy the validator.
-2. **Keep one evidence contract across stages.** Define source hash/revision, document or record identity, physical page/span, section/table context and exact source text. Keep retrieval text and any generated descriptions in separate derived fields. Preserve every original page link when grouping passages. A retriever, generator or retry must not silently change a source identity.
-3. **Diagnose available-evidence failures.** Compare the normal pipeline with compact, human-selected supporting evidence in an offline component harness. If both receive sufficient evidence and still omit facts or cite the wrong page, investigate generation/validation rather than expanding retrieval. Keep exact-quote checks and label fallback output honestly.
-4. **Compare context and ranking candidates.** Start with deterministic title/section headers and procedure/table grouping. Then compare the current lexical, vector, fusion and reranking options at fixed evidence budgets. Trial generated contextual descriptions only when measured retrieval misses remain. Each candidate needs a fresh index identity and the same frozen cases.
+| Order | Edit and completion check | Status |
+|---|---|---|
+| 1 | Process native tables independently of asset extraction; retain Docling structure, page coordinates and warnings. Test source and page boundaries. | Implemented and tested. Real table defects remain visible. |
+| 2 | Version evidence and keep retrieval context separate. Require claim-linked immutable source spans, exact quotes and offsets. Reject unknown/stale references. | Implemented and tested. A fallible model support check is implemented; independent support/omission review remains necessary. |
+| 3 | Add offline retrieval and human-selected-evidence diagnostics, stable source labels and coverage/ranking metrics. Retain all live comparisons. | Implemented; the existing HTTP runner remains separate. |
+| 4 | Persist upload inputs/events; resume interrupted work; retain cancellation/failure; enforce one database-owned worker. | Implemented; restart, cancellation and concurrent-admission tests pass. |
+| 5 | Publish the derived graph atomically; block stale asset workflows. Require an authenticated HTTPS gateway for hosted access and disable server-path import there. | Implemented; rollback, source-version, origin and access-boundary tests cover failure paths. |
+| 6 | Run backend tests, frontend checks, dependency audit, gateway build, real-model questions and restore checks. Update the guides and commit only this work. | Verification recorded in AUDIT.md. |
 
-Atlas uses PostgreSQL full-text ranking (`ts_rank` / `ts_rank_cd`); a BM25 implementation is not part of the current contract.
-The short-document path supplies the whole bounded document. Record that method separately from ranked top-k retrieval.
-Generated headers, summaries, propositions and hypothetical answers are retrieval aids, not authoritative evidence or quotable source text.
-
-Keep one workflow state and explicit typed boundaries. For future model-callable tools, specify input schema, scope, evidence-bearing output, errors, limits, timeout and side effects; enforce access and limits in code.
-Retain the current bounded retry. A multi-agent candidate must define task boundaries, shared decisions, evidence handoffs and termination limits, then beat the existing workflow under the same quality/cost criteria.
-
-Stable prompt prefixes may help provider caching, but this review establishes no cache benefit for the configured NVIDIA service.
-Provider prefix caching and cached answers are different mechanisms. Any later result cache needs source/index/prompt/model/scope invalidation tests before reuse.
+The offline component harness is `backend/evaluate_components.py`. It does not add an oracle-evidence HTTP route.
+Atlas still uses PostgreSQL full-text ranking (`ts_rank` / `ts_rank_cd`), not BM25. Whole-document context is reported separately from ranked retrieval.
+The accurate-table candidate on the inspected development page produced the same defects as FAST; FAST was retained. Do not apply generated contextual retrieval, a new agent framework, caching or a new trace backend without a controlled comparison.
+New vendor API adapters require the endpoint, authentication contract and representative test data. They cannot be inferred from a book.
+Keep the teacher holdout separate from these repaired regression and synthetic development cases.
 
 ## Runtime and design decisions
 
-- Use one FastAPI process. Jobs and ingestion locks are process-local.
+- Use one FastAPI process. A Postgres advisory lock enforces one upload worker; a separate database lock serialises graph rebuilds. Jobs, inputs and replayable events survive process restarts. Completed inputs are cleared; failed/cancelled inputs and job history are retained for 30 days.
 - Keep raw evidence separate from derived graph data.
 - Keep the existing LangGraph workflows. Do not add an unrestricted agent with equipment or shell tools.
 - Use installed parsers. CSV uses Python's standard library; XLSX uses openpyxl without formula execution.
@@ -163,5 +165,5 @@ Provider prefix caching and cached answers are different mechanisms. Any later r
 - Keep partial extraction and provider failures visible.
 - Start the isolated Docling worker from the backend directory, including when the API starts from the repository root.
 
-Public access control, durable jobs, document supersession rules, semantic claim checking and calibrated confidence remain open work.
+Hosted access uses a Caddy HTTPS login and internal token. Local mode accepts loopback clients only; unsafe browser requests require a configured origin. Server-path ingestion is disabled in gateway mode. Tenant isolation, document supersession authority, independent semantic-check calibration, required-fact coverage and calibrated confidence remain open work.
 See AUDIT.md for their effect on the supported use case.

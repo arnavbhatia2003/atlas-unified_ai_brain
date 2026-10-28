@@ -168,6 +168,9 @@ class PgDocumentStore:
         self, system: str, parsed: ParsedDocument, doc_type: str | None
     ) -> int:
         from .document_index import replace_document_chunks
+        from .evidence import index_version
+        parsed.raw["index_version"] = index_version(parsed)
+        parsed.raw.setdefault("asset_extraction", {"status": "pending" if self._extract_assets else "not_requested", "coverage": "none"})
         async with self._pool.acquire() as conn, conn.transaction():
             parse_id = await conn.fetchval(
                 """
@@ -383,7 +386,7 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
             system, filename = existing["system"], existing["filename"]
         yield {
             "step": "parse",
-            "message": f"Reading {filename}: fast text, Docling layout/OCR for images and scans…",
+            "message": f"Reading {filename}: native text first, then Docling layout, tables and OCR…",
             "filename": filename,
         }
         state: dict[str, Any] = {"records": 0, "doc_type": None}
@@ -396,10 +399,9 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 "parse_id": parse_id,
                 "message": f"{filename}: original saved; {len(parsed.chunks)} native passages available for questions. Layout/OCR and optional asset extraction may still be running.",
             })
-            if parsed.raw.get("image_pages") or extract_assets:
-                enriched = await parse_pdf(data, filename, ocr=extract_assets)
-                await _store.save_parse(system, enriched, None)
-                parsed.__dict__.update(enriched.__dict__)
+            enriched = await parse_pdf(data, filename)
+            await _store.save_parse(system, enriched, None)
+            parsed.__dict__.update(enriched.__dict__)
             if not parsed.chunks:
                 raise ValueError("No readable text found; blank pages or unreadable scans need manual transcription")
             from .document_index import index_document_embeddings

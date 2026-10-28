@@ -26,7 +26,9 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | EMBEDDING_MODEL / EMBEDDING_DIM | Vector model and stored vector size. | Keep 2048 dimensions. Do not change models without reindexing. |
 | EMBEDDINGS_ENABLED | Optional semantic indexing and matching. | Set false to use keyword retrieval and identifier matching. Chat still needs a model key. |
 | DOCLING_ENABLED | OCR for image pages. | Use true with the full requirements. False cannot answer image-only content. |
-| FRONTEND_ORIGIN | Allowed browser origin. | Use the actual frontend URL. This setting is not authentication. |
+| FRONTEND_ORIGIN / FRONTEND_ORIGINS | Allowed browser origins. | Use the actual URL. CORS and unsafe-request origin checks use this list. |
+| ATLAS_ACCESS_MODE | local or gateway. | Local accepts loopback clients; hosted Compose forces gateway mode. |
+| ATLAS_GATEWAY_TOKEN | Server-to-server gateway credential. | Use at least 32 random characters for hosted mode. Never put it in VITE_* variables. |
 | LANGCHAIN_TRACING_V2 / LANGSMITH_TRACING | External trace export. | Keep both false unless you intend to export source text and answers. |
 | VITE_API_URL | Browser's backend URL, in frontend/.env. | Use http://localhost:8001 locally. Never put a secret in VITE_* settings. |
 
@@ -55,7 +57,7 @@ backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 backend/.venv/Scripts/python.exe backend/manage.py init-db
 backend/.venv/Scripts/python.exe backend/manage.py check
 backend/.venv/Scripts/python.exe backend/manage.py check-model
-backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1
+backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1 --no-proxy-headers
 ```
 
 The init command applies the schema without a reset. Back up an existing database before a schema update.
@@ -176,25 +178,42 @@ Use EVALUATION.md for real model checks. Those checks send selected source text 
 
 ## Deployment and recovery
 
-The current app has no login or tenant isolation. Run the examination on localhost or behind an authenticated private gateway.
-Do not expose an unrestricted public API with private manuals or a funded model key.
-Use one backend worker and one replica because jobs and ingestion locks are held in memory.
+Local mode accepts loopback clients only. It does not trust forwarded client addresses. Use one backend worker and one replica.
 The full Dockerfile includes OCR dependencies; Dockerfile.slim does not.
-Set secrets in the host's environment settings. Set FRONTEND_ORIGIN to the browser origin.
-Set VITE_API_URL before building the frontend; Vite embeds it into the build.
+The VM Compose configuration builds a Caddy gateway that serves the frontend and proxies the API on the same HTTPS origin. Browser users sign in through Caddy. All authorised users share the same corpus; this does not provide tenant isolation.
+The backend checks an internal gateway token, and its container has no published host port. Do not publish the backend port when using this boundary.
+Server-folder ingestion is disabled in gateway mode. Use uploads there.
 
-For the existing VM Compose deployment, recreate backend after a secret change:
+For a hosted build, set these fields in a protected environment file used with Compose: DOMAIN, ATLAS_GATEWAY_USER, ATLAS_GATEWAY_PASSWORD_HASH and ATLAS_GATEWAY_TOKEN.
+Generate the password hash interactively with `docker run --rm -it caddy:2 caddy hash-password`. Use a password manager to generate the internal token. Store a bcrypt hash in single quotes in a Compose environment file so dollar signs stay literal. Do not store the plaintext login password there.
+Caddy's [authentication documentation](https://caddyserver.com/docs/caddyfile/directives/basic_auth) requires a hashed password and HTTPS for this scheme.
+Compose sets the backend origin to https://DOMAIN and gateway mode. The frontend build uses relative API URLs; no token enters browser assets.
 
 ```powershell
-docker compose -f deploy/docker-compose.yml up -d --build --force-recreate backend
+docker compose --env-file backend/.env -f deploy/docker-compose.yml config --quiet
+docker compose --env-file backend/.env -f deploy/docker-compose.yml up -d --build
 ```
 
-Apply the database schema on the target before startup. Retain and back up PostgreSQL data.
-Original files live in the database, so a backup must include document_parses, not only graph tables.
-Use pg_dump in custom format and pg_restore into a separate database to verify recovery.
-With local Compose, use docker compose exec -T db pg_dump -U postgres -d atlas -Fc -f /tmp/atlas.dump,
-then docker compose cp db:/tmp/atlas.dump to copy it to a protected local path. Supply the same Compose and environment file flags.
+After a model-key or internal-token change, recreate the affected services. Keep the same internal token in the gateway and backend:
+
+```powershell
+docker compose --env-file backend/.env -f deploy/docker-compose.yml up -d --build --force-recreate backend caddy
+```
+
+The local examination does not require a gateway password. Keep it bound to 127.0.0.1 and configure the actual frontend origin.
+A different Vite port must be added to FRONTEND_ORIGINS. Do not use a wildcard to solve an origin error.
+
+Apply the schema before startup. Upload jobs and replayable events are stored in Postgres. A database lock enforces one active worker; a second API process fails startup. Restarted work resumes from retained inputs, skipping documents already processed. After three interrupted attempts, the job becomes an error and keeps its input; inspect it before manually re-uploading or reprocessing. Explicitly cancelled jobs stay cancelled. Re-upload or reprocess to retry a failed/cancelled job.
+Successful jobs clear their queued input bytes after the original document is retained. Failed/cancelled inputs and job history are kept for 30 days and pruned on startup. These inputs contain source files; protect database backups accordingly.
+A failed queue worker makes health return 503. Restart the service after resolving the database problem.
+
+Original files and all queue data live in PostgreSQL. A backup must include document_parses, source revisions, review decisions, graph publication state and document_jobs/events, rather than only graph tables.
+Use pg_dump in custom format, then restore into a separate PostgreSQL instance with the same major version and required extensions. For local Compose, use `exec -T db pg_dump -U postgres -d atlas -Fc -f /tmp/atlas.dump`, then `cp db:/tmp/atlas.dump` to a protected local path, supplying the same Compose/environment flags.
 Do not pipe a binary backup through Windows PowerShell text redirection.
 
-After restart, interrupted in-memory jobs are lost. Reprocess the retained document and verify its status and page counts.
-Before any release, test startup, upload, an answer, a refusal, a model outage and backup restoration on the actual host.
+A public-schema-only Supabase backup excludes provider auth/storage and may omit extension creation. Inspect `pg_restore --list`; install pgvector in the original namespace before restoring. If the target already has an empty public schema, use a reviewed restore list that omits the duplicate SCHEMA public entry. Do not drop the source database or its volume to make a restore work.
+Use `pg_restore --exit-on-error --no-owner --no-acl --use-list=restore.list --dbname=TARGET backup.dump` only against the separately prepared target. Verify document counts and decode an original file to compare its SHA-256 with the source manifest. Merely listing a backup does not verify recovery.
+The 28 October restore check recovered all 17 documents from the pre-change backup and matched the original uploaded PDF's byte hash. Failed setup attempts were retained beside the passing check.
+
+Graph publication is transactional. Its fingerprint must match current source records before asset workflows run. A failed publication preserves the previous graph but blocks its use against changed records; sync/retry before diagnosis. Selected-document questions do not depend on the asset graph.
+Before hosting, verify the actual domain, certificate, login, upload, answer, refusal, provider failure and recovery on that host. The local gateway image build and configuration check do not establish a deployed TLS service.

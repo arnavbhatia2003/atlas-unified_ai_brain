@@ -133,24 +133,15 @@ def test_scanned_pages_are_detected_for_docling():
     assert not parsed.chunks
 
 
-@pytest.mark.parametrize("payload, expected", [
-    ({"answerable":True,"answer":"17 days","citations":["PDF:1:p2:c1"]}, "17 days"),
-    ({"answerable":True,"answer":"17 days","citations":["[PDF:1:p2:c1]"]}, "17 days"),
-    ({"answerable":True,"answer":"17 days","citations":["PDF:999:p2:c1"]}, ""),
-    ({"answerable":False,"answer":"I would guess","citations":[]}, "do not establish"),
-])
-def test_document_answers_validate_source_handles(monkeypatch, payload, expected):
-    from types import SimpleNamespace
-    from app.workflows import chat
-    class Model:
-        async def ainvoke(self, messages, **kwargs):
-            return SimpleNamespace(content=json.dumps(payload))
-    monkeypatch.setattr(chat, "get_fast_chat_model", lambda: Model())
-    monkeypatch.setattr(chat, "resilient", lambda model: model)
-    monkeypatch.setattr(chat, "emit", lambda *args, **kwargs: None)
-    answer = asyncio.run(chat._stream_grounded_answer("Use sources", "question", {"PDF:1:p2:c1"}))
-    if expected: assert expected in answer
-    else: assert answer == ""
+@pytest.mark.parametrize("citation, accepted", [("PDF:1:p2:c1", True), ("[PDF:1:p2:c1]", False), ("PDF:999:p2:c1", False)])
+def test_document_answers_validate_source_handles(citation, accepted):
+    from app.workflows.chat import _validate_claims
+    payload = {"answerable": True, "claims": [{"text": "17 days", "support": [{"citation": citation, "quote": "Inspection interval is 17 days."}]}]}
+    if accepted:
+        answer, _ = _validate_claims(payload, {"PDF:1:p2:c1": "Inspection interval is 17 days."})
+        assert "17 days" in answer
+    else:
+        with pytest.raises(ValueError): _validate_claims(payload, {"PDF:1:p2:c1": "Inspection interval is 17 days."})
 
 
 def test_docling_enrichment_keeps_original_page_numbers(monkeypatch, tmp_path):
@@ -161,9 +152,9 @@ def test_docling_enrichment_keeps_original_page_numbers(monkeypatch, tmp_path):
     mixed=pdfium.PdfDocument.new();mixed.import_pages(source);source.close()
     source=pdfium.PdfDocument(scanned_pdf_bytes());mixed.import_pages(source);source.close()
     stream=io.BytesIO();mixed.save(stream);mixed.close()
-    async def fake_worker(source, output, selected):
-        assert selected == [2]
-        Path(output).write_text(json.dumps({"chunks":[{"index":0,"text":"Scanned inspection interval is 17 days.","page":2,"section":""}],"tables":[],"sections":[]}),encoding="utf-8")
+    async def fake_worker(source, output, selected, **kwargs):
+        assert selected == [1, 2]
+        Path(output).write_text(json.dumps({"chunks":[{"index":0,"text":"Selectable first page with inspection details.","page":1,"section":""},{"index":1,"text":"Scanned inspection interval is 17 days.","page":2,"section":""}],"tables":[],"sections":[]}),encoding="utf-8")
     from pathlib import Path
     monkeypatch.setattr(documents, "_docling_pages", fake_worker)
     monkeypatch.setattr(documents, "_docling_enabled", lambda: True)

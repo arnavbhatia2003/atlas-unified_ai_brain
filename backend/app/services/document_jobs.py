@@ -1,150 +1,191 @@
-"""Background ingestion jobs.
-
-Document ingestion is slow (Docling parsing + per-chunk LLM extraction). It must
-NOT be tied to the browser's SSE request — if the user navigates away, the work
-has to keep running. So an ingest runs as a server-side asyncio task that appends
-its status events to an in-memory buffer; the SSE endpoint merely *tails* that
-buffer and can be disconnected/reconnected freely.
-
-In-memory (single-process) is sufficient here: the backend is one uvicorn
-process, and a completed/failed job's log is retained so the UI can show the
-outcome when the user returns. Jobs are pruned after a while to bound memory.
-"""
-
+"""Postgres upload queue. One worker owns execution; SSE only reads events."""
 from __future__ import annotations
 
 import asyncio
-import time
-import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
-from typing import Any
+import base64
+import json
+from contextlib import suppress
+from uuid import uuid4
+import asyncpg
 
-# Keep finished jobs around this long so a returning user still sees the result.
-_RETAIN_SECONDS = 60 * 30
-_HEARTBEAT_SECONDS = 12.0
+JOB_SQL = """
+create table if not exists document_jobs (
+    id text primary key, kind text not null, label text not null,
+    status text not null check(status in ('queued','running','done','error','cancelled')),
+    inputs jsonb, extract_assets boolean not null default false, force boolean not null default false,
+    attempts integer not null default 0,
+    started_at timestamptz not null default now(), finished_at timestamptz
+);
+create unique index if not exists document_jobs_one_active on document_jobs((true)) where status in ('queued','running');
+create table if not exists document_job_events (
+    id bigserial primary key, job_id text not null references document_jobs(id) on delete cascade,
+    event jsonb not null
+);
+create index if not exists document_job_events_job on document_job_events(job_id,id);
+alter table document_jobs add column if not exists attempts integer not null default 0;
+"""
 
-EventGen = Callable[[], "AsyncIterator[dict[str, Any]]"]
+
+class JobBusy(ValueError):
+    pass
 
 
-class Job:
-    def __init__(self, job_id: str, kind: str, label: str) -> None:
-        self.id = job_id
-        self.kind = kind  # 'upload' | 'path'
-        self.label = label
-        self.events: list[dict[str, Any]] = []
-        self.status = "running"  # running | done | error | cancelled
-        self.started_at = time.time()
-        self.finished_at: float | None = None
-        self._new = asyncio.Event()
-        self._task: asyncio.Task | None = None
-
-    def add(self, ev: dict[str, Any]) -> None:
-        self.events.append(ev)
-        self._new.set()
-
-    def finish(self, status: str) -> None:
-        self.status = status
-        self.finished_at = time.time()
-        self._new.set()
-
-    def summary(self) -> dict[str, Any]:
-        return {
-            "id": self.id,
-            "kind": self.kind,
-            "label": self.label,
-            "status": self.status,
-            "started_at": self.started_at,
-            "finished_at": self.finished_at,
-            "event_count": len(self.events),
-            "last_message": self.events[-1].get("message") if self.events else "",
-        }
+class JobUnavailable(RuntimeError):
+    pass
 
 
 class JobRegistry:
-    def __init__(self) -> None:
-        self._jobs: dict[str, Job] = {}
+    def __init__(self):
+        self._pool = None
+        self._owner = None
+        self._worker = None
+        self._active = None
+        self._wake = asyncio.Event()
 
-    def _prune(self) -> None:
-        now = time.time()
-        stale = [
-            jid
-            for jid, j in self._jobs.items()
-            if j.status != "running"
-            and j.finished_at
-            and now - j.finished_at > _RETAIN_SECONDS
-        ]
-        for jid in stale:
-            self._jobs.pop(jid, None)
+    async def initialize(self, pool):
+        self._pool = pool
+        self._owner = await pool.acquire()
+        locked = False
+        try:
+            locked = await self._owner.fetchval("select pg_try_advisory_lock(hashtext('atlas:document-worker'))")
+            if not locked:
+                raise RuntimeError("Another Atlas upload worker is active; use one backend process")
+            async with self._owner.transaction():
+                await self._owner.execute(JOB_SQL)
+                exhausted = await self._owner.fetch("update document_jobs set status='error',finished_at=now() where status='running' and attempts>=3 returning id")
+                for row in exhausted:
+                    await self._owner.execute("insert into document_job_events(job_id,event) values($1,$2::jsonb)", row["id"], json.dumps({"step": "error", "message": "Restart recovery limit reached after three attempts; inspect the input and re-upload or reprocess manually"}))
+                interrupted = await self._owner.fetch("update document_jobs set status='queued' where status='running' returning id")
+                for row in interrupted:
+                    await self._owner.execute("insert into document_job_events(job_id,event) values($1,$2::jsonb)", row["id"], json.dumps({"step": "recovered", "message": "Resuming after a service restart; saved documents are deduplicated"}))
+                await self._owner.execute("delete from document_jobs where finished_at < now()-interval '30 days'")
+            self._worker = asyncio.create_task(self._work())
+        except BaseException:
+            if locked:
+                await self._owner.execute("select pg_advisory_unlock(hashtext('atlas:document-worker'))")
+            await pool.release(self._owner)
+            self._owner = None
+            raise
 
-    def start(self, kind: str, label: str, gen_factory: EventGen) -> Job:
-        """Create a job and run `gen_factory()` as a detached background task."""
-        self._prune()
-        job = Job(uuid.uuid4().hex[:12], kind, label)
-        self._jobs[job.id] = job
+    async def close(self):
+        try:
+            if self._worker:
+                self._worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await self._worker
+        finally:
+            if self._owner:
+                try:
+                    await self._owner.execute("select pg_advisory_unlock(hashtext('atlas:document-worker'))")
+                finally:
+                    await self._pool.release(self._owner)
+                    self._owner = None
 
-        async def runner() -> None:
-            try:
-                async for ev in gen_factory():
-                    job.add(ev)
-                job.finish("error" if any(e.get("step") in ("error", "doc_error") for e in job.events) else "done")
-            except asyncio.CancelledError:
-                job.add({"step": "cancelled", "message": "Ingestion cancelled"})
-                job.finish("cancelled")
-                raise
-            except Exception as exc:  # noqa: BLE001 - surface, don't crash the server
-                job.add({"step": "error", "message": f"Ingestion failed: {exc}"})
-                job.finish("error")
+    @property
+    def healthy(self):
+        return bool(self._worker and not self._worker.done())
 
-        job._task = asyncio.create_task(runner())
-        return job
+    async def start(self, kind, label, items, *, extract_assets=False, force=False):
+        if not self.healthy:
+            raise JobUnavailable("Upload worker is unavailable; restart Atlas after checking database health")
+        job_id = uuid4().hex
+        inputs = [{"system": system, "filename": name, "data": base64.b64encode(data).decode("ascii")} for system, name, data in items]
+        try:
+            async with self._pool.acquire() as conn:
+                await conn.execute("insert into document_jobs(id,kind,label,status,inputs,extract_assets,force) values($1,$2,$3,'queued',$4::jsonb,$5,$6)", job_id, kind, label, json.dumps(inputs), extract_assets, force)
+        except asyncpg.UniqueViolationError:
+            raise JobBusy("An ingestion job is already queued or running") from None
+        self._wake.set()
+        return {"job_id": job_id, "status": "queued", "label": label}
 
-    def get(self, job_id: str) -> Job | None:
-        return self._jobs.get(job_id)
+    async def get(self, job_id):
+        async with self._pool.acquire() as conn:
+            return await conn.fetchrow("select id,status from document_jobs where id=$1", job_id)
 
-    def list(self) -> list[dict[str, Any]]:
-        self._prune()
-        return [
-            j.summary()
-            for j in sorted(
-                self._jobs.values(), key=lambda x: x.started_at, reverse=True
-            )
-        ]
+    async def list(self):
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch("""select j.id,j.kind,j.label,j.status,
+                extract(epoch from j.started_at)::float8 as started_at,
+                extract(epoch from j.finished_at)::float8 as finished_at,
+                (select count(*) from document_job_events e where e.job_id=j.id) as event_count,
+                (select e.event->>'message' from document_job_events e where e.job_id=j.id order by e.id desc limit 1) as last_message
+                from document_jobs j order by j.started_at desc limit 100""")
+        return [dict(r) for r in rows]
 
-    def running(self) -> Job | None:
-        for j in sorted(self._jobs.values(), key=lambda x: x.started_at, reverse=True):
-            if j.status == "running":
-                return j
-        return None
+    async def running(self):
+        async with self._pool.acquire() as conn:
+            return await conn.fetchval("select id from document_jobs where status in ('queued','running') limit 1")
 
-    async def cancel(self, job_id: str) -> bool:
-        job = self._jobs.get(job_id)
-        if job and job.status == "running" and job._task:
-            job._task.cancel()
-            return True
-        return False
+    async def _add(self, job_id, event):
+        async with self._pool.acquire() as conn:
+            await conn.execute("insert into document_job_events(job_id,event) values($1,$2::jsonb)", job_id, json.dumps(event))
 
-    async def stream(self, job: Job) -> AsyncIterator[dict[str, Any]]:
-        """Yield the job's buffered events, then follow new ones until it ends.
+    async def cancel(self, job_id):
+        async with self._pool.acquire() as conn, conn.transaction():
+            found = await conn.fetchval("update document_jobs set status='cancelled',finished_at=now() where id=$1 and status in ('queued','running') returning id", job_id)
+            if found:
+                await conn.execute("insert into document_job_events(job_id,event) values($1,$2::jsonb)", job_id, json.dumps({"step": "cancelled", "message": "Ingestion cancelled; originals already saved remain available"}))
+        if found and self._active and self._active.get_name() == job_id:
+            self._active.cancel()
+            with suppress(asyncio.CancelledError):
+                await self._active
+        return bool(found)
 
-        Reconnect-safe: a fresh subscription replays the whole buffer, so a user
-        returning to the page sees the full log and live tail. The buffer is the
-        source of truth, so no event is lost even across a heartbeat race.
-        """
-        cursor = 0
+    async def _run(self, row):
+        from .document_ingest import ingest_documents_events
+        try:
+            inputs = json.loads(row["inputs"])
+            items = [(i["system"], i["filename"], base64.b64decode(i["data"], validate=True)) for i in inputs]
+            failed = False
+            async for event in ingest_documents_events(items, extract_assets=row["extract_assets"], force=row["force"]):
+                failed |= event.get("step") in ("error", "doc_error")
+                await self._add(row["id"], event)
+            status = "error" if failed else "done"
+        except asyncio.CancelledError:
+            raise  # Startup resumes interrupted work; explicit cancellation stays terminal.
+        except Exception as exc:
+            await self._add(row["id"], {"step": "error", "message": f"Ingestion failed ({type(exc).__name__}); inputs retained"})
+            status = "error"
+        async with self._pool.acquire() as conn:
+            await conn.execute("update document_jobs set status=$2,finished_at=now(),inputs=case when $2='done' then null else inputs end where id=$1 and status='running'", row["id"], status)
+
+    async def _work(self):
         while True:
-            while cursor < len(job.events):
-                yield job.events[cursor]
-                cursor += 1
-            if job.status != "running":
-                yield {"step": "_end", "message": "", "status": job.status}
-                return
-            job._new.clear()
+            self._wake.clear()
+            row = await self._owner.fetchrow("update document_jobs set status='running',attempts=attempts+1 where id=(select id from document_jobs where status='queued' order by started_at limit 1) returning *")
+            if row:
+                self._active = asyncio.create_task(self._run(row), name=row["id"])
+                try:
+                    await self._active
+                except asyncio.CancelledError:
+                    if asyncio.current_task().cancelling():
+                        raise
+                finally:
+                    self._active = None
+                continue
             try:
-                await asyncio.wait_for(job._new.wait(), timeout=_HEARTBEAT_SECONDS)
+                await asyncio.wait_for(self._wake.wait(), timeout=2)
             except asyncio.TimeoutError:
-                # keep the SSE connection warm; the next loop re-scans the buffer
+                pass
+
+    async def stream(self, job_id):
+        cursor, idle = 0, 0
+        while True:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction(isolation="repeatable_read", readonly=True):
+                    status = await conn.fetchval("select status from document_jobs where id=$1", job_id)
+                    rows = await conn.fetch("select id,event from document_job_events where job_id=$1 and id>$2 order by id", job_id, cursor)
+            for row in rows:
+                yield json.loads(row["event"])
+                cursor = row["id"]
+            if status not in ("queued", "running"):
+                yield {"step": "_end", "message": "", "status": status or "missing"}
+                return
+            idle = 0 if rows else idle+1
+            if idle >= 12:
                 yield {"step": "heartbeat", "message": ""}
+                idle = 0
+            await asyncio.sleep(1)
 
 
-# Process-wide singleton.
 registry = JobRegistry()

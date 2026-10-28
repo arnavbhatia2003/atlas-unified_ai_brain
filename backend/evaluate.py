@@ -63,7 +63,7 @@ def load_cases(data):
 def run(cases_path, output, base_url):
     data = cases_path.read_bytes()
     cases = load_cases(data)
-    report = {"started_utc": datetime.now(timezone.utc).isoformat(), "cases_sha256": hashlib.sha256(data).hexdigest(),
+    report = {"started_utc": datetime.now(timezone.utc).isoformat(), "cases_sha256": hashlib.sha256(data).hexdigest(), "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               "scope": "Structural and phrase checks only. Independently review factual correctness, completeness, relevance and cited pages.",
               "code_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "backend/app").rglob("*.py"))}, "cases": []}
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -71,6 +71,13 @@ def run(cases_path, output, base_url):
         output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     save()
     with httpx.Client(base_url=base_url, timeout=120) as client:
+        try:
+            client.get("/api/health").raise_for_status()
+        except httpx.HTTPError as exc:
+            report.update({"setup_error": type(exc).__name__, "total": 0, "human_review_complete": False})
+            save()
+            print("Evaluation not started: backend health is unavailable. Start Atlas and check /api/health before a new run.", flush=True)
+            return 2
         for case in cases:
             started = time.perf_counter()
             events = []

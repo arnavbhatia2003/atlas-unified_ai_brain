@@ -11,6 +11,24 @@ left untouched.
 from __future__ import annotations
 
 import json
+import hashlib
+
+
+def source_fingerprint(rows):
+    payloads = [(r["record_id"], json.loads(r["raw_json"]) if isinstance(r["raw_json"], str) else r["raw_json"]) for r in rows]
+    payloads.sort(key=lambda pair: pair[0])
+    return hashlib.sha256(json.dumps(payloads, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+
+async def graph_is_current(conn):
+    rows = await conn.fetch("select record_id,raw_json from source_records order by record_id")
+    published = await conn.fetchval("select source_sha256 from graph_publication where id=1")
+    if not rows and published is None:
+        return not await conn.fetchval("select exists(select 1 from unified_assets) or exists(select 1 from edges)")
+    return published == source_fingerprint(rows)
+
+
+GRAPH_PENDING_MESSAGE = "Asset records changed but the graph has not been published for those versions. Sync the sources or retry ingestion before using asset workflows. Selected-document questions remain available."
 
 from app.engine.graph.model import Edge
 from app.engine.resolution import ResolutionResult

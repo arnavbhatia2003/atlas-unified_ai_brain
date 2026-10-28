@@ -1,4 +1,7 @@
 """Indexed PDF passages; source bytes remain in the custody record."""
+import json
+
+from .evidence import chunk_metadata, retrieval_text
 
 INDEX_SQL = """
 create table if not exists document_chunks (
@@ -13,6 +16,7 @@ create table if not exists document_chunks (
 create index if not exists document_chunks_tsv_idx on document_chunks using gin(tsv);
 alter table document_chunks add column if not exists embedding vector(2048);
 alter table document_chunks add column if not exists embedding_model text;
+alter table document_chunks add column if not exists evidence jsonb not null default '{}';
 """
 
 
@@ -33,13 +37,21 @@ async def initialize_document_index(pool):
                 select distinct system,'Document (PDF)','document','idle' from document_parses
                 on conflict(name) do nothing
             """)
+            await conn.execute("""
+                update document_chunks c set evidence=jsonb_build_object(
+                    'source_sha256',d.sha256, 'parser',d.parser, 'parser_version','legacy',
+                    'index_version','legacy:'||d.sha256,
+                    'text_sha256',encode(sha256(convert_to(c.text,'UTF8')),'hex'),
+                    'retrieval_context',c.section)
+                from document_parses d where c.document_id=d.id and c.evidence='{}'::jsonb
+            """)
 
 
 async def replace_document_chunks(conn, document_id, parsed):
     await conn.execute("delete from document_chunks where document_id=$1", document_id)
     await conn.executemany(
-        "insert into document_chunks(document_id,chunk_index,page,section,text) values($1,$2,$3,$4,$5)",
-        [(document_id, c.index, c.page, c.section, c.text) for c in parsed.chunks if c.text.strip()],
+        "insert into document_chunks(document_id,chunk_index,page,section,text,evidence) values($1,$2,$3,$4,$5,$6::jsonb)",
+        [(document_id, c.index, c.page, c.section, c.text, json.dumps(chunk_metadata(parsed, c))) for c in parsed.chunks if c.text.strip()],
     )
 
 
@@ -53,11 +65,11 @@ async def index_document_embeddings(pool, document_id):
     if not settings.embeddings_enabled:
         return "disabled"
     async with pool.acquire() as conn:
-        rows = await conn.fetch("select chunk_index,text from document_chunks where document_id=$1 and (embedding is null or embedding_model is distinct from $2) order by chunk_index", document_id, settings.embedding_model)
+        rows = await conn.fetch("select chunk_index,text,section from document_chunks where document_id=$1 and (embedding is null or embedding_model is distinct from $2) order by chunk_index", document_id, settings.embedding_model)
     # Bound each batch; the shared provider limiter also applies to these calls.
     for start in range(0, len(rows), 50):
         batch = rows[start:start+50]
-        vectors = await asyncio.to_thread(get_embedding_client().embed, [r['text'] for r in batch])
+        vectors = await asyncio.to_thread(get_embedding_client().embed, [retrieval_text(r['text'], r['section']) for r in batch])
         if vectors is None or len(vectors) != len(batch):
             return "incomplete"
         if any(len(v) != 2048 or _vector_literal(v) is None for v in vectors):

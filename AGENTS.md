@@ -34,9 +34,9 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 
 - Follow docs/SYSTEM.md decisions D1–D5 and docs/EVALUATION.md for optimisation. Fix the first failed evidence stage, then compare one changed stage against the retained baseline.
 - Keep development, regression and teacher holdout cases separate. Record critical errors and false abstentions as well as answer quality and cost.
-- Semantic claim checking, the proposed procedure/table grouping, oracle-evidence diagnostics and semantic entropy are not implemented by the research documents. Verify code and measurement coverage before claiming any of them.
+- A fallible model support check is implemented; independent human calibration, automated omission checking and semantic entropy remain unimplemented. Structural page/heading/table grouping and offline component diagnostics now exist; see SYSTEM.md and EVALUATION.md for their exact limits. Verify code and measurements before making claims.
 - Keep the current stack until a controlled comparison supports a change. Paper results are motivation, not Atlas accuracy evidence.
-- Use docs/INDUSTRY_PRACTICES.md section 10 for the reviewed books and primary sources. Follow the proposed next-code order in SYSTEM.md; planned measurements are not current runner features.
+- Use docs/INDUSTRY_PRACTICES.md section 10 for the reviewed books and primary sources. Use the implementation status in SYSTEM.md and the measurement coverage in EVALUATION.md; do not present remaining targets as implemented features.
 - Separate exact source text from derived retrieval context. Never validate a quote against generated headers, summaries or hypothetical answers.
 - Keep LangSmith for current inspection. Do not add an agent framework, telemetry backend or cache from a reading example without a measured need.
 
@@ -52,3 +52,12 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - backend/evaluate.py: generic evaluation with teacher-authored cases and retained results.
 
 Update the existing guide when a decision changes. Do not create a new report for each small task.
+
+## Implemented reliability contracts
+
+- Process document layout and tables independently of installed-asset extraction. Keep Docling JSON, table cells and physical-page coordinates. Surface extraction warnings; do not silently repair values.
+- The answer model selects immutable evidence-span IDs. The server resolves the literal quote and offsets against the same passage. A selected span is not proof of semantic support or completeness.
+- Upload jobs, source inputs and events are in Postgres. One advisory-lock owner runs jobs; interrupted work resumes, explicit cancellation stays terminal. Keep one backend worker.
+- Publish physical/operational edges and dossiers in one transaction. The publication source fingerprint must match current records before asset workflows run.
+- Local mode allows loopback clients only. Hosted mode requires the Caddy login and an internal gateway token. Unsafe browser requests require configured origins. Never put the internal token in frontend variables.
+- Use evaluate_components.py for source-labelled retrieval/oracle diagnostics; keep it offline and tracing disabled. Keep all failed comparisons. Do not change gold labels to pass a candidate.

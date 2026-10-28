@@ -95,7 +95,7 @@ def test_pdf_chat_distinguishes_model_answer_and_fallback(monkeypatch, mode):
         async def fetch(self, *args): return []
     async def search(conn, message, document_id):
         assert document_id == 22
-        return [] if mode == "no_sources" else [RetrievedRecord(citation="PDF:22:p3:c6", system="test.pdf", text="Inspection interval: 3 days.")]
+        return [] if mode == "no_sources" else [RetrievedRecord(citation="PDF:22:p3:c6", system="test.pdf", text="Inspection interval: 3 days.", raw={"document_status":"processed","parse_warnings":["A table header is missing"]})]
     async def answer(system, human, citations):
         calls.append(citations)
         return "3 days [PDF:22:p3:c6]" if mode == "llm" else ""
@@ -106,6 +106,10 @@ def test_pdf_chat_distinguishes_model_answer_and_fallback(monkeypatch, mode):
     assert len(calls) == (0 if mode == "no_sources" else 1)
     if mode == "llm": assert "3 days" in state["result"]["answer"]
     if mode == "source_excerpts": assert "not a generated answer" in state["result"]["answer"]
+    if mode != "no_sources":
+        assert state["result"]["coverage_warning"]
+        assert "A table header is missing" in state["result"]["answer"]
+        assert "processing is incomplete" not in state["result"]["answer"]
 
 
 def test_chat_asset_lookup_path_is_grounded_without_llm(monkeypatch):
@@ -136,7 +140,7 @@ def test_chat_asset_lookup_path_is_grounded_without_llm(monkeypatch):
             assert result['answer_mode']=='computed'
             # grounded to the canonical asset, with its source records as citations
             assert result["facts"]["unified_id"] == LOOKUP_ASSET
-            assert result["confidence"] == 1.0
+            assert result["confidence"] is None
             assert result["evidence_from"] == "index"
         finally:
             await tr.rollback()

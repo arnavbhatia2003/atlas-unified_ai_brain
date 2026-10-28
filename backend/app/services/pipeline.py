@@ -34,7 +34,7 @@ from app.engine.schema_discovery import (
 from app.knowledge.identity import weight_of
 
 from .embeddings import build_similarity, get_embedding_client
-from .persistence import _vector_literal, rebuild_projection
+from .persistence import _vector_literal, rebuild_projection, source_fingerprint
 
 _IDENTIFIER_ROLES = {FieldRole.ANCHOR}
 _DESCRIPTIVE_ROLES = {FieldRole.DESCRIPTIVE}
@@ -174,6 +174,10 @@ async def initialize_source_revisions(pool):
             raw_json jsonb not null,
             replaced_at timestamptz not null default now()
         )""")
+        await conn.execute("""create table if not exists graph_publication (
+            id smallint primary key check(id=1), source_sha256 text not null,
+            published_at timestamptz not null default now()
+        )""")
 
 
 async def store_source_delta(conn, systems):
@@ -207,8 +211,16 @@ async def store_source_delta(conn, systems):
 
 async def ingest_records(systems: dict[str, list[dict[str, Any]]]) -> AsyncIterator[dict[str, Any]]:
     async with _pipeline_lock:
-        async for event in _ingest_records(systems):
-            yield event
+        async with get_pool().acquire() as lock_conn:
+            locked = await lock_conn.fetchval("select pg_try_advisory_lock(hashtext('atlas:graph-publication'))")
+            if not locked:
+                yield {"step": "error", "message": "Another graph rebuild is active; retry after it finishes"}
+                return
+            try:
+                async for event in _ingest_records(systems):
+                    yield event
+            finally:
+                await lock_conn.execute("select pg_advisory_unlock(hashtext('atlas:graph-publication'))")
 
 
 async def _ingest_records(
@@ -254,6 +266,7 @@ async def _ingest_records(
                 await conn.execute("delete from source_systems")
                 await conn.execute("delete from discovered_fields")
                 await conn.execute("delete from review_queue where kind <> 'manual'")
+                await conn.execute("insert into graph_publication(id,source_sha256) values(1,$1) on conflict(id) do update set source_sha256=excluded.source_sha256,published_at=now()", source_fingerprint([]))
             yield {"step": "complete", "message": "Nothing to resolve", "summary": _empty_summary()}
             return
 
@@ -398,52 +411,26 @@ async def _ingest_records(
             if _clean_name(raw_by_record.get(r.record_id, {}))
         }
         names = _derive_names(all_records, result, identity_systems, clean_name_by_id)
-        await rebuild_projection(conn, result, edges, discoveries, db_id, names)
-        yield {"step": "persist", "message": "Rebuilt unified assets, identifiers and graph"}
-
-        # 7. Operational-graph extraction — pull failures / work orders / rules
-        #    out of operational-source records (grounded; one cached LLM call per
-        #    record, never told the root cause) and link them to their resolved
-        #    asset on the OPERATIONAL layer. Best-effort: never breaks ingest.
-        member_to_cluster: dict[str, str] = {}
-        for c in result.clusters:
-            for m in c.members:
-                member_to_cluster[m] = c.cluster_id
+        member_to_cluster = {m: c.cluster_id for c in result.clusters for m in c.members}
         try:
-            op = await rebuild_operational_edges(
-                conn, all_records, member_to_cluster, relation_by_system, raw_by_record
-            )
-            if op["fallbacks"]:
-                warnings.append(f"{op['fallbacks']} operational record(s) used deterministic fallback; model extraction remains retryable")
-            yield {
-                "step": "operational",
-                "message": (
-                    f"Operational graph: {op['failures']} failure(s), "
-                    f"{op['work_orders']} work order(s), {op['rules']} rule(s), "
-                    f"{op['sensors']} sensor link(s) extracted from content"
-                ),
-                **op,
-            }
-        except Exception as exc:  # noqa: BLE001 - enrichment must not break ingest
-            warnings.append("Operational extraction incomplete")
-            yield {"step": "operational", "message": f"Operational extraction skipped ({type(exc).__name__})"}
-
-        # 8. Materialize the OKF bundles (the queryable "second brain"): one
-        #    human-readable + agent-searchable knowledge doc per canonical asset.
-        try:
-            from app.workflows.retrieval import materialize_okf_bundles
-
-            n_emb = await materialize_okf_bundles(conn)
-            missing = await conn.fetchval("select count(*) from okf_documents where embedding is null")
-            if settings.embeddings_enabled and missing:
-                warnings.append(f"{missing} OKF dossier(s) lack embeddings; semantic dossier search is incomplete")
-            yield {
-                "step": "bundle",
-                "message": f"Materialized OKF knowledge bundles ({n_emb} (re)embedded)",
-            }
-        except Exception as exc:  # noqa: BLE001 - enrichment must not break ingest
-            warnings.append("Knowledge bundles incomplete")
-            yield {"step": "bundle", "message": f"Bundle materialization skipped ({type(exc).__name__})"}
+            # Readers keep the previous graph until physical links, operations and dossiers all commit.
+            async with conn.transaction():
+                await rebuild_projection(conn, result, edges, discoveries, db_id, names)
+                op = await rebuild_operational_edges(conn, all_records, member_to_cluster, relation_by_system, raw_by_record)
+                from app.workflows.retrieval import materialize_okf_bundles
+                n_emb = await materialize_okf_bundles(conn)
+                missing = await conn.fetchval("select count(*) from okf_documents where embedding is null")
+                await conn.execute("insert into graph_publication(id,source_sha256) values(1,$1) on conflict(id) do update set source_sha256=excluded.source_sha256,published_at=now()", source_fingerprint(rows))
+        except Exception as exc:
+            yield {"step": "error", "message": f"Graph publication failed ({type(exc).__name__}); previous graph retained, source records saved"}
+            return
+        if op["fallbacks"]:
+            warnings.append(f"{op['fallbacks']} operational record(s) used deterministic fallback; model extraction remains retryable")
+        if settings.embeddings_enabled and missing:
+            warnings.append(f"{missing} OKF dossier(s) lack embeddings; semantic dossier search is incomplete")
+        yield {"step": "persist", "message": "Published physical graph, operational links and asset dossiers atomically"}
+        yield {"step": "operational", "message": f"Operational graph: {op['failures']} failure(s), {op['work_orders']} work order(s), {op['rules']} rule(s)", **op}
+        yield {"step": "bundle", "message": f"Materialized asset dossiers ({n_emb} (re)embedded)"}
 
         yield {
             "step": "complete",
