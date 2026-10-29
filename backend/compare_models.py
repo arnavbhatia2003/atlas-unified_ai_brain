@@ -5,9 +5,11 @@ import base64
 import hashlib
 import importlib.metadata
 import json
+import math
 import os
 import time
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from statistics import median
 
@@ -174,6 +176,20 @@ async def invoke(model, messages, kwargs, timeout, captured):
     return full
 
 
+def retry_after_seconds(response):
+    value = (getattr(response, "headers", None) or {}).get("Retry-After")
+    if not isinstance(value, str) or len(value) > 128:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            seconds = (parsedate_to_datetime(value)-datetime.now(timezone.utc)).total_seconds()
+        except (ValueError, TypeError, OverflowError):
+            return None
+    return max(0, seconds) if math.isfinite(seconds) else None
+
+
 async def run(args, cases):
     from dotenv import load_dotenv
     from app.config import ENV_FILE
@@ -187,9 +203,10 @@ async def run(args, cases):
               "models": args.model, "cases": [c.model_dump() for c in cases],
               "images_sha256": {c.image: hashlib.sha256((args.cases.parent/c.image).read_bytes()).hexdigest() for c in cases if c.image},
               "settings": {"temperature": 0, "max_output_tokens": args.tokens, "timeout_seconds": args.timeout,
-                  "max_requests": args.max_requests, "max_seconds": args.max_seconds, "interval_seconds": args.interval, "tracing": False},
+                  "max_requests": args.max_requests, "max_seconds": args.max_seconds, "interval_seconds": args.interval,
+                  "interval_basis": "previous_request_completion", "tracing": False},
               "versions": {p: importlib.metadata.version(p) for p in ("langchain", "langchain-core", "langchain-nvidia-ai-endpoints")},
-              "timeout_circuit_breaker": 2, "results": []}
+              "timeout_circuit_breaker": 2, "requests": 0, "results": []}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as f: json.dump(report, f, indent=2)
     def save():
@@ -197,13 +214,14 @@ async def run(args, cases):
         temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         temporary.replace(args.output)
     clients, disabled, timeout_streak = {}, {}, {}
-    started, last_start, requests = time.perf_counter(), 0, 0
+    started, last_start, last_finished, requests = time.perf_counter(), 0, None, 0
     stop = None
     for index, case in enumerate(cases):
         # Rotate model order by case so one model does not always see the cold start.
         order = args.model[index % len(args.model):] + args.model[:index % len(args.model)]
         for name in order:
             item = {"model": name, "case_id": case.id, "kind": case.kind, "human_review_required": True}
+            report["results"].append(item)
             if stop or name in disabled or requests >= args.max_requests or time.perf_counter()-started >= args.max_seconds:
                 item.update(status="not_run", reason=stop or disabled.get(name) or "budget_exhausted")
             else:
@@ -218,30 +236,39 @@ async def run(args, cases):
                     messages, kwargs, spans = prepare(case, args.cases.parent)
                     item["prompt_sha256"] = hashlib.sha256(json.dumps({"messages": [m.model_dump() for m in messages], "kwargs": kwargs, "tools": case.tools}, sort_keys=True).encode()).hexdigest()
                     runnable = model.bind_tools(case.tools, tool_choice="auto") if case.kind == "tool" else model
-                    wait = max(0, last_start+args.interval-time.perf_counter())
-                    if wait: await asyncio.sleep(wait)
+                    wait = max(0, last_finished+args.interval-time.perf_counter()) if last_finished is not None else 0
+                    if wait:
+                        print(f"Pausing up to {wait:.0f}s after the previous call before {name}", flush=True)
+                        await asyncio.sleep(min(wait, max(0, args.max_seconds-(time.perf_counter()-started))))
                     remaining = args.max_seconds-(time.perf_counter()-started)
-                    if remaining <= 0: raise TimeoutError("Comparison budget exhausted")
-                    requests += 1
-                    item.update(request_number=requests, rate_wait_seconds=round(wait, 3))
-                    last_start = time.perf_counter()
-                    response = await invoke(runnable, messages, kwargs, min(args.timeout, remaining), item)
-                    timeout_streak[name] = 0
-                    item.update(status="completed", tool_calls=response.tool_calls,
-                                invalid_tool_calls=response.invalid_tool_calls)
-                    item.update(score(case, response.content, response.tool_calls, spans))
+                    if remaining < args.timeout:
+                        item.update(status="not_run", reason="budget_exhausted")
+                    else:
+                        requests += 1
+                        report["requests"] = requests
+                        item.update(status="in_flight", request_number=requests, rate_wait_seconds=round(wait, 3), timeout_seconds=args.timeout)
+                        save()
+                        print(f"Starting {name} / {case.id}; deadline={min(args.timeout, remaining):.0f}s; attempt={requests}/{args.max_requests}", flush=True)
+                        last_start = time.perf_counter()
+                        response = await invoke(runnable, messages, kwargs, min(args.timeout, remaining), item)
+                        timeout_streak[name] = 0
+                        item.update(status="completed", tool_calls=response.tool_calls,
+                                    invalid_tool_calls=response.invalid_tool_calls)
+                        item.update(score(case, response.content, response.tool_calls, spans))
                 except Exception as exc:
                     # NVIDIA exceptions may embed prompts/headers; retain type/status only.
                     response = getattr(getattr(model, "_async_client", None), "last_response", None)
                     status = getattr(response, "status", None)
                     item.update(status="error", error_type=type(exc).__name__, http_status=status if status and status >= 400 else None,
                                 seconds=round(time.perf_counter()-last_start, 3) if "request_number" in item else None)
+                    if status == 429: item["retry_after_seconds"] = retry_after_seconds(response)
                     if status in (401, 402, 403, 429): stop = f"provider_auth_or_quota_{status}"
                     elif status in (404, 410): disabled[name] = f"model_unavailable_{status}"
                     elif isinstance(exc, TimeoutError):
                         timeout_streak[name] = timeout_streak.get(name, 0)+1
                         if timeout_streak[name] >= 2: disabled[name] = "two_consecutive_timeouts"
-            report["results"].append(item)
+                finally:
+                    if "request_number" in item: last_finished = time.perf_counter()
             save()
             print(f"{name} / {case.id}: {item['status']} automatic_checks={item.get('automatic_checks_pass')} seconds={item.get('metrics',{}).get('seconds',item.get('seconds'))}", flush=True)
     report["requests"] = requests
@@ -265,17 +292,17 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--live", action="store_true", help="Use the normal backend credential loader and call the hosted API")
     parser.add_argument("--max-requests", type=int, default=32)
-    parser.add_argument("--max-seconds", type=int, default=600)
-    parser.add_argument("--timeout", type=int, default=45)
-    parser.add_argument("--tokens", type=int, default=1024)
-    parser.add_argument("--interval", type=float, default=3.0)
+    parser.add_argument("--max-seconds", type=int, default=1800)
+    parser.add_argument("--timeout", type=int, default=360)
+    parser.add_argument("--tokens", type=int, default=4096)
+    parser.add_argument("--interval", type=float, default=60.0, help="Minimum pause after each completed or failed call")
     args = parser.parse_args()
     if len(set(args.model)) != len(args.model) or not 1 <= len(args.model) <= 8:
         parser.error("Use 1–8 unique models")
     cases = load_suite(args.cases)
     if not 1 <= args.max_requests <= 128 or len(args.model)*len(cases) > args.max_requests:
         parser.error("The complete comparison must fit the explicit request cap (maximum 128)")
-    if not 1 <= args.timeout <= 120 or not 1 <= args.max_seconds <= 1800 or not 128 <= args.tokens <= 4096 or not 1 <= args.interval <= 30:
+    if not 1 <= args.timeout <= 600 or not 1 <= args.max_seconds <= 3600 or not 128 <= args.tokens <= 4096 or not 1 <= args.interval <= 3600:
         parser.error("Use bounded time, output-token and request-rate settings")
     if args.output.exists(): parser.error("Keep previous results; choose a new output path")
     if not args.live:

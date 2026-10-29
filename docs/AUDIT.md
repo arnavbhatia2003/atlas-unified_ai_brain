@@ -8,7 +8,7 @@ The assumed load is one trusted examination user and one backend process.
 
 ## Hosted model screening — 29 October 2026
 
-The user selected NVIDIA only for the first comparison. Its public catalogue returned 84 entries, including non-chat models. Four listed chat models were attempted through the same LangChain init_chat_model interface and existing NVIDIA integration. Cases, labels and generation settings were frozen before calls. The production model defaults were not changed.
+The user selected NVIDIA only for the first comparison. Its public catalogue returned 84 entries, including non-chat models. Four listed chat models were attempted through the same LangChain init_chat_model interface and existing NVIDIA integration. Cases, labels and generation settings were frozen before calls. The production model defaults were not changed. The following table describes the original 45-second pilot; the later extended-deadline diagnostic is recorded below.
 
 | NVIDIA-hosted model | Retained screening result | Median fixed-evidence QA call, n=5 |
 |---|---|---|
@@ -28,6 +28,29 @@ Retained evidence is in evaluation-results/model-comparison-20261029/: public-ca
 **Grader repair:** a failing regression proved that citation digits could satisfy missing answer-value phrases. The shared grader now excludes citation markers from phrase checks. An offline regrade retained all model-screen outcomes. The earlier public-manual score changed from 13/15 to 12/15 automatic checks: the Pico answer says “Three,” while its frozen label requires “3.” This is a phrase-check limitation, not a newly demonstrated factual omission. No gold label or original report was changed. citation-grader-recheck.json retains the comparison and grader hash; the original failing test is also retained. Phrase checks still need human review of meaning, units and completeness.
 
 **Verification:** 227 backend tests passed in a dedicated disposable database with hosted models, developer environment loading and tracing disabled. The one warning is the existing Starlette/httpx deprecation. Frontend sources and production model settings were unchanged in this pass.
+
+### Extended deadline and catalogue check
+
+The user reported that slow models can take several minutes and can have lower, unpublished quotas. The original 45-second results establish deadline misses, not inability to answer. The new plan froze the same public TI table case and labels for eight models. It allowed six minutes per call, 4,096 output tokens, one active request and a 60-second pause after each completed/failed call. All eight attempts finished in 1,526.713 seconds, within the 30-minute cap. No inference retry or HTTP 429 was observed; the actual account/model quota and reset time remain unknown.
+
+| NVIDIA-hosted model | Outcome on the single table case | Call seconds | First answer content, seconds |
+|---|---|---|---|
+| nvidia/nemotron-3.5-super-vl-120b-a12b | Automatic checks passed. | 5.402 | 5.389 |
+| nvidia/nemotron-3-ultra-550b-a55b | Automatic checks passed. | 3.967 | 3.966 |
+| z-ai/glm-5.3-flash | Automatic checks passed after several minutes. | 285.368 | 275.681 |
+| openai/gpt-oss-20b | Values/units present; required rating labels omitted, so the phrase check failed. | 51.686 | 49.892 |
+| stepfun-ai/step-5-preview | Usage metadata returned but answer content was empty through the integration; schema validation failed. | 142.711 | Not observed |
+| nvidia/nemotron-3.5-bolt-e4b | HTTP 404; no answer to score. | 0.452 | Not observed |
+| google/gemma-4-31b-it | HTTP 504 before the client deadline; no answer to score. | 302.412 | Not observed |
+| deepseek-ai/deepseek-v4.1-flash | HTTP 504 before the client deadline; no answer to score. | 302.361 | Not observed |
+
+On agent review, Super VL, Ultra and GLM stated both recommended limits (4–30 V) and distinct absolute-maximum limits (−0.2–35 V). GPT-OSS retained the four numbers and units but did not identify the rating categories in the answer text; correct headings in its selected source quotes do not fill that omission. All original labels and failures remain. Step 5's empty content and the HTTP errors are integration/service outcomes; they do not rank those models' answer quality. Plain-text calls were not tested separately.
+
+GLM's successful answer would have been cut off by the old deadline. These SDK-level first-content times do not separate network TTFT, queueing, processing or reasoning. Thinking was disabled for the two successful Nemotron models; others used provider defaults. The changed timeout/output budget and single-case coverage prevent merging these scores with the earlier eight-task pilot or claiming a routing winner.
+
+Retained evidence is in evaluation-results/model-comparison-20261029/: extended-plan-v1.json, table-only-v1.json, extended-table-01.json and extended-reviewed-summary-01.json. The runner hash matches the source used for the run. The broader shortlist and separate parser/retrieval/safety evaluation roles are in INDUSTRY_PRACTICES.md. No other-provider call, paid fallback, local model or OCR job was introduced. The sampled comparison processes used about 280 MB resident memory; peak memory was not measured.
+
+**Latest verification:** 234 offline backend tests passed with the dedicated disposable database, hosted AI/tracing disabled and the one existing upstream deprecation warning. The seven failing harness regressions before the repair and the passing run are retained in evaluation-results/chatbot-foundation-20261029/. Import Linter kept its contract; local guide links passed. Only misleading quota comments changed in app sources; production model settings, rate-limit values and request deadlines remain unchanged. Complete slow-task routing and account/model cooldown handling are still required before promoting a slow model into the application.
 
 ## Chatbot foundation — 29 October 2026
 

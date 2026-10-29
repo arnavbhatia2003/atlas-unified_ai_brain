@@ -1,8 +1,7 @@
 """Shared NVIDIA NIM rate budget.
 
-The free NIM tier caps at ~40 requests/minute across ALL calls — embeddings and
-chat LLM combined. A single process-wide token bucket sits in front of every
-NVIDIA call so the two never race each other past the cap.
+Chat and embeddings share a configured process-local token bucket. This is
+not a verified account/model quota and does not coordinate separate processes.
 
 - Embeddings call ``get_rate_limiter().acquire(blocking=True)`` before each API
   request (from a worker thread, so blocking is fine).
@@ -10,7 +9,7 @@ NVIDIA call so the two never race each other past the cap.
   same instance, so both share one bucket.
 
 Refill is steady at ``nvidia_max_rpm / 60`` tokens/second with a small burst
-allowance; that keeps the sustained rate safely under the hard 40/min ceiling.
+allowance. Lower or changing provider limits can still produce HTTP 429.
 """
 
 from __future__ import annotations
@@ -30,7 +29,6 @@ def get_rate_limiter() -> InMemoryRateLimiter:
         requests_per_second=requests_per_second,
         # Wake often enough to feel responsive without busy-waiting.
         check_every_n_seconds=0.1,
-        # Burst ceiling: allow a few back-to-back calls, then throttle to the
-        # steady refill rate so a burst can't push total throughput over 40/min.
+        # Bound bursts within the configured local budget.
         max_bucket_size=float(settings.nvidia_burst),
     )

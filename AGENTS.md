@@ -55,6 +55,7 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - backend/manage.py: explicit schema setup and checks; never resets data.
 - backend/evaluate.py: generic evaluation with teacher-authored cases and retained results.
 - backend/compare_models.py: opt-in, capped NVIDIA model screening on frozen evidence; no retrieval, tool execution, LLM judge or automatic promotion. Keep failures and distinguish client/API capability from answer quality.
+  Its long-latency deadline is separate from app deadlines. Pause after completed/failed calls, stop the whole screen on HTTP 429, retain parsed Retry-After when present and do not evade unknown account/model cooldowns. Catalogue presence, a timeout and successful inference are separate observations.
 
 Update the existing guide when a decision changes. Do not create a new report for each small task.
 

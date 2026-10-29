@@ -57,10 +57,8 @@ class Settings(BaseSettings):
     )
     embedding_dim: int = Field(default=2048, ge=2048, le=2048, alias="EMBEDDING_DIM")
 
-    # NVIDIA NIM shared rate budget. The free tier caps at 40 requests/minute
-    # across ALL calls (embeddings + chat LLM), so a single shared limiter sits
-    # in front of every NVIDIA call. Default 35 leaves headroom below the cap so
-    # minute-boundary bursts don't trip a 429.
+    # Local process budget for chat and embeddings, not a verified provider quota.
+    # NVIDIA's account/model limits can be lower and can change with shared load.
     nvidia_max_rpm: int = Field(default=35, alias="NVIDIA_MAX_RPM")
     # Max burst allowed before the steady per-second refill throttles callers.
     nvidia_burst: int = Field(default=5, alias="NVIDIA_BURST")

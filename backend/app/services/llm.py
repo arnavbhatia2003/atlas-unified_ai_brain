@@ -1,10 +1,8 @@
 """NVIDIA NIM chat models for the chatbot + RCA/compliance workflows.
 
-Every chat model shares the one process-wide rate budget (``get_rate_limiter``)
-so chat and embeddings together stay under the free-tier 40 rpm cap. NIM also
-throttles opportunistically ("traffic from other users may cause throttling"),
-so ``resilient()`` wraps calls with bounded exponential-backoff retries to absorb
-transient 429s instead of failing the request.
+Chat and embeddings share a configured process-local budget
+(``get_rate_limiter``). NVIDIA's actual account/model quotas can be lower.
+``resilient()`` adds bounded retries; it does not establish or guarantee quota.
 
 Model names come from Settings. Structured answers are validated before their
 text is emitted; SSE also carries retrieval and processing progress.

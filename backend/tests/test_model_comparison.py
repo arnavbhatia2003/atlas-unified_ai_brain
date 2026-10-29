@@ -43,6 +43,66 @@ def test_request_cap_rejects_an_unbalanced_partial_comparison(monkeypatch, tmp_p
     with pytest.raises(SystemExit): compare.main()
 
 
+def test_long_latency_settings_validate_without_a_live_call(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys,"argv",["compare_models.py","--model","test/model","--output",str(tmp_path/"dry.json"),
+                                  "--timeout","360","--interval","60","--max-seconds","1800"])
+    assert compare.main() == 0
+
+
+def test_spacing_follows_completion_of_a_slow_call(monkeypatch, tmp_path):
+    import dotenv
+    monkeypatch.setattr(dotenv,"load_dotenv",lambda *a,**k:False)
+    monkeypatch.setenv("NVIDIA_API_KEY","unit-test-placeholder")
+    clock, waits = [1000.0], []
+    monkeypatch.setattr(compare.time,"perf_counter",lambda:clock[0])
+    async def sleep(seconds): waits.append(seconds);clock[0] += seconds
+    async def invoke(*a): clock[0] += 240;raise ValueError("Test response")
+    monkeypatch.setattr(compare.asyncio,"sleep",sleep)
+    monkeypatch.setattr(compare,"invoke",invoke)
+    monkeypatch.setattr(compare,"make_model",lambda *a:object())
+    asyncio.run(compare.run(args(tmp_path,interval=60,max_seconds=1000),compare.load_suite(SUITE)[:2]))
+    assert waits == [60]
+
+
+@pytest.mark.parametrize("header,expected",[("1800",1800),("Thu, 29 Oct 2026 12:30:00 GMT",1800),
+                                          ("not-a-time",None),("NaN",None)])
+def test_rate_limit_stops_all_models_and_retains_only_parsed_cooldown(monkeypatch, tmp_path, header, expected):
+    import dotenv
+    from datetime import datetime, timezone
+    monkeypatch.setattr(dotenv,"load_dotenv",lambda *a,**k:False)
+    monkeypatch.setenv("NVIDIA_API_KEY","unit-test-placeholder")
+    class Clock:
+        @staticmethod
+        def now(tz): return datetime(2026,10,29,12,tzinfo=timezone.utc)
+    monkeypatch.setattr(compare,"datetime",Clock)
+    class Model:
+        _async_client=SimpleNamespace(last_response=SimpleNamespace(status=429,headers={"Retry-After":header,"Authorization":"SECRET_CANARY"}))
+        async def astream(self,*a,**k):
+            raise RuntimeError("SECRET_CANARY")
+            yield
+    monkeypatch.setattr(compare,"make_model",lambda *a:Model())
+    asyncio.run(compare.run(args(tmp_path,model=["test/one","test/two"]),compare.load_suite(SUITE)[:1]))
+    text=(tmp_path/"report.json").read_text()
+    report=json.loads(text)
+    assert report["requests"] == 1 and report["results"][1]["status"] == "not_run"
+    assert report["results"][0]["retry_after_seconds"] == expected and "SECRET_CANARY" not in text
+
+
+def test_interrupted_call_is_checkpointed_before_provider_execution(monkeypatch, tmp_path):
+    import dotenv
+    monkeypatch.setattr(dotenv,"load_dotenv",lambda *a,**k:False)
+    monkeypatch.setenv("NVIDIA_API_KEY","unit-test-placeholder")
+    class Model:
+        async def astream(self,*a,**k):
+            report=json.loads((tmp_path/"report.json").read_text())
+            assert report["requests"] == 1 and report["results"][0]["status"] == "in_flight"
+            raise asyncio.CancelledError()
+            yield
+    monkeypatch.setattr(compare,"make_model",lambda *a:Model())
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(compare.run(args(tmp_path),compare.load_suite(SUITE)[:1]))
+
+
 def test_suite_rejects_private_image_paths(tmp_path):
     path = tmp_path/"cases.json"
     path.write_text(json.dumps([{"id":"private","kind":"vision","question":"Read this","image":"../private.png","expected_value":"x"}]))
