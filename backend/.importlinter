@@ -1,0 +1,13 @@
+[importlinter]
+root_package = app
+
+[importlinter:contract:source-evidence]
+name = Source parsing and evidence cannot depend on request orchestration
+type = forbidden
+source_modules =
+    app.services.documents
+    app.services.evidence
+forbidden_modules =
+    app.api
+    app.workflows
+    app.main

@@ -8,6 +8,15 @@ from pydantic import ValidationError
 from app.config import Settings
 
 
+def test_unit_tests_do_not_read_developer_environment_files(monkeypatch):
+    import dotenv
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Unit settings attempted an environment-file read")
+    monkeypatch.setattr(dotenv.main.DotEnv,"dict",forbidden)
+    assert not dotenv.load_dotenv("unread-developer.env")
+    assert Settings().model_config["env_file"] is None
+
+
 def test_dimension_parses_environment_text_and_rejects_incompatible_vectors():
     assert Settings(DATABASE_URL="postgresql://local", EMBEDDING_DIM="2048", _env_file=None).embedding_dim == 2048
     with pytest.raises(ValidationError):

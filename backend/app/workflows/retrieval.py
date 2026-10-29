@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 from typing import Any
 
 import asyncpg
@@ -605,21 +606,44 @@ def _rrf_fuse(*ranked_lists: list[str], k: int = 60) -> dict[str, float]:
     return scores
 
 
+def _identifier_patterns(query: str) -> dict[str, str]:
+    """Bound literal candidates; numbers need an identifier cue or a bare query."""
+    patterns = {}
+    for match in re.finditer(r"(?<![\w:/.-])[A-Za-z0-9][A-Za-z0-9_:/.-]*(?![\w:/.-])", query):
+        token = match.group().rstrip(".")
+        numeric_id = token.isdecimal() and (query.strip(" .?!\"'") == token or re.search(r"\b(?:serial(?:\s+number)?|part(?:\s+number)?|tag|identifier)\s*[:#]?\s*$", query[:match.start()], re.I))
+        if 1 < len(token) <= 128 and any(c.isdigit() for c in token) and (any(c.isalpha() for c in token) or numeric_id):
+            patterns[token] = rf"(?<![\w:/.-]){re.escape(token)}(?=$|[^\w:/.-]|\.(?:\s|$))"
+        if len(patterns) == 8:
+            break
+    return patterns
+
+
+def _matched_identifiers(text: str, patterns: dict[str, str]) -> list[str]:
+    return [token for token, pattern in patterns.items() if re.search(pattern, text)]
+
+
+def _literal_first(ranked: list, exact: list, k: int) -> list:
+    # Repeated model names must not displace all procedure/footnote context.
+    ranked = list(dict.fromkeys([*ranked, *exact]))
+    exact_set = set(exact)
+    pinned = [rid for rid in ranked if rid in exact_set][:max(1, k//2)]
+    return list(dict.fromkeys([*pinned, *ranked]))[:k]
+
+
 async def hybrid_search(
     conn: asyncpg.Connection, query: str, k: int = 6
 ) -> list[RetrievedRecord]:
     """Hybrid retrieval + reranking (production-RAG pattern).
 
-    Fuses three retrievers with Reciprocal Rank Fusion (deterministic, no extra
-    model): dense vector over source records (semantic recall), full-text over
-    source records (exact terms/codes embeddings miss), and dense vector over OKF
-    bundles (the consolidated per-asset knowledge). Returns the top-k fused
-    evidence, source records first, with any matched bundle appended as context.
+    Fuse dense and lexical source retrieval, preserving literal identifier
+    candidates ahead of semantic matches. Append a derived OKF bundle as context.
     """
     query = (query or "").strip()
     if not query:
         return []
     settings = get_settings()
+    patterns = _identifier_patterns(query)
 
     literal = None
     retrieval_warnings = []
@@ -663,6 +687,15 @@ async def hybrid_search(
         """,
         query,
     )
+    # Literal values may be absent from descriptive semantic_text and its FTS index.
+    exact_rows = await conn.fetch("""
+        select sr.record_id, sr.system, sr.semantic_text, sr.raw_json, asr.unified_id
+        from source_records sr
+        left join asset_source_records asr on asr.source_record_id=sr.id
+        where (coalesce(sr.semantic_text,'') || E'\\n' || sr.raw_json::text) ~ any($1::text[])
+        order by ts_rank(to_tsvector('english',coalesce(sr.semantic_text,'')),plainto_tsquery('english',$2)) desc, sr.id
+        limit 12
+    """, list(patterns.values()), query) if patterns else []
     # Retriever 3 — dense vector over OKF bundles (consolidated knowledge).
     bundle_rows: list[Any] = []
     if literal is not None:
@@ -677,7 +710,7 @@ async def hybrid_search(
         )
 
     rec_by_id: dict[str, Any] = {}
-    for r in list(vec_rows) + list(ft_rows):
+    for r in [*exact_rows, *vec_rows, *ft_rows]:
         rec_by_id.setdefault(r["record_id"], r)
     sim_by_id = {r["record_id"]: float(r["sim"]) for r in vec_rows}
 
@@ -688,6 +721,8 @@ async def hybrid_search(
     # Broaden to a candidate pool, then a cross-encoder reranker restores
     # precision (retrieve-broad / rerank-precise). Falls back to RRF order.
     pool = [rid for rid, _s in sorted(fused.items(), key=lambda kv: kv[1], reverse=True)][:15]
+    exact_ids = [r["record_id"] for r in exact_rows]
+    pool = _literal_first(pool, exact_ids, 15)
     final_ids = pool[:k]
     reranker_used = False
     if settings.embeddings_enabled and len(pool) > 1:
@@ -715,6 +750,9 @@ async def hybrid_search(
         except Exception as exc:
             retrieval_warnings.append(f"Reranker unavailable ({type(exc).__name__}); retaining fused ranking")
 
+    # Keep literal candidates in a bounded reservation after reranking.
+    final_ids = _literal_first([*final_ids, *pool], exact_ids, k)
+
     out: list[RetrievedRecord] = []
     for rid in final_ids:
         r = rec_by_id[rid]
@@ -724,6 +762,7 @@ async def hybrid_search(
                 system=r["system"], text=(r["semantic_text"] or "") + "\n" + json.dumps(_loads(r["raw_json"]), ensure_ascii=False, sort_keys=True),
                 similarity=round(sim_by_id.get(rid, 0.0), 4),
                 raw={"source_record": _loads(r["raw_json"]), "source_revision_sha256":text_hash(json.dumps(_loads(r["raw_json"]), sort_keys=True, ensure_ascii=False)), "retrieval_method": "hybrid_rrf",
+                     "matched_identifiers": _matched_identifiers((r["semantic_text"] or "")+"\n"+json.dumps(_loads(r["raw_json"]), ensure_ascii=False), patterns),
                      "vector_search_used": literal is not None, "reranker_used": reranker_used,
                      "retrieval_warnings": retrieval_warnings},
             )
@@ -760,6 +799,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
     """Whole short documents, diverse overview passages, or hybrid passage search."""
     import re
     overview = document_overview_request(query)
+    patterns = _identifier_patterns(query)
     rows = []
     if document_id:
         size = await conn.fetchval("select coalesce(sum(length(text)),0) from document_chunks where document_id=$1", document_id)
@@ -789,6 +829,13 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         method = "document_overview"
         warnings.append("Overview uses sampled passages across the document; it is not an exhaustive review of every page")
     if not rows:
+        # shortcut: bounded literal scans suit the current corpus; index identifiers if measured query cost grows.
+        exact_rows = await conn.fetch("""
+            select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,0::real as rank
+            from document_chunks c join document_parses d on d.id=c.document_id
+            where ($1::bigint is null or d.id=$1) and c.text ~ any($2::text[])
+            order by c.document_id,c.chunk_index limit $3
+        """, document_id, list(patterns.values()), k*3) if patterns else []
         stop = set("a an the is are was were do does did of to in for and or on with what which who how when where can could would should please tell me give about from this that it its have has had according document manual pdf section compare consistent".split())
         terms = [t for t in re.findall(r"[^\W_]+(?:[-_][^\W_]+)*", query, re.UNICODE)[:80] if t.casefold() not in stop]
         search = ' OR '.join(terms)
@@ -855,7 +902,9 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                     method = "pdf_hybrid_reranked"
                 except Exception as exc:
                     warnings.append(f"PDF reranking unavailable ({type(exc).__name__}); retaining fused ranking")
-        rows = rows[:k]
+        by_id = {key(r):r for r in [*exact_rows,*rows]}
+        ordered = _literal_first([key(r) for r in rows], [key(r) for r in exact_rows], k)
+        rows = [by_id[rid] for rid in ordered]
     if method == 'document_overview':
         # Bound overview context while preserving the original citation handles.
         bounded = []
@@ -876,6 +925,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         citation=f"PDF:{r['id']}:p{r['page']}:c{r['chunk_index']}", system=r['filename'],
         text=r['text'], similarity=float(r['rank']),
         raw={**_loads(r['evidence']), 'source_sha256':r['sha256'], 'text_sha256':text_hash(r['text']), 'parse_warnings':_loads(quality[r['id']]['parse_warnings']) or [], 'document_id':r['id'],'page':r['page'],'filename':r['filename'],'retrieval_method':method,'document_status':r['status'],
+             'matched_identifiers':_matched_identifiers(r['text'],patterns),
              'retrieval_warnings':warnings,
              'unreadable_pages': _loads(quality[r['id']]['unreadable_pages']) or []},
     ) for r in rows]

@@ -28,7 +28,7 @@ doclang==0.7.3
 docling==2.113.0
 docling-core==2.87.1
 docling-ibm-models==3.13.3
-docling-parse==7.8.1
+docling-parse==7.12.1
 docling-slim==2.113.0
 et_xmlfile==2.0.0
 Faker==40.31.0

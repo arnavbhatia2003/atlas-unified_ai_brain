@@ -97,6 +97,10 @@ An overview combines the first 32 passages with 16 distributed samples, with at 
 Retrieval reads large custody JSON once per selected document, after passage selection. Query term frequencies are materialized once rather than recalculated for each candidate passage.
 Vector columns require 2048 dimensions. Changing the embedding model requires a deliberate reindexing plan.
 
+Literal identifier retrieval supplements lexical and dense search. Bounded candidates keep case, separators and leading zeros; plain numbers need a serial/part/tag/identifier cue or a bare-number query. Matching reads original passage text or source-record JSON, including nested values. It does not establish a canonical identity, installed asset, current revision or semantic support.
+At most eight query identifiers of 128 characters are considered. Record candidates are capped at 12; document candidates at three times k. Literal candidates survive semantic reranking, with at most half the result budget reserved for them (one for k=1). Remaining slots follow the ranked candidates, so repeated model headings do not automatically consume the whole context. Returned metadata lists matched_identifiers. Selected-document scope and original citation/hash custody remain unchanged.
+This is a case-sensitive literal preference, not fuzzy identifier repair or exhaustive matching. Unlabelled numeric-only identifiers inside a sentence are not detected. No normalization merges punctuation or removes leading zeros. The current bounded scans need an indexed identifier representation if measured query cost or corpus size requires it.
+
 Topic classification runs before selected-document and explicit-intent routing.
 It classifies the topic and requested information. Retrieval determines whether the records contain the answer.
 For a selected upload, classification receives its filename and title (200 characters each) and a 1600-character excerpt from the first eight passages. A separate selected-document task prompt admits factual questions about the upload, including missing facts, while guarding unrelated creation tasks.
@@ -158,6 +162,20 @@ Atlas still uses PostgreSQL full-text ranking (`ts_rank` / `ts_rank_cd`), not BM
 The accurate-table candidate on the inspected development page produced the same defects as FAST; FAST was retained. Do not apply generated contextual retrieval, a new agent framework, caching or a new trace backend without a controlled comparison.
 New vendor API adapters require the endpoint, authentication contract and representative test data. They cannot be inferred from a book.
 Keep the teacher holdout separate from these repaired regression and synthetic development cases.
+
+### Chatbot work order — 29 October 2026
+
+Use the current stack and retain each baseline. This order starts from observed failures, not a replacement framework.
+
+| Stage | Work and completion gate | Current state |
+|---|---|---|
+| Source fidelity and memory | Inspect original tables/procedures and extraction coverage. Keep every missing or corrupted fact. Compare parsers on the same pages and resource budget. | Docling parser memory patch retained; long-file OCR, merged tables and diagrams remain incomplete. |
+| Exact evidence retrieval | Reproduce identifier misses and near collisions. Keep literal source values, scope and adjacent context through reranking. Then measure labelled table/procedure support. | Raw-record misses fixed; bounded literal preference added for records and long documents. Regression checks are separate from answer quality. |
+| Answer meaning and freshness | Independently label required facts, prerequisites, conflicting versions and false abstentions. Review the retained HP/TI failures and calibrate any judge. | Existing source-span and fallible model checks remain. Independent calibration and full freshness acceptance are pending. |
+| Model routing and monitoring | Compare a cheaper model against the current model on fixed tasks; record critical failures, calls, provider usage and latency. Route only after a measured win. | Separate model settings and LangSmith exist. Cheap/strong routing, full stage/cost accounting and a routing benchmark are not implemented. |
+| Wider sources and scale | Add diagram-aware evidence or vendor API adapters only with representative authorised data, source permissions and a measured need. | No diagram-answering contract, new cloud parser, vendor authentication/pagination or public tenant isolation is claimed. |
+
+Use the tools in OPERATIONS.md for the relevant stage. Exa/DeepWiki research and Ragas evaluation never become chatbot tools. No paid service, extra agent or new telemetry backend is needed for the current regression work.
 
 ## Runtime and design decisions
 

@@ -13,6 +13,12 @@ os.environ["DATABASE_URL"] = test_database
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["EMBEDDINGS_ENABLED"] = "false"
+os.environ["PYTHON_DOTENV_DISABLED"] = "true"
+
+from app.config import Settings
+
+# Pydantic reads env files independently of python-dotenv's load_dotenv switch.
+Settings.model_config["env_file"] = None
 
 
 @pytest.fixture(autouse=True)

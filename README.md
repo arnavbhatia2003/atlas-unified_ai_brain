@@ -30,6 +30,11 @@ To understand the approach, read Product requirements, then System design, then 
 Start optimisation with the [stage-by-stage plan](docs/SYSTEM.md#where-optimisation-starts) and [baseline comparison protocol](docs/EVALUATION.md#compare-a-baseline-and-a-candidate).
 Research-derived targets and pending changes are marked separately from implemented behavior.
 
+For a code change, read AGENTS.md, check the open Audit item, and use System design to find its owner.
+Write the failure case with Evaluation before changing behavior. Use Operations for commands and environments.
+Update the affected guide with the result and its limits; keep experiments under the ignored evaluation-results directory.
+The [developer tools and skills guide](docs/OPERATIONS.md#developer-tools-and-skills) explains which research, architecture and evaluation tools to use, and when to leave them idle.
+
 The guides use short sentences, active voice and consistent terms, informed by [ASD-STE100](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf). No STE certification or measured compliance percentage is claimed.
 
 ## Local start
@@ -66,7 +71,7 @@ Run the backend tests and frontend lint/build as described in Operations. Unit t
 For real answer evaluation, use teacher-authored cases with backend/evaluate.py and inspect every cited page.
 A passing test suite, valid citation or matching quote does not prove answer correctness.
 Known-document demo scripts remain regression tools, not a blind benchmark.
-The latest local check passed 193 backend tests. Long-document, real-model and table checks exposed remaining omissions and OCR defects; see [the current audit](docs/AUDIT.md#current-long-document-review--28-october-2026) before the examination.
+The latest local check passed 213 backend tests. Long-document, real-model and table checks exposed remaining omissions and OCR defects; see [the current audit](docs/AUDIT.md#chatbot-foundation--29-october-2026) before the examination.
 
 Run this version on localhost or through the configured authenticated gateway. Hosted Compose serves the interface and API through an authenticated HTTPS gateway. It is a shared workspace, with no tenant isolation.
 Use one backend process. Postgres retains upload jobs and events; interrupted jobs resume after restart. RCA produces hypotheses; compliance checks records and does not certify legal compliance.

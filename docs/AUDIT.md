@@ -1,10 +1,29 @@
 # Reliability audit
 
-Review date: 28 October 2026. Scope: the existing working checkout.
+Review date: 29 October 2026. Scope: the existing working checkout.
 
 What this repo does: Atlas stores manuals and asset records, proposes shared asset identities and builds a source-linked graph.
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
+
+## Chatbot foundation — 29 October 2026
+
+The guide map and developer tool/skill rules are now in README.md, AGENTS.md and OPERATIONS.md. No new Markdown report, agent framework, diagram, paid service or cloud parser was added.
+Exa and DeepWiki were used for public research. Original papers, PostgreSQL/pgvector documentation, selected supplied book pages and Campuscores source files were checked. DeepWiki's identifier/nearest-neighbor confusion and its unindexed Campuscores lookup were retained as failed research, not adopted as facts.
+
+**Identifier defect:** five synthetic serial/part-style record lookups returned no rows because the whole-question English text query required words absent from descriptive text and ignored nested raw values. Literal candidates now inspect original record JSON and passage text, preserve case/separators/leading zeros, and survive reranking. At most half the result slots are reserved for literal candidates, leaving ranked context for warnings and procedures. This preference does not prove identity, freshness or semantic support. The original long-document regression already found the correct page; its missing metadata is not a retrieval-recall gain.
+
+**Isolation and architecture:** tests disable both dotenv loading and Pydantic's default developer env file. A separate test asserts this boundary. All database fixtures used a disposable database and newly generated temporary credentials, removed after each run; no application data or developer secret file was read. Import Linter checked 46 files and 129 internal dependencies: one source-evidence contract kept, none broken. Application and evaluation pip compatibility checks passed.
+
+**Ragas:** the non-model ExactMatch metric reproduced the retained 32/33 table-cell matches, with zero differences from the prior check and zero external connection attempts. The failed cell and original labels remain. This is not new OCR, human calibration, answer accuracy or teacher acceptance.
+
+**Verification:** 213 backend tests passed with no skips; hosted models and tracing were disabled. The only warning was the existing Starlette/httpx deprecation. The original six-case baseline and every candidate run remain available. These are deterministic regression checks, including deliberately stubbed adverse reranking, not real-model answers.
+Frontend lint passed with zero errors and four existing hook warnings; the production build passed. No live browser/model run or new all-page OCR was performed in this pass.
+
+**Docling memory diagnosis retained from 28 October:** the same official 27-page Arduino PDF and fixed two-thread, batch-one, no-OCR settings produced 25/27 pages and two bad_alloc failures with docling-parse 7.8.1. Version 7.12.1 produced 27/27 and no reported errors. Peak committed/pagefile bytes fell from about 17.42 GiB to 1.51 GiB; peak resident working sets remained about 1.36 and 1.38 GiB. Both versions matched the same 28/28 selected table relationships. This supports the parser dependency patch, not a general table-accuracy gain. The upstream [reservation fix](https://github.com/docling-project/docling-parse/pull/311) and pinned wheel report are retained. The limited book range still had two pages without items; their original-page content was not verified. Full-book OCR remains incomplete.
+
+Windows reported about 0.55 GiB free physical memory after Docker started. This pass reused the already running PostgreSQL instance, started no extra container, and ran no parser/model stress workload. Heavy layout experiments remain paused within the user's 16 GB limit.
+Private reports and failed comparisons are in evaluation-results/chatbot-foundation-20261029/ and evaluation-results/docling-diagnosis-20261028/. The current chatbot work order and unimplemented stages are in SYSTEM.md. The earlier HP/TI omissions below remain open.
 
 ## Current long-document review — 28 October 2026
 

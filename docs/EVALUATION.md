@@ -242,6 +242,12 @@ Use new holdout questions for the next independent test.
 
 ## Latest development verification
 
+The 29 October identifier checks use synthetic source records and a generated long document in a disposable PostgreSQL database. They check nested raw identifiers, punctuation, leading zeros, case boundaries, reranking failure and retained procedure context. They do not measure hosted answer accuracy or the teacher holdout. The original baseline had five empty record lookups; the document case already selected the correct page but lacked literal-match metadata. Keep that distinction when reporting improvement.
+
+The full backend regression suite passed 213 tests with no skips. Hosted model constructors and tracing were disabled. Adverse-reranking tests deliberately stub the model boundary; their success proves a ranking contract, not the reranker's measured quality.
+
+Ragas 0.4.3 ExactMatch was also run offline over the retained 33 table-cell comparisons, with the previously declared whitespace/line-hyphen normalization. It reproduced 32/33 matches and the existing defect, with no external connection attempts. This is the same agent-labelled source-fidelity check, not independent semantic evaluation or a new parser result. No LLM judge was configured. Reports remain in evaluation-results/chatbot-foundation-20261029/.
+
 The retained ten-case manual regression passed 10/10 automatic checks after source-span selection and selected-document routing changes. Earlier 7/10 and 9/10 runs remain failures in the record. A fresh, labelled synthetic manual with random values passed 4/4 checks, including prerequisites across pages, missing installed identity and an unrelated task. Neither set is a teacher holdout or a general accuracy estimate.
 Two visually reviewed development cases had complete labelled support in both normal whole-document context and the compact human-selected-evidence diagnostic. Whole-document ranking scores were not reported.
 Use AUDIT.md for the complete verification record and remaining limits.
