@@ -20,6 +20,12 @@ Import Linter kept 1 contract across 46 files/129 dependencies. Ragas ExactMatch
 
 ## Hosted model screening — 29 October 2026
 
+The later model-selection review and incomplete paired run are retained in evaluation-results/model-routing-20261029/. The user requested other-provider shortlisting and NVIDIA-only live tests. A frozen 16-attempt Super VL/Ultra plan stopped between calls after available physical memory fell from 1,188 MiB at setup to 223 MiB. Three calls completed; 13 planned pairs were not attempted. Only the owned comparison process was terminated. No parser, local weights, other user process or application setting was changed. The original checkpoint remains intact, with a separate resource-stop record.
+
+Super VL's exact-serial answer passed. Ultra's answer attached the waived state of ZX0007 to ZX-0007 as an extra claim, despite valid selected source spans; this is an agent-reviewed identity-conflation error. Ultra's table answer retained all four signed values, volts and rating labels. Both used thinking disabled. These results do not establish full-pipeline verification behavior, a complete paired score or an independent human judgement. Ultra is not promoted; source, schema and identifier tests remain separate gates. The new external-model shortlist and proposed routing policy do not enable another provider or any automatic routing.
+
+Native Exa and Context7 supplied current primary model/integration documentation. Groq's strict structured-output docs exclude streaming/tool use with that mode, so the current astream/strict-schema path cannot be assumed portable. Cohere Vision's card excludes tool use. Gemini free-tier content-use terms limit the initial trial to public/synthetic sources. A guessed Mistral card URL failed; the overview supplied its version ID. source-lookup-01.json retains the research. Documentation/report validation replaced application tests for this source-code-unchanged review.
+
 The user selected NVIDIA only for the first comparison. Its public catalogue returned 84 entries, including non-chat models. Four listed chat models were attempted through the same LangChain init_chat_model interface and existing NVIDIA integration. Cases, labels and generation settings were frozen before calls. The production model defaults were not changed. The following table describes the original 45-second pilot; the later extended-deadline diagnostic is recorded below.
 
 | NVIDIA-hosted model | Retained screening result | Median fixed-evidence QA call, n=5 |

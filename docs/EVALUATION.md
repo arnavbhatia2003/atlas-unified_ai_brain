@@ -207,6 +207,24 @@ The extended plan in extended-plan-v1.json retains the same public table questio
 All eight planned attempts finished. GLM passed the table checks after 285.368 seconds, showing why a short deadline cannot establish inability to answer. Super VL and Ultra also passed; GPT-OSS omitted rating labels, Step 5 exposed empty answer content/schema failure, Bolt returned HTTP 404, and Gemma/DeepSeek returned HTTP 504. See AUDIT.md and extended-reviewed-summary-01.json for the per-model record. No HTTP 429 was observed; this is not a measured quota allowance or a full-chatbot acceptance result.
 An additional failing regression exposed citation digits entering phrase checks. The shared grader was repaired, and saved outputs were regraded offline without new API calls. All model-screen outcomes stayed unchanged. The older public-manual set now has 12/15 automatic passes because “Three” no longer matches its numeric-only “3” label through citation text. The answer itself states the count. Keep the original 13/15 report, the regrade and this wording limitation; neither number is an accuracy estimate.
 
+### Select models by task cohort
+
+The current decision is to shortlist other providers and run live tests only on NVIDIA. The dated [shortlist](INDUSTRY_PRACTICES.md#model-shortlist-for-atlas) distinguishes documented capability from Atlas measurements. Another provider's key, free quota and compatible integration are required before its live comparison. Do not infer cross-provider quality from a NVIDIA-hosted model with the same family name.
+
+Before a new comparison, freeze eligible models, reasoning modes, prompts/evidence, expected facts, request/token/time caps and acceptance criteria. Compare generation separately from support checking. A cheaper checker must pass independently labelled false-support and omission cases; it must not become the judge of its own candidate's quality.
+
+| Cohort | Acceptance evidence before routing |
+|---|---|
+| Scope and small extraction | Correct in-scope/refusal/injection outcome; no scope bypass from selected documents; exact schema and identifiers. |
+| Direct record/table answer | Near-collision serials, leading zeros, signs, units, headers and footnotes. Confirm every required value and qualifier. |
+| Procedure, conflict and RCA | Prerequisite/order/abort coverage, both conflicting revisions and their authority limits; hypotheses stay distinct from observed facts. |
+| Visual answer | Original page/crop, arrows/legend/fine print, source coordinates and exact supporting label. Text-only models are ineligible for this route. |
+| Tools | Required tool and exact arguments; no invented record or unapproved action. Native tool calling and strict final-answer JSON are separate compatibility checks. |
+
+The current eight-case suite is a starting diagnostic. Footnotes, authority conflicts, realistic diagrams, long context and independent human calibration remain incomplete; add separately versioned, source-reviewed development cases without rewriting existing gold labels. Repeat a preselected difficult subset only within a declared budget. Report each cohort's denominator, critical errors, false abstentions, deadline/quota failures, call/token usage and observed latency. Do not turn a tiny median into a reliability percentile or rank a missing response as a wrong answer. A critical identifier/unit/prerequisite error blocks promotion in the affected cohort, even when JSON and citations pass.
+
+The new paired plan in evaluation-results/model-routing-20261029/ froze Super VL and Ultra against all eight retained cases, with at most 16 attempts, 360 seconds/call, 4,096 output tokens, a 60-second pause after completion and 1,800 seconds total. The run stopped for local memory pressure after three completed calls: Super VL passed the literal case; Ultra failed it by conflating ZX-0007 and ZX0007, then passed the table case. The remaining 13 model/case pairs were not attempted. Preserve paired-screen-01.json and resource-stop-01.json; do not report this as a completed paired suite, a thinking-on comparison or a route winner. No production setting changed.
+
 ### Run the component diagnostic
 
 Add evidence_labels and support_sets to answerable development cases. Each label has a unique id, the original source_sha256, physical page, exact text span, and optional relevance grade 1–3. A support set lists all label IDs needed for one complete acceptable answer. Multiple sets can express valid alternatives.

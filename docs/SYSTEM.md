@@ -192,6 +192,15 @@ The accepted inputs are PDF/PNG/JPEG manuals and JSON/CSV/XLSX/public-JSON recor
 
 The next comparison starts with the retained HP/TI failures. HP received whole-document evidence including the preparation pages, so a retrieval-only improvement cannot be credited as a fix for its omitted prerequisite. TI received partial table-related evidence but fell back after support checks; inspect the original row relationships and supplied context before choosing extraction, retrieval or generation as the first failed stage. Retain both failures and keep the teacher holdout untouched.
 
+### Proposed routing policy — not implemented
+
+Keep Super VL as the active baseline. The [model shortlist](INDUSTRY_PRACTICES.md#model-shortlist-for-atlas) proposes Gemini Flash-Lite for scope/small extractions and Flash for grounded answers, complex reasoning and visual questions. No non-NVIDIA provider or automatic route was enabled. The partial Ultra comparison exposed a serial-identity error and does not support promotion.
+
+Topic and instruction checks still precede every route. Prefer deterministic, revision-aware record/cell lookup for exact identifiers and known table fields; preserve source labels, units and conditions. A short answer is not automatically an easy task. A cheap model must pass identifier, refusal and required-fact checks for its assigned cohort before it handles those requests.
+Use explicit task needs and source metadata to propose escalation: a procedure with prerequisites, conflicting revisions, multiple supporting sources or required visual evidence. Missing retrieval evidence triggers source repair, clarification or abstention; a larger model cannot replace it. A model's confidence alone is not a routing signal. Image questions need source-linked page/crop inputs and a modality-capable model.
+Any future escalation must stay within the existing one-correction and overall call/time budgets. Keep source-span, claim-support and required-fact checks on every answer route. Record requested/resolved provider and model, thinking setting, selected route/reason, evidence revision, all call usage/timing, failures and final answer mode in the existing tracing/evaluation path. LangSmith remains the inspection backend.
+Enforce request/token budgets and provider cooldowns across generation and checking. Unknown reset times stay unknown; do not rotate keys or retry through models to evade them. A separately configured provider fallback would need its own quality, privacy, quota and deadline checks. LangChain's shared interface does not equalise schemas, streaming or tool/image support. In particular, Groq's documented strict-output path requires a non-streaming compatibility check; the browser can still show workflow progress before a validated final answer.
+
 ## Runtime and design decisions
 
 - Use one FastAPI process. A Postgres advisory lock enforces one upload worker; a separate database lock serialises graph rebuilds. Jobs, inputs and replayable events survive process restarts. Completed inputs are cleared; failed/cancelled inputs and job history are retained for 30 days.
