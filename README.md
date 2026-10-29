@@ -34,7 +34,7 @@ For a code change, read AGENTS.md, check the open Audit item, and use System des
 Write the failure case with Evaluation before changing behavior. Use Operations for commands and environments.
 Update the affected guide with the result and its limits; keep experiments under the ignored evaluation-results directory.
 The [developer tools and skills guide](docs/OPERATIONS.md#developer-tools-and-skills) explains which research, architecture and evaluation tools to use, and when to leave them idle.
-The repo skill `$atlas-tools` makes that routing discoverable; its [SessionStart hook](.codex/hooks.json) requires Codex's review before automatic use. The [API-offer review](docs/INDUSTRY_PRACTICES.md#11-other-hosted-api-offers--reviewed-29-october-2026) separates free quotas, trials and student credits from tested model quality.
+The repo skill `$atlas-tools` routes Context7, Ponytail and relevant installed marketplace plugins alongside the research and evaluation tools. Its [SessionStart hook](.codex/hooks.json) requires Codex's review of each changed definition before automatic use. The [API-offer review](docs/INDUSTRY_PRACTICES.md#11-other-hosted-api-offers--reviewed-29-october-2026) separates free quotas, trials and student credits from tested model quality.
 
 The guides use short sentences, active voice and consistent terms, informed by [ASD-STE100](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf). No STE certification or measured compliance percentage is claimed.
 
