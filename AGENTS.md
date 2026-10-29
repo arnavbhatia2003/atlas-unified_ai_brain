@@ -76,7 +76,7 @@ Update the existing guide when a decision changes. Do not create a new report fo
 - Ragas uses the separate backend/.venv-eval and requirements-eval.txt because its transitive dependencies conflict with app pins. Keep LangChain/LangSmith versions aligned. Set RAGAS_DO_NOT_TRACK=true and disable tracing for routine checks. Do not run paid evaluations without the user's scope and budget.
 - LikeC4 1.60.0 runs through npx. Reuse the cache at evaluation-results/tools-setup-20261029/npm-cache with --cache and --ignore-scripts. Generate architecture artifacts only when requested; preserve Archify.
 - Virtual environments and caches isolate dependencies, not operating-system permissions. Use reviewed official packages. Keep local tests within the user's 16 GB RAM limit and avoid concurrent parser/model runs.
-- Use INDUSTRY_PRACTICES.md section 11 for the dated API-offer review. Recheck primary terms, account quota, data use, model availability and credit eligibility before activation. GitHub Models is retired; do not promise its former free API. Provider research did not enable a new runtime provider or verify an account entitlement.
+- Use INDUSTRY_PRACTICES.md section 11 and AUDIT.md for provider offers, supplied account limits and retained direct-API comparisons. Recheck quota, data use and credit eligibility before activation. Keys in backend/.env enable evaluation authentication only; no new runtime provider is active. Mistral's account UI requires API upgrade despite catalogue access. The user's remote-compute target is Docling; use OPERATIONS.md's bounded Azure CPU-job proposal before any provisioning. GitHub Models is retired.
 
 ## Implemented reliability contracts
 
