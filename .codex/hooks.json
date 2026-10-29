@@ -1,0 +1,19 @@
+{
+  "description": "Repo-local static tool routing; no project-data reads, prompt processing, network or model calls.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -S -c \"print('Atlas development tools: use the atlas-tools skill at .agents/skills/atlas-tools/SKILL.md when public research, import boundaries, RAG evaluation, existing architecture validation or tool setup is relevant. Follow AGENTS.md and docs/OPERATIONS.md#developer-tools-and-skills. Exa and DeepWiki are research MCP servers; Import Linter, Ragas and LikeC4 use their existing CLI environments. Choose tools for the current task and keep public research separate from private evidence and hosted evaluation budgets.')\"",
+            "commandWindows": "python -I -S -c \"print('Atlas development tools: use the atlas-tools skill at .agents/skills/atlas-tools/SKILL.md when public research, import boundaries, RAG evaluation, existing architecture validation or tool setup is relevant. Follow AGENTS.md and docs/OPERATIONS.md#developer-tools-and-skills. Exa and DeepWiki are research MCP servers; Import Linter, Ragas and LikeC4 use their existing CLI environments. Choose tools for the current task and keep public research separate from private evidence and hosted evaluation budgets.')\"",
+            "timeout": 5,
+            "statusMessage": "Loading Atlas tool routing",
+            "additionalContextLimit": 1200
+          }
+        ]
+      }
+    ]
+  }
+}

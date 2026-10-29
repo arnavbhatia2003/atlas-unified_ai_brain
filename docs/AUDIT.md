@@ -6,6 +6,16 @@ What this repo does: Atlas stores manuals and asset records, proposes shared ass
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
 
+## Provider offers and development-tool activation — 29 October 2026
+
+The dated primary-source API-offer review is in INDUSTRY_PRACTICES.md section 11. It separates free recurring quotas, expiring/card-backed trials and conditional student/subscriber credits. No account entitlement or new provider inference was tested; runtime settings and dependencies were unchanged. GitHub Models retirement, the current Cerebras trial and Hugging Face's lack of free-user inference credits replace common outdated recommendations. Exa discovery included an aggregator, which was excluded as evidence for offers. DeepWiki's provider-registry explanation was checked against installed LangChain source; its old example model IDs were not adopted.
+
+Exa and DeepWiki remained enabled in codex mcp list, and public anonymous requests worked. Exa's native plugin tools appeared during this session and fetched official OpenRouter limits, recovering numeric cells missing from the first extraction. A SambaNova fetch failed with CRAWL_NOT_FOUND, so no offer was recommended from it. DeepWiki remained absent from the native tool inventory. These outcomes do not prove that both standalone MCP connections are loaded in a fresh app session. No global server, hook or credential was changed.
+
+The new repo-scoped atlas-tools skill and .codex/hooks.json provide discoverable tool routing and one static SessionStart reminder. Skill validation passed. The Windows command initially failed through the Python launcher; it now uses the installed Python on PATH with -I -S. Direct tests passed from root/backend, did not echo input and ignored a controlled Python-startup canary. The project is trusted and hooks are enabled, but actual automatic hook delivery is pending Codex's required review of the exact definition. No trust hash was written or bypassed.
+
+Import Linter kept 1 contract across 46 files/129 dependencies. Ragas ExactMatch reproduced 32/33 retained cell matches, with zero differences and zero external connection attempts; the failed cell remains. LikeC4 reported 1.60.0 from its offline cache. Both Python environments passed pip check. Evidence is retained in evaluation-results/provider-research-20261029/. Application source and frontend code were unchanged, so the backend regression suite and frontend build were not rerun in this setup/research pass. The prior 234-test result remains historical evidence, not a score for provider quality.
+
 ## Hosted model screening — 29 October 2026
 
 The user selected NVIDIA only for the first comparison. Its public catalogue returned 84 entries, including non-chat models. Four listed chat models were attempted through the same LangChain init_chat_model interface and existing NVIDIA integration. Cases, labels and generation settings were frozen before calls. The production model defaults were not changed. The following table describes the original 45-second pilot; the later extended-deadline diagnostic is recorded below.
