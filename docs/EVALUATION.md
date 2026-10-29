@@ -1,7 +1,7 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 28 October 2026.
+Review date: 29 October 2026.
 
 ## Prepare a blind run
 
@@ -221,6 +221,16 @@ Do not equate labelled retrieval Recall@k with an LLM-estimated Ragas context-re
 Sufficient retrieval does not guarantee correct generation; source-backed correctness still requires support for every required claim.
 
 ### Judge validation and experiment gates
+
+The original chatbot request also needs the following acceptance measurements. These are missing gates, not metrics already calculated by the current HTTP runner:
+
+- Freshness: changed structured fields, deleted records and conflicting manual revisions. Distinguish stored revisions from an explicit authority/supersession decision. Check stale graph/index use and stale answers separately.
+- Routing and tools: expected workflow/model, actual calls, validated arguments, selected scope and errors. The current bounded workflow events are not proof of an evaluated model-directed tool policy. No chat web-search route is allowed.
+- Visual evidence: expected region, row/column/legend/arrow relationship, supplied page/crop, source hash and exact visual attribution. A vision model receiving text alone is not a visual test.
+- Model comparison: the same frozen facts, procedures, conflicts, missing evidence and adversarial tasks on the current model and smaller candidate. Count critical errors and false abstentions before latency savings. Include topic and support-check behavior; the current fast client is shared with generation.
+- Operations: end-to-end and stage time, request/retry count, provider-reported usage/cost, queue/rate-limit waits and peak memory. Report latency percentiles with sample counts; unknown cost is not zero. Confirm trace export on a real authorised run and retain failure/fallback modes.
+
+Start with the retained HP/TI cases before adding retrieval techniques. HP already received its preparation pages; TI's support errors concern the selected table evidence. A source-complete context comparison and independent required-fact review must distinguish generation omissions from source/index misses. Rerun all retained cases after a fix; do not remove either failure or repurpose the teacher holdout for tuning.
 
 Use deterministic checks for objective contracts and human review for meaning, omissions and source attribution.
 An optional LLM judge needs independent human Pass/Fail examples for each failure mode, with separate judge-development and judge-test splits.

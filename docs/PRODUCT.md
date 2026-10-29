@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: shared-workspace release candidate; independent acceptance pending. Owner: Arnav Bhatia. Reviewed: 27 October 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Owner: Arnav Bhatia. Reviewed: 29 October 2026.
 
 ## Problem and users
 

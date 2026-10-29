@@ -6,7 +6,7 @@
 Source-backed questions over manuals, asset records and an evidence graph.
 </div>
 
-Atlas is a software engineering application with a tested local release candidate. It accepts manuals and structured records, proposes shared asset identities, and supports document questions, root-cause hypotheses and recorded compliance checks.
+Atlas is a software engineering application in active development. Industrial chatbot acceptance is incomplete. It accepts manuals and structured records, proposes shared asset identities, and supports document questions, root-cause hypotheses and recorded compliance checks.
 
 The chatbot answers from uploaded or synced evidence. It has no web search. NVIDIA-hosted chat, embeddings and reranking still need network access and an active key.
 

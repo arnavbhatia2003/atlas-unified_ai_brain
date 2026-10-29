@@ -1,6 +1,6 @@
 # Local development, secrets and deployment
 
-Reviewed: 28 October 2026. Commands below use PowerShell from the repository root.
+Reviewed: 29 October 2026. Commands below use PowerShell from the repository root.
 Hosted AI needs network access. The chatbot has no web search.
 
 ## Prepare the environment
@@ -229,6 +229,20 @@ npx --offline --cache evaluation-results/tools-setup-20261029/npm-cache --ignore
 Install once; reuse existing environments. The offline npx command requires the populated local cache. Importing Ragas is a dependency check, not a completed evaluation. The existing evaluate_components.py is the first choice for source-labelled retrieval diagnostics; do not build a parallel pipeline without a missing requirement.
 Keep RAGAS_DO_NOT_TRACK=true for evaluation work and disable tracing for routine checks. Installing a virtual environment does not isolate filesystem or network access.
 The machine has at most 16 GB RAM. Run one parser/model job at a time. Check free physical and committed memory before full-document OCR; stop heavy experiments when memory is low. Remote parsing remains an option to evaluate, not a configured free service. Do not upload private documents or promise a free student entitlement without checking the provider and the user's approval.
+
+## Remote parsing within a free allowance
+
+Decision: prefer a personally owned GitHub Codespace for bounded parser comparisons if the student's Pro allowance is active. Use interactive Colab as the fallback for manual experiments. Neither is a production worker already integrated with Atlas. No account allowance was inspected and no cloud resource was provisioned by this review.
+
+| Option, checked 29 October 2026 | Verified offer and limit | Atlas use |
+|---|---|---|
+| GitHub Codespaces | Verified students receive [GitHub Pro](https://github.com/education/students). Pro includes [180 core-hours and 20 GB storage per month](https://docs.github.com/en/billing/reference/product-usage-included). A four-core machine would use that compute allowance in 45 active hours if no other compute usage consumed it. Available machine sizes depend on the account. | Preferred remote batch comparison; keep project edits in the existing Windows checkout. Check the payer, remaining allowance and a budget that stops chargeable use. Stop idle compute; retained storage still counts. This does not promise continuous free hosting. |
+| Google Colab | The [free notebook tier](https://research.google.com/colaboratory/faq.html) has variable, unguaranteed resources. New Colab Pro for Education signups are unavailable. | Interactive page batches only. Do not expose Atlas or a persistent parser API through a free notebook. Save results before the runtime ends. |
+| Azure for Students | The [student offer](https://azure.microsoft.com/en-us/free/students) advertises $100 credit and no credit card, subject to eligibility and offer limits. | Optional credit-funded comparison if already eligible. A credit-funded memory-rich VM is not an indefinitely free parser. No VM size or account balance was verified. |
+| Hugging Face Spaces | [Current documentation](https://huggingface.co/docs/hub/spaces-overview) says ordinary Gradio/Docker compute Spaces require a paid plan to create, despite CPU Basic having no hourly hardware charge. A separate free ZeroGPU exception has its own restrictions. | Do not make ordinary CPU Spaces the free baseline or assume older setup tutorials still apply. No suitable free parser endpoint was verified. |
+
+For an initial remote trial, use a public official manual, one parser process, small page batches and a fixed timeout. Keep source SHA-256, one-based physical pages, parser/model versions, coordinates, table cells, elapsed time, peak resident/committed memory and failures. Retain the native-text baseline and both passing and failed pages. Do not upload the supplied books or private site records as part of this public benchmark.
+Export source-linked JSON and compare it locally before promotion. A Markdown file alone is not a replacement for Atlas's custody data. An authenticated job API, bounded uploads, cancellation, restart/retry handling and result validation are still required before remote parsing can serve normal Atlas ingestion. Do not add a tunnel or silently route uploads to a third party.
 
 ## Deployment and recovery
 

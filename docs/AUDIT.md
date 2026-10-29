@@ -8,6 +8,12 @@ The assumed load is one trusted examination user and one backend process.
 
 ## Chatbot foundation — 29 October 2026
 
+**Original request remains partly delivered.** The tool setup, parser memory patch and identifier regressions do not finish industrial chatbot acceptance or a full codebase revamp. The source/format, routing, visual evidence, freshness and monitoring gaps are now collected in SYSTEM.md under Original request: unresolved decisions and delivery gates. OPERATIONS.md records verified free/credit-limited remote options; no cloud parser was provisioned or linked to uploads.
+
+**Follow-up source review:** the retained HP result received 32 whole-document passages, including preparation pages 8 and 9, but its answer cited only page 10. Original page 9 was inspected again. Treat the missing preparation attribution/completeness as an open generation/verification case, not a demonstrated retrieval miss. Original TI page 4 was also inspected: it contains separate absolute-maximum and recommended supply rows. The retained verification errors say the selected passages supplied only a recommendation heading or test conditions for the disputed claims. The run did not complete the comparison. Review exact table-row evidence selection and generation against the retained index before attributing the failure to a model or replacing a parser. This is agent review, not independent teacher acceptance; no new live answers were generated.
+
+**Model-routing gap:** workflows/chat.py currently calls get_fast_chat_model for both generation and classification/checking. Both model settings have the same default. Switching CHAT_FAST_MODEL would therefore affect complex answers and judges too. No evaluated cheap/strong routing policy exists. Separate stage ownership, frozen routing cases and a paired model comparison are required before presenting this as implemented.
+
 The guide map and developer tool/skill rules are now in README.md, AGENTS.md and OPERATIONS.md. No new Markdown report, agent framework, diagram, paid service or cloud parser was added.
 Exa and DeepWiki were used for public research. Original papers, PostgreSQL/pgvector documentation, selected supplied book pages and Campuscores source files were checked. DeepWiki's identifier/nearest-neighbor confusion and its unindexed Campuscores lookup were retained as failed research, not adopted as facts.
 

@@ -42,6 +42,7 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Use docs/INDUSTRY_PRACTICES.md section 10 for the reviewed books and primary sources. Use the implementation status in SYSTEM.md and the measurement coverage in EVALUATION.md; do not present remaining targets as implemented features.
 - Separate exact source text from derived retrieval context. Never validate a quote against generated headers, summaries or hypothetical answers.
 - Keep LangSmith for current inspection. Do not add an agent framework, telemetry backend or cache from a reading example without a measured need.
+- The original industrial-chatbot request is incomplete. Use SYSTEM.md's Original request delivery gates and OPERATIONS.md's remote-parsing decision; do not substitute tool setup or unit-test counts for that delivery. Chat currently shares its fast client across generation and checking; model-routing changes need a paired quality comparison.
 
 ## Component map
 

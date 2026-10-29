@@ -1,6 +1,6 @@
 # System design and architecture
 
-Status: shared-workspace release candidate, with limits listed below. Reviewed: 28 October 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 29 October 2026.
 
 ## Data flow
 
@@ -176,6 +176,20 @@ Use the current stack and retain each baseline. This order starts from observed 
 | Wider sources and scale | Add diagram-aware evidence or vendor API adapters only with representative authorised data, source permissions and a measured need. | No diagram-answering contract, new cloud parser, vendor authentication/pagination or public tenant isolation is claimed. |
 
 Use the tools in OPERATIONS.md for the relevant stage. Exa/DeepWiki research and Ragas evaluation never become chatbot tools. No paid service, extra agent or new telemetry backend is needed for the current regression work.
+
+### Original request: unresolved decisions and delivery gates
+
+The original request is not complete. The current 213-test result proves regression contracts, not an industrial chatbot or a full codebase revamp.
+The accepted inputs are PDF/PNG/JPEG manuals and JSON/CSV/XLSX/public-JSON records. DOCX/PPTX/HTML manuals, general vendor integrations and diagram reasoning are not accepted capabilities yet.
+
+- **Parsing:** keep the native PDFium pass and original bytes. Compare patched Docling with page-level pdfplumber for machine-generated tables and remote PP-StructureV3 for scanned/complex pages. These are candidates, not installed replacements or measured winners. Retain page/cell/header/unit/footnote labels and peak-memory measurements. The remote-runtime choice and current free-offer limits are in OPERATIONS.md.
+- **Chunking:** search units and answer context can differ. Compare bounded neighbouring passages or table/footnote groups against the existing page-bounded baseline on source-labelled cases. Keep each original passage ID and physical page; do not turn concatenated or generated text into a new supporting quote. More context must improve complete support without hiding model/version conflicts.
+- **Model routing:** the code currently uses get_fast_chat_model for topic classification, answer generation and several checks. CHAT_MODEL and CHAT_FAST_MODEL default to the same Super VL model. Separate settings are not a cheap/strong routing implementation. A candidate policy is deterministic record lookups where sufficient, a smaller model for supported short tasks, and a stronger model for multi-source procedures/conflicts. The current builder disables thinking for Nemotron 3 models; record that mode and compare any reasoning-mode change separately from a model change. Verify structured-output compatibility, routing mistakes, quality and latency before switching defaults. Keep topic checks and evidence validation on every route.
+- **Images and diagrams:** the hosted model's vision capability does not mean Atlas supplies images. Add source-linked page/crop inputs, coordinate attribution and labelled visual questions before admitting this capability. Fine print, connector arrows, legends and conflicting generic text need their own cases.
+- **Freshness and monitoring:** source hashes and changed-record revisions exist; authoritative document supersession does not. Add effective revision/authority decisions and conflicting/stale-record tests before promising the current answer. Keep LangSmith, but complete the retrieval/tool/stage/cost record and independent answer review; ExactMatch and a trace flag do not supply those measurements.
+- **Full codebase quality:** prioritise chatbot acceptance and the two retained public-manual failures. Extend acceptance to connectors, resolution, graph, RCA and compliance with representative records before calling the entire system production-ready. Keep FastAPI, LangGraph and PostgreSQL for the current slice. Haystack, LlamaIndex and RAGFlow are reviewed alternatives, not new dependencies or evidence of a required rewrite.
+
+The next comparison starts with the retained HP/TI failures. HP received whole-document evidence including the preparation pages, so a retrieval-only improvement cannot be credited as a fix for its omitted prerequisite. TI received partial table-related evidence but fell back after support checks; inspect the original row relationships and supplied context before choosing extraction, retrieval or generation as the first failed stage. Retain both failures and keep the teacher holdout untouched.
 
 ## Runtime and design decisions
 
