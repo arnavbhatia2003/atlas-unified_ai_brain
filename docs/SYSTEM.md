@@ -172,14 +172,14 @@ Use the current stack and retain each baseline. This order starts from observed 
 | Source fidelity and memory | Inspect original tables/procedures and extraction coverage. Keep every missing or corrupted fact. Compare parsers on the same pages and resource budget. | Docling parser memory patch retained; long-file OCR, merged tables and diagrams remain incomplete. |
 | Exact evidence retrieval | Reproduce identifier misses and near collisions. Keep literal source values, scope and adjacent context through reranking. Then measure labelled table/procedure support. | Raw-record misses fixed; bounded literal preference added for records and long documents. Regression checks are separate from answer quality. |
 | Answer meaning and freshness | Independently label required facts, prerequisites, conflicting versions and false abstentions. Review the retained HP/TI failures and calibrate any judge. | Existing source-span and fallible model checks remain. Independent calibration and full freshness acceptance are pending. |
-| Model routing and monitoring | Compare a cheaper model against the current model on fixed tasks; record critical failures, calls, provider usage and latency. Route only after a measured win. | Separate model settings and LangSmith exist. Cheap/strong routing, full stage/cost accounting and a routing benchmark are not implemented. |
+| Model routing and monitoring | Compare a cheaper model against the current model on fixed tasks; record critical failures, calls, provider usage and latency. Route only after a measured win. | Separate settings, LangSmith and a fixed-evidence NVIDIA screening command exist. The first pilot retained a table omission, image-input rejection and endpoint timeouts. Cheap/strong routing and a complete routing/cost benchmark remain unimplemented. |
 | Wider sources and scale | Add diagram-aware evidence or vendor API adapters only with representative authorised data, source permissions and a measured need. | No diagram-answering contract, new cloud parser, vendor authentication/pagination or public tenant isolation is claimed. |
 
 Use the tools in OPERATIONS.md for the relevant stage. Exa/DeepWiki research and Ragas evaluation never become chatbot tools. No paid service, extra agent or new telemetry backend is needed for the current regression work.
 
 ### Original request: unresolved decisions and delivery gates
 
-The original request is not complete. The current 213-test result proves regression contracts, not an industrial chatbot or a full codebase revamp.
+The original request is not complete. Regression tests and fixed-evidence model screens do not prove an industrial chatbot or a full codebase revamp.
 The accepted inputs are PDF/PNG/JPEG manuals and JSON/CSV/XLSX/public-JSON records. DOCX/PPTX/HTML manuals, general vendor integrations and diagram reasoning are not accepted capabilities yet.
 
 - **Parsing:** keep the native PDFium pass and original bytes. Compare patched Docling with page-level pdfplumber for machine-generated tables and remote PP-StructureV3 for scanned/complex pages. These are candidates, not installed replacements or measured winners. Retain page/cell/header/unit/footnote labels and peak-memory measurements. The remote-runtime choice and current free-offer limits are in OPERATIONS.md.

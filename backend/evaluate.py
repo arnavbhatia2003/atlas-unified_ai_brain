@@ -31,9 +31,10 @@ def grade(case, result):
         checks["document_scope"] = all(c.startswith(f"PDF:{case['document_id']}:") for c in used)
     pages = {int(m.group(1)) for c in used if (m := re.fullmatch(r"PDF:\d+:p(\d+):c\d+", c))}
     checks["expected_pages"] = all(pages.intersection(group) for group in case.get("page_groups", []))
-    text = " ".join(answer.casefold().split())
+    # Page/chunk identifiers are provenance, not answer facts or forbidden claims.
+    text = " ".join(re.sub(r"\[[^\[\]\n]+\]", "", answer).casefold().split())
     checks["expected_phrases"] = all(any(" ".join(p.casefold().split()) in text for p in group) for group in case.get("phrase_groups", []))
-    checks["no_forbidden_phrases"] = not any(p.casefold() in text for p in case.get("forbidden_phrases", []))
+    checks["no_forbidden_phrases"] = not any(" ".join(p.casefold().split()) in text for p in case.get("forbidden_phrases", []))
     return {"automatic_checks_pass": all(checks.values()), "checks": checks, "used_citations": used, "human_review_required": True}
 
 

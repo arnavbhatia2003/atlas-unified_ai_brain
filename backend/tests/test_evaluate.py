@@ -7,6 +7,15 @@ from evaluate import grade, load_cases
 from manage import run
 
 
+def test_citation_digits_cannot_supply_missing_answer_values():
+    case = {"expected":"answer","phrase_groups":[["4"],["30"],["35"]]}
+    citation = "PDF:4:p30:c35"
+    result = {"answer_mode":"llm","answer":f"The table has minimum and maximum values [{citation}]","citations":[citation]}
+    assert not grade(case,result)["checks"]["expected_phrases"]
+    result["answer"] = f"The values are 4, 30 and 35 [{citation}]"
+    assert grade(case,result)["checks"]["expected_phrases"]
+
+
 def test_generic_grading_rejects_fallback_wrong_scope_and_fabricated_citations():
     case = {"expected": "answer", "document_id": 77, "phrase_groups": [["17 days"]], "page_groups": [[8]]}
     result = {"answer": "17 days [PDF:77:p8:c2]", "answer_mode": "llm", "citations": [{"id": "PDF:77:p8:c2"}]}

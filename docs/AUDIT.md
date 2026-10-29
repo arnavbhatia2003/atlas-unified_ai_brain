@@ -6,6 +6,29 @@ What this repo does: Atlas stores manuals and asset records, proposes shared ass
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
 
+## Hosted model screening — 29 October 2026
+
+The user selected NVIDIA only for the first comparison. Its public catalogue returned 84 entries, including non-chat models. Four listed chat models were attempted through the same LangChain init_chat_model interface and existing NVIDIA integration. Cases, labels and generation settings were frozen before calls. The production model defaults were not changed.
+
+| NVIDIA-hosted model | Retained screening result | Median fixed-evidence QA call, n=5 |
+|---|---|---|
+| nvidia/nemotron-3.5-super-vl-120b-a12b | 5/5 QA automatic checks; topic, native tool call/arguments and synthetic diagram checks passed. 8/8 total checks. | 1.324 s |
+| nvidia/nemotron-3.5-lightning-30b-a3b | 4/5 QA checks; topic/tool checks passed; image input returned ValidationError in the integration. 6/8 total checks. | 2.430 s |
+| deepseek-ai/deepseek-v4.1-flash | Four retained 45-second timeouts, no usable answers; one further in-flight attempt was interrupted. Remaining cases not ranked. | Not measured |
+| z-ai/glm-5.3-flash | Four retained 45-second timeouts, no usable answers. Remaining cases not ranked. | Not measured |
+
+Lightning selected the correct table spans but omitted the requested numerical ranges from its answer text. This is a generation-completeness failure despite valid source references. The short procedure answers from both responsive models retained the fixture's prerequisites and abort condition on agent review. Both abstained on absent installed identity, ignored the embedded source instruction and returned the exact read-only lookup tool/serial arguments. No tool was executed. One simple visual test is not general diagram understanding or an application vision route.
+
+The initial pilot was manually stopped after repeated endpoint timeouts. The unchanged remaining cases were completed for the two responsive models in a separate report. There are 24 recorded invocation attempts and a conservative upper bound of 25 including the interrupted call, within the original cap of 32. No API key values or private books/site records were included in prompts or reports. Tracing was disabled; the normal app credential loader was used only for authentication. No paid fallback, local model or extra provider package was introduced.
+
+The initial pilot exposed concatenated SDK model/finish labels when stream chunks were added. Its raw reports remain unchanged; the runner now retains latest-chunk labels and individual usage observations. SDK capability warnings also said tool support was unknown, while the actual tool calls succeeded. Treat catalogue/profile metadata as fallible. Token metadata does not establish billing cost, and provider-default reasoning on the two unresponsive models is not equivalent to the disabled-thinking Nemotron configuration.
+
+Retained evidence is in evaluation-results/model-comparison-20261029/: public-catalog.json, pilot-01.json, pilot-interruption.json, pilot-continuation-01.json and reviewed-summary.json. The harness is compare_models.py, with frozen fixtures and offline tests. These are small fixed-context diagnostics, not full chatbot accuracy, independent human calibration, a teacher holdout, a repeated reliability study or a provider comparison. Keep Super VL as the current baseline; this screen does not justify replacing it with Lightning or ranking the timed-out endpoints' answer quality.
+
+**Grader repair:** a failing regression proved that citation digits could satisfy missing answer-value phrases. The shared grader now excludes citation markers from phrase checks. An offline regrade retained all model-screen outcomes. The earlier public-manual score changed from 13/15 to 12/15 automatic checks: the Pico answer says “Three,” while its frozen label requires “3.” This is a phrase-check limitation, not a newly demonstrated factual omission. No gold label or original report was changed. citation-grader-recheck.json retains the comparison and grader hash; the original failing test is also retained. Phrase checks still need human review of meaning, units and completeness.
+
+**Verification:** 227 backend tests passed in a dedicated disposable database with hosted models, developer environment loading and tracing disabled. The one warning is the existing Starlette/httpx deprecation. Frontend sources and production model settings were unchanged in this pass.
+
 ## Chatbot foundation — 29 October 2026
 
 **Original request remains partly delivered.** The tool setup, parser memory patch and identifier regressions do not finish industrial chatbot acceptance or a full codebase revamp. The source/format, routing, visual evidence, freshness and monitoring gaps are now collected in SYSTEM.md under Original request: unresolved decisions and delivery gates. OPERATIONS.md records verified free/credit-limited remote options; no cloud parser was provisioned or linked to uploads.
@@ -49,7 +72,7 @@ This record supersedes earlier counts and parser observations below. It does not
 | Frontend and gateway | Build passed; lint had zero errors and four existing hook warnings. Gateway image built and Caddy validation passed. No public TLS deployment. |
 | Authorised long corpus | Ten books, 4,679 pages, 8,016 native passages. Native parsing and indexed queries completed. Not full OCR or answer accuracy on all ten. |
 | Query stress | Ten overview queries completed in 0.111–1.899 seconds; one cross-corpus query in 1.698 seconds. This small run is not a capacity or recall estimate. |
-| Public manuals | HP, TI and Raspberry Pi PDFs from official publishers; 13/15 automatic checks on the versioned case set. Two failures retained. |
+| Public manuals | HP, TI and Raspberry Pi PDFs from official publishers; originally 13/15 automatic checks. The 29 October grader recheck gives 12/15, including a “Three”/“3” wording failure. Two substantive failures remain. |
 | Rasterised table | 2/2 automatic checks on a rasterised TI page. Complex grid/header warnings remain visible. |
 | Original development table | 32/33 cells matched after declared layout normalization; one extra OCR character remains. Three headers and all ten numbered row labels matched. Agent review only. |
 | Main development manual | Original hash unchanged; 12 pages, 117 passages, processed. Cell-OCR warnings remain. |

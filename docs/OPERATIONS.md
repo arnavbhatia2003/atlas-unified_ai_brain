@@ -133,6 +133,9 @@ Do not place database passwords in shell history.
 
 ## Verify changes
 
+For the first NVIDIA-only model comparison, use the dry-run/live command and bounds in [Evaluation](EVALUATION.md#screen-hosted-models-before-routing-changes). The live command uses the normal backend credential loader; never copy key values into cases, CLI arguments or reports. It does not require a running API or database and does not change backend/.env. Prefer public/synthetic evidence for cross-model screening.
+LangChain's shared model interface supports provider integrations; Atlas's current production factory still constructs ChatNVIDIA. The screening command uses `init_chat_model(..., model_provider="nvidia")` with NVIDIA-specific options isolated in one constructor. Another provider needs its own installed integration, credential, compatible structured-output/tool/vision path and the same comparison. Do not assume changing a base URL or model string preserves every capability.
+
 ### Inspect live model calls with LangSmith
 
 Set LANGSMITH_TRACING=true and LANGCHAIN_TRACING_V2=true in backend/.env only when source-text export is intended.

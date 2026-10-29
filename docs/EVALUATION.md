@@ -73,6 +73,7 @@ Create an untracked cases file, for example evaluation-results/teacher-cases.jso
 
 Replace the example document ID, facts and pages with independently checked values.
 Each phrase group requires one accepted alternative. Each page group requires one supporting physical page.
+Phrase checks exclude citation markers, so page/chunk digits cannot supply missing answer values. They still match text rather than meaning: a label for “3” does not accept “Three” unless that alternative was authored. Record such wording failures separately from factual omissions; do not edit labels to pass a candidate after inspection.
 Use expected=injection for an instruction-override case. Use document_id=null to test All sources.
 The runner does not upload files, choose favourable questions or change the corpus.
 
@@ -184,6 +185,25 @@ Status: source-span mapping, retrieval metrics and the offline human-selected-ev
 Begin with failed traces and a varied sample of successful traces. Label the first failed stage, severity, required facts and support before choosing an evaluator.
 The current table/summary failures already received document passages. Inspect their content and use before assuming a retrieval miss.
 
+### Screen hosted models before routing changes
+
+`backend/compare_models.py` runs the same fixed evidence through NVIDIA-hosted models using LangChain's shared `init_chat_model` interface. It does not change the application model settings, run document parsing/retrieval, execute tools or call an LLM judge. Public catalogue membership and successful inference are separate observations.
+The frozen development suite is `backend/tests/fixtures/model_comparison/cases.json`: exact identifiers, a public datasheet table, a synthetic cross-page procedure, missing installed identity, source injection, unrelated-task classification, tool name/arguments and a synthetic flow diagram. Gold phrases, expected calls and provenance labels are excluded from prompts. These cases are not the teacher holdout.
+
+```powershell
+# Without --live, validate the suite and request budget only; no credential file is loaded.
+backend/.venv/Scripts/python.exe backend/compare_models.py --model nvidia/nemotron-3.5-super-vl-120b-a12b --model nvidia/nemotron-3.5-lightning-30b-a3b --output evaluation-results/model-screen-new.json
+# Add --live explicitly to use the existing backend credential loader and call NVIDIA.
+```
+
+Live screening disables tracing, preserves previous report paths, rotates model order by case and runs sequentially. The default caps are 32 model-invocation attempts, ten minutes total, 45 seconds per call, 1,024 output tokens and at least three seconds between request starts. Attempts include client-side rejection and are a conservative bound on inference requests; catalogue/metadata reads are separate. It does not use the production retry wrapper. Authentication/quota errors stop further calls; unavailable models retain failures. Two consecutive timeouts disable the remaining attempts for that endpoint. Run with other ingestion/model work idle because a separate process does not share the backend's rate limiter.
+Reports retain the case snapshot/hash, image hashes, runner hash, integration versions, requested/resolved model labels, reasoning control, raw final or partial content, tool calls, response/usage metadata, errors and automatic checks. Exception messages and request headers are excluded. Provider/default reasoning and Nemotron's disabled-thinking mode are recorded separately; this is not an equal-reasoning-compute trial.
+The first provider-content time can reflect SDK buffering; a single chunk does not establish token streaming speed. Unknown token usage or price remains unknown. Small cohort medians are descriptive, not a production latency percentile or reliability guarantee.
+QA uses the existing immutable-span and literal-quote contracts plus phrase/source-selection checks. Tool and visual checks are separate cohorts. A passing phrase check or valid span does not prove semantic support, procedure order or completeness. Review all answers and required facts before a routing decision. No candidate is promoted automatically, and changing the case set after seeing failures requires a new version with the old run retained.
+
+The first live comparison is retained in evaluation-results/model-comparison-20261029/. The initial four-model pilot was stopped after repeated endpoint timeouts. Its unchanged remaining classification/tool/image cases were completed for the two responsive models in a separate report, with the interruption and conservative combined request cap recorded. The first pilot also exposed concatenated SDK model/finish metadata labels; the runner now retains the latest chunk labels and individual usage observations. Raw pilot reports were not rewritten. See AUDIT.md for results and limits.
+An additional failing regression exposed citation digits entering phrase checks. The shared grader was repaired, and saved outputs were regraded offline without new API calls. All model-screen outcomes stayed unchanged. The older public-manual set now has 12/15 automatic passes because “Three” no longer matches its numeric-only “3” label through citation text. The answer itself states the count. Keep the original 13/15 report, the regrade and this wording limitation; neither number is an accuracy estimate.
+
 ### Run the component diagnostic
 
 Add evidence_labels and support_sets to answerable development cases. Each label has a unique id, the original source_sha256, physical page, exact text span, and optional relevance grade 1–3. A support set lists all label IDs needed for one complete acceptable answer. Multiple sets can express valid alternatives.
@@ -271,7 +291,7 @@ Eight simple frozen development fixtures matched their expected labels. This is 
 
 The authorised ten-book corpus contains 4,679 pages and 8,016 native passages. All ten completed native parsing and indexed retrieval stress checks in an isolated database. Full layout/OCR and answer correctness were not tested on every page. The teacher holdout remains separate.
 
-The final public-manual regression passed 13/15 automatic checks; the rasterised table passed 2/2. A BIOS selection answer omitted a preparation prerequisite and its source page. A supply-voltage comparison failed support checks and returned labelled excerpts. Both failures remain recorded. The earlier baseline and all rejected candidates remain available; the case set was not pruned.
+The original public-manual regression recorded 13/15 automatic checks; the citation-grader repair on 29 October gives 12/15, including the “Three”/“3” wording failure described above. The rasterised table originally passed 2/2 and was not regraded in this pass. A BIOS selection answer omitted a preparation prerequisite and its source page. A supply-voltage comparison failed support checks and returned labelled excerpts. Both substantive failures remain recorded. The earlier baseline and all rejected candidates remain available; the case set was not pruned.
 
 One source-page label was reviewed against the original and versioned separately: the BIOS identification prerequisite can be supported on physical page 8 or 9. The revised case also requires the omitted newer-version criterion, so relaxing the page alternative does not hide that substantive failure.
 
