@@ -9,6 +9,7 @@
 
 # ── Python ───────────────────────────────────────────────────────────────
 backend/.venv/
+backend/.venv-eval/
 **/__pycache__/
 *.py[cod]
 **/.pytest_cache/

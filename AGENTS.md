@@ -56,6 +56,14 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 
 Update the existing guide when a decision changes. Do not create a new report for each small task.
 
+## Optional development tools
+
+- Exa and DeepWiki are public research MCP servers in the user Codex configuration. Use them on demand; they are not chatbot tools or routine coding prerequisites. Do not send private sources or secrets to them.
+- Import Linter uses backend/.venv and requirements-dev.txt. Define contracts only after inspecting actual imports.
+- Ragas uses the separate backend/.venv-eval and requirements-eval.txt because its transitive dependencies conflict with app pins. Keep LangChain/LangSmith versions aligned. Set RAGAS_DO_NOT_TRACK=true and disable tracing for routine checks. Do not run paid evaluations without the user's scope and budget.
+- LikeC4 1.60.0 runs through npx. Reuse the cache at evaluation-results/tools-setup-20261029/npm-cache with --cache and --ignore-scripts. Generate architecture artifacts only when requested; preserve Archify.
+- Virtual environments and caches isolate dependencies, not operating-system permissions. Use reviewed official packages. Keep local tests within the user's 16 GB RAM limit and avoid concurrent parser/model runs.
+
 ## Implemented reliability contracts
 
 - Process document layout and tables independently of installed-asset extraction. Keep Docling JSON, table cells and physical-page coordinates. Surface extraction warnings; do not silently repair values.
