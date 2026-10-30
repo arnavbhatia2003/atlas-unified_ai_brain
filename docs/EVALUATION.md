@@ -217,6 +217,8 @@ The 31 October selection narrows the next screen to AI Studio Gemini 3.8 Flash l
 
 The native procedure-schema rejection has a separately versioned compatibility candidate that removes only native maxItems. Full application limits, immutable span checks and gold remain unchanged. Grade and source-review each candidate separately; do not merge away baseline failures. A resource stop is terminal for its run. Unattempted cases are not wrong answers, and HTTP 200 with empty final text/tool calls is not a usable answer. AUDIT.md records the partial results and resource stop.
 
+The tool case checks one requested function and its arguments only. It neither executes a tool nor returns its result to the model. Before calling Gemini tool use accepted, add a separately labelled round-trip case that preserves the returned call ID, name, original content parts and thought signatures, and validates the final source-backed answer. Keep generateContent id separate from Interactions call_id. Do not attribute the earlier tool-free QA schema rejection to missing tool signatures. Compare effort profiles independently: Flash-Lite minimal and 3.8 low do not evaluate Google's recommended effort for demanding tool/reasoning work. DeepSeek's retained stop responses below the token cap do not establish truncation; measure the final channel and native-format path before increasing the cap.
+
 | Cohort | Acceptance evidence before routing |
 |---|---|
 | Scope and small extraction | Correct in-scope/refusal/injection outcome; no scope bypass from selected documents; exact schema and identifiers. |
