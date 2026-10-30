@@ -6,6 +6,16 @@ What this repo does: Atlas stores manuals and asset records, proposes shared ass
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
 
+## LarpRouter public review — 30 October 2026
+
+The user supplied a new gateway and requested safety/model checks. Exa fetched its public docs, catalogue, legal, pricing and status pages; Context7 resolved /websites/larprouter but supplied an older Posty allowance instead of verified current GLM terms. Research queries and URLs contained no private prompts, account screenshots or credentials. No login, payment or generated-code execution occurred through those tools. No LarpRouter inference was made. The local credential loader reported only that LARPROUTER_API_KEY was absent; no values were displayed. The free-allowance question remains required before inference.
+
+Three bounded, unauthenticated GETs checked the documented model-list/docs URLs and Verisign's public domain record. TLS verification passed; redirects were not followed. The model list returned 401, docs 200 and RDAP 200. Certificate/security headers and the 25 July domain registration are recorded, but do not prove safety or model authenticity. The provider's status headline is operational while most model-health fields are empty and its one populated check is dated 11 September. Public funding minimums and automatic/manual crediting descriptions need clarification. No claim of maliciousness or independent security certification is made.
+
+INDUSTRY_PRACTICES.md section 14 records all nine advertised routes, screenshot-only availability, unverified ZDR/provenance and the limits of the public legal disclosures. The only prepared live candidate is advertised-free glm-5.3-flash. Other routes have published prices or were offline in the screenshot; none has confirmed free entitlement here. Prior NVIDIA model scores cannot be transferred to these routes. Keep the current runtime and private data away from this gateway pending stronger evidence.
+
+The private client reuses eight unchanged baseline cases, native schemas and the existing response/grading helpers. It has a fixed HTTPS origin, no redirects, bounded response/time/token/memory limits, disabled tracing, no executed tools/retries/paid fallback and a required free-allowance flag. Its default self-check and allowance/elapsed-response guards passed with zero external connection attempts. No local weights, SDK or dependency was installed. Research, public checks and the unexecuted plan remain in evaluation-results/larprouter-review-20261030/. Application code is unchanged; application suites were not rerun for guides, the empty environment example and ignored experimental clients.
+
 ## Requested NVIDIA models and OCR — 30 October 2026
 
 The six user-supplied endpoints received 29 inference attempts: 27 chat calls and two OCR calls. Chat returned 23 responses and four HTTP 504 failures. The original 39-call chat cap was not exceeded. The first batch stopped at its time budget after 21 attempts; a prespecified second batch finished six original, unattempted cases for responsive models. No call was repeated. DeepSeek and GLM remained disabled after two consecutive failures each; their other six cases each remain untested.

@@ -203,6 +203,16 @@ If the first batch reaches only its time budget, a second 1,800-second start-bud
 
 Keep all reports. Non-streaming completion times do not measure client TTFT. Provider usage is not actual billed cost or a remaining free-balance check. This screen does not extend Atlas's 90-second generation or 60-second review deadlines. Use EVALUATION.md and AUDIT.md to interpret the outcome before considering integration.
 
+### LarpRouter experiment — unverified gateway
+
+This is an opt-in private evaluation, not a runtime provider. Keep a dedicated replacement key in backend/.env as LARPROUTER_API_KEY; do not reuse NVIDIA/Azure/other credentials or paste replacements into chat. The public review in INDUSTRY_PRACTICES.md section 14 does not certify the gateway. Confirm the key's actual free allowance first. A free-tier badge, a low token price and a $0 balance do not establish entitlement.
+
+The prepared client in evaluation-results/larprouter-review-20261030/screen_free.py defaults to offline input checks. After the user confirms a free allowance, live mode can make one authenticated GET /v1/models and at most eight inference calls to the single advertised free route glm-5.3-flash. It uses the original seven text cases and synthetic diagram, unchanged prompts/source spans/native schemas, temperature 0.5 and 4,096 output tokens per call. It enables no paid model or fallback. Do not pass --confirmed-free-allowance before obtaining that confirmation.
+
+Use only verified HTTPS to the fixed larprouter.com origin, refuse redirects and cap each response at 1 MB. The client requests identity encoding and rejects compressed or non-JSON success responses before decoding. Parse JSON as data; never execute generated tools, code, links or installation instructions. No third-party SDK is required. Disable tracing, use one call at a time, pause 60 seconds after catalogue/inference calls, stop below 512 MiB free physical memory and start no call without 180 seconds remaining in a 1,800-second budget. Connection/write/pool timeouts are 20 seconds and read timeout is 180 seconds, with an elapsed-time check on arriving response blocks. These do not guarantee a strict total deadline or server-side cancellation. Stop on any HTTP/transport/response error, including 402/429; retain Retry-After and use no retries or route switching. Do not change funding, model prices or key spending-limit settings; inference can consume the confirmed allowance.
+
+The local self-check passed without loading credentials or attempting a network connection. A separate public GET /v1/models returned the expected 401 without a key; that is not a failed credential or model-quality test. No LarpRouter evaluation key was configured at the time of the check. Authenticated model access, remaining allowance, inference quality and billed cost remain unmeasured. The application suites are not a substitute for this live diagnostic or a provider security audit.
+
 ## Developer tools and skills
 
 These are development aids. The deployed chatbot cannot use Context7, Exa, DeepWiki or web search.
