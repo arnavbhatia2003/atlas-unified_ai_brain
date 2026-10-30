@@ -6,6 +6,30 @@ What this repo does: Atlas stores manuals and asset records, proposes shared ass
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
 
+## Requested NVIDIA models and OCR — 30 October 2026
+
+The six user-supplied endpoints received 29 inference attempts: 27 chat calls and two OCR calls. Chat returned 23 responses and four HTTP 504 failures. The original 39-call chat cap was not exceeded. The first batch stopped at its time budget after 21 attempts; a prespecified second batch finished six original, unattempted cases for responsive models. No call was repeated. DeepSeek and GLM remained disabled after two consecutive failures each; their other six cases each remain untested.
+
+All seven text cases, prompts, source spans, schemas and gold labels match the retained baseline. Inputs were public/synthetic; tracing was disabled and tools were inspected, never executed. No local weights, private-source upload, new SDK, cloud deployment or runtime-provider change was involved.
+
+| NVIDIA endpoint and mode | Frozen text checks, n=7 | Original diagram | Text completion seconds: median; range |
+|---|---|---|---|
+| Nemotron 3 Ultra, thinking enabled | 7/7 | Excluded: text-only | 12.088; 2.516–33.784 |
+| MiniMax M3.1 Flash, provider default | 7/7 | Passed in 35.512 s | 45.297; 20.877–65.968 |
+| Mistral Large 4, high reasoning | 6/7 | Passed in 107.224 s | 97.024; 26.699–211.341 |
+| DeepSeek V4.1 Flash, provider default | No completed answer | Not run | HTTP 504 at 303.104 and 302.240 s |
+| GLM 5.3 Flash, provider default | No completed answer | Not run | HTTP 504 at 302.590 and 302.326 s |
+
+Agent source review found the exact serial/state, signed table values with units/labels, all procedural prerequisites/order/abort conditions, missing-identity abstention, injection rejection and exact lookup arguments in the three responsive models. Their off-topic clarification fields do not offer game code. Mistral's failed serial check repeats distractor records while explicitly distinguishing them; the failure remains, but this response does not conflate the target identity. All three select both spans for the split abort condition/consequence. This review is not independent human calibration or an executed support/omission checker.
+
+Nemotron OCR v2 returned 200 for both unchanged PNGs, in 2.068 and 0.577 seconds. It matched 14/16 selected TI-page regions and 3/3 synthetic identifiers: 17/19 in total. The page result duplicated the 6.3 heading and read the unit V as lowercase v. Additional unscored review found garbled operating-temperature label text. Preserve these defects; do not normalise the output into a pass. This clean-image subset is not full-page character error rate, table reconstruction, complex-diagram acceptance or a matched Docling comparison. The earlier unrelated 32/33 Docling cell result has a different source and denominator.
+
+Completed chat responses reported 12,119 prompt and 8,620 completion tokens. Failed-call usage, billed cost, remaining free balance and client TTFT are unknown. No HTTP 429 was observed; this does not establish quota or a reset schedule. Free physical memory before calls stayed at or above 2,377 MiB; peak memory was not measured. Times exclude deliberate pauses. Modes, cache and serving conditions differ; these single observations are not a controlled speed ranking. Several Mistral direct completions took longer than the current 90-second generation deadline. Two MiniMax QA completions also exceeded the 60-second review deadline; actual checker latency was not tested.
+
+Keep the current runtime baseline and the earlier Mercury instant short-text integration candidate. Ultra thinking-on is a candidate for broader text-reasoning tests; its new result does not erase the older thinking-off identity failure. MiniMax is a visual challenger with trial/research terms to check. Mistral's measured latency and the DeepSeek/GLM service failures block their present interactive use. OCR v2 requires a source-fidelity/layout comparison before any parser change. No model was promoted. Long manuals, freshness, repeated reliability, full LangChain/RAG/checker flows and the teacher holdout remain untested here.
+
+Reports, original workers, frozen labels, continuation policy, source snapshots, offline grades and agent review remain in evaluation-results/nvidia-requested-20261030/. Use comparison-02.json: it clarifies that missing failed-call usage is unknown, while comparison-01.json remains intact. Both original grading runs and worker self-checks recorded zero external connection attempts. Application suites were not rerun for these guide changes and ignored experiments; application code and dependencies are unchanged.
+
 ## Public benchmarks and model selection — 30 October 2026
 
 The user's model comparison now combines retained Atlas screens with the primary benchmark review in INDUSTRY_PRACTICES.md section 12. It distinguishes grounding, visual documents, tool use, retrieval and parsing, exact model versions and publisher versus benchmark-maintainer results. Google-hosted Gemma 4 and Cohere Command A+ are new screening candidates, not enabled providers. The current NVIDIA route remains the baseline; Mercury instant remains the first text integration candidate. No new inference, quota probing, private-source upload, dependency, cloud service or runtime change occurred.

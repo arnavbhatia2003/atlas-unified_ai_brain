@@ -1,7 +1,7 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 29 October 2026.
+Review date: 30 October 2026.
 
 ## Prepare a blind run
 
@@ -234,6 +234,18 @@ The ignored experiment scripts in evaluation-results/provider-access-20261029/ r
 The first frozen direct plan allowed 23 attempts: eight per Gemini model and seven text-only Cohere cases. It used 4,096 output tokens, 360 seconds/call, 20 seconds after each call, a 1,800-second wall budget and a 512 MiB free-memory guard. It made eight attempts before service/request errors disabled candidates: Flash returned two passing responses, 503 and RemoteDisconnected; Flash-Lite returned one pass, one false abstention and 400; Cohere returned 400. The other 15 planned pairs were not attempted. All failures remain. Flash used medium thinking; Flash-Lite used low.
 
 A separate compatibility plan allows seven text cases each for Groq GPT-OSS 120B and Cohere Command A Reasoning. Groq uses medium reasoning, non-streaming strict schema and a 60-second pause after each Groq completion. Cohere uses a 512-token thinking budget and removes only its documented unsupported native string/array length and numeric-range constraints. The original full Pydantic/source validation, source-span IDs, prompts and gold labels remain the scoring contract. Keep the first failed schema screen; do not merge its score with this adapted request. The second plan caps attempts at 14 and wall time at 1,200 seconds, with 20 seconds between all calls and the same memory/output/per-call limits. Each plan checkpoints attempts and stops the affected provider on 401/402/403/429 without rotating keys or retrying through other models. AUDIT.md records the terminal outcomes and limits.
+
+### Requested NVIDIA hosted diagnostic — 30 October 2026
+
+The user requested Ultra, Mistral Large 4, MiniMax M3.1 Flash, DeepSeek V4.1 Flash, GLM 5.3 Flash and Nemotron OCR v2. The retained private client uses NVIDIA REST with the original seven text cases, messages, source spans, tools and full native schemas. The plan includes the original diagram for four documented image-capable chat endpoints; disabled endpoints do not receive it, and text-only Ultra is excluded. The GLM URL slug glm-5-3-flash maps to API ID z-ai/glm-5.3-flash. Mistral's direct-provider account restriction does not establish access through NVIDIA.
+
+The chat plan caps attempts at 39 across both time-budget batches, uses temperature 0.5 and 4,096 completion tokens, and makes one call at a time. A prespecified continuation can finish only original unattempted cases for responsive models after a normal first-batch time-budget stop; it cannot retry failures or override quota/resource stops. Ultra enables thinking; Mistral requests high reasoning; the other models use provider defaults. These settings differ from earlier thinking-off/zero-temperature screens and do not equalise reasoning compute. Keep budget-exhausted or empty responses separate from wrong answers. Native JSON or tool incompatibility is an integration failure; do not silently rewrite the contract to obtain a pass.
+
+OCR uses two original public/synthetic PNGs: the TI LM35 physical page 4 and the project equipment diagram. Nineteen agent-authored, location-specific labels are frozen before calls. They check selected headings, signed voltage values, units, table-header positions and exact equipment identifiers. Normalisation collapses whitespace and maps the Unicode minus to ASCII; it does not repair identifiers or units. This is a small exact-text/coordinate diagnostic on clean rendered images, not full-page character error rate, damaged-scan/multilingual coverage, table reconstruction, arrow reasoning or independent parser acceptance. No Docling comparison or parser replacement follows from it.
+
+Keep the original labels, failed requests, responses, resolved model, finish reason, usage and source hashes under evaluation-results/nvidia-requested-20261030/. The OCR endpoint and stop/pacing bounds are in OPERATIONS.md. Disable tracing, execute no tools and use no local model weights. Reuse the original offline grader, then review every completed answer against the supplied passages. No prompt tuning, automatic model promotion or application-route change is part of this diagnostic.
+
+The completed screen retained 23 chat responses, four 504 failures and all skipped cases. The [audit](AUDIT.md#requested-nvidia-models-and-ocr--30-october-2026) records the seven-text cohorts and separate image results. OCR matched 17/19 frozen regions; duplicated heading text, unit case and additional unscored label damage remain failures. Keep the initial time-budget stop and the six-case continuation as separate raw reports. comparison-02.json corrects only the summary's missing-usage representation; no response, request, gold label or score changed. Offline grading and self-checks attempted no external connections.
 
 ### Azure fixed-evidence diagnostic — 30 October 2026
 

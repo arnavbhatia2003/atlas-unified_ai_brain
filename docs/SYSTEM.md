@@ -1,6 +1,6 @@
 # System design and architecture
 
-Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 29 October 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 30 October 2026.
 
 ## Data flow
 
@@ -203,6 +203,8 @@ The 30 October Azure GPT-5 Mini direct screen completed eight calls and passed s
 The same day's Mercury 3 instant/low screen passed all seven original text cases in each mode. Median completion was 1.201 seconds for instant and 1.612 for low; low used more completion tokens without a measured quality gain. Instant is a promising next short-text integration candidate, not an accepted route or a demonstrated reasoning/vision replacement. Its chat endpoint cannot receive images or replace embeddings. Compare full topic/generation/checker behavior and longer/conflicting procedures before promotion. The one-time free allowance, temperature floor, adapter limits and unknown remaining balance are recorded in OPERATIONS.md and AUDIT.md.
 
 The [public-benchmark review](INDUSTRY_PRACTICES.md#12-benchmarks-for-atlas-model-selection--reviewed-30-october-2026) adds Google-hosted Gemma 4 26B A4B/31B and Cohere Command A+ as screening candidates. Their catalogue entries and public scores do not establish Atlas inference, schema or checker compatibility. Keep embeddings, reranking and parser changes separate from an answer-model comparison. Published thinking-on scores do not describe the current thinking-off NVIDIA route. No runtime routing policy changed.
+
+The [requested NVIDIA diagnostic](INDUSTRY_PRACTICES.md#13-user-requested-nvidia-endpoints--reviewed-30-october-2026) separates five chat endpoints from Nemotron OCR v2. The direct screen uses thinking-enabled Ultra, high-effort Mistral and provider-default MiniMax/DeepSeek/GLM; those modes differ from the earlier baseline. A successful direct request establishes neither ChatNVIDIA integration nor acceptable full-answer/checker latency. Hosted OCR can avoid local inference weights, but its words and boxes still need source-linked layout/table processing and a matched parser comparison. It is not an enabled Docling replacement. See AUDIT.md for retained outcomes before choosing any integration candidate.
 
 Topic and instruction checks still precede every route. Prefer deterministic, revision-aware record/cell lookup for exact identifiers and known table fields; preserve source labels, units and conditions. A short answer is not automatically an easy task. A cheap model must pass identifier, refusal and required-fact checks for its assigned cohort before it handles those requests.
 Use explicit task needs and source metadata to propose escalation: a procedure with prerequisites, conflicting revisions, multiple supporting sources or required visual evidence. Missing retrieval evidence triggers source repair, clarification or abstention; a larger model cannot replace it. A model's confidence alone is not a routing signal. Image questions need source-linked page/crop inputs and a modality-capable model.
