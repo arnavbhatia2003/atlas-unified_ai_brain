@@ -1,6 +1,6 @@
 # System design and architecture
 
-Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 30 October 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 31 October 2026.
 
 ## Data flow
 
@@ -193,6 +193,10 @@ The accepted inputs are PDF/PNG/JPEG manuals and JSON/CSV/XLSX/public-JSON recor
 The next comparison starts with the retained HP/TI failures. HP received whole-document evidence including the preparation pages, so a retrieval-only improvement cannot be credited as a fix for its omitted prerequisite. TI received partial table-related evidence but fell back after support checks; inspect the original row relationships and supplied context before choosing extraction, retrieval or generation as the first failed stage. Retain both failures and keep the teacher holdout untouched.
 
 ### Proposed routing policy — not implemented
+
+On 31 October the user narrowed the next candidate set to AI Studio Gemini, with gemini-3.8-flash first. Other Gemini candidates must be 3.6 Flash or earlier; the selected routine-work candidates are gemini-3.6-flash and gemini-3.5-flash-lite. DeepSeek V4.1 Flash through NVIDIA NIM remains an explicitly requested comparison. This replaces the earlier Mercury/Gemma/Cohere integration priority below, which is retained as historical rationale. It does not change the active factory, embeddings, reranking or parser. Compare the selected profiles on frozen evidence and then the full topic/generation/checker path before promotion. Free quota must cover every check and correction, not only the visible answer.
+
+The proposed division is Flash-Lite for scope/extraction and simple source-backed tasks, 3.6 as a balanced answer challenger, and 3.8 for demanding procedures, conflicts or visual reasoning. These are roles to validate, not implemented routes. Do not map every generation/checking call to 3.8: the supplied screenshot gives only 5 RPM and 20 RPD, while a single answer can schedule many isolated checks. A cheaper verifier needs independently labelled support and omission tests. Shared pacing, daily exhaustion, correction budgets and honest service failure must work before a runtime switch; extending a timeout alone does not solve quota.
 
 Keep Super VL as the active baseline. The [model shortlist](INDUSTRY_PRACTICES.md#model-shortlist-for-atlas) keeps Flash-Lite as a scope/extraction candidate and Flash as a text/visual comparator. Their first direct-API screen exposed a false abstention, request/service failures and Flash completion times above the current generation deadline. No non-NVIDIA runtime provider or automatic route was enabled. The partial Ultra comparison also exposed a serial-identity error. These results do not support automatic promotion.
 

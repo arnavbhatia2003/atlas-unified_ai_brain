@@ -1,7 +1,7 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 30 October 2026.
+Review date: 31 October 2026.
 
 ## Prepare a blind run
 
@@ -212,6 +212,10 @@ An additional failing regression exposed citation digits entering phrase checks.
 The initial decision was NVIDIA-only live tests. The user later supplied provider credentials and account screenshots for bounded public/synthetic comparisons. The dated [shortlist](INDUSTRY_PRACTICES.md#model-shortlist-for-atlas) distinguishes documented capability from Atlas measurements. A key, free quota and compatible API path are still separate requirements; catalogue access alone is insufficient. Do not infer cross-provider quality from a NVIDIA-hosted model with the same family name. These direct-API diagnostics do not verify LangChain provider integration or enable a production route.
 
 Before a new comparison, freeze eligible models, reasoning modes, prompts/evidence, expected facts, request/token/time caps and acceptance criteria. Compare generation separately from support checking. A cheaper checker must pass independently labelled false-support and omission cases; it must not become the judge of its own candidate's quality.
+
+The 31 October selection narrows the next screen to AI Studio Gemini 3.8 Flash low, 3.6 Flash medium and 3.5 Flash-Lite minimal, plus NVIDIA-hosted DeepSeek V4.1 Flash provider default. Keep the original eight cases, prompts, spans, native schemas and gold labels. The new Google payload omits deprecated sampling controls; supported effort profiles differ. Compare configured profiles, and do not attribute differences from the earlier screen solely to model quality. OPERATIONS.md records caps and stop rules. Complete source review, guard/checker calibration and a paired full-pipeline comparison before enabling any route. Do not add other providers to this screen from older shortlist recommendations.
+
+The native procedure-schema rejection has a separately versioned compatibility candidate that removes only native maxItems. Full application limits, immutable span checks and gold remain unchanged. Grade and source-review each candidate separately; do not merge away baseline failures. A resource stop is terminal for its run. Unattempted cases are not wrong answers, and HTTP 200 with empty final text/tool calls is not a usable answer. AUDIT.md records the partial results and resource stop.
 
 | Cohort | Acceptance evidence before routing |
 |---|---|
