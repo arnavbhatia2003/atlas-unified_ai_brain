@@ -474,7 +474,7 @@ The [API documentation](https://larprouter.com/docs) gives https://larprouter.co
 
 | Catalogue routes | Current evidence and Atlas decision |
 |---|---|
-| glm-5.3-flash | Advertised free-tier candidate. Key-specific allowance, strict-schema/tool/image compatibility and model identity remain unverified. The prepared experiment is limited to this route. |
+| glm-5.3-flash | The user confirmed free allowance for this route only on 30 October. Exact remaining quota, strict-schema/tool/image compatibility and model identity remain unverified. The prepared experiment is limited to this route and awaits local replacement-key setup. |
 | glm-5.3; deepseek-v4.1-flash | Online in the supplied screenshot, with published token prices. No free entitlement or response-quality measurement established here. The displayed DeepSeek 1017 version must not be assumed identical to the NVIDIA-tested checkpoint. |
 | deepseek-v4.1-flash-1017-non-abliterated; deepseek-v4.1-flash-1017-abliterated; qwen3.8-27b-non-abliterated | Online in the screenshot under a Zero Data Retention category. This is a retention label, not an identified hosting company or independently verified retention contract. Keep each named variant separate; do not treat a refusal-modified variant as an accuracy improvement. |
 | deepseek-v4.1-flash-fast; kimi-k3.1-pro; minimax-m3.1-flash | Offline in the supplied screenshot. Public listing does not prove current availability. Prior NVIDIA MiniMax results do not establish this gateway's quality, latency or entitlement. |
