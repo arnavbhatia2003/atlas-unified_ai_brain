@@ -6,6 +6,14 @@ What this repo does: Atlas stores manuals and asset records, proposes shared ass
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
 
+## Public benchmarks and model selection — 30 October 2026
+
+The user's model comparison now combines retained Atlas screens with the primary benchmark review in INDUSTRY_PRACTICES.md section 12. It distinguishes grounding, visual documents, tool use, retrieval and parsing, exact model versions and publisher versus benchmark-maintainer results. Google-hosted Gemma 4 and Cohere Command A+ are new screening candidates, not enabled providers. The current NVIDIA route remains the baseline; Mercury instant remains the first text integration candidate. No new inference, quota probing, private-source upload, dependency, cloud service or runtime change occurred.
+
+A local comparison checks the same seven frozen text cases across completed NVIDIA, Groq, Cohere, Azure and Inception runs. Each cohort retains its original semantic findings and failures. Azure is 5/7 text plus the separately passing image case, not a changed 6/8 mixed score. NVIDIA's seven-text median also differs from its earlier five-QA median; a later 28.13-second serial call shows why the short pilot cannot promise latency. Modes, schemas and client timing differ, so the results are not a speed ranking. Public/retained sources, hashes and checks are in evaluation-results/benchmark-review-20261030/.
+
+Context7 supplied generic Gemini schema documentation but did not verify exact Gemma compatibility. Public benchmark scores do not establish current account quotas, remaining free balances, industrial acceptance or independent judge calibration. Full public suites and application tests were not run for this documentation-only comparison. No model weights, benchmark datasets or executables were downloaded.
+
 ## Inception direct screen — 30 October 2026
 
 The user configured a replacement Inception key locally and confirmed remaining free tokens before inference. The catalogue returned mercury-3 and mercury-decide. Fourteen sequential Mercury 3 REST calls completed: instant and low each passed 7/7 unchanged text-case checks. The diagram was excluded because Mercury chat is text-only. Public/synthetic evidence, prompts, source spans and gold labels were retained; no private manual, new SDK, tracing, tool execution or runtime change was involved.

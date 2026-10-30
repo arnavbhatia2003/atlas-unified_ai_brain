@@ -251,6 +251,16 @@ Both modes completed and passed 7/7 automatic checks. Agent review found no wron
 
 AUDIT.md records per-mode completion times and usage; evaluation-results/inception-access-20261030/ retains the reports, hashes, zero-network grading record and source review. Reasoning tokens are part of completion tokens. Client TTFT and billed cost remain unknown; cache observations and reasoning budgets differ. Seven short cases cannot select a general reasoning winner. Test broader procedures, conflicts, long context and all answer/checker stages before any routing change. Keep teacher holdout cases separate.
 
+### Use public benchmarks without replacing application acceptance
+
+The [dated benchmark review](INDUSTRY_PRACTICES.md#12-benchmarks-for-atlas-model-selection--reviewed-30-october-2026) maps grounding, document vision, function calling, retrieval and parsing to separate public evidence. It adds no benchmark pipeline or live calls. Private snapshots and a local seven-text-case comparison are in evaluation-results/benchmark-review-20261030/. The seven-case medians exclude the diagram; they must not be mixed with earlier five-QA or eight-case medians. NVIDIA used an SDK streaming boundary; other providers used REST, with different modes and schemas. These are descriptive observations, not controlled latency rankings.
+
+Before using a public score, record the exact model/snapshot, provider, precision, reasoning mode, prompt, context, tool access, harness/dataset/judge version and metric definition. Keep publisher, benchmark maintainer and Atlas results distinct. An unlisted model has no verified score; an endpoint error has no answer-quality score. Do not transfer a score between similarly named models or compare loose and strict instruction checks. Preserve source snapshots when leaderboard URLs are unversioned or update labels disagree.
+
+Use public results to choose candidates. Freeze new Atlas cases and agreed gates before comparing them. Retain exact identifiers and collisions, row/header/unit/footnote relations, cross-page prerequisites/exceptions, source conflicts/revisions, missing evidence, hostile document instructions and actual page-image questions. Keep objective checks and independent source/required-fact review separate; report false passes, false abstentions and critical errors. Do not alter gold labels after seeing output or use the teacher holdout for tuning.
+
+Compare answer models on the same evidence first, then run accepted candidates through topic, retrieval, generation and all support/omission checks. Measure full-answer latency, attempts, usage and provider waits, not only a fast generation call. Repeat a declared representative subset to inspect variability; choose the repeat count and request/token budget before live execution. A public FACTS result, one tool call or 7/7 short fixtures does not establish full industrial reliability. No judge, paid benchmark, local model or new service was activated by this review.
+
 ### Run the component diagnostic
 
 Add evidence_labels and support_sets to answerable development cases. Each label has a unique id, the original source_sha256, physical page, exact text span, and optional relevance grade 1–3. A support set lists all label IDs needed for one complete acceptable answer. Multiple sets can express valid alternatives.
