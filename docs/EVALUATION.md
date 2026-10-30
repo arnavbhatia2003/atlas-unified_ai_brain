@@ -243,6 +243,14 @@ Eight calls completed; six passed the unchanged automatic checks. The failed ser
 
 Retain the first transport/checkpoint failure separately from the successful run. Reports, hashes, offline checks and source-by-source review are in evaluation-results/azure-access-20261030/. Times are non-streaming completion times, not client TTFT; provider token usage is not measured billing. AUDIT.md records the counts and limits. A later LangChain adapter or production route requires a new paired comparison including retrieval, topic checks, generation, support/omission checks, failures and deadlines.
 
+### Inception fixed-evidence diagnostic — 30 October 2026
+
+The private screen reuses the original prepared messages, native JSON schemas, immutable spans and frozen grader. It compares Mercury 3 instant versus low in alternating order by case, with one sequential call per mode/case, temperature 0.5 and 4,096 completion tokens maximum. The user confirmed free tokens before the 14-call plan. Default self-checks load no credentials; live mode disables tracing and executes no tool. The text-only chat endpoint excludes the original diagram rather than converting it to text or counting it as a pass.
+
+Both modes completed and passed 7/7 automatic checks. Agent review found no wrong target fact or omitted requested procedure step in these outputs. It also noted that the abort claim's selected quote lacks its condition, which is present in the preceding selected span and the same full cited passage. This is a display/attribution limit to review in integration, not proof that the isolated semantic checker ran or passed. Retain all responses and original labels. There was no prompt tuning after observing the answers.
+
+AUDIT.md records per-mode completion times and usage; evaluation-results/inception-access-20261030/ retains the reports, hashes, zero-network grading record and source review. Reasoning tokens are part of completion tokens. Client TTFT and billed cost remain unknown; cache observations and reasoning budgets differ. Seven short cases cannot select a general reasoning winner. Test broader procedures, conflicts, long context and all answer/checker stages before any routing change. Keep teacher holdout cases separate.
+
 ### Run the component diagnostic
 
 Add evidence_labels and support_sets to answerable development cases. Each label has a unique id, the original source_sha256, physical page, exact text span, and optional relevance grade 1–3. A support set lists all label IDs needed for one complete acceptable answer. Multiple sets can express valid alternatives.

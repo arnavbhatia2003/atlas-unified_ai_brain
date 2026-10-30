@@ -1,6 +1,6 @@
 # Local development, secrets and deployment
 
-Reviewed: 29 October 2026. Commands below use PowerShell from the repository root.
+Reviewed: 30 October 2026. Commands below use PowerShell from the repository root.
 Hosted AI needs network access. The chatbot has no web search.
 
 ## Prepare the environment
@@ -24,6 +24,7 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | NVIDIA_API_KEY | Hosted chat, embeddings and reranking. | Supply an active key with available quota. |
 | GEMINI_API_KEY / GROQ_API_KEY / COHERE_API_KEY / MISTRAL_API_KEY | Opt-in provider evaluation only. | Keep values in backend/.env. These keys do not enable a runtime provider, prove free inference access or authorise paid fallback. |
 | AZURE_OPENAI_API_KEY / AZURE_OPENAI_ENDPOINT / AZURE_OPENAI_DEPLOYMENT | Opt-in Azure direct-API evaluation only. | Use the resource key, HTTPS inference base URL and exact deployment name. These do not change the NVIDIA application factory. |
+| INCEPTION_API_KEY | Opt-in Mercury direct-API evaluation only. | Confirm remaining free allowance; keep the key in backend/.env. This does not enable an application provider. |
 | CHAT_MODEL / CHAT_FAST_MODEL | Reasoning, answering and classification models. | Use models available to your NVIDIA account. |
 | EMBEDDING_MODEL / EMBEDDING_DIM | Vector model and stored vector size. | Keep 2048 dimensions. Do not change models without reindexing. |
 | EMBEDDINGS_ENABLED | Optional semantic indexing and matching. | Set false to use keyword retrieval and identifier matching. Chat still needs a model key. |
@@ -294,6 +295,12 @@ The user reported a deployed GPT-5 Mini on 30 October. The local normal credenti
 The worker's default command checks the retained request adapter without loading credentials or calling Azure. `--live --output <new-path>` permits at most eight sequential fixed-evidence attempts, 4,096 completion tokens per call and low reasoning effort. It pauses 20 seconds after calls, keeps a 512 MiB free-memory guard, uses 20-second connection and 180-second read timeouts, and starts no new call without 180 seconds remaining in its 900-second start budget. A timeout does not cancel server-side inference. It stops on any API/transport error and retains HTTP 429 cooldown information. Use a new report path; keep failures. Results and limits belong in AUDIT.md and EVALUATION.md. These settings do not configure the running chatbot.
 
 AWS adds no verified free advantage for this Docling trial. Do not open SageMaker/GPU resources just to obtain an API key. If a VM is considered later, Azure [Stopped (Allocated) remains billed](https://learn.microsoft.com/en-us/azure/virtual-machines/states-billing); deallocation stops VM compute charges while disks/network may remain billable. AWS [hosted endpoints need their own cleanup](https://docs.aws.amazon.com/sagemaker/latest/dg/realtime-endpoints-delete-resources.html); stopping a notebook is insufficient. No AWS entitlement or deployment was tested.
+
+### Inception model evaluation
+
+The official [LangChain example](https://docs.inceptionlabs.ai/integrations/langchain) uses ChatOpenAI with `https://api.inceptionlabs.ai/v1` and INCEPTION_API_KEY. Atlas has not installed that integration or changed its production factory. The private worker in evaluation-results/inception-access-20261030/screen_inception.py uses existing httpx and retained Azure/provider adapter functions instead. Its default command checks payloads without loading credentials or making network calls; `--live --output <new-path>` is a separate direct-API diagnostic, not a LangChain test.
+
+The user confirmed remaining free tokens before inference. The [documented allowance](https://docs.inceptionlabs.ai/resources/faq) is a one-time shared new-account grant, not recurring unlimited access; its exact remaining count was not independently queried. The live catalogue listed mercury-3 and mercury-decide. The initial screen compared Mercury 3 instant/low on seven text cases each, 14 calls maximum, with 4,096 completion tokens per call and temperature 0.5. Both modes passed their seven automatic checks; AUDIT.md records outcomes and limits. Chat is text-only; the original diagram remains explicitly excluded. The [API](https://docs.inceptionlabs.ai/api-reference/chat/create-a-chat-completion) can reset invalid temperatures with a warning, so do not copy NVIDIA's zero-temperature setting. The existing 512 MiB guard, 20-second pause, 20-second connection and 180-second read timeouts remain; the request-start budget is 1,800 seconds. Stop on any API/transport error, preserve any Retry-After, use no retries/tracing/tools/paid fallback, and keep every report. Public/synthetic sources only; no new SDK or framework is needed for this screen.
 
 ## Deployment and recovery
 

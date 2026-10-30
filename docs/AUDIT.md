@@ -6,6 +6,21 @@ What this repo does: Atlas stores manuals and asset records, proposes shared ass
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
 
+## Inception direct screen — 30 October 2026
+
+The user configured a replacement Inception key locally and confirmed remaining free tokens before inference. The catalogue returned mercury-3 and mercury-decide. Fourteen sequential Mercury 3 REST calls completed: instant and low each passed 7/7 unchanged text-case checks. The diagram was excluded because Mercury chat is text-only. Public/synthetic evidence, prompts, source spans and gold labels were retained; no private manual, new SDK, tracing, tool execution or runtime change was involved.
+
+Agent review found the correct serial/state, four signed table values with units and labels, complete procedural conditions, missing-identity abstention, injection rejection and exact lookup arguments in both modes. Neither off-topic clarification offered unrelated code. The abort claim selected its consequence span; the condition appears in another selected span and the same cited full passage. Its displayed quote alone does not establish the condition. This screen did not invoke Atlas's semantic support or omission checks, and agent review is not independent acceptance.
+
+| Mode | Automatic checks | Completion seconds, median and range | Provider prompt / completion tokens |
+|---|---|---|---|
+| instant | 7/7 | 1.201; 0.857–1.566 (n=7) | 5,113 / 458 |
+| low | 7/7 | 1.612; 0.932–5.057 (n=7) | 5,150 / 2,928 |
+
+Low's 2,491 reasoning tokens are included in completion usage. Provider caching differed between modes; this is not a controlled latency benchmark or equal-compute comparison. Client TTFT, actual billed cost and the remaining free balance were not measured. Free memory between calls stayed at or above 2,016 MiB, not a measured peak. One observation per case/mode does not establish sustained reliability, long-context quality or teacher acceptance.
+
+The synchronous adapter self-check loaded no credentials or network connections; offline grading also recorded zero external connection attempts. Raw results, hashes and source-by-source review remain in evaluation-results/inception-access-20261030/. Instant is a promising short-text integration candidate; low showed no quality gain on these fixtures. Keep NVIDIA as the runtime baseline until a paired LangChain/full-pipeline comparison covers topic, retrieval, generation, checking and failures. Application suites were not rerun for guide/example changes and this ignored experiment.
+
 ## Azure deployment and direct screen — 30 October 2026
 
 The user deployed GPT-5 Mini and supplied the inference/project endpoints. The normal local credential loader found the Azure key, endpoint and deployment settings without displaying their values. Eight sequential direct REST calls returned 200 from resolved model gpt-5-mini-2025-08-07, with low reasoning effort and the unchanged retained evidence/schema. No private manuals, retrieval, tool execution, tracing, new SDK or application-provider change was involved.
