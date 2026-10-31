@@ -8,7 +8,7 @@ The assumed load is one trusted examination user and one backend process.
 
 ## LangChain upgrade and Codespaces preparation — 31 October 2026
 
-The app, slim and evaluation dependency sets now align on LangChain 1.4.7, core 1.7.3, LangGraph 1.2.19 and LangSmith 0.14.16. Google integration 4.4.2 uses google-genai 2.34.0. App/evaluation pip check passes; Docling 2.113.0 and docling-parse 7.12.1 were retained. NVIDIA remains the default provider. No saved runtime provider or credential was changed.
+The app, slim and evaluation dependency sets now align on LangChain 1.4.7, core 1.7.3, LangGraph 1.2.19 and LangSmith 0.14.16. Google integration 4.4.2 uses google-genai 2.34.0. App/evaluation pip check passes; Docling 2.113.0 and docling-parse 7.12.1 were retained. NVIDIA remains the default provider. No saved runtime provider or credential was changed. At the user's Codespaces-only instruction, DOCLING_ENABLED=false was saved locally and its disabled status verified without loading the parser. Restart an existing backend to apply this setting.
 
 The opt-in AI Studio factory omits sampling controls, disables automatic retries, separates its local per-model rate buckets from NVIDIA, and adapts only the native array grammar. Full Pydantic/evidence validation remains. Chat generation now uses the primary model; routing and source checks retain the fast model. A shared final-text reader supports structured content blocks and never promotes reasoning text into answers or asset records. This is stage ownership, not evaluated per-question model routing.
 

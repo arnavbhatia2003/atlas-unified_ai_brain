@@ -8,6 +8,7 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Work only in this checkout. Do not create a worktree.
 - Use the existing Git author: arnavbhatia2003 <bhatiaarnav03@gmail.com>.
 - Do not add an AI co-author. Do not rewrite earlier commits or include unrelated edits.
+- Docling must run in the student Codespace only. The local environment and example set DOCLING_ENABLED=false. Native local text extraction is allowed; the remote batch worker is not yet an upload integration.
 - Hosted AI is allowed. Answers must use uploaded or synced records. Chat has no web search.
 - LangSmith tracing was enabled for local model inspection at the user's request on 28 October 2026. Keep credentials in backend/.env; routine tests still disable tracing.
 - The main acceptance test uses manuals selected by the teacher after implementation.

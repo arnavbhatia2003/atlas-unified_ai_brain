@@ -319,6 +319,8 @@ Export source-linked JSON and compare it locally before promotion. A Markdown fi
 
 ### Docling in the student Codespace — prepared 31 October 2026
 
+The user requires Docling on Codespaces only. DOCLING_ENABLED=false is saved in the ignored local backend/.env and is now the example setting. Restart an already running local backend to apply it. Local uploads retain native PDF text and extraction warnings; scanned pages require remote OCR. No automatic transfer to Codespaces is implemented.
+
 The user confirmed an active student allowance, $0 billed usage, and a $0 Codespaces budget with stop usage enabled. Exact remaining compute/storage was not independently queried. Browser automation stopped because URL-policy enforcement is unavailable for the current Windows browser. No Codespace was created or remote parser run by the agent.
 
 The reviewed parser-only branch is [codex/docling-cpu-20261031](https://github.com/arnavbhatia2003/atlas-unified_ai_brain/tree/codex/docling-cpu-20261031). It was published without pushing unrelated local commits. The local checkout remains on main; no worktree was created. Its commits use the user's configured author.
