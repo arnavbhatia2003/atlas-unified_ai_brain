@@ -347,6 +347,8 @@ Use new holdout questions for the next independent test.
 
 ## SDK and parser setup verification — 31 October 2026
 
+The later inference-thread follow-up passed 254 offline backend tests with no skips and kept the import contract. The retained log is evaluation-results/langchain-docling-evals-20261031/inference-threads-backend-01.txt. Fifteen focused job checks include thread admission, child-environment propagation and converter/cache wiring with model loading replaced. No remote speed or fidelity result is implied.
+
 Retain evaluation-results/langchain-docling-evals-20261031. Dependency manifests, solver/install reports, pre/post-upgrade tests, scripts and failed Ragas setup runs are kept there. Application and evaluation environments pass pip check. The full baseline had 234 passing tests; the final upgraded suite passed 244 with no skips after the shared-response cleanup. The successful retained log is backend-final-02.txt; interrupted sandbox/socket and database-readiness failures are not passing runs. Hosted calls are blocked in routine tests for both NVIDIA and Google.
 
 One live test used the unchanged synthetic procedure from tests/fixtures/model_comparison/cases.json, through the actual LangChain primary-generation and isolated evidence/omission checks. It used 3.6 Flash medium and 3.5 Flash-Lite medium, 4,096 output tokens, no automatic retries, a 240-second generation deadline, and per-model pacing. It generated all ten required phrase groups in 67.621 seconds across eight calls. Exact source-span validation also passed. It did not execute topic routing, ingestion, retrieval, an agent tool or a source-linked diagram path. The response and verified LangSmith trace are in sdk-procedure-01.json.
