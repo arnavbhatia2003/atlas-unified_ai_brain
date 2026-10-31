@@ -40,7 +40,7 @@ from app.engine.graph.model import (
     sensor_node,
     work_order_node,
 )
-from app.services.llm import get_extract_model, json_response_format, resilient
+from app.services.llm import get_extract_model, structured_output_kwargs, resilient, response_text as _text_of
 
 from .resolve_mention import resolve_mention
 
@@ -163,16 +163,6 @@ _JSON_SHAPE = (
 )
 
 
-def _text_of(raw: Any) -> str:
-    c = getattr(raw, "content", raw)
-    return c if isinstance(c, str) else str(c)
-
-
-def _reasoning_of(raw: Any) -> str:
-    ak = getattr(raw, "additional_kwargs", {}) or {}
-    return str(ak.get("reasoning_content") or ak.get("reasoning") or "")
-
-
 def _extract_json(text: str) -> dict[str, Any] | None:
     text = (text or "").strip()
     start, end = text.find("{"), text.rfind("}")
@@ -204,7 +194,7 @@ async def _extract_one(text: str, raw: dict[str, Any]) -> dict[str, Any]:
     out = await model.ainvoke(
         [SystemMessage(content="detailed thinking off\n" + _SYSTEM),
          HumanMessage(content=human)],
-        response_format=json_response_format("OperationalExtraction", OpsExtraction.model_json_schema()),
+        **structured_output_kwargs("OperationalExtraction", OpsExtraction.model_json_schema()),
     )
     if getattr(out, "response_metadata", {}).get("finish_reason") == "length":
         raise ValueError("Operational extraction was truncated")

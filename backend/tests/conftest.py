@@ -28,5 +28,6 @@ def no_hosted_models(monkeypatch):
     def disabled(*args, **kwargs):
         raise ConnectionError("Hosted models disabled in unit tests; use a live evaluation")
     monkeypatch.setattr(llm, "ChatNVIDIA", disabled)
+    monkeypatch.setattr(llm, "ChatGoogleGenerativeAI", disabled)
     monkeypatch.setattr(llm, "NVIDIARerank", disabled)
     monkeypatch.setattr(embeddings, "NVIDIAEmbeddings", disabled)

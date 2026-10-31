@@ -31,9 +31,10 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
+from app.config import get_settings
 from app.db import get_pool
 from app.engine.graph.model import asset_node
-from app.services.llm import get_fast_chat_model, json_response_format, resilient
+from app.services.llm import get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text
 
 from .base import emit, sse
 from .compliance import get_compliance_graph
@@ -186,7 +187,7 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
     async def invoke(messages, name, schema):
         async with semaphore:
             started = time.perf_counter()
-            raw = await get_fast_chat_model().ainvoke(messages, response_format=json_response_format(name, schema))
+            raw = await get_fast_chat_model().ainvoke(messages, **structured_output_kwargs(name, schema))
             if "length" in str(getattr(raw, "response_metadata", {}).get("finish_reason", "")):
                 raise ValueError("Source review exhausted its completion budget")
             emit("verification_complete", "Source review call finished", kind=name,
@@ -333,8 +334,8 @@ _GATEKEEPER_SYS = (
 _SCOPES = ("in_scope", "off_topic", "injection", "unclear")
 
 
-def _json_obj(text: str) -> dict[str, Any]:
-    text = text or ""
+def _json_obj(text: str | list) -> dict[str, Any]:
+    text = response_text(text)
     start, end = text.find("{"), text.rfind("}")
     if start == -1 or end <= start:
         return {}
@@ -385,7 +386,7 @@ async def _triage(message: str, *, document_id: int | None = None, history: list
                         "document_context": document_context,
                     })
                 ),
-            ], response_format=json_response_format("Intent", {
+            ], **structured_output_kwargs("Intent", {
                 "type": "object", "properties": {
                     "scope": {"type": "string", "enum": sorted(_SCOPES)},
                     "intent": {"type": "string", "enum": ["ask", "asset_lookup", "rca", "compliance"]},
@@ -393,7 +394,7 @@ async def _triage(message: str, *, document_id: int | None = None, history: list
                 "required": ["scope", "intent", "clarify"], "additionalProperties": False,
             })
         ), timeout=20)
-        text = raw.content if isinstance(raw.content, str) else str(raw.content)
+        text = raw.content
         return _Triage.model_validate(_json_obj(text)).model_dump()
     except Exception as exc:
         return {"scope": "unavailable", "intent": "ask", "clarify": "", "error_type": type(exc).__name__}
@@ -498,7 +499,7 @@ async def _ground_overview_points(references: _ReferencedAnswer, spans: dict, at
         )), HumanMessage(content=json.dumps({'proposed_point':claim.text,'sources':own},ensure_ascii=False))]
         async with semaphore:
             started = time.perf_counter()
-            raw = await get_fast_chat_model().ainvoke(messages,response_format=json_response_format('SourceLocalOverview',schema))
+            raw = await get_fast_chat_model().ainvoke(messages,**structured_output_kwargs('SourceLocalOverview',schema))
             emit('generation_complete','Source-local overview point generated',metrics={
                 'stage':'source_local_overview','attempt':attempt,'model_seconds':round(time.perf_counter()-started,3),
                 **(getattr(raw,'usage_metadata',None) or {}),'answer_delivery':'buffered_until_validated'})
@@ -556,15 +557,15 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
     for attempt in range(attempts):
         raw_text = ""
         try:
-            model = get_fast_chat_model()
+            model = get_answer_model()
             started = time.perf_counter()
             first = None
             usage, content_chunks = {}, 0
-            response_format = json_response_format("ClaimAnswer", schema)
-            async with asyncio.timeout(90):
+            output_kwargs = structured_output_kwargs("ClaimAnswer", schema)
+            async with asyncio.timeout(get_settings().chat_generation_timeout_seconds):
                 if hasattr(model, "astream"):
                     raw = None
-                    async for chunk in model.astream(messages, response_format=response_format):
+                    async for chunk in model.astream(messages, **output_kwargs):
                         if chunk.content:
                             content_chunks += 1
                             if first is None:
@@ -575,7 +576,7 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                     if raw is None:
                         raise ValueError("Model stream returned no output")
                 else:
-                    raw = await model.ainvoke(messages, response_format=response_format)
+                    raw = await model.ainvoke(messages, **output_kwargs)
                     usage = getattr(raw, "usage_metadata", None) or {}
             duration = time.perf_counter() - started
             output_tokens = usage.get("output_tokens")
@@ -588,7 +589,7 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
             })
             if "length" in str(getattr(raw, "response_metadata", {}).get("finish_reason", "")):
                 raise ValueError("Model exhausted its completion budget")
-            raw_text = raw.content if isinstance(raw.content, str) else str(raw.content)
+            raw_text = raw.content
             data = _json_obj(raw_text)
             if overview:
                 grouped = _OverviewReferences.model_validate(data)

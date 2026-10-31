@@ -322,7 +322,7 @@ The original chatbot request also needs the following acceptance measurements. T
 - Freshness: changed structured fields, deleted records and conflicting manual revisions. Distinguish stored revisions from an explicit authority/supersession decision. Check stale graph/index use and stale answers separately.
 - Routing and tools: expected workflow/model, actual calls, validated arguments, selected scope and errors. The current bounded workflow events are not proof of an evaluated model-directed tool policy. No chat web-search route is allowed.
 - Visual evidence: expected region, row/column/legend/arrow relationship, supplied page/crop, source hash and exact visual attribution. A vision model receiving text alone is not a visual test.
-- Model comparison: the same frozen facts, procedures, conflicts, missing evidence and adversarial tasks on the current model and smaller candidate. Count critical errors and false abstentions before latency savings. Include topic and support-check behavior; the current fast client is shared with generation.
+- Model comparison: the same frozen facts, procedures, conflicts, missing evidence and adversarial tasks on the current model and smaller candidate. Count critical errors and false abstentions before latency savings. Include topic and support-check behavior; generation now uses the primary client and checking uses the fast client; their quality must still be compared together.
 - Operations: end-to-end and stage time, request/retry count, provider-reported usage/cost, queue/rate-limit waits and peak memory. Report latency percentiles with sample counts; unknown cost is not zero. Confirm trace export on a real authorised run and retain failure/fallback modes.
 
 Start with the retained HP/TI cases before adding retrieval techniques. HP already received its preparation pages; TI's support errors concern the selected table evidence. A source-complete context comparison and independent required-fact review must distinguish generation omissions from source/index misses. Rerun all retained cases after a fix; do not remove either failure or repurpose the teacher holdout for tuning.
@@ -344,6 +344,18 @@ They are regression evidence. Some cases were used to repair earlier behavior.
 Do not present them as an independent blind test, a current run or a proof of industrial readiness.
 After a failed blind case causes a code change, keep the original result and add the case to regression testing.
 Use new holdout questions for the next independent test.
+
+## SDK and parser setup verification — 31 October 2026
+
+Retain evaluation-results/langchain-docling-evals-20261031. Dependency manifests, solver/install reports, pre/post-upgrade tests, scripts and failed Ragas setup runs are kept there. Application and evaluation environments pass pip check. The full baseline had 234 passing tests; the final upgraded suite passed 244 with no skips after the shared-response cleanup. The successful retained log is backend-final-02.txt; interrupted sandbox/socket and database-readiness failures are not passing runs. Hosted calls are blocked in routine tests for both NVIDIA and Google.
+
+One live test used the unchanged synthetic procedure from tests/fixtures/model_comparison/cases.json, through the actual LangChain primary-generation and isolated evidence/omission checks. It used 3.6 Flash medium and 3.5 Flash-Lite medium, 4,096 output tokens, no automatic retries, a 240-second generation deadline, and per-model pacing. It generated all ten required phrase groups in 67.621 seconds across eight calls. Exact source-span validation also passed. It did not execute topic routing, ingestion, retrieval, an agent tool or a source-linked diagram path. The response and verified LangSmith trace are in sdk-procedure-01.json.
+
+Ragas 0.4.3 Faithfulness scored that answer 1.0 using an explicit Flash-Lite medium judge with two calls and one attempt per call. It was not a paid/default OpenAI judge. The first attempts stopped because the isolated environment lacked a memory helper and Instructor's required jsonref extra. Both failures remain. ragas-oracle-03.json records the completed score and LangSmith feedback ID. This same-family judge is uncalibrated and does not establish completeness. Phrase checks are mechanical development checks.
+
+Ragas also re-scored two retained retrieval runs by passage ID, without executing current retrieval. Both had recall 1.0; precision was 0.02586 and 0.01724. Those contexts were broad and most passages lacked positive relevance labels. Treat this as an old-context diagnostic, not a current ranking result or evidence that 97–98% of context is wrong.
+
+The one-job Codespaces controller's offline checks exercise page admission, timeout and memory termination without loading Docling. Remote dependency installation, cold model download, layout/table fidelity, long-book memory and the end-to-end upload path remain unverified. Do not count its configuration or a successful process exit as extraction accuracy.
 
 ## Latest development verification
 

@@ -63,6 +63,14 @@ class Settings(BaseSettings):
     # Max burst allowed before the steady per-second refill throttles callers.
     nvidia_burst: int = Field(default=5, alias="NVIDIA_BURST")
 
+    chat_provider: Literal["nvidia", "google_genai"] = Field(default="nvidia", alias="CHAT_PROVIDER")
+    gemini_api_key: SecretStr = Field(default=SecretStr(""), alias="GEMINI_API_KEY")
+    gemini_max_rpm: float = Field(default=4, gt=0, alias="GEMINI_MAX_RPM")
+    gemini_fast_max_rpm: float = Field(default=12, gt=0, alias="GEMINI_FAST_MAX_RPM")
+    chat_generation_timeout_seconds: int = Field(default=90, ge=1, le=360, alias="CHAT_GENERATION_TIMEOUT_SECONDS")
+    chat_thinking_level: Literal["minimal", "low", "medium", "high"] | None = Field(default=None, alias="CHAT_THINKING_LEVEL")
+    chat_fast_thinking_level: Literal["minimal", "low", "medium", "high"] | None = Field(default=None, alias="CHAT_FAST_THINKING_LEVEL")
+
     # Hosted chat model. Grounded JSON is streamed internally and validated
     # before delivery; latency depends on retrieval, rate limiting and the provider.
     chat_model: str = Field(

@@ -137,8 +137,16 @@ Do not place database passwords in shell history.
 ## Verify changes
 
 For the first NVIDIA-only model comparison, use the dry-run/live command and bounds in [Evaluation](EVALUATION.md#screen-hosted-models-before-routing-changes). The live command uses the normal backend credential loader; never copy key values into cases, CLI arguments or reports. It does not require a running API or database and does not change backend/.env. Prefer public/synthetic evidence for cross-model screening.
-LangChain's shared model interface supports provider integrations; Atlas's current production factory still constructs ChatNVIDIA. The screening command uses `init_chat_model(..., model_provider="nvidia")` with NVIDIA-specific options isolated in one constructor. Another provider needs its own installed integration, credential, compatible structured-output/tool/vision path and the same comparison. Do not assume changing a base URL or model string preserves every capability.
+LangChain's shared model interface now has an opt-in AI Studio integration. CHAT_PROVIDER defaults to nvidia; google_genai selects ChatGoogleGenerativeAI with GEMINI_API_KEY and vertexai=false. No saved provider selection was changed. The screening command uses `init_chat_model(..., model_provider="nvidia")` with NVIDIA-specific options isolated in one constructor. Another provider needs its own installed integration, credential, compatible structured-output/tool/vision path and the same comparison. Do not assume changing a base URL or model string preserves every capability.
 NVIDIA's [official FAQ](https://forums.developer.nvidia.com/t/nvidia-nim-faq/300317) says hosted limits vary by model and shared load. The account's exact quota/reset is unknown. NVIDIA_MAX_RPM is an application-local pacing setting, not a measured provider allowance; a configured value of 35 does not guarantee 35 successful requests per minute. The independent comparison pauses after each call and stops on HTTP 429. Do not immediately restart it, rotate keys or switch models to evade a cooldown. Keep any returned Retry-After value and check account status before a later run. No automatic retry or fallback is used by this harness.
+
+### Upgraded model clients — 31 October 2026
+
+Full, slim and isolated evaluation requirements now align on langchain 1.4.7, core 1.7.3, langgraph 1.2.19 and langsmith 0.14.16. Google uses langchain-google-genai 4.4.2 / google-genai 2.34.0. Both environments pass pip check. Ragas stays at 0.4.3 in .venv-eval; Instructor's google-genai extra and pinned jsonref are required for its Google judge.
+
+See backend/.env.example for the opt-in Gemini candidate. Final chat answers use CHAT_MODEL; routing and evidence checks use CHAT_FAST_MODEL. Thinking levels are explicit and model-specific. Google requests omit sampling controls and disable automatic retries. Its per-model process-local rate buckets are separate from NVIDIA; these do not enforce an account's daily quota. CHAT_GENERATION_TIMEOUT_SECONDS defaults to 90; the opt-in example permits 240 seconds for slower candidates. No automatic provider fallback is enabled.
+
+Google receives a simplified native JSON grammar without array maxItems; the original Pydantic contracts and exact-span checks still run. Final text blocks are parsed without promoting reasoning blocks into answers or asset records. Preserve model messages, IDs and thought signatures for any future tool round trip; this app change does not implement an agent tool loop.
 
 ### Inspect live model calls with LangSmith
 
@@ -205,7 +213,7 @@ Keep all reports. Non-streaming completion times do not measure client TTFT. Pro
 
 ### Selected Gemini and DeepSeek screen — 31 October 2026
 
-The user's current comparison uses AI Studio's Gemini Developer API: gemini-3.8-flash low, gemini-3.6-flash medium and gemini-3.5-flash-lite minimal. DeepSeek uses NVIDIA NIM's deepseek-ai/deepseek-v4.1-flash, with the prior provider-default payload unchanged. The ignored client in evaluation-results/gemini-priority-20261031/screen_selected.py reuses retained request/response helpers and eight frozen public/synthetic cases. No new SDK, runtime provider or dependency is installed.
+The user's current comparison uses AI Studio's Gemini Developer API: gemini-3.8-flash low, gemini-3.6-flash medium and gemini-3.5-flash-lite minimal. DeepSeek uses NVIDIA NIM's deepseek-ai/deepseek-v4.1-flash, with the prior provider-default payload unchanged. The ignored client in evaluation-results/gemini-priority-20261031/screen_selected.py reuses retained request/response helpers and eight frozen public/synthetic cases. This initial direct screen preceded the SDK integration described below.
 
 Without --live it checks adapters without loading credentials or using the network. Live mode requires --confirmed-free-allowance, --provider gemini or nvidia and --output pointing to a new JSON file in that experiment folder. Use only the previously authorised free allowances; a catalogue entry is not remaining credit. The normal loader reads GEMINI_API_KEY or NVIDIA_API_KEY from backend/.env. Keys stay in headers sent only to their official fixed HTTPS origins; redirects and external tracing are disabled. No web grounding or generated tool is executed.
 
@@ -308,6 +316,30 @@ Decision: prefer a personally owned GitHub Codespace for bounded parser comparis
 
 For an initial remote trial, use a public official manual, one parser process, small page batches and a fixed timeout. Keep source SHA-256, one-based physical pages, parser/model versions, coordinates, table cells, elapsed time, peak resident/committed memory and failures. Retain the native-text baseline and both passing and failed pages. Do not upload the supplied books or private site records as part of this public benchmark.
 Export source-linked JSON and compare it locally before promotion. A Markdown file alone is not a replacement for Atlas's custody data. An authenticated job API, bounded uploads, cancellation, restart/retry handling and result validation are still required before remote parsing can serve normal Atlas ingestion. Do not add a tunnel or silently route uploads to a third party.
+
+### Docling in the student Codespace — prepared 31 October 2026
+
+The user confirmed an active student allowance, $0 billed usage, and a $0 Codespaces budget with stop usage enabled. Exact remaining compute/storage was not independently queried. Browser automation stopped because URL-policy enforcement is unavailable for the current Windows browser. No Codespace was created or remote parser run by the agent.
+
+The reviewed parser-only branch is [codex/docling-cpu-20261031](https://github.com/arnavbhatia2003/atlas-unified_ai_brain/tree/codex/docling-cpu-20261031). It was published without pushing unrelated local commits. The local checkout remains on main; no worktree was created. Its commits use the user's configured author.
+
+1. Open that branch. Select Code → Codespaces → … → New with options.
+2. Confirm your personal account is the payer. Select the same branch and .devcontainer/docling/devcontainer.json.
+3. Select the largest enabled Machine type if that is your preference. The configuration requires at least four cores and 16 GB RAM; it does not force the largest machine. Availability depends on the account. Keep the $0 stop budget. [Creation options](https://docs.github.com/en/codespaces/developing-in-a-codespace/creating-a-codespace-for-a-repository?tool=webui), [machine types](https://docs.github.com/en/codespaces/customizing-your-codespace/changing-the-machine-type-for-your-codespace?tool=webui).
+4. Create the Codespace and wait for the post-create setup to finish. It installs the pinned CPU parser in backend/.venv-docling. It starts no API, parser, model download or database. No AI-provider key is needed.
+5. Run the first public-document job in the Codespace terminal, not Windows:
+
+```bash
+mkdir -p evaluation-results
+curl --fail --location --proto '=https' --max-filesize 52428800 --output /tmp/lm35.pdf https://www.ti.com/lit/ds/symlink/lm35.pdf
+backend/.venv-docling/bin/python backend/docling_job.py /tmp/lm35.pdf --pages 4 --output evaluation-results/lm35-run-01
+```
+
+The first conversion downloads public Docling model files into the remote cache. Allow this cold start to finish within the job deadline. A failed setup or job is not a passing parse. Download manifest.json, document.json and worker.log, and retain source.pdf with them. Compare table labels, signs, units and cell relationships with physical page 4. Do not upload private records or the supplied books for this first public check.
+
+The job admits one PDF up to 50 MiB and 1–10 selected physical pages. One file lock permits one job. It samples the process tree every 250 ms, stops above 4 GiB resident memory or below 512 MiB available memory, and limits execution to 900 seconds. Native allocation spikes can precede a sampled limit; this is not a kernel memory limit. Source bytes, SHA-256, page mapping, Docling JSON, tables and coordinates remain in the output. A partial parse or missing page is a failure. This manual batch worker is not connected to Atlas uploads.
+
+[GitHub bills included compute with a per-core multiplier](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces). Before other monthly usage, 180 core-hours permits 45 hours on four cores, 22.5 on eight, 11.25 on sixteen or 5.625 on thirty-two. Storage has a separate 20 GB-month allowance and still counts while stopped. Choose … → Stop codespace after the job; closing its tab is insufficient. Set a short idle timeout in personal Codespaces preferences. The parser currently uses two inference threads and batches of one; extra machine cores alone do not establish a speedup. Measure a small batch before changing parser parallelism.
 
 ### Docling on Azure: proposed first experiment
 

@@ -114,7 +114,7 @@ def test_truncated_json_answer_is_not_accepted(monkeypatch):
         async def ainvoke(self, messages, **kwargs):
             assert kwargs["response_format"]["type"] == "json_schema"
             return SimpleNamespace(content='{"answerable":true,"answer":"Incomplete","citations":["PDF:1:p1:c0"]}',response_metadata={"finish_reason":"length"})
-    monkeypatch.setattr(chat,"get_fast_chat_model",lambda:Model())
+    monkeypatch.setattr(chat,"get_answer_model",lambda:Model())
     monkeypatch.setattr(chat,"resilient",lambda m:m)
     monkeypatch.setattr(chat,"emit",lambda *args,**kwargs:None)
     assert asyncio.run(chat._stream_grounded_answer("","",{"PDF:1:p1:c0":"Inspection interval is 17 days."})) == ""
@@ -267,7 +267,7 @@ def test_citation_requires_verbatim_support_in_that_passage(monkeypatch,quote,ac
         async def ainvoke(self,messages,**kwargs):
             assert "claims" in kwargs["response_format"]["json_schema"]["schema"]["required"]
             return SimpleNamespace(content=claim_response({"answerable":True,"answer":"17 days","citations":[handle],"support":[{"citation":handle,"quote":quote}]}, messages))
-    monkeypatch.setattr(chat,"get_fast_chat_model",lambda:Model())
+    monkeypatch.setattr(chat,"get_answer_model",lambda:Model())
     monkeypatch.setattr(chat,"resilient",lambda m:m)
     monkeypatch.setattr(chat,"emit",lambda *args,**kwargs:None)
     result=asyncio.run(chat._stream_grounded_answer("","",{handle:"Inspection interval is 17 days."}))
@@ -286,7 +286,7 @@ def test_quote_retry_keeps_unverified_draft_but_requires_correct_source(monkeypa
                 assert '"unverified_draft"' in messages[1].content
                 assert "17 days" in messages[1].content
             return SimpleNamespace(content=claim_response({"answerable": True, "answer": f"17 days [{handle}]", "citations": [handle], "support": [{"citation": handle, "quote": "Inspection interval is 17 days."}]}, messages))
-    monkeypatch.setattr(chat, "get_fast_chat_model", lambda: Model())
+    monkeypatch.setattr(chat, "get_answer_model", lambda: Model())
     monkeypatch.setattr(chat, "resilient", lambda model: model)
     monkeypatch.setattr(chat, "emit", lambda *args, **kwargs: None)
     answer = asyncio.run(chat._stream_grounded_answer("", "What is the interval?", {wrong: "This page describes a different model.", correct: "Inspection interval is 17 days."}))
@@ -322,7 +322,7 @@ def test_quote_from_another_page_cannot_validate_the_cited_page(monkeypatch):
     class Model:
         async def ainvoke(self,*args,**kwargs):
             return SimpleNamespace(content=claim_response({"answerable":True,"answer":f"17 days [{wrong}]","citations":[wrong],"support":[{"citation":wrong,"quote":"Inspection interval is 17 days."}]}, args[0]))
-    monkeypatch.setattr(chat,"get_fast_chat_model",lambda:Model())
+    monkeypatch.setattr(chat,"get_answer_model",lambda:Model())
     monkeypatch.setattr(chat,"resilient",lambda m:m)
     monkeypatch.setattr(chat,"emit",lambda *args,**kwargs:None)
     result=asyncio.run(chat._stream_grounded_answer("","",{wrong:"A different fact.",correct:"Inspection interval is 17 days."}))
@@ -341,7 +341,7 @@ def test_model_ttft_measured_without_publishing_unvalidated_json(monkeypatch):
             yield AIMessageChunk(content=payload[:30])
             assert not any(e[0]=='token' for e in events)
             yield AIMessageChunk(content=payload[30:],usage_metadata={'input_tokens':20,'output_tokens':40,'total_tokens':60})
-    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
     monkeypatch.setattr(chat,'resilient',lambda m:m)
     monkeypatch.setattr(chat,'emit',lambda step,message,**extra:events.append((step,extra)))
     result=asyncio.run(chat._stream_grounded_answer('','',{handle:'Inspection interval is 17 days.'}))

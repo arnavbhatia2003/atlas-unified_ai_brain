@@ -31,7 +31,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.knowledge.identity import CanonicalConcept, weight_of
 from app.knowledge.patterns import ALL_PATTERNS
-from app.services.llm import get_extract_model, json_response_format, resilient
+from app.services.llm import get_extract_model, structured_output_kwargs, resilient, response_text as _text_of
 
 from .documents import ParsedDocument
 
@@ -147,16 +147,6 @@ _MENTION_SCHEMA = {
 }
 
 
-def _text_of(raw: Any) -> str:
-    c = getattr(raw, "content", raw)
-    return c if isinstance(c, str) else str(c)
-
-
-def _reasoning_of(raw: Any) -> str:
-    ak = getattr(raw, "additional_kwargs", {}) or {}
-    return str(ak.get("reasoning_content") or ak.get("reasoning") or "")
-
-
 def _extract_json(text: str) -> dict[str, Any] | None:
     text = (text or "").strip()
     start, end = text.find("{"), text.rfind("}")
@@ -183,11 +173,11 @@ async def _ie_chunk(model: Any, chunk_text: str) -> list[dict[str, Any]]:
             [
                 SystemMessage(content="detailed thinking off\n" + _SYSTEM),
                 HumanMessage(content=human),
-            ], response_format=json_response_format("AssetMentions", _MENTION_SCHEMA)
+            ], **structured_output_kwargs("AssetMentions", _MENTION_SCHEMA)
     )
     if getattr(out, "response_metadata", {}).get("finish_reason") == "length":
         raise ValueError("Asset extraction was truncated; retry extraction")
-    data = _extract_json(_text_of(out)) or _extract_json(_reasoning_of(out))
+    data = _extract_json(_text_of(out))
     if not data or not isinstance(data.get("mentions"), list) or any(not isinstance(m, dict) for m in data["mentions"]):
         raise ValueError("Asset extraction returned invalid JSON; retry extraction")
     return data["mentions"]

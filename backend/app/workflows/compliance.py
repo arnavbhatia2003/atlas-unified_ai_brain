@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from app.db import get_pool
 from app.engine.graph.model import RelationType, asset_node, rule_node
 from app.engine.graph.store import GraphStore
-from app.services.llm import get_fast_chat_model, json_response_format, resilient
+from app.services.llm import get_fast_chat_model, structured_output_kwargs, resilient, response_text as _text_of
 
 from .base import emit, sse
 from .resolve_mention import resolve_mention
@@ -69,11 +69,6 @@ _JSON_SHAPE = (
 )
 
 
-def _text_of(raw: Any) -> str:
-    c = getattr(raw, "content", raw)
-    return c if isinstance(c, str) else str(c)
-
-
 async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, Any]:
     # The deterministic at-risk list remains authoritative over model narrative.
     q = question.strip() or (
@@ -91,7 +86,7 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
         model = resilient(get_fast_chat_model())
         raw = await model.ainvoke(
             [SystemMessage(content=_SYSTEM), HumanMessage(content=human)],
-            response_format=json_response_format("ComplianceNarrative", ComplianceNarrative.model_json_schema()),
+            **structured_output_kwargs("ComplianceNarrative", ComplianceNarrative.model_json_schema()),
         )
         if (getattr(raw, "response_metadata", {}) or {}).get("finish_reason") == "length":
             raise ValueError("Truncated workflow output")

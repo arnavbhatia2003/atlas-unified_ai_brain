@@ -290,7 +290,7 @@ def test_overview_contract_reserves_separate_evidence_for_topic_groups(monkeypat
             assert set(schema['required']) == {'answerable','purpose','requirements','topics'}
             span=schema['$defs']['_OverviewClaim']['properties']['evidence']['items']['enum'][0]
             return SimpleNamespace(content=json.dumps({'answerable':True,'purpose':{'text':'A calibration manual.','evidence':[span]},'requirements':None,'topics':[{'text':'Covers calibration checks.','evidence':[span]}]}))
-    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
     monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)
     answer=asyncio.run(chat._stream_grounded_answer('','Explain this',{'PDF:1:p1:c0':'Manual describes calibration checks.'},overview=True))
     assert 'A calibration manual.' in answer and 'Covers calibration checks.' in answer
@@ -379,7 +379,7 @@ def test_support_check_failure_cannot_emit_a_model_answer(monkeypatch):
             return SimpleNamespace(content=json.dumps({'answerable':True,'claims':[{'text':'Unsupported conclusion.','evidence':[span]}]}))
     async def rejected(*args): return [{'claim':0,'error':'Unsupported conclusion.'}]
     events=[]
-    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
     monkeypatch.setattr(chat,'_check_claim_support',rejected)
     monkeypatch.setattr(chat,'emit',lambda step,*args,**kwargs:events.append(step))
     assert asyncio.run(chat._stream_grounded_answer('','Question',{'p1':'A source passage with a different fact.'}))==''

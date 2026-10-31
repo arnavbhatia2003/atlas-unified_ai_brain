@@ -8,7 +8,7 @@ Source-backed questions over manuals, asset records and an evidence graph.
 
 Atlas is a software engineering application in active development. Industrial chatbot acceptance is incomplete. It accepts manuals and structured records, proposes shared asset identities, and supports document questions, root-cause hypotheses and recorded compliance checks.
 
-The chatbot answers from uploaded or synced evidence. It has no web search. NVIDIA-hosted chat, embeddings and reranking still need network access and an active key.
+The chatbot answers from uploaded or synced evidence. It has no web search. NVIDIA is the default hosted provider. The opt-in AI Studio chat integration, NVIDIA embeddings and reranking need network access and valid account quota.
 
 ## Start here
 
@@ -72,7 +72,7 @@ Run the backend tests and frontend lint/build as described in Operations. Unit t
 For real answer evaluation, use teacher-authored cases with backend/evaluate.py and inspect every cited page.
 A passing test suite, valid citation or matching quote does not prove answer correctness.
 Known-document demo scripts remain regression tools, not a blind benchmark.
-The latest local check passed 234 backend tests. Bounded NVIDIA model screens and earlier document reviews retained table omissions, service/integration failures and OCR defects; see [the current audit](docs/AUDIT.md#hosted-model-screening--29-october-2026) before the examination.
+The latest local check passed 244 backend tests. Bounded NVIDIA model screens and earlier document reviews retained table omissions, service/integration failures and OCR defects; see [the current audit](docs/AUDIT.md#hosted-model-screening--29-october-2026) before the examination.
 
 Run this version on localhost or through the configured authenticated gateway. Hosted Compose serves the interface and API through an authenticated HTTPS gateway. It is a shared workspace, with no tenant isolation.
 Use one backend process. Postgres retains upload jobs and events; interrupted jobs resume after restart. RCA produces hypotheses; compliance checks records and does not certify legal compliance.
