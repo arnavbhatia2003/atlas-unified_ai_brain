@@ -334,12 +334,36 @@ The reviewed parser-only branch is [codex/docling-cpu-20261031](https://github.c
 ```bash
 mkdir -p evaluation-results
 curl --fail --location --proto '=https' --max-filesize 52428800 --output /tmp/lm35.pdf https://www.ti.com/lit/ds/symlink/lm35.pdf
-backend/.venv-docling/bin/python backend/docling_job.py /tmp/lm35.pdf --pages 4 --output evaluation-results/lm35-run-01
+backend/.venv-docling/bin/python backend/docling_job.py /tmp/lm35.pdf --pages 4 --expectations backend/tests/fixtures/parsing/ti-lm35.json --output evaluation-results/lm35-run-01
 ```
 
-The first conversion downloads public Docling model files into the remote cache. Allow this cold start to finish within the job deadline. A failed setup or job is not a passing parse. Download manifest.json, document.json and worker.log, and retain source.pdf with them. Compare table labels, signs, units and cell relationships with physical page 4. Do not upload private records or the supplied books for this first public check.
+The first conversion downloads public Docling model files into the remote cache. Allow this cold start to finish within the job deadline. A failed setup or job is not a passing parse. Retain the whole output directory: source.pdf, source-evidence.json, pages/, document.json, config.json, validation.json, manifest.json and worker.log. The native text and page previews are checkpointed before model conversion, so they survive a model failure. Compare table labels, signs, units and cell relationships with physical page 4. The small development label file is tied to the original PDF hash; a revised download must fail those labels. Do not alter gold values to make a candidate pass. Do not upload private records or the supplied books for this first public check.
 
-Inference threads default to two. On a four-core Codespace, add --threads 4 to the command and choose a new output directory, for example --output evaluation-results/lm35-threads4-01. The CLI rejects zero, negative counts and counts above Python's reported process CPU count. It passes the same count through DOCLING_NUM_THREADS and OMP_NUM_THREADS; the converter uses it explicitly and caches each OCR/thread configuration separately. The job manifest records inference_threads and available_cpus. Existing Codespaces must fetch the updated setup branch before using the new option. Compare the same pages at two and four threads after model downloads finish; increased threads are not a measured speedup. This setting controls model inference, not every parser/OCR library's internal thread pool.
+Edit deploy/docling.json in the Codespace, or pass --config pointing to a copy. Unknown keys, duplicate keys and invalid values are rejected. Use --threads 4 or --batch-size 2 for a one-job override; the latter sets all three stage batches. Every run saves its effective settings. Existing Codespaces must fetch the updated setup branch first. The converter caches by the complete validated configuration.
+
+| Setting | Default | Admitted range or choices |
+|---|---:|---|
+| threads | 2 | 1–32, also capped at Python's reported process CPU count |
+| ocr_batch_size, layout_batch_size, table_batch_size | 1 each | 1–8 each; maximum batch sizes, not guaranteed occupancy |
+| queue_max_size | 2 | 1–16 buffered pages |
+| table_mode | fast | fast or accurate; keep FAST until a paired comparison supports a change |
+| ocr_mode | auto | auto or full; English RapidOCR; full forces OCR and adds work |
+| document_timeout_seconds | 180 | 30–900 per conversion; the outer job still stops at 900 seconds |
+| export_page_images | true | Save original-page previews outside custody JSON |
+| page_image_scale | 2.0 | 1–3; previews over 20 megapixels fail the required-preview check |
+
+These are the [Docling pipeline controls](https://docling-project.github.io/docling/usage/advanced_options/) supported by the pinned 2.113.0 installation. Threads control model inference, not every parser/OCR library's thread pool. Higher batches and queues can increase memory. Text, layout, tables and OCR are enabled; picture regions and previews are retained for review. Picture descriptions, diagram interpretation, formula/code enrichment and multilingual acceptance are not implemented or validated. A saved image is not an interpreted diagram. See [enrichments](https://docling-project.github.io/docling/usage/enrichments/). No default can guarantee zero information loss.
+
+For a controlled speed comparison, use a four-core Codespace and identical original pages in every trial:
+
+```bash
+backend/.venv-docling/bin/python backend/compare_parsing.py /tmp/lm35.pdf --pages 4,5,6,7 --expectations backend/tests/fixtures/parsing/ti-lm35.json --output evaluation-results/lm35-comparison-01 --plan-only
+# After reviewing the plan, run the same command without --plan-only.
+```
+
+The default plan has nine sequential jobs: one warm-up, then two rounds of two threads / batch one, four threads / batch one, four threads / batch two and four threads / batch four. The second round reverses order. The warm-up is excluded from timing and measured trials disable Hugging Face downloads. Each job starts a fresh process, so timing includes model loading from the remote cache and preview export. Models are not kept resident between trials. One-page runs do not establish multi-page batching gains.
+
+The runner freezes source, labels and code hashes, checks versions and requested settings, and stops at the first execution or validation failure without retrying. It retains every result. It reports elapsed time, pages per minute, peak sampled resident memory, and changes in tokens, literal cells, cell relationships, warnings and page/picture provenance. Labels include signs and original glyphs; differences require review. A faster candidate needs both retention and source-labelled checks before human review. Nothing changes the default automatically. Missing native text, unlabelled pages, OCR and picture meaning still need original-page review. This is parser evaluation, not chatbot/Ragas answer evaluation.
 
 The job admits one PDF up to 50 MiB and 1–10 selected physical pages. One file lock permits one job. It samples the process tree every 250 ms, stops above 4 GiB resident memory or below 512 MiB available memory, and limits execution to 900 seconds. Native allocation spikes can precede a sampled limit; this is not a kernel memory limit. Source bytes, SHA-256, page mapping, Docling JSON, tables and coordinates remain in the output. A partial parse or missing page is a failure. This manual batch worker is not connected to Atlas uploads.
 

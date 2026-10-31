@@ -203,7 +203,7 @@ export function Documents() {
       <Card className="mb-4 px-5 py-4" role="status">
         <p className="text-sm font-medium">Local Docling OCR: {ocr?.state ?? 'status unavailable'}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {ocr?.ok ? `Layout, table and OCR models loaded · ${ocr.device.toUpperCase()} · ${ocr.threads} threads · ${ocr.stage_batch_pages} page per stage batch` :
+          {ocr?.ok ? `Layout, table and OCR models loaded · ${ocr.device.toUpperCase()} · ${ocr.threads} threads · up to ${ocr.stage_batch_pages} page${ocr.stage_batch_pages === 1 ? '' : 's'} per stage batch` :
             'Selectable text can be indexed independently. Images and scans require the OCR worker to be ready.'}
         </p>
       </Card>

@@ -68,6 +68,8 @@ erDiagram
 ```
 
 `document_parses` retains original bytes and parsed content. `document_chunks` retains page and chunk numbers, source SHA-256, parser/index versions, exact-text hash and item coordinates. Docling JSON and table cells remain in the custody record. Source labels stay separate from derived retrieval context.
+
+The experimental Codespaces worker reads the validated deploy/docling.json profile. Inference threads, stage batches, queues, OCR and table modes are explicit and form the converter cache key. Before model conversion it checkpoints native text and, by default in that remote profile, hashed original-page previews. The application default still omits preview export and local Docling remains disabled. The manual job checks custody, page completion and optional source-labelled text/cells. Those checks do not certify semantic completeness or diagram interpretation. compare_parsing.py compares frozen pages and never promotes a profile. Operations owns its commands and resource limits; this worker is not an upload service.
 PDF citations use `PDF:<document ID>:p<physical page>:c<chunk index>`.
 Structured source citations include the connector name and record ID.
 `manual_decisions` retains review decisions. `workflow_runs` retains RCA and compliance reports.

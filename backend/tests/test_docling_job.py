@@ -58,7 +58,7 @@ def test_converter_receives_thread_count_and_caches_it_separately(monkeypatch):
         "docling.datamodel.base_models": SimpleNamespace(InputFormat=SimpleNamespace(PDF="pdf")),
         "docling.datamodel.pipeline_options": SimpleNamespace(
             PdfPipelineOptions=lambda: SimpleNamespace(table_structure_options=SimpleNamespace()),
-            TableFormerMode=SimpleNamespace(FAST="fast"), RapidOcrOptions=lambda **kw: kw),
+            TableFormerMode=SimpleNamespace(FAST="fast",ACCURATE="accurate"), RapidOcrOptions=lambda **kw: kw),
         "docling.datamodel.accelerator_options": SimpleNamespace(
             AcceleratorDevice=SimpleNamespace(CPU="cpu"), AcceleratorOptions=lambda **kw: SimpleNamespace(**kw)),
         "docling.document_converter": SimpleNamespace(DocumentConverter=Converter, PdfFormatOption=lambda **kw: SimpleNamespace(**kw)),
@@ -73,6 +73,17 @@ def test_converter_receives_thread_count_and_caches_it_separately(monkeypatch):
     assert two.options.accelerator_options.num_threads == 2
     monkeypatch.setenv("DOCLING_NUM_THREADS", "4")
     assert documents._get_converter(True) is four and len(created) == 2
+    from app.services.docling_options import DoclingOptions
+    settings = DoclingOptions(threads=4,ocr_batch_size=2,layout_batch_size=3,table_batch_size=4,
+        queue_max_size=6,table_mode="accurate",ocr_mode="full",document_timeout_seconds=300)
+    monkeypatch.setenv("ATLAS_DOCLING_OPTIONS",settings.model_dump_json())
+    forced = []
+    monkeypatch.setattr(documents,"_set_ocr_mode",lambda converter,force:forced.append(force))
+    changed = documents._get_converter(True)
+    assert changed is not four and len(created)==3
+    assert (changed.options.ocr_batch_size,changed.options.layout_batch_size,changed.options.table_batch_size)==(2,3,4)
+    assert changed.options.queue_max_size==6 and changed.options.document_timeout==300
+    assert changed.options.table_structure_options.mode=="accurate" and forced==[True]
 
 
 @pytest.mark.parametrize("value", ["0", "1,1", ",".join(str(i) for i in range(1,12))])
