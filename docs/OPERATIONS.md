@@ -355,6 +355,8 @@ backend/.venv-docling/bin/python backend/app/services/document_validation.py eva
 
 This command checks retained source hashes and writes a new report only. It refuses to overwrite an existing output. A nonzero exit is expected while strict checks still fail; inspect check_summary and labelled_checks rather than treating an equivalent negative value as a lost sign. Original extraction files and labels stay unchanged. A glyph-only diagnostic does not explain missing source tokens, truncated labels or picture meaning, and does not make the result ready for promotion.
 
+The later FAST/ACCURATE table trial had mixed gains and losses, so FAST remains the default. Parser revision atlas-evidence-4 separately fixes export of existing Docling header/footer furniture into document_metadata passages with page coordinates. To test that post-processing change, replay the shared extraction function on retained documents[].document JSON. Do not rerun layout/OCR merely to re-read those items, overwrite old chunks, or treat a recovered revision header as evidence that a table symbol was repaired. Existing indexed documents require an explicit reviewed reingestion to use a changed parser revision; the experimental Codespaces worker is still not connected to uploads.
+
 Edit deploy/docling.json in the Codespace, or pass --config pointing to a copy. Unknown keys, duplicate keys and invalid values are rejected. Use --threads 4 or --batch-size 2 for a one-job override; the latter sets all three stage batches. Every run saves its effective settings. Existing Codespaces must fetch the updated setup branch first. The converter caches by the complete validated configuration.
 
 | Setting | Default | Admitted range or choices |

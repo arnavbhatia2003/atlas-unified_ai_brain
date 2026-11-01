@@ -66,6 +66,32 @@ def test_docling_blank_items_and_page_changes_keep_provenance():
     assert [(c.page,c.text) for c in chunks] == [(1,"First page fact."),(2,"Second page fact.")]
 
 
+def test_docling_furniture_retains_revision_pages_without_changing_body_headings():
+    from docling_core.types.doc import BoundingBox, ContentLayer, DocItemLabel, DoclingDocument, ProvenanceItem
+    doc=DoclingDocument(name="synthetic-source-layers")
+    def add(text,label,page,layer=ContentLayer.BODY):
+        return doc.add_text(label=label,text=text,content_layer=layer,
+            prov=ProvenanceItem(page_no=page,bbox=BoundingBox(l=5,t=5,r=240,b=25),charspan=(0,len(text))))
+    header=add("Manual AB-007 Revision C",DocItemLabel.PAGE_HEADER,1,ContentLayer.FURNITURE)
+    add("Procedure",DocItemLabel.SECTION_HEADER,1)
+    add("Isolate supply before removing the cover.",DocItemLabel.TEXT,1)
+    footer=add("Revised 2025-09-17",DocItemLabel.PAGE_FOOTER,1,ContentLayer.FURNITURE)
+    add("Do not reconnect until the cover is secured.",DocItemLabel.TEXT,2)
+    add("Unreviewed speaker note",DocItemLabel.TEXT,2,ContentLayer.NOTES)
+    add("Invisible overlay",DocItemLabel.TEXT,2,ContentLayer.INVISIBLE)
+    before=doc.export_to_dict()
+    assert header.self_ref not in {item.self_ref for item,_ in doc.iterate_items()}
+    chunks,outline=_extract_chunks_and_outline(doc)
+    metadata=[c for c in chunks if c.kind=="document_metadata"]
+    assert [(c.page,c.text,c.section) for c in metadata]==[(1,header.text,""),(1,footer.text,"")]
+    assert [c.provenance[0]["item"] for c in metadata]==[header.self_ref,footer.self_ref]
+    assert all(c.provenance[0]["bbox"] and c.provenance[0]["page_no"]==1 for c in metadata)
+    assert outline==["Procedure"] and all(c.section=="Procedure" for c in chunks if c.kind=="text")
+    assert [c.page for c in chunks if c.kind=="text"]==[1,2]
+    assert "speaker note" not in " ".join(c.text for c in chunks) and "Invisible overlay" not in " ".join(c.text for c in chunks)
+    assert [c.index for c in chunks]==list(range(len(chunks))) and doc.export_to_dict()==before
+
+
 @pytest.mark.parametrize("response", ['not json', '{"mentions": null}', '{"mentions":["bad"]}'])
 def test_invalid_extraction_is_an_error_not_a_cached_zero(response):
     class Model:

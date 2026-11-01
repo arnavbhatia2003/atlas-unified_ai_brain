@@ -69,6 +69,8 @@ erDiagram
 
 `document_parses` retains original bytes and parsed content. `document_chunks` retains page and chunk numbers, source SHA-256, parser/index versions, exact-text hash and item coordinates. Docling JSON and table cells remain in the custody record. Source labels stay separate from derived retrieval context.
 
+Parser revision atlas-evidence-4 explicitly includes Docling's body and furniture layers. Header/footer furniture becomes separate document_metadata passages with its original page, item reference and coordinates. It does not alter body heading paths or join metadata to procedures. Notes, background and invisible layers are not added. This fixes a body-only export omission when source metadata exists in the Docling result; it cannot recover text the model never extracted or repair table cells. Existing stored parses are not silently rewritten.
+
 The experimental Codespaces worker reads the validated deploy/docling.json profile. Inference threads, stage batches, queues, OCR and table modes are explicit and form the converter cache key. Before model conversion it checkpoints native text and, by default in that remote profile, hashed original-page previews. The application default still omits preview export and local Docling remains disabled. The manual job checks custody, page completion and optional source-labelled text/cells. Those checks do not certify semantic completeness or diagram interpretation. compare_parsing.py compares frozen pages and never promotes a profile. Operations owns its commands and resource limits; this worker is not an upload service.
 PDF citations use `PDF:<document ID>:p<physical page>:c<chunk index>`.
 Structured source citations include the connector name and record ID.
