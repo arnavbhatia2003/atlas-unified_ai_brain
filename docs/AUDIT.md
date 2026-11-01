@@ -1,10 +1,20 @@
 # Reliability audit
 
-Review date: 31 October 2026. Scope: the existing working checkout.
+Review date: 1 November 2026. Scope: the existing working checkout.
 
 What this repo does: Atlas stores manuals and asset records, proposes shared asset identities and builds a source-linked graph.
 It uses retrieved evidence for answers, root-cause hypotheses and recorded compliance checks.
 The assumed load is one trusted examination user and one backend process.
+
+## Codespaces OCR startup failure — 1 November 2026
+
+The user created a four-CPU Codespace on the published parser branch. Setup and pip check passed. The first public TI LM35 physical-page-4 job matched the frozen source hash but exited 1 after 8.851 seconds, with sampled peak RSS 467.9 MiB and no document.json. Its manifest reported worker_failed, not a memory or deadline stop. These are user-supplied measurements, not an agent-run benchmark.
+
+The supplied worker.log identifies OpenCV's missing libGL.so.1. Docling caught the import error and misleadingly reported that RapidOCR was not installed. The pinned RapidOCR/ONNX packages were present in backend/.venv-docling. The user's later bare pip and root .venv installs targeted different environments. No cleanup of those environments is attempted.
+
+The Codespaces setup omitted the libgl1/libglib2.0-0 packages already installed by the existing backend Dockerfile. It now installs those Debian runtime libraries and imports OpenCV, RapidOCR and ONNX Runtime through the parser interpreter before reporting setup success. Parser pins, model settings and resource guards are unchanged. The raw supplied log is retained privately at evaluation-results/codespace-libgl-20261101/user-worker-log.txt. A fresh cloud job must establish whether startup and extraction now complete; no fidelity or speed result is inferred from this fix.
+
+Verification: 287 offline backend tests passed with no skips on the disposable database, including three Bash setup tests with stubbed installers/interpreter. They check the Codespaces-only guard, system-library installation order and import-failure exit without a success banner. An initial test-harness failure used the wrong sourced script entry point; the corrected harness passed. Bash syntax and diff checks passed. The test database was removed and its container stopped. Retain evaluation-results/langchain-docling-evals-20261031/codespace-libgl-backend-01.txt. The setup-only branch update 184797b was published under the user's author. Frontend sources were unchanged. No real Linux shared-library repair, parser-model run or post-fix extraction was executed by the agent.
 
 ## LangChain upgrade and Codespaces preparation — 31 October 2026
 

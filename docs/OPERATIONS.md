@@ -328,7 +328,7 @@ The reviewed parser-only branch is [codex/docling-cpu-20261031](https://github.c
 1. Open that branch. Select Code → Codespaces → … → New with options.
 2. Confirm your personal account is the payer. Select the same branch and .devcontainer/docling/devcontainer.json.
 3. Select 2-core / 8 GB RAM for the first bounded job. The user requested this option on 31 October; the configuration minimum was lowered from four cores / 16 GB. Four cores remains optional. Refresh the creation page after selecting the setup branch so GitHub reads the new minimum. Keep the $0 stop budget. [Creation options](https://docs.github.com/en/codespaces/developing-in-a-codespace/creating-a-codespace-for-a-repository?tool=webui), [machine types](https://docs.github.com/en/codespaces/customizing-your-codespace/changing-the-machine-type-for-your-codespace?tool=webui).
-4. Create the Codespace and wait for the post-create setup to finish. It installs the pinned CPU parser in backend/.venv-docling. It starts no API, parser, model download or database. No AI-provider key is needed.
+4. Create the Codespace and wait for the post-create setup to finish. It installs the OpenCV system libraries libgl1 and libglib2.0-0, then the pinned CPU parser in backend/.venv-docling. It checks OpenCV, RapidOCR and ONNX Runtime imports in that environment before reporting success. It starts no API, model conversion, model download or database. No AI-provider key is needed.
 5. Run the first public-document job in the Codespace terminal, not Windows:
 
 ```bash
@@ -338,6 +338,10 @@ backend/.venv-docling/bin/python backend/docling_job.py /tmp/lm35.pdf --pages 4 
 ```
 
 The first conversion downloads public Docling model files into the remote cache. Allow this cold start to finish within the job deadline. A failed setup or job is not a passing parse. Retain the whole output directory: source.pdf, source-evidence.json, pages/, document.json, config.json, validation.json, manifest.json and worker.log. The native text and page previews are checkpointed before model conversion, so they survive a model failure. Compare table labels, signs, units and cell relationships with physical page 4. The small development label file is tied to the original PDF hash; a revised download must fail those labels. Do not alter gold values to make a candidate pass. Do not upload private records or the supplied books for this first public check.
+
+If a job reports worker_failed, read that job's worker.log before changing settings. The first user-run Codespace job on 1 November failed because OpenCV could not load libGL.so.1. Docling wrapped that import failure as "RapidOCR is not installed", despite the pinned package being present. The setup now installs the same shared libraries as the backend Dockerfile and checks imports after pip check. See the [Docling FAQ](https://github.com/docling-project/docling/blob/main/docs/faq/index.md). In an existing Codespace on the setup branch, run git pull --ff-only, then bash deploy/setup-docling-codespace.sh. A rebuild is not required for this fix. Use a new job output directory afterwards and retain the failed one.
+
+Use backend/.venv-docling/bin/python -m pip for parser-environment diagnostics. Bare pip and the repository-root .venv are different environments. Do not upgrade RapidOCR/ONNX Runtime or install both OpenCV distributions to repair a missing system library; keep the reviewed pins. A successful pip check checks Python dependencies, not native shared-library availability or extraction accuracy.
 
 Edit deploy/docling.json in the Codespace, or pass --config pointing to a copy. Unknown keys, duplicate keys and invalid values are rejected. Use --threads 4 or --batch-size 2 for a one-job override; the latter sets all three stage batches. Every run saves its effective settings. Existing Codespaces must fetch the updated setup branch first. The converter caches by the complete validated configuration.
 
