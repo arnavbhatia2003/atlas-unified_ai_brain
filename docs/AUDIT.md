@@ -8,6 +8,10 @@ The assumed load is one trusted examination user and one backend process.
 
 ## Codespaces OCR startup failure — 1 November 2026
 
+Follow-up: the user pulled setup update 184797b, but APT update stopped on the image's unrelated Yarn repository with NO_PUBKEY. The system-library install and import check were not reached. Update 8bee26e scopes both update/install to the image's existing Debian source file; normal signing checks stay enabled and Yarn configuration/keys remain untouched. Missing Debian sources and failed Debian updates are terminal. This setup-only update was published under the user's Git author. The user must still rerun setup and the public page before any repaired-parser claim.
+
+The APT follow-up passed 289 offline backend tests with no skips, including five stubbed Bash setup cases. Bash syntax passed. The user-supplied APT failure is recorded in evaluation-results/codespace-libgl-20261101/user-apt-failure.json; the retained full test log is evaluation-results/langchain-docling-evals-20261031/codespace-apt-backend-01.txt. The disposable database was removed and its container stopped. Real Codespaces APT/import execution and post-fix parsing remain unverified; no frontend behavior changed.
+
 The user created a four-CPU Codespace on the published parser branch. Setup and pip check passed. The first public TI LM35 physical-page-4 job matched the frozen source hash but exited 1 after 8.851 seconds, with sampled peak RSS 467.9 MiB and no document.json. Its manifest reported worker_failed, not a memory or deadline stop. These are user-supplied measurements, not an agent-run benchmark.
 
 The supplied worker.log identifies OpenCV's missing libGL.so.1. Docling caught the import error and misleadingly reported that RapidOCR was not installed. The pinned RapidOCR/ONNX packages were present in backend/.venv-docling. The user's later bare pip and root .venv installs targeted different environments. No cleanup of those environments is attempted.

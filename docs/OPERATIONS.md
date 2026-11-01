@@ -343,6 +343,8 @@ If a job reports worker_failed, read that job's worker.log before changing setti
 
 Use backend/.venv-docling/bin/python -m pip for parser-environment diagnostics. Bare pip and the repository-root .venv are different environments. Do not upgrade RapidOCR/ONNX Runtime or install both OpenCV distributions to repair a missing system library; keep the reviewed pins. A successful pip check checks Python dependencies, not native shared-library availability or extraction accuracy.
 
+The image's unrelated Yarn APT repository later blocked setup with NO_PUBKEY. The script now scopes both APT operations to the Bookworm image's /etc/apt/sources.list.d/debian.sources using the normal Debian signing keys. It excludes additional source fragments for those commands, preserves other cached repository lists, and leaves repository configuration unchanged. Missing Debian sources or an update error stops setup. No signing check is disabled and no key is imported. The same pull/setup commands apply; then wait for the parser-environment import check before rerunning a document job. See [APT configuration](https://manpages.debian.org/bookworm/apt/apt.conf.5.en.html).
+
 Edit deploy/docling.json in the Codespace, or pass --config pointing to a copy. Unknown keys, duplicate keys and invalid values are rejected. Use --threads 4 or --batch-size 2 for a one-job override; the latter sets all three stage batches. Every run saves its effective settings. Existing Codespaces must fetch the updated setup branch first. The converter caches by the complete validated configuration.
 
 | Setting | Default | Admitted range or choices |
