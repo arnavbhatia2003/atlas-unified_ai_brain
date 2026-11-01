@@ -345,6 +345,16 @@ Use backend/.venv-docling/bin/python -m pip for parser-environment diagnostics. 
 
 The image's unrelated Yarn APT repository later blocked setup with NO_PUBKEY. The script now scopes both APT operations to the Bookworm image's /etc/apt/sources.list.d/debian.sources using the normal Debian signing keys. It excludes additional source fragments for those commands, preserves other cached repository lists, and leaves repository configuration unchanged. Missing Debian sources or an update error stops setup. No signing check is disabled and no key is imported. The same pull/setup commands apply; then wait for the parser-environment import check before rerunning a document job. See [APT configuration](https://manpages.debian.org/bookworm/apt/apt.conf.5.en.html).
 
+Inspect saved results before repeating model conversion. The validation report now includes each checked cell's observed text and a check_summary. numeric_sign_only_differences counts complete numeric literals that differ only in their leading ASCII/en-dash/minus glyph. It does not normalise ranges, identifiers, units, zeros, precision or missing signs. Exact passed flags, errors, warnings and benchmark gates remain unchanged; this is a diagnostic, not new acceptance criteria.
+
+To review an existing job without loading models, first pull the setup branch, then run from the repository root:
+
+```bash
+backend/.venv-docling/bin/python backend/app/services/document_validation.py evaluation-results/lm35-run-02 --expectations backend/tests/fixtures/parsing/ti-lm35.json --output evaluation-results/lm35-run-02-review-01.json
+```
+
+This command checks retained source hashes and writes a new report only. It refuses to overwrite an existing output. A nonzero exit is expected while strict checks still fail; inspect check_summary and labelled_checks rather than treating an equivalent negative value as a lost sign. Original extraction files and labels stay unchanged. A glyph-only diagnostic does not explain missing source tokens, truncated labels or picture meaning, and does not make the result ready for promotion.
+
 Edit deploy/docling.json in the Codespace, or pass --config pointing to a copy. Unknown keys, duplicate keys and invalid values are rejected. Use --threads 4 or --batch-size 2 for a one-job override; the latter sets all three stage batches. Every run saves its effective settings. Existing Codespaces must fetch the updated setup branch first. The converter caches by the complete validated configuration.
 
 | Setting | Default | Admitted range or choices |

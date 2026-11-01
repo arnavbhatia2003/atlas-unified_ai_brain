@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from app.services.docling_options import DoclingOptions, configured_options, load_options
-from app.services.document_validation import Expectations, compare_results, inspect_result, read_json
+from app.services.document_validation import Expectations, compare_results, inspect_result, numeric_sign_equivalent, read_json
 
 
 @pytest.mark.parametrize("change", [{"threads":0},{"threads":True},{"layout_batch_size":9},
@@ -99,6 +99,61 @@ def test_identifier_and_sign_changes_are_visible(tmp_path):
     checked = inspect_result(candidate,evidence,[1],tmp_path,expected)
     assert {"ZX-0007","-0.2"}.issubset(checked["missing_native_tokens"]["1"])
     assert checked["errors"] and not all(c["passed"] for c in checked["labelled_checks"])
+
+
+@pytest.mark.parametrize("expected,actual,equivalent",[("–0.2","-0.2",True),("−65","-65",True),
+    ("–60"," -60 ",True),("–60","60",False),("–60","+60",False),("–60","-65",False),
+    ("SN–0007","SN-0007",False),("1–3","1-3",False),("–60 V","-60 V",False),
+    ("–060","-60",False),("–0.20","-0.2",False),("–1e-3","-1e-3",False),("–60","--60",False)])
+def test_sign_diagnostic_only_compares_complete_literals(expected,actual,equivalent):
+    assert numeric_sign_equivalent(expected,actual) is equivalent
+
+
+def test_minus_glyph_diagnostic_does_not_repair_sources_or_relax_acceptance(tmp_path):
+    result,evidence,expected = sample()
+    result["tables"][0]["cells"][1]["text"]="-0.2"
+    expected = Expectations.model_validate({**expected.model_dump(),"table_cells":[
+        {"page":1,"table_index":0,"row":0,"column":1,"text":"–0.2"}]})
+    original = deepcopy(result),expected.model_dump()
+    checked = inspect_result(result,evidence,[1],tmp_path,expected)
+    assert checked["check_summary"]=={"total":2,"strict_passed":1,"numeric_sign_only_differences":1,"other_failures":0}
+    cell = checked["labelled_checks"][1]
+    assert cell["observed"]==["-0.2"] and not cell["passed"] and cell["numeric_sign_equivalent"]
+    assert checked["status"]=="failed" and checked["errors"]
+    assert result==original[0] and expected.model_dump()==original[1]
+    compared = compare_results(result,result,checked,checked)
+    assert not compared["labelled_checks_pass"] and not compared["mechanical_retention_pass"]
+
+
+@pytest.mark.parametrize("changed_source",[False,True])
+def test_reinspection_checks_custody_and_preserves_old_reports(monkeypatch,tmp_path,changed_source):
+    from app.services import document_validation as validation
+    data,evidence,expected = sample()
+    original = b"Explicit retained source byte fixture; no parser inference"
+    source_hash = hashlib.sha256(original).hexdigest()
+    evidence["source_sha256"] = source_hash
+    expected = Expectations.model_validate({**expected.model_dump(),"source_sha256":source_hash})
+    files={"document.json":data,"source-evidence.json":evidence,
+           "manifest.json":{"source_sha256":source_hash,"physical_pages":[1]},
+           "expected.json":expected.model_dump(),"validation.json":{"original_report":True}}
+    for name,value in files.items():
+        (tmp_path/name).write_text(json.dumps(value),encoding="utf-8")
+    (tmp_path/"source.pdf").write_bytes(original+b"changed" if changed_source else original)
+    before={p.name:p.read_bytes() for p in tmp_path.iterdir()}
+    output=tmp_path/"review.json"
+    monkeypatch.setattr(sys,"argv",["document_validation.py",str(tmp_path),"--expectations",str(tmp_path/"expected.json"),"--output",str(output)])
+    if changed_source:
+        with pytest.raises(SystemExit) as error: validation.main()
+        assert error.value.code==2 and not output.exists()
+    else:
+        assert validation.main()==0
+        checked=read_json(output)
+        assert checked["check_summary"]["strict_passed"]==2 and not checked["parser_rerun"]
+        assert checked["source_sha256"]==source_hash
+        saved=output.read_bytes()
+        with pytest.raises(SystemExit) as error: validation.main()
+        assert error.value.code==2 and output.read_bytes()==saved
+    assert all((tmp_path/name).read_bytes()==value for name,value in before.items())
 
 
 def test_source_revision_pages_and_cell_bounds_cannot_pass(tmp_path):
