@@ -40,7 +40,7 @@ from app.engine.graph.model import (
     sensor_node,
     work_order_node,
 )
-from app.services.llm import get_extract_model, structured_output_kwargs, resilient, response_text as _text_of
+from app.services.llm import get_extract_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
 
 from .resolve_mention import resolve_mention
 
@@ -196,7 +196,7 @@ async def _extract_one(text: str, raw: dict[str, Any]) -> dict[str, Any]:
          HumanMessage(content=human)],
         **structured_output_kwargs("OperationalExtraction", OpsExtraction.model_json_schema()),
     )
-    if getattr(out, "response_metadata", {}).get("finish_reason") == "length":
+    if completion_exhausted(out):
         raise ValueError("Operational extraction was truncated")
     data = _extract_json(_text_of(out))
     if not data:

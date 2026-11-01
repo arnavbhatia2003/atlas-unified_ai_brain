@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 from app.db import get_pool
 from app.engine.graph.model import RelationType, asset_node, rule_node
 from app.engine.graph.store import GraphStore
-from app.services.llm import get_fast_chat_model, structured_output_kwargs, resilient, response_text as _text_of
+from app.services.llm import get_fast_chat_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
 
 from .base import emit, sse
 from .resolve_mention import resolve_mention
@@ -88,7 +88,7 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
             [SystemMessage(content=_SYSTEM), HumanMessage(content=human)],
             **structured_output_kwargs("ComplianceNarrative", ComplianceNarrative.model_json_schema()),
         )
-        if (getattr(raw, "response_metadata", {}) or {}).get("finish_reason") == "length":
+        if completion_exhausted(raw):
             raise ValueError("Truncated workflow output")
         data = ComplianceNarrative.model_validate_json(_text_of(raw)).model_dump()
     except Exception as exc:

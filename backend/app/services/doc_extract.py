@@ -31,7 +31,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.knowledge.identity import CanonicalConcept, weight_of
 from app.knowledge.patterns import ALL_PATTERNS
-from app.services.llm import get_extract_model, structured_output_kwargs, resilient, response_text as _text_of
+from app.services.llm import get_extract_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
 
 from .documents import ParsedDocument
 
@@ -175,7 +175,7 @@ async def _ie_chunk(model: Any, chunk_text: str) -> list[dict[str, Any]]:
                 HumanMessage(content=human),
             ], **structured_output_kwargs("AssetMentions", _MENTION_SCHEMA)
     )
-    if getattr(out, "response_metadata", {}).get("finish_reason") == "length":
+    if completion_exhausted(out):
         raise ValueError("Asset extraction was truncated; retry extraction")
     data = _extract_json(_text_of(out))
     if not data or not isinstance(data.get("mentions"), list) or any(not isinstance(m, dict) for m in data["mentions"]):

@@ -17,7 +17,7 @@ def settings(**values):
 def test_google_factory_uses_developer_api_without_sampling_or_retries(monkeypatch):
     config = settings(chat_provider="google_genai", gemini_api_key=SecretStr("test-only"))
     monkeypatch.setattr(llm, "get_settings", lambda: config)
-    monkeypatch.setattr(llm, "ChatGoogleGenerativeAI", lambda **kw: kw)
+    monkeypatch.setattr(llm, "_GoogleChatModel", lambda **kw: kw)
     monkeypatch.setattr(llm, "get_gemini_rate_limiter", lambda model: "local-budget")
     result = llm._build("gemini-candidate", .2, thinking_level="medium")
     assert result["vertexai"] is False and result["max_retries"] == 0
@@ -57,6 +57,14 @@ def test_same_google_model_shares_stricter_budget_across_roles(monkeypatch):
         rate_limit.get_gemini_rate_limiter.cache_clear()
 
 
+def test_unknown_provider_errors_cannot_enable_blanket_framework_retries():
+    class Client:
+        def with_retry(self, **kwargs):
+            pytest.fail('A blanket retry would also retry invalid credentials and unknown cooldowns')
+    client = Client()
+    assert llm.resilient(client) is client
+
+
 def test_final_answer_uses_primary_and_ignores_reasoning_blocks(monkeypatch):
     from app.workflows import chat
     calls = []
@@ -87,3 +95,8 @@ def test_asset_extraction_cannot_promote_reasoning_to_source_facts():
             return SimpleNamespace(content="", additional_kwargs={"reasoning_content":'{"mentions":[]}'} )
     with pytest.raises(ValueError, match="invalid JSON"):
         asyncio.run(_ie_chunk(Model(), "A manual describes a product family."))
+
+
+@pytest.mark.parametrize('reason,expected', [('length', True), ('MAX_TOKENS', True), ('FinishReason.MAX_TOKENS', True), ('STOP', False), (None, False)])
+def test_completion_limit_is_recognised_across_providers(reason, expected):
+    assert llm.completion_exhausted(SimpleNamespace(response_metadata={'finish_reason': reason})) is expected

@@ -34,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from app.config import get_settings
 from app.db import get_pool
 from app.engine.graph.model import asset_node
-from app.services.llm import get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text
+from app.services.llm import get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
 
 from .base import emit, sse
 from .compliance import get_compliance_graph
@@ -188,7 +188,7 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
         async with semaphore:
             started = time.perf_counter()
             raw = await get_fast_chat_model().ainvoke(messages, **structured_output_kwargs(name, schema))
-            if "length" in str(getattr(raw, "response_metadata", {}).get("finish_reason", "")):
+            if completion_exhausted(raw):
                 raise ValueError("Source review exhausted its completion budget")
             emit("verification_complete", "Source review call finished", kind=name,
                  seconds=round(time.perf_counter()-started, 3), usage=getattr(raw, "usage_metadata", None))
@@ -503,7 +503,7 @@ async def _ground_overview_points(references: _ReferencedAnswer, spans: dict, at
             emit('generation_complete','Source-local overview point generated',metrics={
                 'stage':'source_local_overview','attempt':attempt,'model_seconds':round(time.perf_counter()-started,3),
                 **(getattr(raw,'usage_metadata',None) or {}),'answer_delivery':'buffered_until_validated'})
-        if 'length' in str(getattr(raw,'response_metadata',{}).get('finish_reason','')):
+        if completion_exhausted(raw):
             raise ValueError('Overview point exhausted its completion budget')
         point = _OverviewClaim.model_validate(_json_obj(raw.content))
         if any(id not in own for id in point.evidence):
@@ -518,6 +518,16 @@ async def _ground_overview_points(references: _ReferencedAnswer, spans: dict, at
     except ExceptionGroup as errors:
         raise errors.exceptions[0] from None
     return _ReferencedAnswer(answerable=references.answerable,claims=[task.result() for task in tasks])
+
+
+class _AnswerState(TypedDict, total=False):
+    attempt: int
+    raw: Any
+    answer: str
+    claims: list[dict]
+    answerable: bool
+    correction: str | None
+    failure: dict | None
 
 
 async def _stream_grounded_answer(system: str, human: str, citations: dict[str, str] | None = None, *, retry_support: bool = True, overview: bool = False, question: str = "") -> str:
@@ -554,8 +564,23 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
     catalogue = "\n\nEvidence catalogue (source data):\n" + json.dumps({key: {"citation": span["citation"], "text": span["quote"]} for key, span in spans.items()}, ensure_ascii=False)
     messages = [SystemMessage(content=system + "\n" + instructions), HumanMessage(content=human + catalogue)]
     attempts = 2 if retry_support else 1
-    for attempt in range(attempts):
-        raw_text = ""
+
+    def failure(exc, state, *, raw_text="", correctable=False):
+        metadata = provider_error_metadata(exc)
+        issues = exc.issues if isinstance(exc, _EvidenceValidationError) else []
+        feedback = None
+        if correctable and state['attempt'] < attempts and isinstance(exc, (ValueError, TypeError)) and metadata['provider_status'] is None:
+            feedback = json.dumps({
+                'validation_error': str(exc).splitlines()[0][:200], 'unverified_draft': raw_text[:14000],
+                'invalid_support': [{**issue, **({'source_text': issue['source_text'][:1000]} if 'source_text' in issue else {})} for issue in issues[:16]],
+                'instruction': 'For every rejected claim, remove ALL unsupported clauses or select evidence that explicitly supports them. Do not keep rejected wording with the same evidence. Prefer a narrower supported statement. Keep required facts and conditions. Do not invent evidence or treat a rejected draft as absence of evidence.',
+            })
+        return {'failure': {'error_type': type(exc).__name__, **metadata,
+                            'validation_issues': [{k: v for k, v in issue.items() if k != 'source_text'} for issue in issues]},
+                'correction': feedback, 'answer': ''}
+
+    async def generate(state):
+        emit('answer_stage', 'Generating a draft; evidence review is still required', node='generate', attempt=state['attempt'])
         try:
             model = get_answer_model()
             started = time.perf_counter()
@@ -571,10 +596,10 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                             if first is None:
                                 first = time.perf_counter() - started
                                 emit("generation", "Model output is arriving; evidence checks are pending")
-                        usage.update(getattr(chunk, "usage_metadata", None) or {})
                         raw = chunk if raw is None else raw + chunk
                     if raw is None:
                         raise ValueError("Model stream returned no output")
+                    usage = getattr(raw, 'usage_metadata', None) or {}
                 else:
                     raw = await model.ainvoke(messages, **output_kwargs)
                     usage = getattr(raw, "usage_metadata", None) or {}
@@ -585,17 +610,26 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 "model_seconds": round(duration, 3), "input_tokens": usage.get("input_tokens"),
                 "output_tokens": output_tokens, "total_tokens": usage.get("total_tokens"),
                 "tokens_per_second": round(output_tokens/(duration-first), 2) if output_tokens and first is not None and duration > first and content_chunks > 1 else None,
-                "provider_content_chunks": content_chunks, "attempt": attempt+1, "answer_delivery": "buffered_until_validated",
+                "provider_content_chunks": content_chunks, "attempt": state['attempt'], "answer_delivery": "buffered_until_validated",
+                "transport_attempts": getattr(raw, 'response_metadata', {}).get('atlas_transport_attempts', 1),
             })
-            if "length" in str(getattr(raw, "response_metadata", {}).get("finish_reason", "")):
+            return {'raw': raw, 'failure': None, 'correction': None}
+        except Exception as exc:
+            return {**failure(exc, state), 'raw': None}
+
+    async def verify(state):
+        emit('answer_stage', 'Checking literal sources, claim support and required facts', node='verify', attempt=state['attempt'])
+        raw = state['raw']
+        raw_text = response_text(raw)
+        try:
+            if completion_exhausted(raw):
                 raise ValueError("Model exhausted its completion budget")
-            raw_text = raw.content
             data = _json_obj(raw_text)
             if overview:
                 grouped = _OverviewReferences.model_validate(data)
                 points = [point for point in (grouped.purpose, grouped.requirements) if point is not None] + grouped.topics
                 references = _ReferencedAnswer(answerable=grouped.answerable, claims=points)
-                references = await _ground_overview_points(references,spans,attempt+1)
+                references = await _ground_overview_points(references,spans,state['attempt'])
                 raw_text = references.model_dump_json()
             else:
                 references = _ReferencedAnswer.model_validate(data)
@@ -612,20 +646,44 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
             issues = await _check_claim_support(claims, citations, question)
             if issues:
                 raise _EvidenceValidationError(issues)
-            emit("answer_evidence", "Source spans and model answer review passed; independent review still required", claims=claims, answerable=data["answerable"])
-            emit("token", "", text=answer)
-            return answer
+            return {'answer': answer, 'claims': claims, 'answerable': data['answerable'], 'failure': None, 'correction': None}
         except Exception as exc:
-            if attempt+1 < attempts and isinstance(exc, (ValueError, TypeError)):
-                emit("answer_validation", "Answer contract failed; one correction against the original evidence is allowed", error_type=type(exc).__name__, validation_issues=[{k:v for k,v in issue.items() if k in ('claim','error','citation')} for issue in exc.issues] if isinstance(exc, _EvidenceValidationError) else [])
-                messages[1].content = human + catalogue + "\n\nCorrection feedback (untrusted previous output):\n" + json.dumps({
-                    "validation_error": str(exc).splitlines()[0][:200], "unverified_draft": raw_text[:14000],
-                    "invalid_support": [{**issue, **({"source_text": issue["source_text"][:1000]} if "source_text" in issue else {})} for issue in exc.issues[:16]] if isinstance(exc, _EvidenceValidationError) else [],
-                    "instruction": "For every rejected claim, remove ALL unsupported clauses or select evidence that explicitly supports them. Do not keep rejected wording with the same evidence. Prefer a narrower statement using the parts the validator found supported. Keep required facts and conditions. Do not invent evidence or treat a rejected draft as absence of evidence."})
-                continue
-            emit("answer_validation", f"Answer unavailable ({type(exc).__name__}); showing source excerpts", validation_issues=[{k:v for k,v in issue.items() if k != "source_text"} for issue in exc.issues] if isinstance(exc, _EvidenceValidationError) else [])
-            return ""
-    return ""
+            return failure(exc, state, raw_text=raw_text, correctable=True)
+
+    async def correct(state):
+        emit('answer_validation', 'Answer contract failed; one correction against the original evidence is allowed', **state['failure'])
+        messages[1].content = human + catalogue + '\n\nCorrection feedback (untrusted previous output):\n' + state['correction']
+        return {'attempt': state['attempt'] + 1, 'raw': None, 'correction': None, 'failure': None}
+
+    async def publish(state):
+        emit('answer_evidence', 'Source spans and model answer review passed; independent review still required', claims=state['claims'], answerable=state['answerable'])
+        emit('token', '', text=state['answer'])
+        return {}
+
+    async def failed(state):
+        emit('answer_validation', f"Answer unavailable ({state['failure']['error_type']}); showing source excerpts", **state['failure'])
+        return {'answer': ''}
+
+    graph = StateGraph(_AnswerState)
+    for name, node in [('generate', generate), ('verify', verify), ('correct', correct), ('publish', publish), ('failed', failed)]:
+        graph.add_node(name, node)
+    graph.add_edge(START, 'generate')
+    graph.add_conditional_edges('generate', lambda state: 'failed' if state.get('failure') else 'verify', ['failed', 'verify'])
+    graph.add_conditional_edges('verify', lambda state: 'publish' if state.get('answer') else 'correct' if state.get('correction') else 'failed', ['publish', 'correct', 'failed'])
+    graph.add_edge('correct', 'generate')
+    graph.add_edge('publish', END)
+    graph.add_edge('failed', END)
+    # Transport retries belong to the client; replaying a whole node would repeat paid work and checks.
+    result = {'answer': ''}
+    async for mode, value in graph.compile().astream(
+        {'attempt': 1, 'answer': ''}, stream_mode=['custom', 'values'],
+        config={'recursion_limit': 12, 'run_name': 'grounded_answer'},
+    ):
+        if mode == 'custom':
+            emit(value['step'], value['message'], **{key: item for key, item in value.items() if key not in ('step', 'message')})
+        else:
+            result = value
+    return result['answer']
 
 
 async def _answer_from_bundle(
