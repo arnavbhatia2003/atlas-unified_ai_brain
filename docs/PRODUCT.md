@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: shared-workspace development build; industrial chatbot acceptance incomplete. Owner: Arnav Bhatia. Reviewed: 29 October 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Owner: Arnav Bhatia. Reviewed: 1 November 2026.
 
 ## Problem and users
 
@@ -11,6 +11,7 @@ Atlas must keep that distinction while it combines evidence.
 The primary user is a student or teacher who tests uploaded manuals.
 A secondary user reviews possible asset matches, failures and recorded maintenance obligations.
 The supported operating load is one trusted user, one backend process and one ingestion job at a time.
+Each upload accepts at most eight manuals, 50 MiB per file and 100 MiB total. A failed or cancelled upload can be retried explicitly from retained input; the previous attempt is retained.
 
 ## Required behavior
 

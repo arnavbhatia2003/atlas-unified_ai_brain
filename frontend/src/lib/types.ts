@@ -106,6 +106,7 @@ export interface ReviewItem {
 
 /** A durably-stored document parse (chain-of-custody record). */
 export interface DocumentParse {
+  sha256: string
   parse_warnings?: string[]
   text_quality_pages?: number[]
   semantic_index?: string

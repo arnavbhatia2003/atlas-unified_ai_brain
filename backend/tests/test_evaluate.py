@@ -56,6 +56,50 @@ def test_evaluation_does_not_turn_startup_failure_into_model_case_results(monkey
     assert result["setup_error"] == "ConnectError" and result["cases"] == []
 
 
+@pytest.mark.parametrize('terminal', ['done', 'error', None])
+def test_corpus_upload_is_frozen_and_questions_do_not_start_before_terminal_success(monkeypatch, tmp_path, terminal):
+    import hashlib
+    import httpx
+    import evaluate
+    source = tmp_path / 'input.pdf'
+    source.write_bytes(b'%PDF-1.7 frozen source')
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    corpus = tmp_path / 'corpus.json'
+    corpus.write_text(json.dumps([{'key': 'manual', 'path': source.name, 'sha256': digest}]))
+    cases = tmp_path / 'cases.json'
+    cases.write_text(json.dumps([{'id':'case','question':'What is stated?','expected':'answer','document_key':'manual'}]))
+    called = []
+    def handle(request):
+        called.append(request.url.path)
+        if request.url.path == '/api/health':
+            hashes = {p.relative_to(evaluate.ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((evaluate.ROOT/'backend/app').rglob('*.py'))}
+            return httpx.Response(200, json={'checks': {'api': {'source_sha256': hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()}}})
+        if request.url.path == '/api/documents/ingest':
+            assert b'%PDF-1.7 frozen source' in request.read()
+            return httpx.Response(200, json={'job_id': 'saved-job'})
+        if request.url.path.endswith('/stream'):
+            event = f'data: {json.dumps({"step":"_end","status":terminal})}\n\n' if terminal else ''
+            return httpx.Response(200, text=event)
+        if request.url.path == '/api/documents':
+            return httpx.Response(200, json=[{'id': 91, 'sha256': digest, 'parse_warnings': ['Review scan']}])
+        raise AssertionError('No model question may start in prepare-only mode')
+    client = httpx.Client
+    monkeypatch.setattr(evaluate.httpx, 'Client', lambda **kwargs: client(transport=httpx.MockTransport(handle), **kwargs))
+    output = tmp_path / 'report.json'
+    assert evaluate.run(cases, output, 'http://localhost', corpus_path=corpus, prepare_only=True) == (0 if terminal == 'done' else 2)
+    report = json.loads(output.read_text())
+    assert report['cases'] == [] and report['upload_job_id'] == 'saved-job'
+    if terminal == 'done':
+        assert report['bound_cases'][0]['document_id'] == 91
+        assert report['documents'][0]['stored']['parse_warnings'] == ['Review scan']
+    else:
+        assert report['setup_error'] == 'upload_failed'
+        assert '/api/documents' not in called
+    source.write_bytes(b'%PDF-1.7 changed source')
+    with pytest.raises(ValueError, match='hash differs'):
+        evaluate.load_corpus(corpus)
+
+
 def test_readiness_failure_does_not_print_a_database_password(monkeypatch, capsys):
     import asyncio
     import manage

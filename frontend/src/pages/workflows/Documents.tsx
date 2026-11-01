@@ -48,6 +48,7 @@ export function Documents() {
   const [log, setLog] = useState<LogLine[]>([])
   const [status, setStatus] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [jobAction, setJobAction] = useState<{ id: string; mode: 'retry' | 'reconnect' } | null>(null)
   const [docs, setDocs] = useState<DocumentParse[]>([])
   const [docsLoading, setDocsLoading] = useState(true)
   const [docsError, setDocsError] = useState<string | null>(null)
@@ -88,19 +89,28 @@ export function Documents() {
     localStorage.setItem(JOB_KEY, jobId)
     setStreaming(true)
     setError(null)
+    setJobAction(null)
     setLog([])
     setStatus('Connecting to ingestion job…')
     try {
+      let terminal = ''
       for await (const ev of streamJob(jobId, controller.signal)) {
         const step = String(ev.step || 'status')
         if (step === 'heartbeat') continue
-        if (step === '_end') break
+        if (step === '_end') { terminal = String(ev.status); break }
         const msg = ev.message || ''
         if (msg) setStatus(msg)
         if (step === 'searchable' || step === 'saved') refreshDocs()
         setLog((prev) => [...prev, { step, message: msg, tone: toneFor(step) }])
       }
-      // stream ended → job finished
+      if (!['done', 'error', 'cancelled'].includes(terminal)) {
+        throw new Error('Status connection ended before the job finished. Reconnect to check its progress; do not upload it again.')
+      }
+      setStatus(terminal === 'done' ? 'Ingestion finished. Review extraction warnings below.' : terminal === 'error' ? 'Ingestion failed. Saved inputs are available for retry.' : 'Ingestion cancelled. Saved inputs are available for retry.')
+      if (terminal !== 'done') {
+        setError(terminal === 'error' ? 'One or more documents failed. Inspect the log and retry the saved inputs after fixing the cause.' : 'Ingestion was cancelled.')
+        setJobAction({ id: jobId, mode: 'retry' })
+      }
       localStorage.removeItem(JOB_KEY)
       jobIdRef.current = null
       setStreaming(false)
@@ -108,6 +118,7 @@ export function Documents() {
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return // detached
       setError(e instanceof Error ? e.message : 'Lost connection to the job')
+      setJobAction({ id: jobId, mode: 'reconnect' })
       setStreaming(false)
     }
   }
@@ -117,13 +128,17 @@ export function Documents() {
     // Resume a job still running from a previous visit (localStorage or server).
     ;(async () => {
       let jid = localStorage.getItem(JOB_KEY)
-      if (!jid) {
-        try {
-          const { jobs } = await api.documentJobs()
+      try {
+        const { jobs } = await api.documentJobs()
+        if (!jid) {
           jid = jobs.find((j) => j.status === 'running' || j.status === 'queued')?.id ?? null
-        } catch {
-          /* ignore */
+          if (!jid && jobs[0]?.retryable) {
+            setJobAction({ id: jobs[0].id, mode: 'retry' })
+            setError(jobs[0].last_message || 'A previous ingestion did not complete. Its saved inputs are available for retry.')
+          }
         }
+      } catch {
+        // A saved job can still reconnect when the listing endpoint is unavailable.
       }
       if (jid) subscribe(jid)
     })()
@@ -163,9 +178,20 @@ export function Documents() {
     if (jid) {
       try {
         await api.cancelDocumentJob(jid)
-      } catch {
-        /* ignore */
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not cancel the job; it may still be running')
       }
+    }
+  }
+
+  async function recoverJob() {
+    if (!jobAction || streaming) return
+    if (jobAction.mode === 'reconnect') { await subscribe(jobAction.id); return }
+    try {
+      const job = await api.retryDocumentJob(jobAction.id)
+      if (job.job_id) await subscribe(job.job_id)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not retry the saved inputs')
     }
   }
 
@@ -211,7 +237,7 @@ export function Documents() {
         <div className="px-5">
           <h2 className="text-base font-semibold">Upload PDFs or images</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Upload PDF, PNG or JPEG documents. Docling reads scanned text; diagrams and handwriting may need manual review. Image limit: 20 megapixels.
+            Up to eight PDF, PNG or JPEG files: 50 MB each, 100 MB total. Scans require OCR; diagrams and handwriting are not yet validated. Image limit: 20 megapixels.
           </p>
         </div>
         <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-center">
@@ -254,7 +280,7 @@ export function Documents() {
           <h2 className="text-base font-semibold">Ingest a server folder</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Reads PDFs from a path on the machine running the backend. Handy for a
-            local dataset inside this project. Limit: five PDFs per batch, 50 MB each, 100 MB total.
+            local dataset inside this project. Limit: eight PDFs per batch, 50 MB each, 100 MB total.
           </p>
         </div>
         <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-end">
@@ -280,6 +306,12 @@ export function Documents() {
           <p className="px-5 text-sm text-critical">{error}</p>
         </Card>
       )}
+      {jobAction && !streaming && (
+        <Button variant="outline" className="mb-4" onClick={recoverJob}>
+          <RefreshCw />
+          {jobAction.mode === 'retry' ? 'Retry saved inputs' : 'Reconnect to ingestion job'}
+        </Button>
+      )}
 
       {/* Live status */}
       {(streaming || log.length > 0) && (
@@ -287,9 +319,9 @@ export function Documents() {
           <div className="flex items-center justify-between px-5">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold">Ingestion status</h2>
-              {streaming && (
+              {status && (
                 <span className="flex items-center gap-1.5 text-xs font-medium text-primary">
-                  <StatusDot className="motion-safe:animate-pulse" />
+                  <StatusDot className={streaming ? 'motion-safe:animate-pulse' : ''} />
                   {status}
                 </span>
               )}
@@ -374,7 +406,9 @@ export function Documents() {
                 </div>
                 <Button variant="outline" size="sm" asChild><Link to={`/ask?document=${d.id}`}>Ask document</Link></Button>
                 <Button variant="outline" size="sm" disabled={streaming} onClick={() => reprocess(d.id)}>Reprocess</Button>
-                <Badge variant={statusTone(d.status)}>{d.status}</Badge>
+                <Badge variant={d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'review' : statusTone(d.status)}>
+                  {d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'processed · review warnings' : d.status}
+                </Badge>
               </div>
             ))}
           </div>

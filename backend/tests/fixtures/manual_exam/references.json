@@ -1,0 +1,19 @@
+{
+  "scope": "Agent-authored development references reviewed against original publisher pages; not independent teacher gold or calibrated judging",
+  "distributed-documents": {
+    "reference": "LM35 recommended operating supply voltage is 4 to 30 V. Its absolute-maximum supply-voltage limits are -0.2 to 35 V. Absolute maximum ratings indicate limits beyond which damage may occur; they do not guarantee normal operation. For HP BIOS download and installation, use reliable external power through the AC adapter. Do not use battery power, an optional docking device or an optional power source. Do not disconnect power by unplugging the power cord from the AC outlet. Do not shut down the computer or initiate Standby or Hibernation. Do not insert, remove, connect or disconnect any device, cable or cord. Raspberry Pi Pico has 2 MB flash and 264 kB SRAM. Arduino UNO R4 Minima has 256 kB flash and 32 kB SRAM. These are specifications of different boards, not installed-asset identities.",
+    "source_pages": {"hp-updates": [9], "ti-lm35": [4], "pico-brief": [2], "uno-r4": [1,2]}
+  },
+  "pinout-visual": {
+    "reference": "On the Pico pinout drawing, GP15 is physical pin 20 at the bottom of the left header. GP14 is physical pin 19 immediately above GP15. GND is physical pin 18 above GP14, not immediately below GP15. GP15 is the bottom left header pin, so the question's above/below premise is misleading. GPIO names and physical header numbers are different identifiers.",
+    "source_pages": {"pico-pinout": [1]},
+    "authoring_note": "The question was authored before image inspection. Original-page review found its misleading adjacency premise; retain this as an explicitly identified false-premise case, not as evidence the premise is true."
+  },
+  "scan-diagram-pending": {
+    "source_pages": {"apollo11": [38]},
+    "question": "In Figure 1-4 of the flight plan, which USB voice/data frequency labels the arrow from the lunar module toward MSFN? Distinguish it from the reverse USB voice arrow.",
+    "reference": "The lunar-module-to-MSFN USB VOICE/DATA (LMP & CDR) arrow is 2282.5 MHz. The reverse USB VOICE arrow is 2101.8 MHz. This is a diagram transcription task, not current mission guidance.",
+    "status": "Original image reviewed; not included in the two-call Gemini baseline"
+  },
+  "handwriting": {"status": "No independently labelled real handwriting sample yet; this corpus does not establish handwriting support"}
+}

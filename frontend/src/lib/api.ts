@@ -97,6 +97,8 @@ export const api = {
     ),
   cancelDocumentJob: (jobId: string) =>
     sendJSON<{ ok: boolean }>('POST', `/api/documents/jobs/${jobId}/cancel`),
+  retryDocumentJob: (jobId: string) =>
+    sendJSON<IngestJob>('POST', `/api/documents/jobs/${jobId}/retry`),
   history: (kind?: 'rca' | 'compliance', signal?: AbortSignal) =>
     getJSON<HistoryItem[]>(`/api/history${kind ? `?kind=${kind}` : ''}`, signal),
   historyRun: (id: number, signal?: AbortSignal) =>
@@ -172,11 +174,16 @@ export interface IngestJobSummary {
   finished_at: number | null
   event_count: number
   last_message: string
+  retryable: boolean
 }
 
 /** Upload PDFs (multipart) and START a background ingest job. Returns the job id
  *  immediately; the job keeps running server-side even if the page is left. */
 export async function startDocumentUpload(files: File[], extractAssets = false): Promise<IngestJob> {
+  if (!files.length || files.length > 8) throw new Error('Choose between one and eight documents')
+  if (files.some(f => f.size > 50 * 1024 * 1024) || files.reduce((total, f) => total + f.size, 0) > 100 * 1024 * 1024) {
+    throw new Error('Limit: 50 MB per document, 100 MB per upload')
+  }
   const fd = new FormData()
   for (const f of files) fd.append('files', f)
   // Do NOT set Content-Type — the browser adds the multipart boundary.
@@ -185,7 +192,10 @@ export async function startDocumentUpload(files: File[], extractAssets = false):
     headers: { Accept: 'application/json' },
     body: fd,
   })
-  if (!res.ok) throw new Error(`upload failed: ${res.status}`)
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null)
+    throw new Error(typeof detail?.detail === 'string' ? detail.detail : `Upload failed: ${res.status}`)
+  }
   return (await res.json()) as IngestJob
 }
 

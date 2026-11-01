@@ -102,13 +102,36 @@ class JobRegistry:
         async with self._pool.acquire() as conn:
             return await conn.fetchrow("select id,status from document_jobs where id=$1", job_id)
 
+    async def retry(self, job_id):
+        """Explicitly copy a failed job; its original status/events remain immutable."""
+        if not self.healthy:
+            raise JobUnavailable("Upload worker is unavailable; restart Atlas after checking database health")
+        new_id = uuid4().hex
+        try:
+            async with self._pool.acquire() as conn, conn.transaction():
+                source = await conn.fetchrow("select status,inputs is not null as retained from document_jobs where id=$1 for share", job_id)
+                if source is None:
+                    return None
+                if source['status'] not in ('error', 'cancelled') or not source['retained']:
+                    raise JobBusy("Only failed or cancelled jobs with retained inputs can be retried")
+                row = await conn.fetchrow("""insert into document_jobs(id,kind,label,status,inputs,extract_assets,force)
+                    select $2,kind,label,'queued',inputs,extract_assets,force from document_jobs where id=$1
+                    returning label""", job_id, new_id)
+                await conn.execute("insert into document_job_events(job_id,event) values($1,$2::jsonb)", new_id,
+                    json.dumps({'step': 'retry', 'message': 'Retrying retained input; the previous attempt remains available', 'previous_job_id': job_id}))
+        except asyncpg.UniqueViolationError:
+            raise JobBusy("An ingestion job is already queued or running") from None
+        self._wake.set()
+        return {'job_id': new_id, 'status': 'queued', 'label': row['label']}
+
     async def list(self):
         async with self._pool.acquire() as conn:
             rows = await conn.fetch("""select j.id,j.kind,j.label,j.status,
                 extract(epoch from j.started_at)::float8 as started_at,
                 extract(epoch from j.finished_at)::float8 as finished_at,
                 (select count(*) from document_job_events e where e.job_id=j.id) as event_count,
-                (select e.event->>'message' from document_job_events e where e.job_id=j.id order by e.id desc limit 1) as last_message
+                (select e.event->>'message' from document_job_events e where e.job_id=j.id order by e.id desc limit 1) as last_message,
+                (j.status in ('error','cancelled') and j.inputs is not null) as retryable
                 from document_jobs j order by j.started_at desc limit 100""")
         return [dict(r) for r in rows]
 

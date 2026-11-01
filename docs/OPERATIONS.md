@@ -1,6 +1,6 @@
 # Local development, secrets and deployment
 
-Reviewed: 31 October 2026. Commands below use PowerShell from the repository root.
+Reviewed: 1 November 2026. Commands below use PowerShell from the repository root.
 Hosted AI needs network access. The chatbot has no web search.
 
 ## Prepare the environment
@@ -304,6 +304,12 @@ Keep RAGAS_DO_NOT_TRACK=true for evaluation work and disable tracing for routine
 The machine has at most 16 GB RAM. Run one parser/model job at a time. Check free physical and committed memory before full-document OCR; stop heavy experiments when memory is low. Remote parsing remains an option to evaluate, not a configured free service. Do not upload private documents or promise a free student entitlement without checking the provider and the user's approval.
 
 ## Remote parsing within a free allowance
+
+After a Codespace restart, reopen it from https://github.com/codespaces and use Terminal → New Terminal. Workspace files under /workspaces remain available, but a one-off docling_job.py or compare_parsing.py command does not resume automatically. Inspect its existing manifest.json, validation.json and worker.log first. An absent final manifest means completion is unconfirmed. Keep the old directory and use a fresh output directory for a deliberate new run. Do not restart the nine-job speed comparison until source fidelity has been reviewed.
+
+The observed Hugging Face message about unauthenticated downloads is a public-model rate-limit warning. Later user logs show the models loaded; that warning did not cause the reported validation failures. No HF token is required by this setup for those public weights. An actual download exception must be diagnosed separately.
+
+Atlas upload jobs are different from those CLI jobs. Postgres retains their input and status. The browser can reconnect without resubmitting. After an error or explicit cancellation, Retry saved inputs starts a new linked job and keeps the previous attempt and events. Successfully saved documents are deduplicated; failed inputs remain until the existing 30-day job-retention cleanup. Concurrent jobs are rejected. No automatic retry loop or model-provider fallback is implied.
 
 Decision: prefer a personally owned GitHub Codespace for bounded parser comparisons if the student's Pro allowance is active. Use interactive Colab as the fallback for manual experiments. Neither is a production worker already integrated with Atlas. No account allowance was inspected and no cloud resource was provisioned by this review.
 

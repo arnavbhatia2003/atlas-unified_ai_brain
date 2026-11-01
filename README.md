@@ -27,6 +27,7 @@ For component planning, see [industry practices](docs/INDUSTRY_PRACTICES.md): do
 The [engineering reading review](docs/INDUSTRY_PRACTICES.md#10-engineering-reading-review) records selected pages from the supplied books, primary-source findings, corrections and the implementation decisions.
 
 To understand the approach, read Product requirements, then System design, then Evaluation.
+For the current examination work, begin with [the manual workflow and delivery gates](docs/SYSTEM.md#read-this-first-the-manual-examination-path). It explains direct Gemini PDFs, the optional role of Docling, the current gaps and the order of repairs.
 Start optimisation with the [stage-by-stage plan](docs/SYSTEM.md#where-optimisation-starts) and [baseline comparison protocol](docs/EVALUATION.md#compare-a-baseline-and-a-candidate).
 Research-derived targets and pending changes are marked separately from implemented behavior.
 
@@ -72,7 +73,7 @@ Run the backend tests and frontend lint/build as described in Operations. Unit t
 For real answer evaluation, use teacher-authored cases with backend/evaluate.py and inspect every cited page.
 A passing test suite, valid citation or matching quote does not prove answer correctness.
 Known-document demo scripts remain regression tools, not a blind benchmark.
-The latest local check passed 306 backend tests. The tunable Codespaces parser has an editable profile and source-labelled comparison commands in Operations; its paired throughput and complete source fidelity remain unmeasured. The first user-run page retained negative values but failed three strict dash-glyph checks. FAST/ACCURATE showed mixed label changes. A source-header/footer export fix is tested locally; recovery on the real saved data is pending. Bounded NVIDIA model screens and earlier document reviews retained table omissions, service/integration failures and OCR defects; see [the current audit](docs/AUDIT.md#hosted-model-screening--29-october-2026) before the examination.
+The latest check passed 311 backend regressions and a real eight-PDF upload/retrieval diagnostic: 525 pages, with native-only extraction warnings retained. Ragas exposed missing diagram labels even when the correct page was retrieved. The new Gemini PDF probes retained quota-admission, service and malformed-response failures; they produced no completed answer to score. The tunable Codespaces parser still needs source-fidelity acceptance and is not connected to uploads. See [the current audit](docs/AUDIT.md#manual-delivery-actual-batch-and-evidence-failures--1-november-2026) before the examination.
 
 Run this version on localhost or through the configured authenticated gateway. Hosted Compose serves the interface and API through an authenticated HTTPS gateway. It is a shared workspace, with no tenant isolation.
 Use one backend process. Postgres retains upload jobs and events; interrupted jobs resume after restart. RCA produces hypotheses; compliance checks records and does not certify legal compliance.

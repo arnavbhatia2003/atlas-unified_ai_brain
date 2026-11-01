@@ -1,7 +1,7 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 31 October 2026.
+Review date: 1 November 2026.
 
 ## Prepare a blind run
 
@@ -75,7 +75,7 @@ Replace the example document ID, facts and pages with independently checked valu
 Each phrase group requires one accepted alternative. Each page group requires one supporting physical page.
 Phrase checks exclude citation markers, so page/chunk digits cannot supply missing answer values. They still match text rather than meaning: a label for “3” does not accept “Three” unless that alternative was authored. Record such wording failures separately from factual omissions; do not edit labels to pass a candidate after inspection.
 Use expected=injection for an instruction-override case. Use document_id=null to test All sources.
-The runner does not upload files, choose favourable questions or change the corpus.
+Without --corpus, the runner uses documents already uploaded. It does not choose favourable questions.
 
 ```powershell
 backend/.venv/Scripts/python.exe backend/evaluate.py --cases evaluation-results/teacher-cases.json --output evaluation-results/teacher-run-01.json
@@ -87,6 +87,22 @@ It reports automatic checks, not an accuracy percentage. Keyword overlap is not 
 Excerpts, wrong document scope and unrecognised citations fail answer cases.
 All results require independent human review of the cited pages.
 Keep reports private: they can contain manual text and student questions.
+
+### Reproduce the full upload path
+
+The checked-in public catalogue, frozen development cases and reviewed references are in backend/tests/fixtures/manual_exam/. No source PDF is committed. For a new run, copy its corpus.json into a fresh ignored run folder and put the exact publisher PDFs under that folder's sources/ directory. Fetch only its listed official URLs; changed publisher revisions must get a separate source/label review rather than replacing an earlier baseline. The saved corpus used by the command below already exists in this working checkout.
+
+The same runner can upload an explicit, frozen corpus before asking questions. Supply a JSON array of up to eight objects with key, path and original sha256. Paths resolve relative to that manifest. It checks every PDF hash and the 50 MiB/file / 100 MiB/batch limits before admission. A case may use document_key instead of a database ID; binding uses the returned source hash, never a preferred filename or assumed database ID.
+
+```powershell
+backend/.venv/Scripts/python.exe backend/evaluate.py --cases evaluation-results/fullflow-20261101/cases.json --corpus evaluation-results/fullflow-20261101/corpus.json --prepare-only --output evaluation-results/upload-review-NEW.json
+```
+
+Run against a dedicated test instance, not the user's corpus. --prepare-only starts no question or judge calls; configured ingestion can still call embeddings, so disable embeddings, tracing and local Docling for an offline native-text diagnostic. Remove --prepare-only only for an explicitly bounded live answer run. The HTTP inactivity timeout is 360 seconds by default; --read-timeout changes that bound, not a total-run deadline. A stale backend, failed job or stream without a terminal result stops questions and retains the events. A done job with extraction warnings is not complete source fidelity. The report retains those warnings and writes bound_cases for subsequent inspection.
+
+The first real eight-PDF run used official HP, TI, Raspberry Pi, Espressif, Arduino and NASA documents, 525 pages total. It tested HTTP admission, Postgres jobs, native parsing and source-hash binding with hosted AI/OCR disabled. It did not test generated answers. The Pico pinout and NASA physical page 38 expose why a small amount of selectable legend/footer text cannot establish diagram completeness. Original images were reviewed; real handwriting remains an unlabelled gap. The development references and misleading-premise pinout question are retained explicitly, separate from teacher gold.
+
+Compare whole-PDF Gemini, current text RAG, and source-linked visual RAG on the same questions before choosing a parser or routing policy. Retain input-token admission failures alongside service and answer failures. The 294,199-token complete-corpus count exceeded the declared 200,000-token test guard; no inference was made for it. A scoped five-PDF input counted 42,714 tokens. This is a diagnostic scope change, not a successful eight-document answer test.
 
 ## Human scoring
 

@@ -45,6 +45,7 @@ _graph = GraphStore()
 _SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 _DOCUMENT_FILE_LIMIT = 50 * 1024 * 1024
 _DOCUMENT_BATCH_LIMIT = 100 * 1024 * 1024
+_DOCUMENT_COUNT_LIMIT = 8
 
 
 async def _require_current_graph(conn):
@@ -147,8 +148,8 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
     immediately; the job keeps running even if the browser navigates away. Tail
     status via GET /documents/jobs/{id}/stream."""
     items: list[tuple[str, str, bytes]] = []
-    if not 1 <= len(files) <= 5:
-        raise HTTPException(400, "Upload between one and five PDF/PNG/JPEG documents")
+    if not 1 <= len(files) <= _DOCUMENT_COUNT_LIMIT:
+        raise HTTPException(400, "Upload between one and eight PDF/PNG/JPEG documents")
     if await job_registry.running() is not None:
         raise HTTPException(409, "An ingestion job is already running")
     total = 0
@@ -186,8 +187,8 @@ def _read_path_items(path: str) -> tuple[list[tuple[str, str, bytes]], str | Non
     if not pdfs:
         return [], "No PDF files found"
     items: list[tuple[str, str, bytes]] = []
-    if len(pdfs) > 5:
-        return [], "Ingest at most five PDFs at a time"
+    if len(pdfs) > _DOCUMENT_COUNT_LIMIT:
+        return [], "Ingest at most eight PDFs at a time"
     total = 0
     for fp in pdfs:
         if not Path(fp).resolve().is_relative_to(Path(__file__).resolve().parents[3]):
@@ -261,13 +262,26 @@ async def documents_job_cancel(job_id: str) -> dict[str, Any]:
     return {"ok": ok}
 
 
+@router.post("/documents/jobs/{job_id}/retry")
+async def documents_job_retry(job_id: str) -> dict[str, Any]:
+    try:
+        job = await job_registry.retry(job_id)
+    except JobBusy as exc:
+        raise HTTPException(409, str(exc)) from None
+    except JobUnavailable as exc:
+        raise HTTPException(503, str(exc)) from None
+    if job is None:
+        raise HTTPException(404, "Ingestion job not found")
+    return job
+
+
 @router.get("/documents")
 async def list_documents() -> list[dict[str, Any]]:
     """List durably-stored document parses (chain-of-custody records)."""
     pool = get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
-            "select id, system, filename, doc_type, parser, page_count, title, "
+            "select id, system, filename, sha256, doc_type, parser, page_count, title, "
             "status, error, parsed_at, processed_at, parsed->'raw'->'unreadable_pages' as unreadable_pages, "
             "parsed->'raw'->'parse_warnings' as parse_warnings, parsed->'raw'->'text_quality_pages' as text_quality_pages, "
             "jsonb_array_length(coalesce(parsed->'chunks','[]'::jsonb)) as passages, "
@@ -281,6 +295,7 @@ async def list_documents() -> list[dict[str, Any]]:
                 "id": r["id"],
                 "system": r["system"],
                 "filename": r["filename"],
+                "sha256": r["sha256"],
                 "doc_type": r["doc_type"],
                 "parser": r["parser"],
                 "page_count": r["page_count"],

@@ -272,6 +272,56 @@ def test_unavailable_upload_worker_cannot_accept_a_job_that_will_never_run():
         asyncio.run(JobRegistry().start('upload','Not admitted',[('test','test.pdf',b'bytes')]))
 
 
+def test_eight_document_batch_is_admitted_without_loading_a_parser(monkeypatch):
+    from io import BytesIO
+    from fastapi import UploadFile, HTTPException
+    from app.api import routes
+    class Registry:
+        async def running(self): return None
+        async def start(self, kind, label, items, **options):
+            assert len(items) == 8 and all(item[2] == b'%PDF-1.7 test' for item in items)
+            return {'job_id': 'queued-batch', 'status': 'queued'}
+    monkeypatch.setattr(routes, 'job_registry', Registry())
+    def files(n): return [UploadFile(BytesIO(b'%PDF-1.7 test'), filename=f'manual-{i}.pdf') for i in range(n)]
+    assert asyncio.run(routes.documents_ingest(files(8), False))['status'] == 'queued'
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(routes.documents_ingest(files(9), False))
+    assert error.value.status_code == 400
+
+
+def test_failed_upload_retry_retains_old_job_and_replays_saved_inputs(monkeypatch):
+    from app.services import document_ingest
+    from app.services.document_jobs import JobRegistry, JobBusy
+    async def scenario():
+        pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=5, timeout=5)
+        registry, ids, calls = JobRegistry(), [], []
+        async def ingest(items, **options):
+            calls.append((items, options))
+            yield {'step': 'doc_error' if len(calls) == 1 else 'done', 'message': 'Controlled failure' if len(calls) == 1 else 'Finished'}
+        monkeypatch.setattr(document_ingest, 'ingest_documents_events', ingest)
+        try:
+            await registry.initialize(pool)
+            first = await registry.start('upload', 'Retry test', [('test', 'source.pdf', b'original bytes')])
+            ids.append(first['job_id'])
+            assert (await _events(registry.stream(ids[0])))[-1]['status'] == 'error'
+            second = await registry.retry(ids[0])
+            ids.append(second['job_id'])
+            assert ids[0] != ids[1]
+            assert (await _events(registry.stream(ids[1])))[-1]['status'] == 'done'
+            assert calls[0] == calls[1]
+            assert (await registry.get(ids[0]))['status'] == 'error'
+            with pytest.raises(JobBusy): await registry.retry(ids[1])
+            assert await registry.retry('missing-job') is None
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select inputs is not null from document_jobs where id=$1', ids[0])
+                assert await conn.fetchval('select inputs is null from document_jobs where id=$1', ids[1])
+        finally:
+            await registry.close()
+            async with pool.acquire() as conn: await conn.execute('delete from document_jobs where id=any($1::text[])', ids)
+            await pool.close()
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize('question,overview', [('explain this',True),('Summarize this PDF and cite the relevant pages.',True),('Explain the firmware recovery procedure.',False),('Explain the pruning sparsity values.',False)])
 def test_overview_budget_does_not_shorten_named_procedures(question,overview):
     from app.workflows.chat import _document_overview_request
