@@ -63,6 +63,8 @@ Update the existing guide when a decision changes. Do not create a new report fo
 
 ## Documentation and skill routing
 
+- TASKS.md is the execution checklist requested on 2 November 2026. Start from its demo blockers; update task status only with a commit and retained verification evidence. Keep requirements/design in the existing guides. Do not substitute the checklist or infrastructure tests for successful live answer acceptance.
+
 - The repo's atlas-tools skill at .agents/skills/atlas-tools/SKILL.md routes Context7, Ponytail, the existing research/evaluation tools and relevant installed marketplace plugins. Its SessionStart hook in .codex/hooks.json supplies static routing context after Codex's required trust review. It does not execute tools or grant permissions. Inspect the current skill catalogue and native tool inventory; registration or marketplace presence alone does not prove a connected capability. Preserve explicit-invocation rules and existing plugin hooks.
 - README.md is the entry point. PRODUCT.md defines required behavior; SYSTEM.md owns component contracts and decisions; OPERATIONS.md owns setup and tool commands; EVALUATION.md owns labels, metrics and comparisons; AUDIT.md owns current defects and verification. These paths are under docs/. INDUSTRY_PRACTICES.md records reviewed sources and their limits.
 - Read the relevant Audit failure, trace it through System design, reproduce it, then change the first failed stage. Update the affected existing guide after measurement. Keep private run reports in evaluation-results/, not new Markdown reports.
