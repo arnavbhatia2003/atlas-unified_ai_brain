@@ -1,7 +1,13 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 1 November 2026.
+Review date: 2 November 2026.
+
+The 2 November provider-recovery comparison is in [Audit](AUDIT.md#provider-recovery-and-langgraph-answer-stages--2-november-2026). Keep its three measurement layers separate: small synthetic-source client compatibility; one public manual through the actual HTTP/LangGraph path; and Ragas on that completed answer. The 3.8 service failures remain failures, not model-quality scores. One 3.6 answer does not establish performance on the eight-document corpus, diagrams or handwriting. No default model was promoted.
+
+The actual-answer judge gave faithfulness 1.0 and factual F1 0.75. It accepted all three answer atoms against the reference and covered three of five reference atoms. The two disputed omissions concern explicit normal-operation and absolute-maximum distinctions. Review whether the question/reference require each distinction before calibrating the judge; retain the original reference and score. Six judge calls/traces and source-linked native contexts are in evaluation-results/fullflow-20261101/ragas-application-20261102-01.json. The reference was reviewed by the implementation agent, not an independent human. Do not score extraction-warning text as a manual claim or report this single same-family judge result as calibrated accuracy.
+
+The live report's request/first-output durations include application rate admission and retries. Output tokens can include reasoning and can arrive in buffered chunks. Therefore a rate derived by dividing all output tokens by the brief visible-stream interval is invalid; current runtime reports that token rate as unavailable. Keep historical values for diagnosis, with this limitation attached.
 
 ## Prepare a blind run
 

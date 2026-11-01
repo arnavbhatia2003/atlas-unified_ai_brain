@@ -609,7 +609,8 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 "model_ttft_seconds": round(first, 3) if first is not None and content_chunks > 1 else None,
                 "model_seconds": round(duration, 3), "input_tokens": usage.get("input_tokens"),
                 "output_tokens": output_tokens, "total_tokens": usage.get("total_tokens"),
-                "tokens_per_second": round(output_tokens/(duration-first), 2) if output_tokens and first is not None and duration > first and content_chunks > 1 else None,
+                # Counts may include hidden reasoning and buffered chunks; provider generation speed is unknown.
+                "tokens_per_second": None,
                 "provider_content_chunks": content_chunks, "attempt": state['attempt'], "answer_delivery": "buffered_until_validated",
                 "transport_attempts": getattr(raw, 'response_metadata', {}).get('atlas_transport_attempts', 1),
             })

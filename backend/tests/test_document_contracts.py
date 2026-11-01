@@ -375,6 +375,7 @@ def test_model_ttft_measured_without_publishing_unvalidated_json(monkeypatch):
     metrics=next(e[1]['metrics'] for e in events if e[0]=='generation_complete')
     assert metrics['output_tokens']==40
     assert metrics['model_ttft_seconds'] is not None
+    assert metrics['tokens_per_second'] is None
     assert events[-1][0]=='token'
 
 
