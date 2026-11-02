@@ -1,0 +1,206 @@
+"""Original visual inputs retain custody; controlled responses are not accuracy tests."""
+import asyncio
+import base64
+import hashlib
+import io
+import json
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from PIL import Image
+
+from app.api import routes
+from app.api.routes import ChatRequest
+from app.services import document_visuals as visuals
+from app.workflows import chat
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class Source:
+    def __init__(self, data, mime='application/pdf', pages=2):
+        self.data, self.mime, self.pages = data, mime, pages
+        self.sha = digest(data)
+        self.reads = 0
+
+    async def fetchrow(self, *args):
+        return {'sha256':self.sha, 'page_count':self.pages, 'mime':self.mime,
+                'encoded_size':len(base64.b64encode(self.data)), 'original':base64.b64encode(self.data).decode()}
+
+    async def fetchval(self, *args):
+        self.reads += 1
+        return base64.b64encode(self.data).decode()
+
+
+@pytest.fixture(autouse=True)
+def memory_available(monkeypatch):
+    import psutil
+    monkeypatch.setattr(psutil, 'virtual_memory', lambda: SimpleNamespace(available=2*1024**3))
+
+
+@pytest.mark.parametrize('pages', [
+    [{'document_id':2,'page':1}], [{'document_id':1,'page':0}],
+    [{'document_id':1,'page':True}], [{'document_id':1,'page':1}]*2,
+    [{'document_id':1,'page':i} for i in range(1,6)],
+])
+def test_visual_request_rejects_ambiguous_or_unselected_pages(pages):
+    with pytest.raises(ValueError):
+        ChatRequest(message='Explain the diagram.', document_ids=[1], visual_pages=pages)
+
+
+def test_original_image_keeps_hash_page_and_literal_bytes():
+    stream = io.BytesIO()
+    Image.new('RGB',(12,12),'white').save(stream, format='PNG')
+    source = Source(stream.getvalue(), 'image/png', 1)
+    packets = asyncio.run(visuals.prepare_visual_pages(source, [{'document_id':7,'page':1}], [7]))
+    packet = next(iter(packets.values()))
+    assert packet['source_sha256'] == packet['payload_sha256'] == source.sha
+    assert packet['citation'] == 'PDF:7:p1:visual'
+    assert base64.b64decode(packet['data']) == source.data
+    assert 'data' not in visuals.visual_description(packet)
+    assert visuals.visual_content([packet])[1]['mime_type'] == 'image/png'
+
+
+def test_source_hash_and_memory_checked_before_model_or_large_read(monkeypatch):
+    import psutil
+    source = Source(b'%PDF-not-a-real-file')
+    source.sha = '0'*64
+    with pytest.raises(visuals.VisualEvidenceError, match='hash changed'):
+        asyncio.run(visuals.prepare_visual_pages(source, [{'document_id':1,'page':1}], [1]))
+    source.reads = 0
+    monkeypatch.setattr(psutil, 'virtual_memory', lambda: SimpleNamespace(available=511*1024**2))
+    with pytest.raises(visuals.VisualEvidenceError, match='Insufficient memory'):
+        asyncio.run(visuals.prepare_visual_pages(source, [{'document_id':1,'page':1}], [1]))
+    assert source.reads == 0
+
+
+def test_original_pdf_pages_are_subset_in_isolated_process():
+    import pypdfium2 as pdfium
+    original = pdfium.PdfDocument.new()
+    for width in (123,456):
+        original.new_page(width,200).close()
+    stream = io.BytesIO()
+    original.save(stream)
+    original.close()
+    source = Source(stream.getvalue())
+    packets = asyncio.run(visuals.prepare_visual_pages(source, [{'document_id':9,'page':2}], [9]))
+    packet = next(iter(packets.values()))
+    assert packet['source_sha256'] == source.sha and packet['physical_page'] == 2
+    with pdfium.PdfDocument(base64.b64decode(packet['data'])) as subset:
+        assert len(subset) == 1
+        page = subset[0]
+        assert page.get_width() == 456
+        page.close()
+
+
+def test_cancel_page_preparation_kills_and_reaps_child(monkeypatch):
+    async def run():
+        entered = asyncio.Event()
+        class Process:
+            pid, returncode = 123, None
+            reaped = False
+            async def communicate(self, data):
+                entered.set()
+                await asyncio.Event().wait()
+            def kill(self):
+                self.returncode = -1
+            async def wait(self):
+                self.reaped = True
+        process = Process()
+        async def create(*args, **kwargs):
+            return process
+        monkeypatch.setattr(asyncio, 'create_subprocess_exec', create)
+        job = asyncio.create_task(visuals._pdf_pages(b'%PDF', [1]))
+        await entered.wait()
+        job.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await job
+        assert process.returncode == -1 and process.reaped
+    asyncio.run(run())
+
+
+def test_visual_reference_cannot_invent_quote_hash_or_physical_page():
+    packet = visuals._packet(8, 'a'*64, 3, b'%PDF-original', 'application/pdf')
+    support = {'kind':'visual', **{key:packet[key] for key in ('citation','source_sha256','payload_sha256','physical_page')}}
+    payload = {'answerable':True, 'claims':[{'text':'A diagram relation.', 'support':[support]}]}
+    answer, claims = chat._validate_claims(payload, {}, {packet['id']:packet})
+    assert packet['citation'] in answer and 'quote' not in claims[0]['support'][0]
+    for key, value in [('physical_page',4), ('payload_sha256','b'*64), ('quote','invented text')]:
+        with pytest.raises(ValueError):
+            chat._validate_claims({'answerable':True, 'claims':[{'text':'A relation.', 'support':[{**support,key:value}]}]}, {}, {packet['id']:packet})
+
+
+def test_visual_draft_and_isolated_reviewer_receive_original_bytes(monkeypatch):
+    packet = visuals._packet(8,'a'*64,3,b'%PDF-original','application/pdf')
+    calls, events = [], []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            calls.append(messages)
+            file = next(block for block in messages[-1].content if block['type'] == 'file')
+            assert base64.b64decode(file['base64']) == b'%PDF-original'
+            schema = kwargs['response_format']['json_schema']
+            if schema['name'] == 'ClaimAnswer':
+                data = {'answerable':True,'claims':[{'text':'A diagram relation.','evidence':[packet['id']]}]}
+            elif schema['name'] == 'ClaimSupport':
+                data = {'verdicts':[{'index':0,'supported':True,'reason':'controlled test'}]}
+            else:
+                data = {'requirements':[{'fact':'A diagram relation.','evidence':[packet['id']],'covered':True}]}
+            return SimpleNamespace(content=json.dumps(data))
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
+    monkeypatch.setattr(chat,'emit',lambda step,message,**data:events.append({'step':step,**data}))
+    answer = asyncio.run(chat._stream_grounded_answer('','','', question='What does the arrow show?',visuals={packet['id']:packet}))
+    assert answer == ''  # Invalid text-evidence type must fail before inference.
+    assert not calls
+    answer = asyncio.run(chat._stream_grounded_answer('','',{}, question='What does the arrow show?',visuals={packet['id']:packet}))
+    assert 'A diagram relation.' in answer and len(calls) == 3
+    assert 'data' not in json.dumps([e for e in events if e['step']=='answer_evidence'])
+
+
+def test_original_link_rejects_stale_source_revision(monkeypatch):
+    class Pool:
+        def acquire(self):
+            return self
+        async def __aenter__(self):
+            return Source(b'%PDF-original')
+        async def __aexit__(self,*args):
+            pass
+    monkeypatch.setattr(routes,'get_pool',lambda:Pool())
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(routes.document_file(1,'0'*64))
+    assert error.value.status_code == 409
+
+
+@pytest.mark.parametrize('mime', ['application/pdf','image/png','image/jpeg'])
+def test_original_link_serves_same_hashed_upload_bytes(monkeypatch, mime):
+    import asyncpg
+    from uuid import uuid4
+    from app.config import get_settings
+    async def run():
+        pool = await asyncpg.create_pool(get_settings().database_url,min_size=1,max_size=2)
+        monkeypatch.setattr(routes,'get_pool',lambda:pool)
+        data = uuid4().bytes
+        sha = digest(data)
+        raw = {'source_mime':mime,'original_pdf_b64':base64.b64encode(data).decode()}
+        if mime.startswith('image/'):
+            raw['original_image_b64'] = raw['original_pdf_b64']
+            raw['original_pdf_b64'] = base64.b64encode(b'converted-view').decode()
+        id = None
+        try:
+            async with pool.acquire() as conn:
+                id = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed) values('original-test','source',$1,$2) returning id",sha,json.dumps({'raw':raw}))
+            response = await routes.document_file(id,sha)
+            assert response.body == data and response.media_type == mime
+            async with pool.acquire() as conn:
+                await conn.execute("update document_parses set sha256=$2 where id=$1",id,'0'*64)
+            with pytest.raises(HTTPException) as error:
+                await routes.document_file(id,'0'*64)
+            assert error.value.status_code == 409
+        finally:
+            if id:
+                async with pool.acquire() as conn:
+                    await conn.execute('delete from document_parses where id=$1',id)
+            await pool.close()
+    asyncio.run(run())

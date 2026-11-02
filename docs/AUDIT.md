@@ -2,6 +2,33 @@
 
 Review date: 2 November 2026. Scope: the existing working checkout.
 
+## Selected corpus, visual evidence and local quota admission — 2 November 2026
+
+The change adds strict one-to-eight-manual scope, physical-page selection, original PDF/image inputs and immutable visual references. Selected-scope routing/retrieval cannot query older uploads or asset records. The browser persists the source/page selection, clears and aborts an old conversation when it changes, and shows the configured provider/model. It does not persist conversation history across refresh. Source links reject a changed source hash. Visual input is bounded and uses no local Docling model. The scan/OCR worker integration and automatic visual-page discovery are still open.
+
+Google application attempts now have durable, separate reservations for retries and reviews, local per-turn/per-model limits and a total workflow deadline. Unknown/failed usage remains reserved. These counters do not see other clients or enforce NVIDIA embedding/rerank allowance. They use estimates for admission and provider-reported usage separately. A 429 stops local model admission for the rolling 24-hour window; no alternate key/provider is selected.
+
+The first two live visual runs stopped before inference. Admission treated PDF container bytes as tokens; then LangChain's normalisation of the legacy file block nested the custom estimate. The repair uses the standard v1 file block and a declared per-page allowance plus native-text bytes. A regression passes through the public ainvoke interface and verifies that the allowance survives normalisation. The source bytes, page/payload hashes and byte-size limits stay separate from estimated tokens.
+
+All five application reports remain in evaluation-results/fullflow-20261101/application-visual-20261102-01.json through -05.json:
+
+| Run | Model and original page | Outcome |
+|---|---|---|
+| 01–02 | Pico pinout | Local admission failure; zero provider attempts. |
+| 03 | 3.8 Flash, Pico physical page 1 | Original page reached classification/generation/review. Eight attempts included two 503s and a cancelled review; source excerpts after 311.792 seconds, not an answer. |
+| 04 | 3.6 Flash, the same Pico page | Nine completed attempts; the checker rejected an unsupported general definition, and the one permitted correction ran. An unreconciled per-turn estimate blocked remaining review after 152.747 seconds. Excerpts, not an answer. |
+| 05 | 3.8 Flash, NASA physical page 38 | Published a checked answer with both arrow directions, frequencies and units, bound to original-page and payload hashes. Six attempts included one 503; 231.834 seconds. |
+
+Run 04 exposed a second accounting defect: successful provider usage replaced the durable reservation but not the per-turn reservation. Both now reconcile once; failed, cancelled and unknown usage stays reserved. Database regressions cover success, failure, cancellation, repeated completion and concurrent daily admission. Run 05 used the repaired accounting. The Pico answer has not been rerun after that repair. No gold label or mandatory source check was removed to obtain a pass. One correct scanned-diagram answer does not establish reliable visual reasoning or acceptable demo latency.
+
+Ragas evaluated the published NASA answer against the reference reviewed from the original image. FactualCorrectness F1 was 1.0, using four capped Flash-Lite judge calls. The application trace and all four judge traces were read back from LangSmith. This is reference-based factual correctness, not image-grounded faithfulness or calibrated accuracy. The reference and judge are not independent human review. Retained report: evaluation-results/fullflow-20261101/ragas-visual-20261102-01.json. Earlier text-answer scores and every failed report remain unchanged.
+
+Actual browser checks ingested the eight official PDFs through the server-folder UI and showed 525 pages after reload. They reproduced a source-picker defect: the route keyed the whole page by the URL, so each checkbox remounted and collapsed it. The fix leaves source changes to the inner conversation component. Two selected manuals now remain checked with the picker open. Invalid physical pages are rejected; source/page selection survives reload; changing pages clears the prior answer. A controlled service-unavailable response showed model identity, run ID, prepared originals and a terminal message. Hosted model methods were blocked, so this browser check is not answer-quality evidence. The first file-chooser transfer stalled until the temporary server expired; multipart browser submission, cancellation/retry and backend-restart scenarios remain incomplete. Reports: browser-scope-20261102-01.json, browser-scope-20261102-02.json and browser-review-20261102-02.json in the same private folder.
+
+Final source-view review found that image citations could serve a converted PDF rather than the uploaded image. The endpoint now chooses the original image bytes, verifies the saved SHA-256 for both PDFs and images, and rejects corrupt custody with HTTP 409. Three database regressions cover PDF/PNG/JPEG and distinguish an original image from its converted view.
+
+The latest backend check passed 388 tests without hosted AI or tracing on a dedicated disposable database (evaluation-results/langchain-docling-evals-20261031/visual-scope-budget-20261102-07.txt). Earlier failures and passing runs remain retained. Import Linter kept one contract across 50 files/138 dependencies. Final frontend lint passed with four existing effect warnings and no errors; the production build passed. Owned test servers/databases were stopped and removed. No local OCR/model process ran. The saved provider remains NVIDIA; no candidate was promoted, paid fallback enabled or remote parser connected. These checks do not close teacher acceptance, handwriting, calibrated visual correctness or the complete demo gate.
+
 ## Provider recovery and LangGraph answer stages — 2 November 2026
 
 Commit 4376136 makes grounded generation, source/meaning review, publication, one permitted answer-contract correction and terminal failure explicit LangGraph nodes. A real nested-stream test reproduced missing custom events; explicit forwarding repaired it. No source-check stage was removed and no free-roaming agent/tool loop was added. Google async requests have at most one selected server-error retry, reacquire model admission and never restart a partial stream. Invalid credentials/requests, 429, cancellation and long/invalid Retry-After stop. Broad NVIDIA framework retries were removed because its installed adapter discards structured HTTP status. NVIDIA model quality was not re-evaluated or promoted.

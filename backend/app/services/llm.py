@@ -25,6 +25,7 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA, NVIDIARerank
 
 from app.config import get_settings
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
+from app.services.chat_budget import admit_google_call, finish_google_call
 
 
 def provider_error_metadata(error: Exception) -> dict:
@@ -88,12 +89,18 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         kwargs['max_retries'] = 0
         for attempt in (1, 2):
+            ledger_id = await admit_google_call(self.model, messages, kwargs, self.max_output_tokens)
             try:
                 result = await super()._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs)
+                await finish_google_call(ledger_id, status='succeeded', usage=result.generations[0].message.usage_metadata)
                 result.llm_output = {**(result.llm_output or {}), 'atlas_transport_attempts': attempt}
                 return result
+            except asyncio.CancelledError:
+                await finish_google_call(ledger_id, status='cancelled')
+                raise
             except Exception as error:
                 error.atlas_transport_attempts = attempt
+                await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'])
                 if attempt == 2 or not await self._wait_to_retry(error, run_manager):
                     _detach_async_error_response(error)
                     raise
@@ -101,16 +108,24 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
     async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
         kwargs['max_retries'] = 0
         for attempt in (1, 2):
+            ledger_id = await admit_google_call(self.model, messages, kwargs, self.max_output_tokens)
             delivered = False
+            accumulated = None
             try:
                 async for chunk in super()._astream(messages, stop=stop, run_manager=run_manager, **kwargs):
                     if not delivered:
                         chunk.generation_info = {**(chunk.generation_info or {}), 'atlas_transport_attempts': attempt}
                     delivered = True
+                    accumulated = chunk.message if accumulated is None else accumulated + chunk.message
                     yield chunk
+                await finish_google_call(ledger_id, status='succeeded', usage=getattr(accumulated, 'usage_metadata', None))
                 return
+            except asyncio.CancelledError:
+                await finish_google_call(ledger_id, status='cancelled', usage=getattr(accumulated,'usage_metadata',None))
+                raise
             except Exception as error:
                 error.atlas_transport_attempts = attempt
+                await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'])
                 if delivered or attempt == 2 or not await self._wait_to_retry(error, run_manager):
                     _detach_async_error_response(error)
                     raise

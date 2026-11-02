@@ -141,7 +141,9 @@ export interface Citation {
   id: string
   unified_id: string | null
   system: string
-  similarity: number
+  similarity: number | null
+  source_sha256?: string
+  physical_page?: number
 }
 
 export interface OverviewAsset {
@@ -152,7 +154,7 @@ export interface OverviewAsset {
 
 export interface ChatResult {
   answerable?: boolean
-  claims?: { text: string; support: { citation: string; quote: string }[] }[]
+  claims?: { text: string; support: { citation: string; quote?: string; kind?: 'visual'; source_sha256?: string; payload_sha256?: string; physical_page?: number }[] }[]
   run_id?: string
   metrics?: {total_seconds: number; generations: {model_ttft_seconds: number | null; output_tokens: number | null; tokens_per_second: number | null}[]}
   intent: 'ask' | 'asset_lookup' | 'rca' | 'compliance' | 'overview' | 'conversation' | 'clarify' | 'off_topic' | 'injection'

@@ -83,11 +83,26 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open http://localhost:5173. The app starts at the landing page; the dashboard is /home.
 Check http://localhost:8001/api/health. Database health does not prove model availability or answer quality.
-For image-only pages, confirm that the Docling check reports ready, then test a real scanned page.
-OCR may download model files on first use. Cache them before the examination.
+Keep DOCLING_ENABLED=false on this laptop. For an image-only page, use the experimental original-page route below with a supported Gemini profile, or wait for the remote parsing integration. Do not enable local OCR to work around a failed request.
 
 For a text-only installation, use backend/requirements-slim.txt and DOCLING_ENABLED=false.
 That mode supports selectable text, structured records and hosted chat. It does not provide OCR.
+
+### Select manuals and original visual pages
+
+In Ask Copilot, choose one to eight uploaded manuals. All sources and asset records is a separate explicit choice. Changing manuals or visual pages starts a new conversation. Refresh retains source/page selection in the URL; it does not retain the conversation. Missing IDs stop the request rather than selecting other files.
+
+Expand Original visual pages for a scan, diagram or table with missing text. Open the original, enter physical PDF page numbers beside the manual (comma separated, within 1–1000), then Apply physical pages. Select at most four pages total and ask the question. Prepared input is limited to 8 MiB; original images are limited to 16 million pixels. This performs no local OCR/model inference. An unsupported configured model produces an explicit capability error. Check Audit for actual visual-answer measurements before presenting this route as accepted.
+
+The selected Gemini profiles are still opt-in. Do not replace credentials or change the saved runtime merely to obtain a passing demonstration. Source links open physical pages; a changed source hash returns HTTP 409 and needs refreshed evidence.
+
+### Gemini application budget
+
+Apply the additive schema with backend/manage.py init-db before running this version against an existing database. The new chat_model_attempts table retains safe attempt/usage metadata, not prompts or keys. The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKENS=400000, CHAT_TIMEOUT_SECONDS=360, GEMINI_MAX_ESTIMATED_TPM=200000, GEMINI_MAX_RPD=20 and GEMINI_FAST_MAX_RPD=500. Existing per-model RPM settings remain. Read actual AI Studio limits before changing these values.
+
+The ledger covers Gemini calls inside application chat, including its retries and checks. It cannot see other applications, standalone diagnostic requests, or the account's actual remaining allowance. Its 24-hour window is deliberately rolling; Google's project RPD reset is midnight Pacific. Any recorded 429 pauses local model admission for that rolling window. Do not clear counters, create keys or switch providers to evade an unknown cooldown. No paid fallback is enabled.
+
+Visual token allowances are coarse admission estimates. A large PDF container is not treated as that many tokens; actual provider usage remains separate. An over-budget or timed-out request stops with a clear event and retains sources. A provider request cancelled locally may still consume quota. Use the retained attempt IDs and LangSmith trace to diagnose it. [Google token counting](https://ai.google.dev/gemini-api/docs/tokens) and [project rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) describe the external contract; local counters cannot guarantee it.
 
 ### Test the built frontend
 

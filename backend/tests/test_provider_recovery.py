@@ -64,6 +64,37 @@ def test_retry_reuses_messages_and_reacquires_admission(monkeypatch):
     client.rate_limiter.aacquire.assert_awaited_once_with(blocking=True)
 
 
+def test_every_transport_attempt_has_separate_admission_and_terminal_record(monkeypatch):
+    reserve = AsyncMock(side_effect=[10,11])
+    finish = AsyncMock()
+    generate = AsyncMock(side_effect=[ProviderError(503,'0'),ChatResult(generations=[ChatGeneration(message=AIMessage(content='result'))])])
+    monkeypatch.setattr(llm,'admit_google_call',reserve)
+    monkeypatch.setattr(llm,'finish_google_call',finish)
+    monkeypatch.setattr(ChatGoogleGenerativeAI,'_agenerate',generate)
+    monkeypatch.setattr(llm.asyncio,'sleep',AsyncMock())
+    asyncio.run(model()._agenerate([]))
+    assert reserve.await_count == 2
+    assert finish.await_args_list[0].args == (10,) and finish.await_args_list[0].kwargs['provider_status'] == 503
+    assert finish.await_args_list[1].args == (11,) and finish.await_args_list[1].kwargs['status'] == 'succeeded'
+
+
+def test_public_visual_invocation_keeps_page_token_allowance(monkeypatch):
+    from app.services.chat_budget import _estimate
+    from app.services.document_visuals import _packet,visual_content
+    class Inspected(RuntimeError): pass
+    seen = []
+    async def inspect(model,messages,kwargs,limit):
+        seen.append({'estimate':_estimate(messages,kwargs,limit or 4096), 'blocks':[(block.get('type'),list(block)) for message in messages if isinstance(message.content,list) for block in message.content if isinstance(block,dict)]})
+        raise Inspected()
+    monkeypatch.setattr(llm,'admit_google_call',inspect)
+    page = _packet(1,'a'*64,1,b'%PDF-'+b'x'*900000,'application/pdf',32768)
+    async def run():
+        with pytest.raises(Inspected):
+            await asyncio.wait_for(model().ainvoke([HumanMessage(content=visual_content([page]))]),timeout=10)
+    asyncio.run(run())
+    assert seen[0]['estimate'] < 40000, seen
+
+
 @pytest.mark.parametrize('code,expected', [(503, 2), (429, 1), (400, 1)])
 def test_terminal_failure_retains_status_and_actual_attempt_count(monkeypatch, code, expected):
     fake = AsyncMock(side_effect=ProviderError(code, '0'))

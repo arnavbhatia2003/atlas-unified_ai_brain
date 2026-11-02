@@ -9,8 +9,10 @@ import {
 } from '@/components/workflows/WorkflowViews'
 import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
-import { API_URL, streamWorkflow } from '@/lib/api'
+import { API_URL, api, streamWorkflow } from '@/lib/api'
+import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 import type { ChatResult, Citation, ComplianceResult, RcaResult } from '@/lib/types'
 
@@ -30,6 +32,7 @@ interface AssistantTurn {
   activity: string[]
   runId: string | null
   tracing: boolean
+  model: string
   answer: string
   result: ChatResult | null
   status: string
@@ -39,14 +42,80 @@ interface AssistantTurn {
 type Turn = UserTurn | AssistantTurn
 
 const uid = () => Math.random().toString(36).slice(2)
+type VisualPage = { document_id: number; page: number }
 
 export function AskCopilot() {
-  const [params] = useSearchParams()
-  const documentId = Number(params.get("document")) || undefined
-  return <DocumentChat key={documentId ?? 'all'} documentId={documentId} />
+  const [params, setParams] = useSearchParams()
+  const documents = useAsync(api.documents)
+  const raw = params.get('documents') ?? params.get('document')
+  const ids = raw === null ? [] : raw.split(',').map(Number)
+  const invalid = raw !== null && (ids.length > 8 || !ids.length || new Set(ids).size !== ids.length || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) || params.has('documents') && params.has('document')
+  const allSources = params.get('source') === 'all' && raw === null
+  const [pickerOpen,setPickerOpen] = useState((!ids.length && !allSources) || invalid)
+  const visualRaw = params.get('pages')
+  const visualPages = visualRaw?.split(',').map(value => {
+    const match = /^(\d+):(\d+)$/.exec(value)
+    return {document_id: Number(match?.[1]), page: Number(match?.[2])}
+  }) ?? []
+  const invalidPages = visualRaw !== null && (visualPages.length > 4 || new Set(visualPages.map(item => `${item.document_id}:${item.page}`)).size !== visualPages.length || visualPages.some(item => !ids.includes(item.document_id) || !Number.isSafeInteger(item.page) || item.page < 1 || item.page > 1000))
+  function choose(next: number[]) {
+    setPickerOpen(true)
+    setParams(next.length ? { [next.length === 1 ? 'document' : 'documents']: [...next].sort((a,b) => a-b).join(',') } : {})
+  }
+  return <>
+    <details className="mb-4 border border-border p-3 text-sm" open={pickerOpen} onToggle={event => setPickerOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer">{invalid ? 'Invalid source selection' : ids.length ? `${ids.length} selected manual(s)` : allSources ? 'All sources and asset records' : 'Choose manuals before asking'}</summary>
+      <p className="my-2 text-muted-foreground">Choose up to eight manuals. Questions use only these files. Changing the selection starts a new conversation.</p>
+      {documents.error && <p role="alert" className="text-destructive">{documents.error}</p>}
+      {documents.loading && <p>Loading uploaded manuals…</p>}
+      <div className="max-h-60 space-y-2 overflow-y-auto">
+        {documents.data?.map(doc => <label key={doc.id} className="flex items-start gap-2">
+          <input type="checkbox" checked={!invalid && ids.includes(doc.id)} disabled={!invalid && !ids.includes(doc.id) && ids.length >= 8} onChange={event => choose(event.target.checked ? [...(invalid ? [] : ids), doc.id] : ids.filter(id => id !== doc.id))} />
+          <span>{doc.filename} · {doc.page_count} pages · {doc.sha256?.slice(0,12) ?? 'hash unavailable'}</span>
+        </label>)}
+      </div>
+      <div className="mt-3 flex gap-3">
+        <Button size="sm" variant="outline" onClick={() => setParams({source:'all'})}>Use all sources and asset records</Button>
+        <Link className="underline" to="/workflows/documents">Upload manuals</Link>
+      </div>
+    </details>
+    {!invalid && ids.length > 0 && documents.data && <VisualPagePicker key={`${ids.join(',')}:${visualRaw}`} documents={documents.data.filter(doc => ids.includes(doc.id))} pages={visualPages} onApply={pages => {
+      const next = new URLSearchParams(params)
+      if (pages.length) next.set('pages', pages.map(item => `${item.document_id}:${item.page}`).join(','))
+      else next.delete('pages')
+      setParams(next)
+    }} />}
+    {invalid || invalidPages ? <p role="alert" className="text-destructive">Invalid manual or physical-page selection. Correct the selection before asking; it was not changed to All sources.</p> : (ids.length > 0 || allSources) && <DocumentChat key={`${ids.join(',') || 'all'}:${visualRaw ?? ''}`} documentId={ids.length === 1 ? ids[0] : undefined} documentIds={ids.length > 1 ? ids : undefined} visualPages={visualPages} />}
+  </>
 }
 
-function DocumentChat({ documentId }: { documentId?: number }) {
+function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; filename:string; page_count:number; sha256:string}[]; pages:VisualPage[]; onApply:(pages:VisualPage[]) => void}) {
+  const [draft, setDraft] = useState<Record<number,string>>(() => Object.fromEntries(documents.map(doc => [doc.id, pages.filter(item => item.document_id === doc.id).map(item => item.page).join(', ')])))
+  const [error, setError] = useState('')
+  return <details className="mb-4 border border-border p-3 text-sm" open={pages.length > 0}>
+    <summary className="cursor-pointer">Original visual pages · {pages.length} selected</summary>
+    <p className="my-2 text-muted-foreground">For diagrams, scans or missing table labels, select up to four physical pages in total, within pages 1–1000 (8 MiB prepared input). A supported Gemini model must inspect them. This does not run Docling. Changing pages starts a new conversation.</p>
+    <form className="space-y-3" onSubmit={event => {
+      event.preventDefault()
+      const next = documents.flatMap(doc => (draft[doc.id] ?? '').trim() ? draft[doc.id].split(',').map(value => ({document_id:doc.id, page:/^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN})) : [])
+      if (next.length > 4 || new Set(next.map(item => `${item.document_id}:${item.page}`)).size !== next.length || next.some(item => !Number.isSafeInteger(item.page) || item.page < 1 || item.page > (documents.find(doc => doc.id === item.document_id)?.page_count ?? 0) || item.page > 1000)) {
+        setError('Enter distinct physical page numbers within each manual, separated by commas; select at most four pages total.')
+        return
+      }
+      setError('')
+      onApply(next)
+    }}>
+      {documents.map(doc => <label key={doc.id} className="block space-y-1">
+        <span>{doc.filename} · <a className="underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${doc.id}/file?sha256=${doc.sha256}`}>Open original ({doc.page_count} pages)</a></span>
+        <Input aria-label={`Physical pages from ${doc.filename}`} placeholder="Physical pages, e.g. 2, 5" value={draft[doc.id] ?? ''} onChange={event => setDraft({...draft,[doc.id]:event.target.value})} />
+      </label>)}
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      <Button type="submit" size="sm" variant="outline">Apply physical pages</Button>
+    </form>
+  </details>
+}
+
+function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: number; documentIds?: number[]; visualPages:VisualPage[] }) {
   const [input, setInput] = useState('')
   const [turns, setTurns] = useState<Turn[]>([])
   // A routed RCA/Compliance result opens as a workflow window over the chat.
@@ -94,6 +163,7 @@ function DocumentChat({ documentId }: { documentId?: number }) {
         activity: [],
         runId: null,
         tracing: false,
+        model: '',
         answer: '',
         result: null,
         status: 'Routing your question',
@@ -106,9 +176,9 @@ function DocumentChat({ documentId }: { documentId?: number }) {
     let completed = false
     try {
       const history = turns.slice(-6).map(t => ({ role: t.role, content: (t.role === 'user' ? t.text : t.answer).slice(0, 2000) }))
-      for await (const ev of streamWorkflow('/api/chat', { message, document_id: documentId, history }, controller.signal)) {
+      for await (const ev of streamWorkflow('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages:visualPages, history }, controller.signal)) {
         if (ev.step === 'start') {
-          patchAssistant(aId, t => ({...t, runId: String(ev.run_id ?? ''), tracing: ev.tracing_enabled === true}))
+          patchAssistant(aId, t => ({...t, runId: String(ev.run_id ?? ''), tracing: ev.tracing_enabled === true, model: `${ev.provider ?? 'unknown provider'} · answer ${ev.answer_model ?? 'unknown'} · text review ${ev.review_model ?? 'unknown'}`, activity:ev.message ? [...t.activity,ev.message] : t.activity}))
         } else if (ev.step === 'token') {
           patchAssistant(aId, t => ({...t, answer: t.answer + (ev.text ?? '')}))
         } else if (ev.step === 'error') {
@@ -149,14 +219,14 @@ function DocumentChat({ documentId }: { documentId?: number }) {
 
   return (
     <>
-      {documentId && <p className="mb-3 text-sm text-muted-foreground">Document evidence is scoped to PDF {documentId}. <Link className="underline" to="/ask">All sources and asset workflows</Link></p>}
+      {(documentId || documentIds) && <p className="mb-3 text-sm text-muted-foreground">Document evidence is scoped to {(documentIds ?? [documentId]).join(', ')}. <Link className="underline" to="/ask?source=all">All sources and asset workflows</Link></p>}
       {!hasThread ? (
         // Empty state: centered composer + quick questions (Claude-style).
         <div className="flex min-h-[62svh] flex-col items-center justify-center">
           <div className="w-full max-w-2xl">
             {composer}
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {(documentId ? ['Summarize this PDF and cite the relevant pages.', 'Are any specifications missing or contradictory? Cite the pages.'] : EXAMPLES).map((ex) => (
+              {(documentId || documentIds ? ['Summarize these manuals and cite the relevant pages.', 'Are any specifications missing or contradictory? Cite the pages.'] : EXAMPLES).map((ex) => (
                 <button
                   key={ex}
                   onClick={() => setInput(ex)}
@@ -308,6 +378,7 @@ function AssistantMessage({
   return (
     <div className="flex justify-start">
       <div className="w-full max-w-[90%] space-y-3 rounded-2xl rounded-bl-md border border-border/60 bg-card px-4 py-3 shadow-soft md:max-w-[85%]">
+        {turn.model && <p className="break-words text-xs text-muted-foreground">{turn.model}</p>}
         {turn.activity.length > 0 && <details open={turn.streaming} className="border border-border p-3 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Tool activity & evidence checks</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-4">{turn.activity.map((line,i) => <li key={i}>{line}</li>)}</ol>
@@ -460,15 +531,15 @@ function AssessmentDetails({ result }: { result: ChatResult }) {
         <div className="mt-4 space-y-5">
           {!!result.claims?.length && (
             <div className="space-y-3">
-              <p className="text-xs font-medium text-muted-foreground">Quoted evidence for each answer point</p>
+              <p className="text-xs font-medium text-muted-foreground">Evidence for each answer point</p>
               {result.claims.map((claim, index) => (
                 <div key={index} className="space-y-1 text-sm">
                   <p>{claim.text}</p>
                   {claim.support.map((support, supportIndex) => (
                     <blockquote key={supportIndex} className="border-l-2 border-border pl-3 text-muted-foreground">
-                      <p className="whitespace-pre-wrap">{support.quote}</p>
+                      <p className="whitespace-pre-wrap">{support.kind === 'visual' ? `Original visual evidence · physical page ${support.physical_page}. The model reviewed the page; this is not a literal text quote.` : support.quote}</p>
                       {support.citation.startsWith('PDF:') ? (
-                        <a className="text-xs underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${support.citation.split(':')[1]}/file#page=${support.citation.split(':')[2].slice(1)}`}>{support.citation}</a>
+                        <a className="text-xs underline" target="_blank" rel="noreferrer" href={sourceUrl(support.citation, support.source_sha256 ?? citations.find(c => c.id === support.citation)?.source_sha256)}>{support.citation}</a>
                       ) : <span className="text-xs">{support.citation}</span>}
                     </blockquote>
                   ))}
@@ -486,8 +557,8 @@ function AssessmentDetails({ result }: { result: ChatResult }) {
               <div className="flex flex-wrap gap-2">
                 {citations.map((c) => (
                   <Badge key={c.id} variant="linked" className="font-mono">
-                    {c.id.startsWith("PDF:") ? <a target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${c.id.split(":")[1]}/file#page=${c.id.split(":")[2].slice(1)}`}>{c.id}</a> : c.id}
-                    {!c.id.startsWith("PDF:") && c.similarity > 0 && (
+                    {c.id.startsWith("PDF:") ? <a target="_blank" rel="noreferrer" href={sourceUrl(c.id,c.source_sha256)}>{c.id}</a> : c.id}
+                    {!c.id.startsWith("PDF:") && c.similarity != null && c.similarity > 0 && (
                       <span className="opacity-60">score {c.similarity.toFixed(3)}</span>
                     )}
                   </Badge>
@@ -527,4 +598,9 @@ function normalizeCitations(c: ChatResult['citations']): Citation[] {
       ? { id: item, unified_id: null, system: '', similarity: 0 }
       : item,
   )
+}
+
+function sourceUrl(citation: string, hash?: string): string {
+  const parts = citation.split(':')
+  return `${API_URL}/api/documents/${encodeURIComponent(parts[1])}/file${hash ? `?sha256=${encodeURIComponent(hash)}` : ''}#page=${encodeURIComponent(parts[2].slice(1))}`
 }

@@ -791,13 +791,17 @@ async def most_referenced_asset(conn: asyncpg.Connection) -> str | None:
 
 def document_overview_request(message: str) -> bool:
     import re
-    reference = r"(?:this|the|my|the selected)(?:\s+(?:pdf|document|manual|upload|book))?"
+    reference = r"(?:this|these|those|the|my|the selected|selected)(?:\s+(?:pdfs?|documents?|manuals?|uploads?|books?))?"
     return bool(re.fullmatch(r"\s*(?:please\s+)?(?:(?:explain|summari[sz]e|give (?:me )?an? overview of)\s+" + reference + r"|what is\s+" + reference + r"(?:\s+about)?|what are (?:the )?main (?:topics|sections) (?:of|in)\s+" + reference + r")(?:\s+and cite (?:the )?relevant pages)?[.!?]*\s*", message, re.I))
 
 
-async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12) -> list[RetrievedRecord]:
+async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12, *, document_ids: list[int] | None = None) -> list[RetrievedRecord]:
     """Whole short documents, diverse overview passages, or hybrid passage search."""
     import re
+    if document_ids is not None and (document_id is not None or not 1 <= len(document_ids) <= 8 or len(set(document_ids)) != len(document_ids) or any(type(id) is not int or id <= 0 for id in document_ids)):
+        raise ValueError('Invalid document scope')
+    scope = document_ids if document_ids is not None else [document_id] if document_id else None
+    document_id = scope[0] if scope and len(scope) == 1 else None
     overview = document_overview_request(query)
     patterns = _identifier_patterns(query)
     rows = []
@@ -818,14 +822,14 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
             with passages as (
                 select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,0::real as rank,
                        row_number() over (partition by d.id order by c.chunk_index) as pos,
-                       ntile(16) over (partition by d.id order by c.chunk_index) as bucket
+                       ntile($2::integer) over (partition by d.id order by c.chunk_index) as bucket
                 from document_chunks c join document_parses d on d.id=c.document_id
-                where ($1::bigint is null or d.id=$1)
+                where ($1::bigint[] is null or d.id=any($1))
             ), sampled as (
                 select distinct on (id,bucket) * from passages order by id,bucket,pos
-            ) select * from passages where pos <= 32
+            ) select * from passages where pos <= $3
               union select * from sampled order by id,chunk_index limit 64
-        """, document_id)
+        """, scope, 4 if scope and len(scope) > 1 else 16, 4 if scope and len(scope) > 1 else 32)
         method = "document_overview"
         warnings.append("Overview uses sampled passages across the document; it is not an exhaustive review of every page")
     if not rows:
@@ -833,9 +837,9 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         exact_rows = await conn.fetch("""
             select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,0::real as rank
             from document_chunks c join document_parses d on d.id=c.document_id
-            where ($1::bigint is null or d.id=$1) and c.text ~ any($2::text[])
+            where ($1::bigint[] is null or d.id=any($1)) and c.text ~ any($2::text[])
             order by c.document_id,c.chunk_index limit $3
-        """, document_id, list(patterns.values()), k*3) if patterns else []
+        """, scope, list(patterns.values()), k*3) if patterns else []
         stop = set("a an the is are was were do does did of to in for and or on with what which who how when where can could would should please tell me give about from this that it its have has had according document manual pdf section compare consistent".split())
         terms = [t for t in re.findall(r"[^\W_]+(?:[-_][^\W_]+)*", query, re.UNICODE)[:80] if t.casefold() not in stop]
         search = ' OR '.join(terms)
@@ -846,7 +850,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 ), frequencies as materialized (
                     select term, count(c.document_id)::real as frequency
                     from terms left join document_chunks c
-                      on ($2::bigint is null or c.document_id=$2)
+                      on ($2::bigint[] is null or c.document_id=any($2))
                      and c.tsv @@ plainto_tsquery('simple',term)
                     group by term
                 )
@@ -854,16 +858,16 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                     (select coalesce(sum(1.0/(frequency+1)),0) from frequencies
                      where c.tsv @@ plainto_tsquery('simple',term)) as rank
                 from document_chunks c join document_parses d on d.id=c.document_id
-                where ($2::bigint is null or c.document_id=$2)
+                where ($2::bigint[] is null or c.document_id=any($2))
                   and c.tsv @@ (websearch_to_tsquery('english',$1) || websearch_to_tsquery('simple',$1))
                 order by rank desc,
                     ts_rank_cd(c.tsv,websearch_to_tsquery('english',$1) || websearch_to_tsquery('simple',$1)) desc,
                     c.document_id,c.chunk_index limit $3
-            """, search, document_id, k*3)
+            """, search, scope, k*3)
         settings = get_settings()
         model = settings.embedding_model
-        indexed = await conn.fetchval("select count(*) from document_chunks where ($1::bigint is null or document_id=$1) and embedding is not null and embedding_model=$2", document_id, model)
-        total = await conn.fetchval('select count(*) from document_chunks where ($1::bigint is null or document_id=$1)',document_id)
+        indexed = await conn.fetchval("select count(*) from document_chunks where ($1::bigint[] is null or document_id=any($1)) and embedding is not null and embedding_model=$2", scope, model)
+        total = await conn.fetchval('select count(*) from document_chunks where ($1::bigint[] is null or document_id=any($1))',scope)
         if indexed and indexed < total:
             warnings.append(f"PDF semantic index covers {indexed}/{total} passages; remaining passages use keywords")
         vec_rows = []
@@ -877,9 +881,9 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 vec_rows = await conn.fetch("""
                     select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,1-(c.embedding <=> $1::vector) as rank
                     from document_chunks c join document_parses d on d.id=c.document_id
-                    where ($2::bigint is null or c.document_id=$2) and c.embedding is not null and c.embedding_model=$3
+                    where ($2::bigint[] is null or c.document_id=any($2)) and c.embedding is not null and c.embedding_model=$3
                     order by c.embedding <=> $1::vector limit $4
-                """, literal, document_id, model, k*3)
+                """, literal, scope, model, k*3)
             else:
                 warnings.append("PDF query embedding unavailable; keyword retrieval only")
         elif not indexed:

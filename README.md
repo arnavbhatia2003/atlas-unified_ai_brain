@@ -66,7 +66,7 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open http://localhost:5173. Upload manuals in Workflows → Documents. Import JSON, CSV or XLSX records in Connectors, review them, then sync.
 The API connector accepts a public JSON GET response. It does not implement vendor authentication or pagination.
-PDF questions do not require installed-asset extraction. Scanned pages require the full Docling installation and cached models.
+PDF questions do not require installed-asset extraction. The experimental Gemini original-page path can inspect explicitly selected scans and diagrams without Docling. Remote OCR integration and full visual-answer acceptance remain incomplete; keep Docling disabled on this laptop.
 
 ## Quality and limits
 
@@ -74,7 +74,7 @@ Run the backend tests and frontend lint/build as described in Operations. Unit t
 For real answer evaluation, use teacher-authored cases with backend/evaluate.py and inspect every cited page.
 A passing test suite, valid citation or matching quote does not prove answer correctness.
 Known-document demo scripts remain regression tools, not a blind benchmark.
-The latest recovery checks passed 347 backend tests. The retained eight-PDF upload/retrieval diagnostic covers 525 pages with native-only warnings; Ragas exposed missing diagram labels even when the correct page was retrieved. One actual 3.6 Flash upload-to-answer case now completes with source checks and uncalibrated Ragas scoring. The paired 3.8 request still returns service failures. Small original-page PDF input works through the direct SDK and LangChain, but app-level visual selection/claims and the wider manual demo remain incomplete. The Codespaces parser is not connected to uploads. See [the current audit](docs/AUDIT.md#provider-recovery-and-langgraph-answer-stages--2-november-2026) before the examination.
+The latest offline run passed 388 backend tests. The retained eight-PDF diagnostic covers 525 pages with native-only warnings. Explicit corpus/page selection, original visual evidence and local Gemini budget guards are implemented. One scanned NASA answer completed with source checks in 231.834 seconds and scored reference-based Ragas factual F1 1.0; the Pico question still failed before publication. These agent-reviewed development results are not calibrated accuracy or full demo acceptance. Browser scope/reload checks passed; multipart upload and recovery checks remain incomplete. The Codespaces parser is not connected to uploads. See [the current audit](docs/AUDIT.md#selected-corpus-visual-evidence-and-local-quota-admission--2-november-2026) before the examination.
 
 Run this version on localhost or through the configured authenticated gateway. Hosted Compose serves the interface and API through an authenticated HTTPS gateway. It is a shared workspace, with no tenant isolation.
 Use one backend process. Postgres retains upload jobs and events; interrupted jobs resume after restart. RCA produces hypotheses; compliance checks records and does not certify legal compliance.

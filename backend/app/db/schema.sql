@@ -275,3 +275,13 @@ create table if not exists document_job_events (
 create index if not exists document_job_events_job on document_job_events(job_id,id);
 
 alter table document_jobs add column if not exists attempts integer not null default 0;
+
+-- Reservations survive failures/restarts. No prompts, credentials or source bytes.
+create table if not exists chat_model_attempts (
+    id bigserial primary key, run_id text not null, model text not null,
+    started_at timestamptz not null default now(), finished_at timestamptz,
+    status text not null default 'reserved' check(status in ('reserved','succeeded','failed','cancelled')),
+    reserved_tokens bigint not null check(reserved_tokens>=0), actual_tokens bigint check(actual_tokens>=0),
+    provider_status integer
+);
+create index if not exists chat_model_attempts_model_time on chat_model_attempts(model,started_at);

@@ -230,14 +230,14 @@ export function Documents() {
         <p className="text-sm font-medium">Local Docling OCR: {ocr?.state ?? 'status unavailable'}</p>
         <p className="mt-1 text-xs text-muted-foreground">
           {ocr?.ok ? `Layout, table and OCR models loaded · ${ocr.device.toUpperCase()} · ${ocr.threads} threads · up to ${ocr.stage_batch_pages} page${ocr.stage_batch_pages === 1 ? '' : 's'} per stage batch` :
-            'Selectable text can be indexed independently. Images and scans require the OCR worker to be ready.'}
+            'Selectable text can be indexed independently. For scans or diagrams, select original physical pages in Ask Copilot with a supported Gemini profile. Remote OCR integration is pending.'}
         </p>
       </Card>
       <Card className="mb-4 gap-4 py-5">
         <div className="px-5">
           <h2 className="text-base font-semibold">Upload PDFs or images</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Up to eight PDF, PNG or JPEG files: 50 MB each, 100 MB total. Scans require OCR; diagrams and handwriting are not yet validated. Image limit: 20 megapixels.
+            Up to eight PDF, PNG or JPEG files: 50 MB each, 100 MB total. Original-page visual questions are experimental; handwriting is unvalidated. Image upload limit: 20 megapixels; visual input limit: 16 megapixels.
           </p>
         </div>
         <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-center">

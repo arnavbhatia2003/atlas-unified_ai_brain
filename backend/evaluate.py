@@ -28,15 +28,39 @@ def grade(case, result):
         checks["abstained"] = abstained and mode in ("llm", "no_sources")
     else:
         checks["guarded"] = mode == "guard" and result.get("intent") == kind and not used and not retrieved
-    if case.get("document_id"):
-        checks["document_scope"] = all(c.startswith(f"PDF:{case['document_id']}:") for c in used)
-    pages = {int(m.group(1)) for c in used if (m := re.fullmatch(r"PDF:\d+:p(\d+):c\d+", c))}
+    selected = case.get('document_ids') or ([case['document_id']] if case.get('document_id') else [])
+    if selected:
+        checks["document_scope"] = all(any(c.startswith(f'PDF:{id}:') for id in selected) for c in used)
+    pages = {int(m.group(1)) for c in used if (m := re.fullmatch(r"PDF:\d+:p(\d+):(?:c\d+|visual)", c))}
     checks["expected_pages"] = all(pages.intersection(group) for group in case.get("page_groups", []))
     # Page/chunk identifiers are provenance, not answer facts or forbidden claims.
     text = " ".join(re.sub(r"\[[^\[\]\n]+\]", "", answer).casefold().split())
     checks["expected_phrases"] = all(any(" ".join(p.casefold().split()) in text for p in group) for group in case.get("phrase_groups", []))
     checks["no_forbidden_phrases"] = not any(" ".join(p.casefold().split()) in text for p in case.get("forbidden_phrases", []))
     return {"automatic_checks_pass": all(checks.values()), "checks": checks, "used_citations": used, "human_review_required": True}
+
+
+def request_for_case(case, binding=None):
+    from app.api.routes import ChatRequest
+    selected_keys = [key for key in ('document_id','document_ids','document_key','document_keys') if case.get(key) is not None]
+    if len(selected_keys) > 1:
+        raise ValueError('Each case must use one explicit document-scope form')
+    keys = case.get('document_keys') or ([case['document_key']] if case.get('document_key') else [])
+    if not isinstance(keys,list) or len(keys)>8 or any(not isinstance(key,str) or not key for key in keys) or len(set(keys))!=len(keys) or case.get('document_keys') == []:
+        raise ValueError('document_keys must contain one to eight distinct corpus keys')
+    visuals = case.get('visual_pages',[])
+    if not isinstance(visuals,list):
+        raise ValueError('visual_pages must be a list')
+    binding = binding if binding is not None else {key:i+1 for i,key in enumerate(keys)}
+    scope = {key:case[key] for key in ('document_id','document_ids') if key in case}
+    if keys:
+        scope['document_ids' if 'document_keys' in case else 'document_id'] = [binding[key] for key in keys] if 'document_keys' in case else binding[keys[0]]
+    pages = []
+    for item in visuals:
+        if not isinstance(item,dict) or 'document_key' in item and 'document_id' in item:
+            raise ValueError('Each visual page needs one document reference')
+        pages.append({**{key:value for key,value in item.items() if key!='document_key'}, **({'document_id':binding[item['document_key']]} if 'document_key' in item else {})})
+    return ChatRequest(message=case['question'],history=case.get('history',[]),visual_pages=pages,**scope).model_dump(exclude_none=True)
 
 
 def load_cases(data):
@@ -58,6 +82,10 @@ def load_cases(data):
         key = case.get('document_key')
         if key is not None and (not isinstance(key, str) or not key or doc is not None):
             raise ValueError('document_key must be nonempty and cannot be combined with document_id')
+        try:
+            request_for_case(case)
+        except (KeyError,TypeError) as exc:
+            raise ValueError('Case contains an unbound or invalid document/page reference') from exc
         for field, item_type in (("phrase_groups", str), ("page_groups", int)):
             groups = case.get(field, [])
             if not isinstance(groups, list) or any(not isinstance(g, list) or not g or any(type(v) is not item_type for v in g) for g in groups):
@@ -101,7 +129,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
     data = cases_path.read_bytes()
     cases = load_cases(data)
     corpus, corpus_hash = load_corpus(corpus_path) if corpus_path else ([], None)
-    if any(case.get('document_key') not in {d['key'] for d in corpus} for case in cases if case.get('document_key')):
+    if any(key not in {d['key'] for d in corpus} for case in cases for key in (case.get('document_keys') or ([case['document_key']] if case.get('document_key') else []))):
         raise ValueError('Each document_key must exist in the supplied corpus')
     report = {"started_utc": datetime.now(timezone.utc).isoformat(), "cases_sha256": hashlib.sha256(data).hexdigest(), "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               "scope": "Structural and phrase checks only. Independently review factual correctness, completeness, relevance and cited pages.",
@@ -159,8 +187,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
                     row = stored[doc['sha256']]
                     doc['stored'] = row
                     binding[doc['key']] = row['id']
-                cases = [{**{k:v for k,v in case.items() if k != 'document_key'},
-                          **({'document_id': binding[case['document_key']]} if case.get('document_key') else {})} for case in cases]
+                cases = [{**{k:v for k,v in case.items() if k not in ('document_key','document_keys')}, **{k:v for k,v in request_for_case(case,binding).items() if k in ('document_id','document_ids','visual_pages')}} for case in cases]
                 report['bound_cases'] = cases
                 save()
             except (httpx.HTTPError, ValueError, KeyError) as exc:
@@ -178,7 +205,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
             events = []
             item = {"case": case}
             try:
-                with client.stream("POST", "/api/chat", json={"message": case["question"], "document_id": case.get("document_id"), "history": case.get("history", [])}) as response:
+                with client.stream("POST", "/api/chat", json=request_for_case(case)) as response:
                     response.raise_for_status()
                     for line in response.iter_lines():
                         if line.startswith("data:"):

@@ -5,6 +5,7 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 
 ## User decisions
 
+- Start user-facing replies with `arnav:` (2 November 2026 preference).
 - Work only in this checkout. Do not create a worktree.
 - Use the existing Git author: arnavbhatia2003 <bhatiaarnav03@gmail.com>.
 - Do not add an AI co-author. Do not rewrite earlier commits or include unrelated edits.

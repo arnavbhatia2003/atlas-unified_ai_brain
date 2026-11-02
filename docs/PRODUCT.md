@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: shared-workspace development build; industrial chatbot acceptance incomplete. Owner: Arnav Bhatia. Reviewed: 1 November 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Owner: Arnav Bhatia. Reviewed: 2 November 2026.
 
 ## Problem and users
 
@@ -23,7 +23,7 @@ Each upload accepts at most eight manuals, 50 MiB per file and 100 MiB total. A 
 | R4 | Combine records only when identity evidence supports a match. Flag uncertainty and conflicts. | Resolution tests; independently labelled matching cases. |
 | R5 | Build a physical and operational graph with source links. | Projection, graph-query and workflow tests. |
 | R6 | Answer manual questions from retrieved evidence. Preserve model names, units, conditions and exceptions. | Teacher-authored cases and human review. |
-| R7 | Limit document evidence to the selected upload. Report missing evidence and incomplete parsing. | Chat router tests; wrong-model and missing-answer cases. |
+| R7 | Limit document evidence to one selected upload or an explicit corpus of up to eight manuals. Report missing evidence and incomplete parsing. | Chat router tests; wrong-model and missing-answer cases. |
 | R8 | Decline unrelated requests and instruction overrides. A failed topic check must stop the request. | Guard tests and live adversarial questions in each scope. |
 | R9 | Run RCA only with observed failure evidence. Check compliance against recorded rules and matching completion records. | RCA/compliance tests; human review of hypotheses and rule periods. |
 | R10 | Support local setup and credential replacement without source edits or data reset. | Operations guide, setup checks and restart smoke test. |
@@ -31,7 +31,7 @@ Each upload accepts at most eight manuals, 50 MiB per file and 100 MiB total. A 
 ## Answer contract
 
 An answer must cite its evidence. Every generated answer is checked for known citation handles.
-Document and asset answers require a source-span selection for each factual point. The server copies the selected literal text, checks its source and offsets, and attaches the citation. It does not ask the model to retype quotes.
+Text claims in document and asset answers require source-span selections. The server copies literal text, checks its source and offsets, and attaches the citation. Experimental visual claims bind an original page and source/payload hashes instead of a text quote. A modality-capable model must inspect the page; a valid page reference alone does not establish support.
 Each fallible support check sees one claim and only its cited passages. A separate source-span checklist checks required facts, conditions and omissions. Overviews are rewritten point by point from their selected sources before verification. Rejected output receives at most one correction before labelled excerpts. These checks do not prove factual correctness or complete reasoning.
 
 If the answer is absent, say that the sources do not establish it.
@@ -69,5 +69,5 @@ Atlas does not control equipment or write to source asset systems.
 It does not provide safety approval, legal certification or a guarantee of complete identity resolution.
 The current API connector supports a public, unauthenticated JSON GET response.
 Vendor authentication, pagination, webhooks and write-back need separate adapters and acceptance tests.
-Handwriting, diagram interpretation and all file formats are outside the tested contract.
+Handwriting and general diagram interpretation remain outside the accepted contract. Explicit original-page input has one successful scanned-diagram development case; it is not full visual acceptance. Only the formats listed above are advertised.
 Hosted operation uses a Caddy HTTPS login and an internal gateway token. All authorised users share one corpus. A public multi-tenant service still requires an identity and isolation design.

@@ -11,6 +11,12 @@ The live report's request/first-output durations include application rate admiss
 
 ## Prepare a blind run
 
+The generic runner now accepts document_ids for a bounded manual corpus and visual_pages with document_id/page. With an upload corpus, document_keys and visual_pages entries using document_key bind the same case to the uploaded IDs. Validation reuses the actual chat request contract. The grader recognises visual page citations; phrase/page checks still do not establish arrow direction, table relations or visual correctness.
+
+Two source-reviewed development visual cases are frozen in backend/tests/fixtures/manual_exam/visual-cases.json: the Pico physical-header/GPIO distinction and the NASA scanned communication-arrow frequencies. Their required facts were reviewed by the implementation agent against original pages, not by an independent teacher. Score their actual original-page answers separately from native text retrieval. Do not apply a text-only faithfulness judge to missing diagram labels and call that visual support. Keep source/payload hashes, all attempts and judge/human disagreements.
+
+The current visual results are in [Audit](AUDIT.md#selected-corpus-visual-evidence-and-local-quota-admission--2-november-2026). Pico produced excerpts after service/review/accounting failures. NASA produced one published 3.8 answer in 231.834 seconds, with original-page citations. Ragas reference-based FactualCorrectness F1 was 1.0 using four Flash-Lite judge calls; the application and judge traces were verified in LangSmith. This score does not measure image-grounded faithfulness, independent human agreement, handwriting or robustness across the corpus. Retain the failed runs as regressions; do not average excerpts into successful answer scores.
+
 1. Ask the teacher to select manuals and questions without giving the implementation a preferred question list.
 2. Keep a copy of each original file and its SHA-256 hash. Record product model, revision and physical PDF page numbers.
 3. Write expected facts, conditions, units and supporting pages before asking the chatbot.

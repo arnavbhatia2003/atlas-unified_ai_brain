@@ -1,0 +1,24 @@
+[
+  {
+    "id": "pinout-original-page",
+    "document_key": "pico-pinout",
+    "visual_pages": [{"document_key": "pico-pinout", "page": 1}],
+    "question": "On the pinout drawing, what physical header pin is GP15? Where are GP14 and the nearest GND relative to GP15? Distinguish GPIO names from physical pin numbers.",
+    "expected": "answer",
+    "page_groups": [[1]],
+    "phrase_groups": [["20"], ["19"], ["18"], ["above"]],
+    "required_facts": ["GP15 is physical pin 20 at the bottom of the left header", "GP14 is physical pin 19 immediately above GP15", "nearest GND is physical pin 18 above GP14, not below GP15"],
+    "reviewer": "Implementation-agent review of the original publisher page; not independent teacher gold"
+  },
+  {
+    "id": "scanned-arrow-directions",
+    "document_key": "apollo11",
+    "visual_pages": [{"document_key": "apollo11", "page": 38}],
+    "question": "In Figure 1-4, what USB VOICE/DATA frequency labels the arrow from the lunar module toward MSFN? Distinguish it from the reverse USB VOICE arrow and give both directions and units.",
+    "expected": "answer",
+    "page_groups": [[38]],
+    "phrase_groups": [["2282.5"], ["2101.8"], ["MHz"], ["MSFN"]],
+    "required_facts": ["LM to MSFN USB VOICE/DATA (LMP & CDR) is 2282.5 MHz", "MSFN to LM reverse USB VOICE is 2101.8 MHz"],
+    "reviewer": "Implementation-agent review of the original NASA physical page 38, printed 1-22; not independent teacher gold"
+  }
+]

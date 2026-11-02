@@ -18,7 +18,7 @@ def test_overview_reads_large_custody_metadata_once_after_passage_selection():
                 assert args == ([91],)
                 return [{'id':91, 'parse_warnings':'["One table needs review"]', 'unreadable_pages':'[7]'}]
             assert 'parsed' not in query
-            assert 'ntile(16)' in query
+            assert 'ntile($2::integer)' in query and args == ([91],16,32)
             return [{'id':91, 'filename':'arbitrary-long-book.pdf', 'status':'processed', 'sha256':'a'*64,
                      'evidence':'{}', 'chunk_index':i, 'page':i+1, 'text':'A source passage. '*90,
                      'section':'Chapter', 'rank':0} for i in range(24)]
@@ -142,6 +142,7 @@ def test_chat_failure_is_an_explicit_event_and_does_not_leak_exception_text(monk
         async def __aenter__(self): return self
         async def __aexit__(self, *args): pass
         def transaction(self, **kwargs): return self
+        async def fetch(self, *args): return [{'id':91,'sha256':'a'*64}]
     class Graph:
         async def astream(self, *args, **kwargs):
             yield {'step':'retrieval', 'message':'Retrieving source passages'}

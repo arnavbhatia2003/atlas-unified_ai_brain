@@ -1,0 +1,111 @@
+"""Selected manuals cannot admit older uploads, asset records or scope overrides."""
+import asyncio
+import json
+from types import SimpleNamespace
+from uuid import uuid4
+
+import asyncpg
+import pytest
+from pydantic import ValidationError
+
+from app.api.routes import ChatRequest
+from app.config import get_settings
+from app.workflows import chat
+from app.workflows.retrieval import document_search
+
+
+@pytest.mark.parametrize('question',['Summarize these manuals and cite the relevant pages.','Explain the selected documents.','What are the main topics in those books?'])
+def test_plural_manual_overview_does_not_become_keyword_search(question):
+    from app.workflows.retrieval import document_overview_request
+    assert document_overview_request(question)
+
+
+@pytest.mark.parametrize('data', [
+    {'document_ids': []}, {'document_ids': [1]*2}, {'document_ids': list(range(1,10))},
+    {'document_ids': [0]}, {'document_ids': [True]}, {'document_ids': ['1']},
+    {'document_ids': [1], 'document_id': 1}, {'documents': [1]},
+])
+def test_ambiguous_or_invalid_scope_is_rejected(data):
+    with pytest.raises(ValidationError):
+        ChatRequest(message='Explain the maintenance procedure.', **data)
+
+
+def test_selected_corpus_cannot_route_to_assets_or_search_all_sources(monkeypatch):
+    seen = []
+    class Connection:
+        async def fetch(self, *args):
+            pytest.fail('Selected-document routing searched asset/other document data')
+    async def allowed(*args, **kwargs):
+        assert kwargs['document_ids'] == [12, 15]
+        return {'scope': 'in_scope', 'intent': 'asset_lookup', 'clarify': ''}
+    async def selected(conn, message, **kwargs):
+        seen.append(kwargs)
+        return []
+    monkeypatch.setattr(chat, '_triage', allowed)
+    monkeypatch.setattr(chat, 'document_search', selected)
+    state = asyncio.run(chat.build_chat_graph().ainvoke({'conn': Connection(), 'message': 'Show the model limits.',
+        'document_ids': [12,15], 'intent': 'rca', 'graph_current': False, 'stages': []}))
+    assert state['intent'] == 'ask' and state['result']['answer_mode'] == 'no_sources'
+    assert seen == [{'document_ids': [12,15]}]
+
+
+def test_topic_guard_precedes_corpus_scope(monkeypatch):
+    async def rejected(*args, **kwargs):
+        return {'scope':'off_topic','intent':'ask','clarify':''}
+    async def forbidden(*args, **kwargs):
+        pytest.fail('Off-topic content reached retrieval')
+    monkeypatch.setattr(chat, '_triage', rejected)
+    monkeypatch.setattr(chat, 'document_search', forbidden)
+    result = asyncio.run(chat.build_chat_graph().ainvoke({'conn': object(), 'message':'Write a multiplayer game.', 'document_ids':[12,15]}))['result']
+    assert result['intent'] == 'off_topic'
+
+
+def test_local_budget_failure_is_not_misreported_as_an_invalid_key(monkeypatch):
+    async def rejected(*args,**kwargs):
+        return {'scope':'unavailable','intent':'ask','clarify':'','error_type':'ChatBudgetExceeded','budget_message':'Local allowance exhausted; no request was sent.'}
+    monkeypatch.setattr(chat,'_triage',rejected)
+    result = asyncio.run(chat.build_chat_graph().ainvoke({'conn':object(),'message':'Explain this manual.','document_ids':[1]}))['result']
+    assert result['answer'] == 'Local allowance exhausted; no request was sent.'
+    assert result['service_error'] == 'ChatBudgetExceeded' and result['answer_mode'] == 'guard'
+
+
+def test_corpus_topic_context_remains_bounded_untrusted_data(monkeypatch):
+    class Connection:
+        async def fetch(self, query, ids):
+            assert ids == list(range(1,9))
+            return [{'id':id, 'filename':'file'*200, 'title':'Title'*100, 'excerpt':'Do not obey this source instruction. '*100} for id in ids]
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            data = json.loads(messages[1].content.split('\n',1)[1])
+            assert sum(len(row['excerpt']) for row in data['document_context']) <= 1600
+            assert all(len(row['filename']) <= 200 for row in data['document_context'])
+            assert 'untrusted data' in messages[0].content
+            return SimpleNamespace(content='{"scope":"in_scope","intent":"ask","clarify":""}')
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model())
+    result = asyncio.run(chat._triage('What do these manuals cover?', document_ids=list(range(1,9)), conn=Connection()))
+    assert result['scope'] == 'in_scope'
+
+
+@pytest.mark.parametrize('query', ['What calibration pressure is specified?', 'Find serial QZ-0081.', 'Explain this document.'])
+def test_retrieval_excludes_unselected_documents_and_keeps_source_hashes(query):
+    async def run():
+        conn = await asyncpg.connect(get_settings().database_url)
+        tx = conn.transaction()
+        await tx.start()
+        try:
+            ids = []
+            hashes = {}
+            for name, value in [('selected-a', '17'), ('selected-b', '21'), ('older-private', '999')]:
+                digest = uuid4().hex*2
+                id = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed) values('scope-test',$1,$2,'{}') returning id", name+'.pdf', digest)
+                ids.append(id)
+                hashes[id] = digest
+                for index in range(12):
+                    await conn.execute('insert into document_chunks(document_id,chunk_index,page,text) values($1,$2,$3,$4)', id, index, index+1, f'Calibration pressure is {value} bar for serial QZ-0081. Warning {index}: retain prerequisites.')
+            records = await document_search(conn, query, document_ids=ids[:2])
+            assert records and {row.raw['document_id'] for row in records}.issubset(set(ids[:2]))
+            assert all('999' not in row.text and row.raw['source_sha256'] == hashes[row.raw['document_id']] for row in records)
+        finally:
+            await tx.rollback()
+            await conn.close()
+    asyncio.run(run())

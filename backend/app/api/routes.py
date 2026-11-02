@@ -13,7 +13,7 @@ from typing import Literal
 
 from fastapi import APIRouter, File, Query, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 
 from app.db import get_pool
 from app.engine.graph.model import asset_node, rule_node
@@ -71,11 +71,31 @@ class ChatTurn(BaseModel):
     content: str = Field(max_length=2000)
 
 
+class VisualPageSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    document_id: PositiveInt
+    page: int = Field(gt=0, le=1000)
+
+
 class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
     message: str = Field(min_length=1, max_length=8000)
     document_id: int | None = Field(default=None, gt=0)
+    document_ids: list[PositiveInt] | None = Field(default=None, min_length=1, max_length=8)
+    visual_pages: list[VisualPageSelection] = Field(default_factory=list, max_length=4)
     intent: Literal["ask", "rca", "compliance", "asset_lookup", "overview"] | None = None
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode='after')
+    def validate_document_scope(self):
+        if self.document_ids is not None:
+            if self.document_id is not None or len(set(self.document_ids)) != len(self.document_ids):
+                raise ValueError('Choose document_id or one list of distinct document_ids')
+        allowed = self.document_ids or ([self.document_id] if self.document_id else [])
+        pairs = [(page.document_id,page.page) for page in self.visual_pages]
+        if len(set(pairs)) != len(pairs) or any(id not in allowed for id, _ in pairs):
+            raise ValueError('Visual pages must be distinct pages of the selected manuals')
+        return self
 
 
 class RCARequest(BaseModel):
@@ -316,14 +336,28 @@ async def list_documents() -> list[dict[str, Any]]:
 
 
 @router.get("/documents/{document_id}/file")
-async def document_file(document_id: int) -> Response:
+async def document_file(document_id: int, sha256: str | None = Query(default=None, pattern=r'^[a-f0-9]{64}$')) -> Response:
     import base64
+    import binascii
+    from app.services.documents import sha256_of
     pool = get_pool()
     async with pool.acquire() as conn:
-        raw = await conn.fetchval("select parsed->'raw'->>'original_pdf_b64' from document_parses where id=$1", document_id)
+        row = await conn.fetchrow("""select sha256,parsed->'raw'->>'source_mime' as mime,
+            coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64') as original
+            from document_parses where id=$1""", document_id)
+    if row and sha256 is not None and sha256 != row['sha256']:
+        raise HTTPException(409, 'The cited source revision changed; refresh the evidence before opening this page')
+    raw = row['original'] if row else None
     if not raw:
-        raise HTTPException(404, "Original PDF unavailable; re-upload the document")
-    return Response(base64.b64decode(raw, validate=True), media_type="application/pdf", headers={"Content-Disposition": "inline"})
+        raise HTTPException(404, "Original file unavailable; re-upload the document")
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise HTTPException(409, 'Saved original failed its integrity check; re-upload the document') from exc
+    if sha256_of(data) != row['sha256']:
+        raise HTTPException(409, 'Saved original failed its integrity check; re-upload the document')
+    mime = row['mime'] if row['mime'] in ('image/png','image/jpeg') else 'application/pdf'
+    return Response(data, media_type=mime, headers={"Content-Disposition": "inline"})
 
 
 class ReprocessRequest(BaseModel):
@@ -741,7 +775,7 @@ async def history_run(run_id: int) -> dict[str, Any]:
 async def chat(req: ChatRequest) -> StreamingResponse:
     """Chatbot: routes to ask/rca/compliance/lookup, streaming status + tokens."""
     return StreamingResponse(
-        run_chat_events(req.message, req.intent, req.document_id, [t.model_dump() for t in req.history]),
+        run_chat_events(req.message, req.intent, req.document_id, [t.model_dump() for t in req.history], document_ids=req.document_ids, visual_pages=[page.model_dump() for page in req.visual_pages]),
         media_type="text/event-stream",
         headers=_SSE_HEADERS,
     )

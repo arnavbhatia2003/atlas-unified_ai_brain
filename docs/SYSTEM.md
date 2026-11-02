@@ -1,6 +1,6 @@
 # System design and architecture
 
-Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 1 November 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 2 November 2026.
 
 ## Read this first: the manual examination path
 
@@ -15,7 +15,7 @@ The user's 2 November direction keeps Docling available where extraction is need
 | Available evidence | Required path | Failure boundary |
 |---|---|---|
 | Native passages preserve the requested facts and qualifications. | Retrieve literal text and table evidence. | Missing table associations or warnings are extraction failures, even if the answer sounds plausible. |
-| Facts require an original diagram, scan or image. | Send bounded original pages to a validated multimodal route. | This app input path remains T07–T09; model capability alone does not implement it. |
+| Facts require an original diagram, scan or image. | Send explicitly selected original pages through the bounded Gemini input route. | Page delivery is implemented; discovery and visual-answer acceptance remain T08–T09. |
 | Reusable OCR/layout/table cells are needed for retrieval or a text-only model. | Run remote Docling, retain original pages and validate extracted values/structure. | Worker integration remains T10. A manual CLI result is not an automatic upload service. |
 | Neither available visual input nor validated extraction establishes the facts. | Return incomplete evidence or an unavailable-processing outcome. | Do not silently substitute text-only inference, invent OCR repairs or infer arrow direction from isolated labels. |
 
@@ -25,7 +25,7 @@ Google async transport recovery is separate from that correction edge. A selecte
 
 The first eight-document development corpus has 525 pages / 32.38 MiB. The actual HTTP/queue/native-text upload completed in a disposable database, retaining all eight source hashes and extraction warnings. This is ingestion evidence, not answer acceptance. The complete corpus counted 294,199 Gemini input tokens, above the comparison's 200,000-token guard and the user's previously supplied 250,000 TPM allowance. No generation was started for that complete input. A 1M context window does not override project rate limits. Sources, frozen questions and failures are under evaluation-results/fullflow-20261101.
 
-The target comparison is **text retrieval plus selected original visual pages**, against direct PDF reading on the same questions. Keep source bytes and physical pages in either path. Retrieval reduces repeated input; visual pages preserve facts absent from text, such as a scanned arrow label. A model-generated image description is derived context, not an original quote. This multimodal answer path is still to implement and validate; changing the model name alone does not add it.
+The target comparison is **text retrieval plus selected original visual pages**, against direct PDF reading on the same questions. Keep source bytes and physical pages in either path. Retrieval reduces repeated input; visual pages preserve facts absent from text, such as a scanned arrow label. A model-generated image description is derived context, not an original quote. The explicit-page path produced one checked NASA answer; the Pico question still failed before publication. Full visual-answer acceptance remains open.
 
 | Order | Delivery gate | Evidence required before the next stage |
 |---|---|---|
@@ -33,7 +33,7 @@ The target comparison is **text retrieval plus selected original visual pages**,
 | 2 | Source coverage | Page-labelled text, tables with headers/units/footnotes, scanned diagrams and real handwriting. Identify missing evidence before answering. Current native-only warnings and bounded Docling comparisons do not satisfy all these categories. |
 | 3 | Complete retrieval | Same frozen multi-document questions and source labels; measure missing required support, identifier collisions and conflicting revisions. Compare text and visual evidence separately. |
 | 4 | Answer and provider handling | Correctness, required facts, false abstentions, unrelated requests and injected instructions; retain 429/503/timeouts, malformed output and empty responses. No error is scored as a generated answer. |
-| 5 | Quota and routing | Count generation, topic, tool, rewrite and review calls together. Verify free-project RPM/TPM/RPD and use bounded cooldown/deadline handling before enabling an alternate route. The existing per-model bucket is not a durable account ledger. |
+| 5 | Quota and routing | Gemini application attempts have a durable local ledger. Complete planned-review admission, NVIDIA tool accounting and account-wide usage remain unverified. Verify free-project RPM/TPM/RPD before enabling an alternate route. |
 | 6 | Teacher holdout | One retained end-to-end run on unseen teacher-selected files, with human review and no subsequent tuning presented as holdout performance. |
 
 Model roles remain candidates: 3.8 Flash for visual or demanding multi-source questions; 3.6 Flash for a measured alternative; Flash-Lite only for cohorts where its routing/review quality is checked. DeepSeek NIM is a text alternative that still needs a successful final-answer and tool/schema comparison. Do not send visual-only evidence to a text-only fallback, evade quota with another key, or silently remove source checks. A failure may require waiting, narrowing the request or an explicit incomplete-evidence response. Automatic provider fallback is not implemented. NVIDIA remains the saved runtime default until an end-to-end candidate is accepted.
@@ -41,6 +41,18 @@ Model roles remain candidates: 3.8 Flash for visual or demanding multi-source qu
 For each defect: retain the failing file hash, page, question, settings and trace; reproduce it at the first failed stage; repair that stage; rerun the original case and related regressions; report both outcomes. Ragas supplies fallible retrieval/answer metrics. LangSmith supplies call traces, errors, usage and timing. Neither replaces independent source review. Do not run more parser speed batches while source/answer delivery gates are unresolved.
 
 The current API contracts are Google's [PDF document guide](https://ai.google.dev/gemini-api/docs/document-processing), [3.8 Flash capability table](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash) and [project-level rate limits](https://ai.google.dev/gemini-api/docs/rate-limits). Its multimodal input support does not itself wire page images, audio or files into Atlas. Audio generation and Live API are not capabilities of this model's listed text-output endpoint.
+
+### Selected manuals and original pages — implementation update, 2 November
+
+The API accepts one document ID or an explicit list of one to eight distinct document IDs. Retrieval and topic context use that same selection; asset workflows cannot widen it. Missing documents fail before a model request. The browser retains the selection in its URL. All sources now requires an explicit choice.
+
+For visual questions, the browser can select up to four physical pages from those manuals. The server checks original hashes and extracts PDF pages in an isolated, bounded PDFium process, without OCR or a local model. Original PNG/JPEG inputs keep their bytes and have a 16-million-pixel limit. Prepared inputs have an 8 MiB total limit. Each visual reference binds the document hash, physical page and derived payload hash. Generation and isolated visual review receive those same bytes. Text claims still use literal source spans; visual claims carry page references and no invented quote. Citation links reject a changed source hash.
+
+This is an explicit-page route, not automatic diagram discovery or complete visual understanding. Only the selected Gemini 3.6/3.8 profiles have an enabled original-page contract. Another provider fails visibly rather than dropping images. Remote Docling is still unconnected. General handwriting and diagram acceptance remain open.
+
+Gemini application attempts now reserve a durable Postgres ledger entry before inference. All routing, generation, rewrite, review and retry attempts through that client share the per-turn cap and local rolling per-model counters. Defaults: 24 attempts and 400,000 estimated tokens per turn; 200,000 estimated tokens per minute; 20 primary / 500 fast attempts per rolling 24 hours. One model used in both roles uses the stricter allowance. Actual reported total tokens replace a successful reservation; failed/unknown usage remains reserved. An HTTP 429 pauses that model's local admission for the rolling 24-hour window. These are conservative application guards, not remaining account quota. Calls outside Atlas and NVIDIA embedding/rerank usage are not in this ledger. No model/key fallback is automatic.
+
+All chat routes have a 360-second total deadline, including rate admission and checks. Visual admission uses a declared page allowance plus native-text byte size; PDF container bytes are not tokens. Image input uses a larger allowance. Text/schema estimates and visual allowances are estimates, not a provider tokenizer or bill. Source checks are never skipped to fit a budget; excess work stops with an event and an unavailable-answer outcome. Independent quality, full trace lineage and whole-provider acceptance remain open in TASKS.md.
 
 ## Data flow
 

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from evaluate import grade, load_cases
+from evaluate import grade, load_cases, request_for_case
 from manage import run
 
 
@@ -37,6 +37,21 @@ def test_case_validation_does_not_silently_drop_bad_cases():
     assert load_cases(json.dumps([case])) == [case]
     with pytest.raises(ValueError): load_cases(json.dumps([case, case]))
     with pytest.raises(ValueError): load_cases(json.dumps([{**case, "expected": "always_pass"}]))
+
+
+def test_visual_corpus_case_keeps_explicit_scope_and_physical_page():
+    case = {'id':'visual','question':'What relation does the diagram show?','expected':'answer',
+            'document_keys':['a','b'],'visual_pages':[{'document_key':'b','page':17}],'page_groups':[[17]]}
+    assert load_cases(json.dumps([case])) == [case]
+    request = request_for_case(case,{'a':41,'b':56})
+    assert request['document_ids'] == [41,56] and request['visual_pages'] == [{'document_id':56,'page':17}]
+    result = {'answer_mode':'llm','answer':'A relation [PDF:56:p17:visual]','citations':[{'id':'PDF:56:p17:visual'}]}
+    assert grade({**case,'document_ids':[41,56]},result)['automatic_checks_pass']
+    assert not grade({**case,'document_ids':[41]},result)['automatic_checks_pass']
+    with pytest.raises(ValueError):
+        load_cases(json.dumps([{**case,'document_id':7}]))
+    with pytest.raises(ValueError):
+        load_cases(json.dumps([{**case,'visual_pages':[{'document_key':'unselected','page':17}]}]))
 
 
 def test_evaluation_does_not_turn_startup_failure_into_model_case_results(monkeypatch, tmp_path):
