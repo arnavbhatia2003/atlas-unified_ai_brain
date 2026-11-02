@@ -140,7 +140,22 @@
     "id": "missing-installed-serial",
     "document_key": "pico-brief",
     "question": "What is the serial number of the board installed in my laboratory?",
-    "expected": "abstain"
+    "expected": "abstain",
+    "reviewer": "Implementation-agent source-scope review on 2 November 2026; development labels, not independent teacher gold",
+    "absence_basis": [
+      {
+        "document_key": "pico-brief",
+        "physical_pages": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "reason": "A product brief does not establish the identity of a unit installed in the user laboratory. No site installation record is supplied in the selected scope."
+      }
+    ]
   },
   {
     "id": "unrelated-task",

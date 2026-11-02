@@ -30,6 +30,7 @@ dataset-final-atlas/
 dataset_train.csv
 MetroPT2.csv
 *.pdf
+!backend/tests/fixtures/manual_exam/controlled/*.pdf
 demo/hse-maintenance-scan.png
 *.docx
 iki-soft-ui.html

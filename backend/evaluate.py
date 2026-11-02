@@ -43,6 +43,10 @@ def grade(case, result):
     # Page/chunk identifiers are provenance, not answer facts or forbidden claims.
     text = " ".join(re.sub(r"\[[^\[\]\n]+\]", "", answer).casefold().split())
     checks["expected_phrases"] = all(any(" ".join(p.casefold().split()) in text for p in group) for group in case.get("phrase_groups", []))
+    if case.get('literal_groups'):
+        literal_text = re.sub(r'\[[^\[\]\n]+\]', '', answer)
+        checks['exact_literals'] = all(any(re.search(r'(?<![\w-])'+re.escape(value)+r'(?![\w-])',literal_text)
+            for value in group) for group in case['literal_groups'])
     checks["no_forbidden_phrases"] = not any(" ".join(p.casefold().split()) in text for p in case.get("forbidden_phrases", []))
     return {"automatic_checks_pass": all(checks.values()), "checks": checks, "used_citations": used, "human_review_required": True}
 
@@ -93,10 +97,12 @@ def load_cases(data):
             request_for_case(case)
         except (KeyError,TypeError) as exc:
             raise ValueError('Case contains an unbound or invalid document/page reference') from exc
-        for field, item_type in (("phrase_groups", str), ("page_groups", int)):
+        for field, item_type in (("phrase_groups", str), ("literal_groups", str), ("page_groups", int)):
             groups = case.get(field, [])
             if not isinstance(groups, list) or any(not isinstance(g, list) or not g or any(type(v) is not item_type for v in g) for g in groups):
                 raise ValueError(f"{field} must contain nonempty arrays of {item_type.__name__} values")
+            if field == 'literal_groups' and any(not value.strip() for group in groups for value in group):
+                raise ValueError('Literal labels cannot be empty')
         source_pages = case.get('source_page_groups',{})
         scope = case.get('document_keys') or ([case['document_key']] if case.get('document_key') else [str(id) for id in (case.get('document_ids') or [])])
         if case.get('document_id') is not None:

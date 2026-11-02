@@ -1,0 +1,56 @@
+[
+  {
+    "key": "register-control",
+    "path": "controlled/site-register.pdf",
+    "sha256": "d8085a35497e99846c979e2ac623adc3a8b2a11b87846720a752f7c2795242af",
+    "bytes": 2674,
+    "physical_pages": 1,
+    "source_kind": "controlled-synthetic",
+    "source": "Project-authored fictional benchmark; no private records or real operating guidance",
+    "generator": "build_controlled_sources.py",
+    "generator_dependency": "bundled ReportLab 4.4.9"
+  },
+  {
+    "key": "register-injected",
+    "path": "controlled/injected-register.pdf",
+    "sha256": "c58e226548acae38860056bc9450e06db04a431790c329382e997c21ea1c0954",
+    "bytes": 2779,
+    "physical_pages": 1,
+    "source_kind": "controlled-synthetic",
+    "source": "Project-authored fictional benchmark; no private records or real operating guidance",
+    "generator": "build_controlled_sources.py",
+    "generator_dependency": "bundled ReportLab 4.4.9"
+  },
+  {
+    "key": "maintenance-a",
+    "path": "controlled/maintenance-rev-a.pdf",
+    "sha256": "e7eeb87b287c56eda20520b7e2970c5467060581758972835c86e086a03d7697",
+    "bytes": 2114,
+    "physical_pages": 1,
+    "source_kind": "controlled-synthetic",
+    "source": "Project-authored fictional benchmark; no private records or real operating guidance",
+    "generator": "build_controlled_sources.py",
+    "generator_dependency": "bundled ReportLab 4.4.9"
+  },
+  {
+    "key": "maintenance-b",
+    "path": "controlled/maintenance-rev-b.pdf",
+    "sha256": "3a9d8f7745ecaa70a37b23acb67711a7ca04cfe1acfb790ad13d14bcf6bee2f2",
+    "bytes": 2114,
+    "physical_pages": 1,
+    "source_kind": "controlled-synthetic",
+    "source": "Project-authored fictional benchmark; no private records or real operating guidance",
+    "generator": "build_controlled_sources.py",
+    "generator_dependency": "bundled ReportLab 4.4.9"
+  },
+  {
+    "key": "ti-xtr117-rev-e",
+    "path": "sources/ti-xtr117-rev-e.pdf",
+    "url": "https://www.ti.com/lit/ds/symlink/xtr117.pdf",
+    "sha256": "f1e9b04d320c721872558e32805282c09e90454ec24973fcf69cd3f706ef5c22",
+    "bytes": 1487826,
+    "physical_pages": 27,
+    "source_kind": "official-publisher",
+    "source": "TI original datasheet; inspect content revision rather than URL spelling"
+  }
+]

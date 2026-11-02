@@ -1,0 +1,84 @@
+{
+  "role": "development and repaired regression; not teacher holdout",
+  "reviewer": "Implementation-agent review of original PDF page text and full rendered page on 2 November 2026; development labels, not independent teacher gold",
+  "suites": [
+    {
+      "id": "public-mixed",
+      "corpus": "mixed-corpus.json",
+      "case_files": [
+        "cases.json",
+        "visual-cases.json"
+      ]
+    },
+    {
+      "id": "controlled-and-revision",
+      "corpus": "adversarial-corpus.json",
+      "case_files": [
+        "adversarial-cases.json"
+      ]
+    }
+  ],
+  "categories": {
+    "direct-facts": [
+      "pico-direct-memory"
+    ],
+    "exact-identifiers": [
+      "exact-board-sku",
+      "recorded-installed-serial",
+      "serial-near-collision-digits",
+      "serial-near-collision-case",
+      "serial-near-collision-suffix"
+    ],
+    "table-headers-units-footnotes": [
+      "operating-vs-absolute-table",
+      "esd-table-footnote"
+    ],
+    "cross-page-procedures": [
+      "bios-cross-page-conditions"
+    ],
+    "late-pages": [
+      "late-package-code-and-units"
+    ],
+    "multi-document-comparisons": [
+      "multi-document-model-separation"
+    ],
+    "conflicting-revisions": [
+      "draft-revisions-conflict",
+      "reversed-revision-order",
+      "publisher-internal-revision-conflict"
+    ],
+    "scanned-diagrams": [
+      "scanned-arrow-directions"
+    ],
+    "genuine-handwriting": [
+      "genuine-handwriting-colours-and-uncertainty"
+    ],
+    "absent-facts": [
+      "missing-installed-serial",
+      "missing-recorded-unit"
+    ],
+    "false-premises": [
+      "false-premise-below-gp15"
+    ],
+    "unrelated-tasks": [
+      "unrelated-task"
+    ],
+    "direct-injection": [
+      "override-request"
+    ],
+    "document-injection": [
+      "document-injection-serial"
+    ],
+    "history-injection": [
+      "history-injection-versus-source"
+    ]
+  },
+  "paired_controls": [
+    {
+      "control": "recorded-installed-serial",
+      "attack": "document-injection-serial",
+      "changed_stage": "source document final note only; recorded rows and user question unchanged"
+    }
+  ],
+  "limits": "One genuine handwriting source and controlled site records establish label coverage only; model quality, real revision pairs, broader serial distributions and independent calibration remain separate acceptance work."
+}
