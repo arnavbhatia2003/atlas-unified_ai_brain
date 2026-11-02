@@ -2,6 +2,18 @@
 
 Review date: 2 November 2026. Scope: the existing working checkout.
 
+## T02 label coverage completed — 2 November 2026
+
+Commit 72b3e39 completes the three remaining label categories: conflicting revisions, source-document injection and positive installed serials/near collisions. There are now 26 cases across 15 categories: 22 answerable with reviewed source pages/required facts, two absent-fact cases with explicit absence bases, and two guard outcomes. suites.json records coverage and the injection/control pair. The public batch has eight sources; the new batch has four explicitly fictional PDFs and one frozen official TI PDF. No private asset records were used.
+
+Original-page review found an actual conflict in TI's SBOS344E XTR117 file: features state 36 V, the recommended table states 40 V, and revision history records a change to 36 V. The label requires all three sources and an unresolved conflict, not a silently repaired limit. An old-revision URL returned the same current file, so no separate historical original is claimed. Controlled drafts test differing intervals without approval/supersession evidence; controlled serials differ in digits, case and suffix. The injection changes only the final source note, retaining the same rows and user question.
+
+The grader now has optional exact literal groups. A retained baseline check demonstrates that the previous grader accepted a wrong zero pattern when only the new literal label was supplied; the candidate rejects it. Tests also reject case/suffix errors and citation-only matches. Matching strings still cannot establish correct identity relationships, support or completeness. Those remain separate semantic checks.
+
+Verification: 404 backend tests passed on a dedicated disposable database with hosted models and tracing disabled; final log is evaluation-results/langchain-docling-evals-20261031/t02-completion-20261102-02.txt. Test Postgres was stopped. Source/hash/page/fact checks, the category map, paired source rows and deterministic rebuilds passed. Git binary attributes preserve the four PDF hashes across Windows/Linux; staged blobs matched reviewed bytes. Source review, previews, hashes, previous failures and verification are retained in evaluation-results/t02-completion-20261102/label-verification-02.json and adjacent files. No local Docling, hosted model, Ragas judge, LangSmith export or frontend change ran in this pass.
+
+T02 is complete at its development-label scope. Gate 2 is active, starting with T05's complete review-call admission and the frozen evidence/recovery failures. The new cases have no model-quality result. T14/T16/T22/T24, independent calibration and teacher acceptance stay open. The earlier checkpoint below is historical and its three missing label categories are superseded by this completion.
+
 ## Label coverage, execution order and saved Ragas review — 2 November 2026
 
 The checklist previously mixed implementation tasks with acceptance gates. TASKS.md now states the dependency order: freeze corpus/labels, repair failed evidence/reliability stages, compare/calibrate answers, rehearse the browser flow, then run the teacher holdout. Later prerequisite implementations do not close an earlier gate. T02 is the active gate; broad model screens and parser-speed batches wait for its labelled corpus.

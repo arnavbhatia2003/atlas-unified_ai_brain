@@ -336,6 +336,16 @@ The raw reports beside it are ragas-application-20261102-01.json, ragas-visual-2
 
 Keep reference-based factual F1, text-context faithfulness and page-retrieval metrics separate. A high score on one case is not corpus accuracy. The NASA diagram has no measured image-grounded faithfulness; independent human calibration remains incomplete. Review T02's coverage table in Evaluation before claiming benchmark coverage.
 
+### Inspect and run the frozen development cases
+
+Open backend/tests/fixtures/manual_exam/suites.json in VS Code. It maps all 15 required categories to 26 cases and lists two batches. The public-mixed batch uses cases.json plus visual-cases.json over mixed-corpus.json (eight sources). The controlled-and-revision batch uses adversarial-cases.json over adversarial-corpus.json (five sources). The four visibly fictional PDFs are committed under controlled/; the official TI file is pinned by URL/hash and retained privately. Keep originals frozen if a publisher changes its download.
+
+The completion snapshot is evaluation-results/t02-completion-20261102/label-verification-02.json. Original pages/previews and two ready-bound local corpora are beside it. public-mixed-cases-02.json and controlled-and-revision-cases-02.json contain the frozen case lists; their corresponding *-corpus.json files resolve the retained originals. suites.json is an index, not a new runner format. Pass one case list and its matching corpus to the existing evaluate.py --cases/--corpus options when the live run is authorised and T05's budget is declared. Do not combine the 13 files into a single upload or start live inference merely to inspect labels.
+
+Each answer case lists required_facts and source_page_groups. The new serial/revision cases also use literal_groups; these preserve exact characters but do not judge meaning. Source review and 404 offline tests completed T02, not answer acceptance. The saved Ragas HTML/JSON still contains only the previously scored answers; no new-case scores are implied. See Evaluation for the source conflict and synthetic-data limits.
+
+The controlled PDF generator build_controlled_sources.py uses the existing bundled ReportLab 4.4.9 runtime. Application/test environments read the committed bytes and need no new dependency. Rebuild into a fresh directory inside this checkout, compare against adversarial-corpus.json hashes, and keep the labelled originals. Do not install a second parser/model stack to inspect these cases.
+
 ## Remote parsing within a free allowance
 
 After a Codespace restart, reopen it from https://github.com/codespaces and use Terminal → New Terminal. Workspace files under /workspaces remain available, but a one-off docling_job.py or compare_parsing.py command does not resume automatically. Inspect its existing manifest.json, validation.json and worker.log first. An absent final manifest means completion is unconfirmed. Keep the old directory and use a fresh output directory for a deliberate new run. Do not restart the nine-job speed comparison until source fidelity has been reviewed.
