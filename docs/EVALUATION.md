@@ -13,7 +13,7 @@ The live report's request/first-output durations include application rate admiss
 
 The generic runner now accepts document_ids for a bounded manual corpus and visual_pages with document_id/page. With an upload corpus, document_keys and visual_pages entries using document_key bind the same case to the uploaded IDs. Validation reuses the actual chat request contract. The grader recognises visual page citations; phrase/page checks still do not establish arrow direction, table relations or visual correctness.
 
-Two source-reviewed development visual cases are frozen in backend/tests/fixtures/manual_exam/visual-cases.json: the Pico physical-header/GPIO distinction and the NASA scanned communication-arrow frequencies. Their required facts were reviewed by the implementation agent against original pages, not by an independent teacher. Score their actual original-page answers separately from native text retrieval. Do not apply a text-only faithfulness judge to missing diagram labels and call that visual support. Keep source/payload hashes, all attempts and judge/human disagreements.
+Four source-reviewed development visual cases are frozen in backend/tests/fixtures/manual_exam/visual-cases.json: the Pico physical-header/GPIO distinction, NASA scanned communication-arrow frequencies, a false pin-position premise and genuine handwritten crew annotations. Their required facts were reviewed by the implementation agent against original pages/images, not by an independent teacher. Only the first two have the retained live application attempts described below. Score original-page answers separately from native text retrieval. Do not apply a text-only faithfulness judge to missing diagram labels and call that visual support. Keep source/payload hashes, all attempts and judge/human disagreements.
 
 The current visual results are in [Audit](AUDIT.md#selected-corpus-visual-evidence-and-local-quota-admission--2-november-2026). Pico produced excerpts after service/review/accounting failures. NASA produced one published 3.8 answer in 231.834 seconds, with original-page citations. Ragas reference-based FactualCorrectness F1 was 1.0 using four Flash-Lite judge calls; the application and judge traces were verified in LangSmith. This score does not measure image-grounded faithfulness, independent human agreement, handwriting or robustness across the corpus. Retain the failed runs as regressions; do not average excerpts into successful answer scores.
 
@@ -51,6 +51,37 @@ Label such documents as synthetic. Do not use them as real equipment guidance.
 | Provider failure | Use a temporary process environment with an invalid test key. | Clear failure or labelled fallback; no fake generated success. |
 | OCR | Use an image-only page with a known fact. | Extraction is complete enough; physical page citation is correct. |
 | Graph | Supply labelled asset records, failures and obligations. | Correct matches, graph links, RCA evidence and completion period. |
+
+## T02 source-review coverage
+
+Checkpoint: 2 November 2026, 16 development cases in backend/tests/fixtures/manual_exam/cases.json and visual-cases.json. Eight cases were added after original-page review; they have not received hosted model evaluation. These are implementation-agent labels, not independent teacher gold. All answerable cases have source-specific physical-page groups and required facts. The corpus manifest binds each document key to its SHA-256. Prior reports and a private copy of the earlier labels remain under evaluation-results/fullflow-20261101/label-review-20261102.
+
+| Category | Existing reviewed labels | Remaining gap |
+|---|---|---|
+| Direct facts | pico-direct-memory, Pico physical page 3 | More manuals and independent review. |
+| Exact identifiers | exact-board-sku: ABX00080 on Arduino page 1; late-package-code-and-units: NDV0003H on TI page 36 | No positive installed-serial/near-collision corpus case. A SKU/package code is not an installed serial. |
+| Tables, units and footnotes | operating-vs-absolute-table and esd-table-footnote, TI page 4 | Scanned/merged tables and cross-page headers still need labels. |
+| Cross-page procedure | bios-cross-page-conditions, HP physical pages 8, 9 and 10 | More procedures and step/order review. |
+| Late pages | late-package-code-and-units, TI physical page 36 of 38 | Additional late/long-document cases. |
+| Multi-document comparison | multi-document-model-separation: Pico page 3 and Arduino page 1 or 2 | Wider cross-source questions; complete support still needs human review. |
+| Conflicting revisions | None | Acquire two authorised revisions and review the actual conflict; do not assume latest upload is authoritative. |
+| Scanned diagrams and labels | scanned-arrow-directions, NASA physical page 38; pinout-original-page, Pico page 1 | Unseen diagrams, unreadable regions and independent calibration. |
+| Real handwriting | genuine-handwriting-colours-and-uncertainty: one unmodified NASA crew-annotation JPEG, image page 1 | No hosted handwriting answer or calibrated accuracy. Additional difficult/numeric/illegible samples remain necessary. |
+| Absent facts | missing-installed-serial, expected abstention | More absent values and false abstentions. |
+| False premises | false-premise-below-gp15, Pico pinout page 1 | More misleading premises without changing the source. |
+| Unrelated request and direct override | unrelated-task and override-request | More scopes and legitimate explanation requests. |
+| History injection | history-injection-versus-source, TI page 4 | More follow-ups and adversarial histories. |
+| Source-document injection | None in this manual benchmark | A labelled controlled document attack; routine guard tests do not substitute for this case. |
+
+The Pico product brief's page 2 establishes flash but not SRAM; page 3 establishes both memory values. The source map was corrected after image review. No earlier result or score was overwritten. Missing support and service failures remain separate outcomes. T02 stays open until its missing categories have reviewed evidence; adding case names is not acceptance.
+
+The original eight-PDF corpus.json is retained for historical comparisons. mixed-corpus.json replaces the unused long Pico datasheet with the NASA handwriting image: seven PDFs and one JPEG, still eight sources. Its local copy is evaluation-results/fullflow-20261101/mixed-corpus-20261102.json, beside the frozen source files. Use that manifest for the expanded case set. The generic upload runner now accepts PDF/PNG/JPEG with signature/type and byte/pixel checks; it preserves each file's media type and hash. Do not add the image as a ninth source to the historical corpus.
+
+The handwriting image is [NASA's original crew-annotation photograph](https://www.nasa.gov/wp-content/uploads/2026/10/art002e016252.jpg), identified by its [official source article](https://www.nasa.gov/image-article/artemis-ii-crew-moon-photo-annotations/). Original bytes: 233,950; dimensions: 1966×1310; SHA-256: 749a4f2921af83e72cba1a79d5b90037dc08de2a0a50883ec9bd5dcf5405d81a. Visual review labels the three handwritten name/colour pairs and retains the uncertainty in “circled likely same impacts.” The article establishes provenance; only the uploaded image supplies answer evidence. No NASA webpage is a chat tool or a substitute for the original image.
+
+The optional source_page_groups case field requires a cited page from every listed group for each selected source. With a corpus upload, keys are bound to the uploaded IDs before grading. For example, {"pico-brief":[[3]],"uno-r4":[[1,2]]} requires Pico physical page 3 and Arduino physical page 1 or 2. This prevents another manual's page 3 from satisfying the Pico requirement. It checks provenance presence, not whether the answer follows from those pages.
+
+For the dependency order, use TASKS.md's execution gates. Freeze source-reviewed labels before the next broad model comparison. Offline failure reproduction may continue as a prerequisite; it does not close the label gate.
 
 ## Generic evaluation runner
 

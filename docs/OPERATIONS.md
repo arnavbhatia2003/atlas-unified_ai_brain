@@ -322,6 +322,20 @@ Install once; reuse existing environments. The offline npx command requires the 
 Keep RAGAS_DO_NOT_TRACK=true for evaluation work and disable tracing for routine checks. Installing a virtual environment does not isolate filesystem or network access.
 The machine has at most 16 GB RAM. Run one parser/model job at a time. Check free physical and committed memory before full-document OCR; stop heavy experiments when memory is low. Remote parsing remains an option to evaluate, not a configured free service. Do not upload private documents or promise a free student entitlement without checking the provider and the user's approval.
 
+### Inspect existing Ragas results
+
+Atlas currently uses Ragas as an evaluation library. It saves metric results and judge decisions in private JSON reports; no separate Ragas dashboard is configured. LangSmith contains traced application/judge calls. Enabling tracing does not publish these local metric values as experiment feedback; that needs an explicit evaluation/feedback integration. The [official Ragas integration guide](https://docs.ragas.io/en/stable/howtos/integrations/_langsmith/) describes tracing and evaluation separately.
+
+Open evaluation-results/fullflow-20261101/ragas-review-20261102-02.html on this Windows laptop. It is a local read-only snapshot with two scored answers, metric definitions, references, judge decisions/trace IDs, four retrieval cases, failed visual runs and a new unscored handwriting fixture. It makes no provider calls and changes no scores. In File Explorer, open that folder and double-click the HTML file. From Windows PowerShell at the repository root, the equivalent is:
+
+```powershell
+Invoke-Item .\evaluation-results\fullflow-20261101\ragas-review-20261102-02.html
+```
+
+The raw reports beside it are ragas-application-20261102-01.json, ragas-visual-20261102-01.json and ragas-retrieval-02.json. JSON can be opened in VS Code. In LangSmith, select tracing project Atlas-Application-20261102 and search for Ragas public application answer or a saved judge trace ID. The existing runs show judge prompts/decisions, timing and usage. No new experiment or external feedback was published by making this local view. It is a dated snapshot, not a live monitor.
+
+Keep reference-based factual F1, text-context faithfulness and page-retrieval metrics separate. A high score on one case is not corpus accuracy. The NASA diagram has no measured image-grounded faithfulness; independent human calibration remains incomplete. Review T02's coverage table in Evaluation before claiming benchmark coverage.
+
 ## Remote parsing within a free allowance
 
 After a Codespace restart, reopen it from https://github.com/codespaces and use Terminal → New Terminal. Workspace files under /workspaces remain available, but a one-off docling_job.py or compare_parsing.py command does not resume automatically. Inspect its existing manifest.json, validation.json and worker.log first. An absent final manifest means completion is unconfirmed. Keep the old directory and use a fresh output directory for a deliberate new run. Do not restart the nine-job speed comparison until source fidelity has been reviewed.

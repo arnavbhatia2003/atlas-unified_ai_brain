@@ -33,6 +33,13 @@ def grade(case, result):
         checks["document_scope"] = all(any(c.startswith(f'PDF:{id}:') for id in selected) for c in used)
     pages = {int(m.group(1)) for c in used if (m := re.fullmatch(r"PDF:\d+:p(\d+):(?:c\d+|visual)", c))}
     checks["expected_pages"] = all(pages.intersection(group) for group in case.get("page_groups", []))
+    if case.get('source_page_groups'):
+        by_document = {}
+        for citation in used:
+            if match := re.fullmatch(r'PDF:(\d+):p(\d+):(?:c\d+|visual)', citation):
+                by_document.setdefault(match[1],set()).add(int(match[2]))
+        checks['source_pages'] = all(by_document.get(document,set()).intersection(group)
+            for document,groups in case['source_page_groups'].items() for group in groups)
     # Page/chunk identifiers are provenance, not answer facts or forbidden claims.
     text = " ".join(re.sub(r"\[[^\[\]\n]+\]", "", answer).casefold().split())
     checks["expected_phrases"] = all(any(" ".join(p.casefold().split()) in text for p in group) for group in case.get("phrase_groups", []))
@@ -90,11 +97,19 @@ def load_cases(data):
             groups = case.get(field, [])
             if not isinstance(groups, list) or any(not isinstance(g, list) or not g or any(type(v) is not item_type for v in g) for g in groups):
                 raise ValueError(f"{field} must contain nonempty arrays of {item_type.__name__} values")
+        source_pages = case.get('source_page_groups',{})
+        scope = case.get('document_keys') or ([case['document_key']] if case.get('document_key') else [str(id) for id in (case.get('document_ids') or [])])
+        if case.get('document_id') is not None:
+            scope = [str(case['document_id'])]
+        if not isinstance(source_pages,dict) or any(key not in scope or not isinstance(groups,list) or not groups or
+            any(not isinstance(group,list) or not group or any(type(page) is not int or page<1 for page in group) for group in groups)
+            for key,groups in source_pages.items()):
+            raise ValueError('source_page_groups must reference selected documents and positive physical-page groups')
     return cases
 
 
 def load_corpus(path):
-    """Freeze explicit local PDFs before upload; never choose files by directory search."""
+    """Freeze explicit PDF/PNG/JPEG sources; never choose files by directory search."""
     data = path.read_bytes()
     documents = json.loads(data)
     if not isinstance(documents, list) or not 1 <= len(documents) <= 8:
@@ -106,20 +121,30 @@ def load_corpus(path):
         source = (path.parent / doc['path']).resolve()
         size = source.stat().st_size
         total += size
-        if source.suffix.lower() != '.pdf' or size > 50 * 1024**2 or total > 100 * 1024**2:
-            raise ValueError('Corpus limits: eight PDFs, 50 MB each, 100 MB total')
+        mime = {'.pdf':'application/pdf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg'}.get(source.suffix.lower())
+        if not mime or size > 50 * 1024**2 or total > 100 * 1024**2:
+            raise ValueError('Corpus limits: eight PDF/PNG/JPEG files, 50 MB each, 100 MB total')
         digest = hashlib.sha256()
         with source.open('rb') as stream:
-            if b'%PDF-' not in stream.read(1024):
+            if mime == 'application/pdf' and b'%PDF-' not in stream.read(1024):
                 raise ValueError('Corpus source is not a PDF')
             stream.seek(0)
             for block in iter(lambda: stream.read(1024**2), b''):
                 digest.update(block)
+        if mime != 'application/pdf':
+            from PIL import Image
+            try:
+                with Image.open(source) as image:
+                    if Image.MIME.get(image.format) != mime or image.width*image.height > 20_000_000:
+                        raise ValueError('Corpus image type/pixel limit does not match upload admission')
+                    image.verify()
+            except (OSError,Image.DecompressionBombError) as exc:
+                raise ValueError('Corpus source is not a valid bounded PNG/JPEG') from exc
         if digest.hexdigest() != doc.get('sha256') or doc['sha256'] in hashes:
             raise ValueError('Corpus hash differs or identical bytes occur more than once')
         keys.add(doc['key'])
         hashes.add(doc['sha256'])
-        doc.update({'path': str(source), 'bytes': size})
+        doc.update({'path': str(source), 'bytes': size, 'mime_type':mime})
     return documents, hashlib.sha256(data).hexdigest()
 
 
@@ -160,7 +185,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
             report['upload_events'] = []
             try:
                 with ExitStack() as stack:
-                    files = [('files', (Path(d['path']).name, stack.enter_context(Path(d['path']).open('rb')), 'application/pdf')) for d in corpus]
+                    files = [('files', (Path(d['path']).name, stack.enter_context(Path(d['path']).open('rb')), d['mime_type'])) for d in corpus]
                     response = client.post('/api/documents/ingest', params={'extract_assets': 'false'}, files=files)
                 response.raise_for_status()
                 report['upload_job_id'] = response.json()['job_id']
@@ -187,7 +212,13 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
                     row = stored[doc['sha256']]
                     doc['stored'] = row
                     binding[doc['key']] = row['id']
-                cases = [{**{k:v for k,v in case.items() if k not in ('document_key','document_keys')}, **{k:v for k,v in request_for_case(case,binding).items() if k in ('document_id','document_ids','visual_pages')}} for case in cases]
+                bound_cases = []
+                for case in cases:
+                    bound = {**{k:v for k,v in case.items() if k not in ('document_key','document_keys')}, **{k:v for k,v in request_for_case(case,binding).items() if k in ('document_id','document_ids','visual_pages')}}
+                    if case.get('source_page_groups'):
+                        bound['source_page_groups'] = {str(binding.get(key,key)):groups for key,groups in case['source_page_groups'].items()}
+                    bound_cases.append(bound)
+                cases = bound_cases
                 report['bound_cases'] = cases
                 save()
             except (httpx.HTTPError, ValueError, KeyError) as exc:

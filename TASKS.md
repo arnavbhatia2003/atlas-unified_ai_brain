@@ -21,6 +21,21 @@ Current work implements the explicit corpus selector, experimental original-page
 - Routine checks use no hosted models or tracing and use a dedicated disposable database. Live evaluation has a declared call/token/time budget and authorised evidence. Never put keys in reports or frontend variables.
 - Docling stays off on this laptop. Use no new paid service, account/key rotation, worktree, framework or telemetry backend to bypass an unresolved problem. Start a Codespace only for an authorised bounded parser job within the confirmed spending stop.
 
+## Execution gates — follow this order
+
+Task IDs are stable references, not a claim that every earlier task is finished. Earlier work completed some transport/input prerequisites before the whole label set. That did not pass the benchmark gate. Use this dependency order for further work:
+
+| Gate | Work and task IDs | Exit condition | Current state |
+|---|---|---|---|
+| 1 — Freeze the benchmark | T01, then T02 | Every required category has reviewed sources, required facts and outcome labels. | **Active: T02.** Sixteen development cases include one genuine handwriting source. Revision conflict, source-document injection and positive installed-serial evidence remain missing. |
+| 2 — Repair the first failed stage | T03–T05, T07–T14, T16–T21 | Apply only repairs motivated by Gate 1 cases; demonstrate bounded evidence, requests and recovery. | Partial. T03/T04/T07 are prerequisites already delivered; full quotas, retrieval and recovery remain open. Offline failure checks may run alongside label review. |
+| 3 — Compare and calibrate answers | T06, T15, T22, T24 | Run every frozen case, retain failures, review omissions/critical errors, calibrate judges, then select model roles. | Blocked from full acceptance by Gates 1–2. Two scored answers are diagnostic evidence only. |
+| 4 — Rehearse the actual demo | T17–T19, T23, T25 | The tested build completes the browser flow and recovery on this laptop within its limits. | Partial browser checks; not signed off. |
+| 5 — Independent acceptance | T26 | Teacher-selected holdout passes the agreed criteria without tuning on it. | Not started. |
+| 6 — Wider product and deployment | T27–T33 | Separate industrial-data, isolation and operations acceptance. | After the manual demo unless the teacher requires it. |
+
+Do not start another model-comparison screen or parser-speed batch while Gate 1 is incomplete. Reproducing a specific retained defect is allowed; record its purpose and cap before any hosted calls. A checked implementation task cannot substitute for a passed gate.
+
 ## Verified groundwork — retain, do not rebuild
 
 - [x] **B01 — Bounded batch admission.** Eight PDF/PNG/JPEG files, 50 MiB per file and 100 MiB per batch; local PDF-path admission uses the same count/byte limits. Implemented in `backend/app/api/routes.py` and the browser client. Commit `c799828`.
@@ -34,7 +49,11 @@ Current work implements the explicit corpus selector, experimental original-page
 ### A. Freeze what the demo promises
 
 - [x] **T01 — Declare the demo contract and corpus scope.** Commit aa58cc2. Product/System/Operations declare PDF/PNG/JPEG, eight manuals, 50 MiB/file, 100 MiB/batch, four selected visual pages within 1–1000 and 8 MiB prepared input, hosted Gemini candidates and unavailable capabilities. Manual questions use an explicit selected corpus; All sources is a separate explicit choice and can include older records. The fresh disposable browser run isolated the eight public manuals, displayed hashes/warnings and retained scope after reload. Evidence: evaluation-results/fullflow-20261101/browser-review-20261102-02.json; database scope regressions in visual-scope-budget-20261102-07.txt. The existing user database was preserved. This closes the declared contract and source selection, not teacher-demo readiness.
-- [ ] **T02 — Complete source-reviewed development labels.** Extend the frozen public cases across direct facts, exact serials/part numbers, table headers/units/footnotes, cross-page procedures, late pages, multi-document comparisons, conflicting revisions, scanned diagrams, real handwriting, absent facts, false premises, unrelated tasks and document/history injection. Include cases already known to fail. **Done when:** every answerable case has reviewed supporting pages and required facts; genuinely missing support is labelled separately. Real handwriting is still missing from the current labelled corpus.
+- [ ] **T02 — Complete source-reviewed development labels.** Extend the frozen public cases across direct facts, exact serials/part numbers, table headers/units/footnotes, cross-page procedures, late pages, multi-document comparisons, conflicting revisions, scanned diagrams, real handwriting, absent facts, false premises, unrelated tasks and document/history injection. Include cases already known to fail. **Done when:** every answerable case has reviewed supporting pages and required facts; genuinely missing support is labelled separately. One genuine NASA handwriting image now has reviewed development labels; model performance on it is untested.
+
+  Current checkpoint: 16 frozen development cases (12 text/guard and 4 visual), including eight newly added cases. Answerable cases identify reviewed physical-page groups per source and required facts. Source review corrected the Pico SRAM map to physical page 3; the earlier page-2-only map was insufficient. The comparison now selects only Pico/Arduino and requires evidence from each. The grader rejects a matching page number from another manual. The new mixed-corpus manifest retains seven public PDFs and the original NASA handwriting JPEG within the eight-file limit; the earlier eight-PDF manifest stays frozen. New labels are not new model passes. [Coverage and explicit gaps](docs/EVALUATION.md#t02-source-review-coverage) determine what must be added before this box can be checked.
+
+  Checkpoint validation: 390 full backend tests passed before the final image-runner additions; all 21 focused evaluator checks then passed without a running database, hosted inference or tracing. The eight mixed files match their frozen hashes. Existing Ragas scores can be inspected through [Operations](docs/OPERATIONS.md#inspect-existing-ragas-results); no score was recalculated or promoted from these fixture checks.
 
 ### B. Make model requests reliable and bounded
 

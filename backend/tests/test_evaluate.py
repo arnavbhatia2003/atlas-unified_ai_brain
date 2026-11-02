@@ -32,11 +32,40 @@ def test_abstention_and_guard_are_distinct_outcomes():
     assert grade({"expected": "off_topic"}, {"answer_mode": "guard", "intent": "off_topic", "answer": "Outside scope"})["automatic_checks_pass"]
 
 
+def test_same_page_number_in_another_manual_cannot_satisfy_required_source():
+    case={'expected':'answer','document_ids':[41,56],'source_page_groups':{'41':[[3]],'56':[[1,2]]}}
+    result={'answer_mode':'llm','answer':'A comparison [PDF:41:p3:c0] [PDF:41:p1:c0]',
+            'citations':['PDF:41:p3:c0','PDF:41:p1:c0']}
+    assert not grade(case,result)['checks']['source_pages']
+    result['answer'] += ' [PDF:56:p2:c0]'
+    result['citations'].append('PDF:56:p2:c0')
+    assert grade(case,result)['automatic_checks_pass']
+
+
 def test_case_validation_does_not_silently_drop_bad_cases():
     case = {"id": "arbitrary", "question": "What is specified?", "expected": "answer"}
     assert load_cases(json.dumps([case])) == [case]
     with pytest.raises(ValueError): load_cases(json.dumps([case, case]))
     with pytest.raises(ValueError): load_cases(json.dumps([{**case, "expected": "always_pass"}]))
+    for groups in ({'other':[[3]]},{'manual':[[0]]},{'manual':[[True]]},{'manual':[]}):
+        with pytest.raises(ValueError):
+            load_cases(json.dumps([{**case,'document_key':'manual','source_page_groups':groups}]))
+
+
+def test_frozen_answer_labels_have_selected_source_pages_and_reviewed_required_facts():
+    from pathlib import Path
+    folder=Path(__file__).parent/'fixtures/manual_exam'
+    corpus={doc['key']:doc for doc in json.loads((folder/'mixed-corpus.json').read_text())}
+    cases=load_cases((folder/'cases.json').read_text())+load_cases((folder/'visual-cases.json').read_text())
+    assert len({case['id'] for case in cases}) == len(cases)
+    for case in cases:
+        if case['expected'] != 'answer':
+            continue
+        selected=case.get('document_keys') or [case['document_key']]
+        assert set(case['source_page_groups']) == set(selected)
+        assert case['required_facts'] and case['reviewer']
+        for key,groups in case['source_page_groups'].items():
+            assert all(1 <= page <= corpus[key]['physical_pages'] for group in groups for page in group)
 
 
 def test_visual_corpus_case_keeps_explicit_scope_and_physical_page():
@@ -72,17 +101,22 @@ def test_evaluation_does_not_turn_startup_failure_into_model_case_results(monkey
 
 
 @pytest.mark.parametrize('terminal', ['done', 'error', None])
-def test_corpus_upload_is_frozen_and_questions_do_not_start_before_terminal_success(monkeypatch, tmp_path, terminal):
+@pytest.mark.parametrize('source_format', ['pdf','png','jpg'])
+def test_corpus_upload_is_frozen_and_questions_do_not_start_before_terminal_success(monkeypatch, tmp_path, terminal, source_format):
     import hashlib
     import httpx
     import evaluate
-    source = tmp_path / 'input.pdf'
-    source.write_bytes(b'%PDF-1.7 frozen source')
+    source = tmp_path / ('input.'+source_format)
+    if source_format == 'pdf':
+        source.write_bytes(b'%PDF-1.7 frozen source')
+    else:
+        from PIL import Image
+        Image.new('RGB',(8,8),'white').save(source)
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     corpus = tmp_path / 'corpus.json'
     corpus.write_text(json.dumps([{'key': 'manual', 'path': source.name, 'sha256': digest}]))
     cases = tmp_path / 'cases.json'
-    cases.write_text(json.dumps([{'id':'case','question':'What is stated?','expected':'answer','document_key':'manual'}]))
+    cases.write_text(json.dumps([{'id':'case','question':'What is stated?','expected':'answer','document_key':'manual','source_page_groups':{'manual':[[1]]}}]))
     called = []
     def handle(request):
         called.append(request.url.path)
@@ -90,7 +124,9 @@ def test_corpus_upload_is_frozen_and_questions_do_not_start_before_terminal_succ
             hashes = {p.relative_to(evaluate.ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((evaluate.ROOT/'backend/app').rglob('*.py'))}
             return httpx.Response(200, json={'checks': {'api': {'source_sha256': hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()}}})
         if request.url.path == '/api/documents/ingest':
-            assert b'%PDF-1.7 frozen source' in request.read()
+            assert source.read_bytes() in request.read()
+            mime={'pdf':'application/pdf','png':'image/png','jpg':'image/jpeg'}[source_format]
+            assert ('Content-Type: '+mime).encode() in request.read()
             return httpx.Response(200, json={'job_id': 'saved-job'})
         if request.url.path.endswith('/stream'):
             event = f'data: {json.dumps({"step":"_end","status":terminal})}\n\n' if terminal else ''
@@ -106,13 +142,29 @@ def test_corpus_upload_is_frozen_and_questions_do_not_start_before_terminal_succ
     assert report['cases'] == [] and report['upload_job_id'] == 'saved-job'
     if terminal == 'done':
         assert report['bound_cases'][0]['document_id'] == 91
+        assert report['bound_cases'][0]['source_page_groups'] == {'91':[[1]]}
         assert report['documents'][0]['stored']['parse_warnings'] == ['Review scan']
     else:
         assert report['setup_error'] == 'upload_failed'
         assert '/api/documents' not in called
-    source.write_bytes(b'%PDF-1.7 changed source')
+    if source_format == 'pdf':
+        source.write_bytes(b'%PDF-1.7 changed source')
+    else:
+        Image.new('RGB',(8,8),'black').save(source)
     with pytest.raises(ValueError, match='hash differs'):
         evaluate.load_corpus(corpus)
+
+
+def test_corpus_image_extension_cannot_mask_another_format(tmp_path):
+    import hashlib
+    from PIL import Image
+    from evaluate import load_corpus
+    source=tmp_path/'photo.jpg'
+    Image.new('RGB',(8,8),'white').save(source,format='PNG')
+    manifest=tmp_path/'corpus.json'
+    manifest.write_text(json.dumps([{'key':'image','path':source.name,'sha256':hashlib.sha256(source.read_bytes()).hexdigest()}]))
+    with pytest.raises(ValueError,match='type/pixel limit'):
+        load_corpus(manifest)
 
 
 def test_readiness_failure_does_not_print_a_database_password(monkeypatch, capsys):

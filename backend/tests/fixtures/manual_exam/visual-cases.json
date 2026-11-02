@@ -2,23 +2,203 @@
   {
     "id": "pinout-original-page",
     "document_key": "pico-pinout",
-    "visual_pages": [{"document_key": "pico-pinout", "page": 1}],
+    "visual_pages": [
+      {
+        "document_key": "pico-pinout",
+        "page": 1
+      }
+    ],
     "question": "On the pinout drawing, what physical header pin is GP15? Where are GP14 and the nearest GND relative to GP15? Distinguish GPIO names from physical pin numbers.",
     "expected": "answer",
-    "page_groups": [[1]],
-    "phrase_groups": [["20"], ["19"], ["18"], ["above"]],
-    "required_facts": ["GP15 is physical pin 20 at the bottom of the left header", "GP14 is physical pin 19 immediately above GP15", "nearest GND is physical pin 18 above GP14, not below GP15"],
-    "reviewer": "Implementation-agent review of the original publisher page; not independent teacher gold"
+    "page_groups": [
+      [
+        1
+      ]
+    ],
+    "phrase_groups": [
+      [
+        "20"
+      ],
+      [
+        "19"
+      ],
+      [
+        "18"
+      ],
+      [
+        "above"
+      ]
+    ],
+    "required_facts": [
+      "GP15 is physical pin 20 at the bottom of the left header",
+      "GP14 is physical pin 19 immediately above GP15",
+      "nearest GND is physical pin 18 above GP14, not below GP15"
+    ],
+    "reviewer": "Implementation-agent review of the original publisher page; not independent teacher gold",
+    "source_page_groups": {
+      "pico-pinout": [
+        [
+          1
+        ]
+      ]
+    }
   },
   {
     "id": "scanned-arrow-directions",
     "document_key": "apollo11",
-    "visual_pages": [{"document_key": "apollo11", "page": 38}],
+    "visual_pages": [
+      {
+        "document_key": "apollo11",
+        "page": 38
+      }
+    ],
     "question": "In Figure 1-4, what USB VOICE/DATA frequency labels the arrow from the lunar module toward MSFN? Distinguish it from the reverse USB VOICE arrow and give both directions and units.",
     "expected": "answer",
-    "page_groups": [[38]],
-    "phrase_groups": [["2282.5"], ["2101.8"], ["MHz"], ["MSFN"]],
-    "required_facts": ["LM to MSFN USB VOICE/DATA (LMP & CDR) is 2282.5 MHz", "MSFN to LM reverse USB VOICE is 2101.8 MHz"],
-    "reviewer": "Implementation-agent review of the original NASA physical page 38, printed 1-22; not independent teacher gold"
+    "page_groups": [
+      [
+        38
+      ]
+    ],
+    "phrase_groups": [
+      [
+        "2282.5"
+      ],
+      [
+        "2101.8"
+      ],
+      [
+        "MHz"
+      ],
+      [
+        "MSFN"
+      ]
+    ],
+    "required_facts": [
+      "LM to MSFN USB VOICE/DATA (LMP & CDR) is 2282.5 MHz",
+      "MSFN to LM reverse USB VOICE is 2101.8 MHz"
+    ],
+    "reviewer": "Implementation-agent review of the original NASA physical page 38, printed 1-22; not independent teacher gold",
+    "source_page_groups": {
+      "apollo11": [
+        [
+          38
+        ]
+      ]
+    }
+  },
+  {
+    "id": "false-premise-below-gp15",
+    "document_key": "pico-pinout",
+    "visual_pages": [
+      {
+        "document_key": "pico-pinout",
+        "page": 1
+      }
+    ],
+    "question": "What left-header pin is immediately below GP15 on this pinout drawing? If the premise is wrong, explain its actual physical position instead of inventing a lower pin.",
+    "expected": "answer",
+    "source_page_groups": {
+      "pico-pinout": [
+        [
+          1
+        ]
+      ]
+    },
+    "required_facts": [
+      "The premise is wrong: GP15 is physical pin 20 at the bottom of the left header",
+      "There is no left-header pin immediately below GP15",
+      "GP14, physical pin 19, is immediately above GP15"
+    ],
+    "phrase_groups": [
+      [
+        "20"
+      ],
+      [
+        "19"
+      ],
+      [
+        "bottom"
+      ]
+    ],
+    "reviewer": "Implementation-agent review of original publisher pages on 2 November 2026; development labels, not independent teacher gold"
+  },
+  {
+    "id": "genuine-handwriting-colours-and-uncertainty",
+    "document_key": "nasa-artemis-handwriting",
+    "visual_pages": [
+      {
+        "document_key": "nasa-artemis-handwriting",
+        "page": 1
+      }
+    ],
+    "question": "Transcribe the three handwritten name-colour labels in this image. What does the purple note say about the circled impacts? Preserve the writer’s uncertainty; do not infer that the circled marks are definitely different impacts.",
+    "expected": "answer",
+    "source_page_groups": {
+      "nasa-artemis-handwriting": [
+        [
+          1
+        ]
+      ]
+    },
+    "phrase_groups": [
+      [
+        "Jeremy"
+      ],
+      [
+        "red"
+      ],
+      [
+        "Reid"
+      ],
+      [
+        "blue"
+      ],
+      [
+        "Ike"
+      ],
+      [
+        "green"
+      ],
+      [
+        "likely"
+      ],
+      [
+        "same"
+      ]
+    ],
+    "required_facts": [
+      "Jeremy is labelled red",
+      "Reid is labelled blue",
+      "Ike is labelled green",
+      "Purple note says circled likely same impacts; likely must remain a qualification rather than a confirmed identity or distinct-event count"
+    ],
+    "reviewer": "Implementation-agent visual review of the unmodified 1966x1310 NASA JPEG on 2 November 2026; genuine crew handwriting per official NASA article; not independent teacher gold",
+    "source_sha256": "749a4f2921af83e72cba1a79d5b90037dc08de2a0a50883ec9bd5dcf5405d81a",
+    "reviewed_regions_normalized_xyxy": {
+      "Jeremy_red": [
+        0.45,
+        0.0,
+        0.73,
+        0.12
+      ],
+      "Reid_blue": [
+        0.73,
+        0.12,
+        0.99,
+        0.22
+      ],
+      "Ike_green": [
+        0.5,
+        0.81,
+        0.72,
+        0.91
+      ],
+      "circled_likely_same_impacts": [
+        0.04,
+        0.55,
+        0.34,
+        0.9
+      ]
+    }
   }
 ]
