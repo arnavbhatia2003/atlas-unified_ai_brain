@@ -282,6 +282,8 @@ create table if not exists chat_model_attempts (
     started_at timestamptz not null default now(), finished_at timestamptz,
     status text not null default 'reserved' check(status in ('reserved','succeeded','failed','cancelled')),
     reserved_tokens bigint not null check(reserved_tokens>=0), actual_tokens bigint check(actual_tokens>=0),
-    provider_status integer
+    provider_status integer, pending boolean not null default false
 );
+-- Old reservations may already have been sent; keep their conservative accounting.
+alter table chat_model_attempts add column if not exists pending boolean not null default false;
 create index if not exists chat_model_attempts_model_time on chat_model_attempts(model,started_at);

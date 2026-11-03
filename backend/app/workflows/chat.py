@@ -36,7 +36,7 @@ from app.db import get_pool
 from app.engine.graph.model import asset_node
 from app.services.llm import get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
 from app.services.document_visuals import VisualEvidenceError, prepare_visual_pages, visual_content, visual_description
-from app.services.chat_budget import ChatBudgetExceeded, chat_budget, google_call_group, google_call_reservation
+from app.services.chat_budget import ChatBudgetExceeded, chat_budget, google_call_group, google_call_reservation, google_call_estimates
 
 from .base import emit, sse
 from .compliance import get_compliance_graph
@@ -189,10 +189,13 @@ class _CoverageChecks(BaseModel):
     requirements: list[_RequiredFact] = Field(max_length=16)
 
 
-async def _run_source_requests(requests, *, overview_attempt=None):
+def _source_specs(requests):
     settings = get_settings()
-    planned = [(getattr(model,'model',settings.chat_fast_model),messages,kwargs,getattr(model,'max_output_tokens',4096))
-               for model,messages,kwargs,name in requests]
+    return [(getattr(model,'model',settings.chat_fast_model),messages,kwargs,getattr(model,'max_output_tokens',4096))
+            for model,messages,kwargs,name in requests]
+
+
+async def _run_source_requests(requests, *, overview_attempt=None, reserved=None):
     semaphore = asyncio.Semaphore(3)
     async def invoke(request, reservation):
         model,messages,kwargs,name = request
@@ -213,7 +216,7 @@ async def _run_source_requests(requests, *, overview_attempt=None):
                     raise ValueError('Overview point exhausted its completion budget')
             return _json_obj(raw.content)
     try:
-        async with google_call_group(planned) as (reservations,seconds):
+        async with google_call_group(_source_specs(requests),reserved=reserved) as (reservations,seconds):
             async with asyncio.timeout(seconds), asyncio.TaskGroup() as group:
                 tasks = [group.create_task(invoke(request,reservation)) for request,reservation in zip(requests,reservations)]
     except ExceptionGroup as errors:
@@ -221,10 +224,9 @@ async def _run_source_requests(requests, *, overview_attempt=None):
     return [task.result() for task in tasks]
 
 
-async def _check_claim_support(claims: list[dict], passages: dict[str, str], question: str = "", *, visuals: dict[str, dict] | None = None) -> list[dict]:
-    """Isolate each claim's evidence; review missing facts separately. Both checks are fallible."""
+def _prepare_claim_checks(claims, passages, question, visuals):
     if not claims and not question:
-        return []
+        return [],None
     visuals = visuals or {}
     visual_by_citation = {page['citation']:page for page in visuals.values()}
     requests = []
@@ -281,13 +283,23 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
               "claims":[{"index":i,"text":c["text"]} for i,c in enumerate(claims)]}, ensure_ascii=False))]
         return prepare(messages,'AnswerCoverage',schema,visuals.values()), spans
 
-    emit("claim_check", "Checking isolated claim evidence and required facts" if question else "Checking each claim in isolation")
-    slots = [check_one(i,c) for i,c in enumerate(claims)]
+    for i,c in enumerate(claims):
+        check_one(i,c)
     coverage = check_coverage() if question else None
-    results = await _run_source_requests(requests)
+    return requests,coverage
+
+
+async def _check_claim_support(claims: list[dict], passages: dict[str, str], question: str = "", *, visuals: dict[str, dict] | None = None, reserved=None) -> list[dict]:
+    """Isolate each claim's evidence; review missing facts separately. Both checks are fallible."""
+    visuals=visuals or {}
+    requests,coverage=_prepare_claim_checks(claims,passages,question,visuals)
+    if not requests:
+        return []
+    emit('claim_check','Checking isolated claim evidence and required facts' if question else 'Checking each claim in isolation')
+    results = await _run_source_requests(requests,reserved=reserved)
     issues = []
-    for index,slot in enumerate(slots):
-        checked = _ClaimChecks.model_validate(results[slot]).verdicts
+    for index in range(len(claims)):
+        checked = _ClaimChecks.model_validate(results[index]).verdicts
         if len(checked) != 1 or checked[0].index != index:
             raise ValueError('Source-support check omitted or duplicated a claim')
         if not checked[0].supported:
@@ -538,9 +550,7 @@ def _validate_claims(data: dict, passages: dict[str, str], visuals: dict[str,dic
     return "\n\n".join(lines), claims
 
 
-async def _ground_overview_points(references: _ReferencedAnswer, spans: dict, attempt: int, visuals: dict[str,dict] | None = None) -> _ReferencedAnswer:
-    """Rewrite each planned overview point with only its selected source passages available."""
-    visuals = visuals or {}
+def _prepare_overview(references,spans,visuals):
     requests, allowed = [], []
     for claim in references.claims:
         if any(id not in spans and id not in visuals for id in claim.evidence):
@@ -563,10 +573,16 @@ async def _ground_overview_points(references: _ReferencedAnswer, spans: dict, at
             messages[-1] = HumanMessage(content=[{'type':'text','text':messages[-1].content}, *visual_content(pages)])
         requests.append((get_answer_model() if pages else get_fast_chat_model(),messages,structured_output_kwargs('SourceLocalOverview',schema),'SourceLocalOverview'))
         allowed.append(own)
+    return requests,allowed
+
+
+async def _ground_overview_points(references: _ReferencedAnswer, spans: dict, attempt: int, visuals: dict[str,dict] | None = None, *, reserved=None) -> _ReferencedAnswer:
+    """Rewrite each planned overview point with only its selected source passages available."""
+    requests,allowed=_prepare_overview(references,spans,visuals or {})
     if not references.claims:
         return references
     emit('generation','Grounding overview points in their own selected sources')
-    results = await _run_source_requests(requests, overview_attempt=attempt)
+    results = await _run_source_requests(requests, overview_attempt=attempt,reserved=reserved)
     points = []
     for result,own in zip(results,allowed):
         point = _OverviewClaim.model_validate(result)
@@ -574,6 +590,62 @@ async def _ground_overview_points(references: _ReferencedAnswer, spans: dict, at
             raise ValueError('Overview point used another point\'s evidence')
         points.append(point)
     return _ReferencedAnswer(answerable=references.answerable,claims=points)
+
+
+def _resolve_answer_references(references,spans,citations,visuals):
+    selected_claims=[]
+    for claim in references.claims:
+        if any(id not in spans and id not in visuals for id in claim.evidence):
+            raise ValueError('Unknown evidence span ID')
+        selected_claims.append({'text':claim.text,'support':[
+            ({'kind':'visual',**{key:visuals[id][key] for key in ('citation','source_sha256','payload_sha256','physical_page')}} if id in visuals else
+             {'citation':spans[id]['citation'],'quote':spans[id]['quote']}) for id in dict.fromkeys(claim.evidence)]})
+    answer,claims=_validate_claims({'answerable':references.answerable,'claims':selected_claims},citations,visuals)
+    for claim,selected in zip(claims,references.claims):
+        for support,id in zip(claim['support'],dict.fromkeys(selected.evidence)):
+            support.update({'span_id':id,**({key:spans[id][key] for key in ('start','end','text_sha256')} if id in spans else {})})
+    return answer,claims
+
+
+async def _verify_overview_plan(references,spans,citations,question,visuals,attempt):
+    rewrites,_=_prepare_overview(references,spans,visuals)
+    # Empty text is an estimate template only; it is never sent to a model.
+    templates=[{'text':'','support':[
+        {'kind':'visual','citation':visuals[id]['citation']} if id in visuals else {'citation':spans[id]['citation']}
+        for id in dict.fromkeys(point.evidence)]} for point in references.claims]
+    checks,_=_prepare_claim_checks(templates,citations,question,visuals)
+    requests=[*rewrites,*checks]
+    choices=[[len(rewrites)+i] for i in range(len(checks))]
+    # shortcut: hold both possible model roles for mixed evidence; tighten after paired quota measurements.
+    for i,claim in enumerate(templates):
+        native=[s for s in claim['support'] if s.get('kind')!='visual']
+        if native and len(native)!=len(claim['support']):
+            alternative=[*templates]
+            alternative[i]={**claim,'support':native}
+            extra,_=_prepare_claim_checks(alternative,citations,question,visuals)
+            if _source_specs([extra[i]])[0][0]!=_source_specs([checks[i]])[0][0]:
+                choices[i].append(len(requests))
+                requests.append(extra[i])
+    specs=_source_specs(requests)
+    estimates=google_call_estimates(specs)
+    # JSON escapes a text character into at most six bytes; source selections can only shrink.
+    growth=6*_OverviewClaim.model_json_schema()['properties']['text']['maxLength']
+    for i,request in enumerate(requests[len(rewrites):],len(rewrites)):
+        estimates[i]+=growth*(len(templates) if request[3]=='AnswerCoverage' else 1)
+    async with google_call_group(specs,estimates=estimates) as (tickets,seconds):
+        async with asyncio.timeout(seconds):
+            rewritten=await _ground_overview_points(references,spans,attempt,visuals,reserved=tickets[:len(rewrites)])
+            answer,claims=_resolve_answer_references(rewritten,spans,citations,visuals)
+            actual,_=_prepare_claim_checks(claims,citations,question,visuals)
+            selected=[]
+            for candidates,request in zip(choices,_source_specs(actual)):
+                index=next((i for i in candidates if specs[i][0]==request[0]),None)
+                if index is None:
+                    emit('budget_rejected','A rewritten claim requires an unreserved model role; no review group was sent')
+                    raise ChatBudgetExceeded('Rewritten evidence no longer fits its reserved model roles')
+                selected.append(tickets[index])
+            issues=await _check_claim_support(claims,citations,question,visuals=visuals,reserved=selected)
+            return answer,claims,issues,rewritten.model_dump_json()
 
 
 class _AnswerState(TypedDict, total=False):
@@ -694,21 +766,16 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 grouped = _OverviewReferences.model_validate(data)
                 points = [point for point in (grouped.purpose, grouped.requirements) if point is not None] + grouped.topics
                 references = _ReferencedAnswer(answerable=grouped.answerable, claims=points)
+                if get_settings().chat_provider=='google_genai':
+                    answer,claims,issues,raw_text=await _verify_overview_plan(references,spans,citations,question,visuals,state['attempt'])
+                    if issues:
+                        raise _EvidenceValidationError(issues)
+                    return {'answer':answer,'claims':claims,'answerable':data['answerable'],'failure':None,'correction':None}
                 references = await _ground_overview_points(references,spans,state['attempt'],visuals=visuals) if visuals else await _ground_overview_points(references,spans,state['attempt'])
                 raw_text = references.model_dump_json()
             else:
                 references = _ReferencedAnswer.model_validate(data)
-            selected_claims = []
-            for claim in references.claims:
-                if any(span_id not in spans and span_id not in visuals for span_id in claim.evidence):
-                    raise ValueError("Unknown evidence span ID")
-                selected_claims.append({"text": claim.text, "support": [
-                    ({'kind':'visual', **{key:visuals[span_id][key] for key in ('citation','source_sha256','payload_sha256','physical_page')}} if span_id in visuals else
-                     {"citation": spans[span_id]["citation"], "quote": spans[span_id]["quote"]}) for span_id in dict.fromkeys(claim.evidence)]})
-            answer, claims = _validate_claims({"answerable": references.answerable, "claims": selected_claims}, citations, visuals)
-            for claim, selected in zip(claims, references.claims):
-                for support, span_id in zip(claim["support"], dict.fromkeys(selected.evidence)):
-                    support.update({'span_id':span_id, **({key:spans[span_id][key] for key in ('start','end','text_sha256')} if span_id in spans else {})})
+            answer,claims=_resolve_answer_references(references,spans,citations,visuals)
             issues = await _check_claim_support(claims, citations, question, visuals=visuals) if visuals else await _check_claim_support(claims, citations, question)
             if issues:
                 raise _EvidenceValidationError(issues)

@@ -252,6 +252,24 @@ def test_readiness_failure_does_not_print_a_database_password(monkeypatch, capsy
     assert "do-not-print" not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize('upgraded',[False,True])
+def test_readiness_requires_the_retained_data_budget_upgrade(monkeypatch,capsys,upgraded):
+    import asyncio
+    import manage
+    class Conn:
+        async def fetchval(self,sql): return upgraded if 'information_schema.columns' in sql else True
+        async def close(self): pass
+    async def connect(*args,**kwargs): return Conn()
+    monkeypatch.setattr(manage.asyncpg,'connect',connect)
+    monkeypatch.setattr(manage,'load_dotenv',lambda *args:None)
+    monkeypatch.setattr(manage,'get_settings',lambda:SimpleNamespace(database_url='unused',embeddings_enabled=False,embedding_model='test',embedding_dim=2048))
+    monkeypatch.setenv('NVIDIA_API_KEY','controlled-test-value')
+    assert asyncio.run(manage.run('check'))==(0 if upgraded else 1)
+    output=capsys.readouterr().out
+    assert ('init-db' in output) is not upgraded
+    assert 'controlled-test-value' not in output
+
+
 @pytest.mark.parametrize("scope,code", [("in_scope",0),("unavailable",1)])
 def test_model_check_uses_the_live_contract_without_needing_a_database(monkeypatch, scope, code):
     import asyncio

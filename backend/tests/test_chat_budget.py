@@ -338,3 +338,201 @@ def test_concurrent_calls_cannot_reuse_one_review_reservation(review_environment
             async with pool.acquire() as conn:
                 assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1',config.chat_model)==2
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('allowance,published',[(7,False),(8,True)])
+def test_overview_rewrites_cannot_spend_the_following_checks_allowance(monkeypatch,review_environment,allowance,published):
+    async def run():
+        async with review_environment(gemini_max_rpd=allowance,gemini_max_rpm=120,gemini_fast_max_rpm=120) as (pool,config):
+            calls=[]
+            class Model:
+                model=config.chat_model
+                max_output_tokens=4096
+                async def ainvoke(self,messages,**kwargs):
+                    id=await budget.admit_google_call(self.model,messages,{**kwargs,'max_retries':0},4096)
+                    schema=kwargs['response_json_schema']
+                    if 'purpose' in schema['properties']:
+                        calls.append('draft')
+                        span=schema['$defs']['_OverviewClaim']['properties']['evidence']['items']['enum'][0]
+                        point={'text':'Inspect every 17 days.','evidence':[span]}
+                        data={'answerable':True,'purpose':point,'requirements':None,'topics':[point,point]}
+                    elif 'text' in schema['properties']:
+                        calls.append('rewrite')
+                        span=schema['properties']['evidence']['items']['enum'][0]
+                        data={'text':'Inspect every 17 days.','evidence':[span]}
+                    elif 'verdicts' in schema['properties']:
+                        assert published
+                        calls.append('support')
+                        index=schema['$defs']['_ClaimVerdict']['properties']['index']['enum'][0]
+                        data={'verdicts':[{'index':index,'supported':True,'reason':'Controlled source'}]}
+                    else:
+                        assert published
+                        calls.append('coverage')
+                        span=schema['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
+                        data={'requirements':[{'fact':'Inspect every 17 days.','evidence':[span],'covered':True}]}
+                    await budget.finish_google_call(id,status='succeeded',usage={'total_tokens':100})
+                    return SimpleNamespace(content=json.dumps(data))
+            monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
+            monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+            with budget.chat_budget('combined-overview',lambda *a,**k:None):
+                answer=await chat._stream_grounded_answer('','Summarise the manual.',{'p1':'Inspect every 17 days.'},overview=True,question='Summarise the manual.')
+            if published:
+                assert '17 days' in answer and calls.count('draft')==1 and calls.count('rewrite')==3 and calls.count('support')==3 and calls.count('coverage')==1
+            else:
+                assert answer==''
+                assert calls==['draft'], 'Reserve rewrites and their checks together, before any rewrite'
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1',config.chat_model)==(8 if published else 1)
+    asyncio.run(run())
+
+
+def test_pending_plans_do_not_count_as_tokens_already_sent(review_environment):
+    async def run():
+        async with review_environment(gemini_max_estimated_tpm=6000) as (pool,config):
+            request=(config.chat_model,[],{},4096)
+            with budget.chat_budget('pending-plan',lambda *a,**k:None):
+                async with budget.google_call_group([request,request]) as (tickets,_):
+                    assert sum(t['estimated'] for t in tickets)>6000
+                    async with pool.acquire() as conn:
+                        assert await conn.fetchval('select bool_and(pending) from chat_model_attempts where model=$1',config.chat_model)
+                    for ticket in tickets:
+                        with budget.google_call_reservation(ticket):
+                            id=await budget.admit_google_call(*request)
+                            await budget.finish_google_call(id,status='succeeded',usage={'total_tokens':100})
+            async with pool.acquire() as conn:
+                assert not await conn.fetchval('select bool_or(pending) from chat_model_attempts where model=$1',config.chat_model)
+    asyncio.run(run())
+
+
+def test_overview_correction_gets_a_new_plan_with_the_same_turn_cap(monkeypatch,review_environment):
+    async def run():
+        async with review_environment(gemini_max_rpd=8,chat_max_model_calls=8,gemini_max_rpm=120,gemini_fast_max_rpm=120) as (pool,config):
+            calls=[]
+            drafts=0
+            class Model:
+                model=config.chat_model
+                max_output_tokens=4096
+                async def ainvoke(self,messages,**kwargs):
+                    nonlocal drafts
+                    id=await budget.admit_google_call(self.model,messages,{**kwargs,'max_retries':0},4096)
+                    schema=kwargs['response_json_schema']
+                    if 'purpose' in schema['properties']:
+                        drafts+=1
+                        name='draft'
+                        span=schema['$defs']['_OverviewClaim']['properties']['evidence']['items']['enum'][0]
+                        data={'answerable':True,'purpose':{'text':'Inspect every 17 days.','evidence':[span]},'requirements':None,'topics':[]}
+                    elif 'text' in schema['properties']:
+                        name='rewrite'
+                        span=schema['properties']['evidence']['items']['enum'][0]
+                        data={'text':'Inspect every 17 days.','evidence':[span]}
+                    elif 'verdicts' in schema['properties']:
+                        name='support'
+                        data={'verdicts':[{'index':0,'supported':drafts==2,'reason':'Controlled first-pass rejection'}]}
+                    else:
+                        name='coverage'
+                        span=schema['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
+                        data={'requirements':[{'fact':'Inspect every 17 days.','evidence':[span],'covered':True}]}
+                    calls.append(name)
+                    await budget.finish_google_call(id,status='succeeded',usage={'total_tokens':100})
+                    return SimpleNamespace(content=json.dumps(data))
+            monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
+            monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+            events=[]
+            with budget.chat_budget('combined-correction',lambda *a,**k:events.append((a,k))):
+                answer=await chat._stream_grounded_answer('','Explain the manual.',{'p1':'Inspect every 17 days.'},overview=True,question='Explain the manual.',retry_support=True)
+                assert budget._current.get()['calls']==8
+                with pytest.raises(budget.ChatBudgetExceeded):
+                    await budget.admit_google_call(config.chat_model,[],{},4096)
+            assert '17 days' in answer and all(calls.count(name)==2 for name in ('draft','rewrite','support','coverage'))
+            assert [data['calls'] for args,data in events if args[0]=='model_group_admitted']==[3,3]
+            async with pool.acquire() as conn:
+                assert await conn.fetchval("select count(*) from chat_model_attempts where model=$1 and status='succeeded' and not pending",config.chat_model)==8
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('drop_visual',[False,True])
+def test_combined_overview_preserves_visuals_and_releases_unused_model_role(monkeypatch,review_environment,drop_visual):
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatResult,ChatGeneration
+    from app.services.document_visuals import _packet
+    from app.services.evidence import evidence_spans
+    async def run():
+        async with review_environment(chat_fast_model='fast-'+uuid4().hex) as (pool,config):
+            page=_packet(1,'a'*64,1,b'%PDF-controlled-original-page','application/pdf',32768)
+            visuals={page['id']:page}
+            citations={'p1':'Inspect every 17 days.'}
+            spans=evidence_spans(citations)
+            native=next(iter(spans))
+            seen=[]
+            async def generate(self,messages,**kwargs):
+                content=messages[-1].content
+                blocks=content if isinstance(content,list) else []
+                files=[b for b in blocks if isinstance(b,dict) and b.get('type')=='file']
+                data=json.loads(blocks[0]['text'] if blocks else content)
+                schema=kwargs['response_json_schema']
+                if 'proposed_point' in data:
+                    name='rewrite'
+                    result={'text':'Inspect every 17 days.','evidence':[native] if drop_visual else [native,page['id']]}
+                elif 'question' in data:
+                    name='coverage'
+                    result={'requirements':[{'fact':'Inspect every 17 days.','evidence':[native],'covered':True}]}
+                else:
+                    name='support'
+                    result={'verdicts':[{'index':0,'supported':True,'reason':'Controlled evidence'}]}
+                expected_visual=name!='support' or not drop_visual
+                assert bool(files)==expected_visual
+                if files:
+                    assert len(files)==1 and files[0]['base64']==page['data'] and files[0]['mime_type']==page['mime_type']
+                assert self.model==(config.chat_model if expected_visual else config.chat_fast_model)
+                seen.append(name)
+                return ChatResult(generations=[ChatGeneration(message=AIMessage(content=json.dumps(result),usage_metadata={'input_tokens':80,'output_tokens':20,'total_tokens':100}))])
+            monkeypatch.setattr(ChatGoogleGenerativeAI,'_agenerate',generate)
+            primary=_GoogleChatModel.model_construct(model=config.chat_model,max_output_tokens=4096,rate_limiter=None)
+            fast=_GoogleChatModel.model_construct(model=config.chat_fast_model,max_output_tokens=4096,rate_limiter=None)
+            monkeypatch.setattr(chat,'get_answer_model',lambda:primary)
+            monkeypatch.setattr(chat,'get_fast_chat_model',lambda:fast)
+            references=chat._ReferencedAnswer(answerable=True,claims=[chat._ClaimReferences(text='A proposed point.',evidence=[native,page['id']])])
+            with budget.chat_budget('combined-mixed',lambda *a,**k:None):
+                answer,claims,issues,_=await chat._verify_overview_plan(references,spans,citations,'Explain the manual.',visuals,1)
+                assert budget._current.get()['calls']==3 and budget._current.get()['tokens']==300
+            assert '17 days' in answer and issues==[] and sorted(seen)==['coverage','rewrite','support']
+            assert [s['span_id'] for s in claims[0]['support']]==([native] if drop_visual else [native,page['id']])
+            async with pool.acquire() as conn:
+                rows=await conn.fetch('select status,actual_tokens,pending from chat_model_attempts where model=any($1::text[])',[config.chat_model,config.chat_fast_model])
+            assert len(rows)==4
+            assert sum(r['status']=='succeeded' and r['actual_tokens']==100 and not r['pending'] for r in rows)==3
+            assert sum(r['status']=='cancelled' and r['actual_tokens']==0 and r['pending'] for r in rows)==1
+    asyncio.run(run())
+
+
+def test_schema_upgrade_keeps_old_reservations_conservative():
+    from pathlib import Path
+    async def run():
+        conn=await asyncpg.connect(get_settings().database_url)
+        try:
+            async with conn.transaction():
+                await conn.execute('create temporary table chat_model_attempts(id bigint,status text,reserved_tokens bigint,actual_tokens bigint) on commit drop')
+                await conn.execute("insert into chat_model_attempts values(1,'reserved',5000,null),(2,'failed',4000,null)")
+                sql=(Path(__file__).parents[1]/'app/db/schema.sql').read_text()
+                migration=next(line for line in sql.splitlines() if line.startswith('alter table chat_model_attempts add column if not exists pending'))
+                await conn.execute(migration)
+                await conn.execute(migration)
+                rows=await conn.fetch('select * from chat_model_attempts order by id')
+                assert [(r['status'],r['reserved_tokens'],r['actual_tokens'],r['pending']) for r in rows]==[('reserved',5000,None,False),('failed',4000,None,False)]
+        finally:
+            await conn.close()
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('text',['\x00'*1200,'"'*1200,'\\'*1200,'\U0001f600'*1200])
+def test_future_review_text_bound_covers_json_escaping(monkeypatch,text):
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:SimpleNamespace(model='test',max_output_tokens=4096))
+    empty=[{'text':'','support':[{'citation':'p1'}]} for _ in range(2)]
+    actual=[{**claim,'text':text} for claim in empty]
+    template,_=chat._prepare_claim_checks(empty,{'p1':'A source fact.'},'What is the fact?',{})
+    filled,_=chat._prepare_claim_checks(actual,{'p1':'A source fact.'},'What is the fact?',{})
+    before=budget.google_call_estimates(chat._source_specs(template))
+    after=budget.google_call_estimates(chat._source_specs(filled))
+    growth=6*chat._OverviewClaim.model_json_schema()['properties']['text']['maxLength']
+    assert all(value<=bound+(growth*2 if i==2 else growth) for i,(bound,value) in enumerate(zip(before,after)))
