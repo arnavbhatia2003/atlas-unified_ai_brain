@@ -2,6 +2,18 @@
 
 Review date: 3 November 2026. Scope: the existing working checkout.
 
+## Combined overview work admission repaired — 3 November 2026
+
+Commit 07739e1 fixes the next retained partial-spend defect. A three-point overview needs three rewrites, three isolated checks and one completeness check after its draft. With seven daily calls total, the baseline sent the draft and all three rewrites before rejecting review. The candidate sends the draft, then rejects the complete seven-call post-draft plan before any rewrite. With eight daily calls, the same controlled workflow completes all eight calls. No source check or label was removed.
+
+Future calls now hold daily/turn capacity with pending=true. Only dispatched calls enter the minute-token counter. Dispatch updates the estimate/time; successful provider totals reconcile usage. The additive, idempotent schema upgrade defaults earlier rows to pending=false, preserving unknown prior usage. Readiness reports a missing column with the init-db instruction. The application database was not migrated in this pass; upgrade it before restarting this version.
+
+All 431 backend tests passed in a dedicated disposable database, with hosted models and tracing disabled. Mixed-role public LangChain tests preserve original page bytes, verify native-only narrowing and release the unused model reservation. A correction receives a fresh plan within the same turn cap. Other checks cover escaped text bounds, pending-versus-dispatched minute usage and retained-data schema upgrades. Frontend lint passed with four existing warnings/no errors; build passed; Import Linter kept one contract with none broken. The test database was removed and its container stopped.
+
+Evidence: evaluation-results/combined-budget-20261103/verification-01.json, including source hashes, the original failing log, focused 131-test run, full 431-test run and frontend/import logs. These are offline workflow checks with controlled responses, not model answer-quality results. Existing T02 labels and Ragas scores are unchanged. No hosted evaluation, LangSmith export, browser rehearsal or local Docling job ran.
+
+T05 remains open for NVIDIA tool/index accounting, unknown shared provider/project limits, advance planning for possible initial/correction drafts and retries, and live acceptance. Mixed text/visual points conservatively reserve both possible review models; this can reject an otherwise feasible plan near quota. Admission cannot guarantee external completion. Earlier entries below describe their dated checkpoints; combined post-draft planning supersedes the separate-group limitation there.
+
 ## Overview rewrite admission repaired — 3 November 2026
 
 Commit 628b639 fixes a retained failing regression: a three-point overview with a two-call allowance previously rewrote two points before budget rejection. The candidate prepares and admits all rewrites before the first starts, then rejects this case with zero calls and no partial attempt rows. It reuses the source-call runner and existing ledger, cancellation accounting and transport caps. Original-page bytes, per-point source isolation and buffered generation metrics remain intact. Invalid source references stop before any rewrite. A truncated point records actual usage metrics but is not accepted.

@@ -1,6 +1,6 @@
 # Local development, secrets and deployment
 
-Reviewed: 1 November 2026. Commands below use PowerShell from the repository root.
+Reviewed: 3 November 2026. Commands below use PowerShell from the repository root.
 Hosted AI needs network access. The chatbot has no web search.
 
 ## Prepare the environment
@@ -98,7 +98,16 @@ The selected Gemini profiles are still opt-in. Do not replace credentials or cha
 
 ### Gemini application budget
 
-Apply the additive schema with backend/manage.py init-db before running this version against an existing database. The new chat_model_attempts table retains safe attempt/usage metadata, not prompts or keys. The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKENS=400000, CHAT_TIMEOUT_SECONDS=360, GEMINI_MAX_ESTIMATED_TPM=200000, GEMINI_MAX_RPD=20 and GEMINI_FAST_MAX_RPD=500. Existing per-model RPM settings remain. Read actual AI Studio limits before changing these values.
+Apply the additive schema before running this version against an existing database. chat_model_attempts retains safe attempt/usage metadata, not prompts or keys. The 3 November combined-plan change adds its pending boolean column. Stop the backend, run these commands, then restart it with the existing one-worker command:
+
+```powershell
+backend/.venv/Scripts/python.exe backend/manage.py init-db
+backend/.venv/Scripts/python.exe backend/manage.py check
+```
+
+init-db retains existing records. check now fails with an upgrade instruction if the budget column is absent. The upgrade is idempotent and defaults old rows to pending=false so unknown earlier usage remains conservative. It was verified on a dedicated test database; this pass did not migrate the application database.
+
+The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKENS=400000, CHAT_TIMEOUT_SECONDS=360, GEMINI_MAX_ESTIMATED_TPM=200000, GEMINI_MAX_RPD=20 and GEMINI_FAST_MAX_RPD=500. Existing per-model RPM settings remain. Read actual AI Studio limits before changing these values.
 
 The ledger covers Gemini calls inside application chat, including its retries and checks. It cannot see other applications, standalone diagnostic requests, or the account's actual remaining allowance. Its 24-hour window is deliberately rolling; Google's project RPD reset is midnight Pacific. Any recorded 429 pauses local model admission for that rolling window. Do not clear counters, create keys or switch providers to evade an unknown cooldown. No paid fallback is enabled.
 
@@ -165,9 +174,11 @@ Google receives a simplified native JSON grammar without array maxItems; the ori
 
 The answer subgraph emits generation, review, correction and terminal events. An answer-contract correction is separate from a transport retry and is allowed once. Review-service errors stop the answer; they do not start another draft. Completion-budget checks recognise both NVIDIA length and Google MAX_TOKENS. Stream usage totals are summed by the LangChain message contract rather than read from only the last delta. Keep all failed raw outputs and finish reasons in separately capped live diagnostics before JSON parsing.
 
-Gemini source review prepares and reserves every claim/completeness request together before starting review. Source-local overview rewrites use the same admission helper as of 3 November, replacing their independent fixed-timeout runner. model_group_admitted reports planned calls/tokens and the group deadline; model_attempt reports actual admission to inference. model_group_released identifies slots never started. Only those known-unsent slots use cancelled/zero usage and release daily/turn allowance. Sent failures/cancellations with unknown usage remain reserved; failed cleanup or process interruption also keeps conservative reservations. No schema migration, dependency or configuration change is required. Restart an existing backend before evaluating this source version.
+Gemini source review reserves every claim/completeness request together. Google overviews reserve rewrites and their later mandatory checks as one post-draft plan before any rewrite. Future check bounds include maximum rewritten text and escaping. Mixed text/visual points reserve both possible review-model roles when necessary, then release the unused role. This is conservative and may reject work that a narrower exact plan could fit. Initial/correction drafts and extra transport retries still need separate admission within the same turn limits.
 
-If a complete source-call group cannot fit the local daily/token allowance or rate-pacing deadline, the request stops with budget_rejected and labelled excerpts. Narrow the question, select fewer pages or wait for allowance; do not remove source checks, rotate keys or silently fall back. This does not know other clients' account usage or add NVIDIA tool accounting/planning across all stages. Source-review evidence is retained under evaluation-results/review-admission-20261102/; overview evidence is under evaluation-results/overview-admission-20261103/. These checks produced no hosted request or Ragas score.
+model_group_admitted reports reserved calls/tokens and the group deadline; model_attempt reports dispatch to inference. pending=true holds future daily/turn capacity without consuming the dispatched minute-token counter. Dispatch sets pending=false and updates the actual request estimate/time. model_group_released identifies unused slots. Only known-unsent slots use cancelled/zero usage and release daily/turn allowance. Sent failures/cancellations with unknown usage, failed cleanup and interrupted processes retain conservative reservations. Apply the additive schema upgrade above before restarting; no dependency, model or environment-setting change is needed.
+
+If a complete source-call plan cannot fit the local daily/turn allowance or rate-pacing deadline, the request stops with budget_rejected and labelled excerpts. Dispatched minute usage and provider cooldowns are checked again before each call. Narrow the question, select fewer pages or wait for allowance; do not remove source checks, rotate keys or silently fall back. This does not know other clients' account usage or add NVIDIA tool accounting/planning across all possible stages. Source-review evidence is retained under evaluation-results/review-admission-20261102/; overview evidence is under evaluation-results/overview-admission-20261103/ and combined-budget-20261103/. These checks produced no hosted request or Ragas score.
 
 The previous blanket NVIDIA framework retry is removed. Its installed adapter discards structured HTTP status, so unknown failures stop visibly. The Google adapter also detaches an asynchronous response object on terminal errors because langchain-core 1.7.3 otherwise calls its json method synchronously. SDK status/details and Atlas attempt count remain. This repairs an error-reporting warning; it does not repair an upstream 503. These changes use the existing compatible pins; no dependency upgrade or local model load is needed.
 
