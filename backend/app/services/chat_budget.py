@@ -101,7 +101,7 @@ def google_call_reservation(planned):
 
 @asynccontextmanager
 async def google_call_group(requests, *, concurrency=3):
-    """Reserve every mandatory review before starting any; never-started work costs zero."""
+    """Reserve all required source calls before starting any; never-started work costs zero."""
     state = _current.get()
     settings = get_settings()
     if settings.chat_provider != 'google_genai':
@@ -113,7 +113,7 @@ async def google_call_group(requests, *, concurrency=3):
                         for model,count in by_model.items())
     remaining = state['deadline']-time.monotonic() if state is not None else settings.chat_timeout_seconds
     if paced_seconds >= remaining:
-        reason = 'The remaining question deadline cannot fit rate admission for all required reviews. Narrow the question or retry later; no review request was sent.'
+        reason = 'The remaining question deadline cannot fit rate admission for all required source calls. Narrow the question or retry later; no request from this group was sent.'
         if state is not None:
             _reject(state,reason)
         raise ChatBudgetExceeded(reason)
@@ -122,7 +122,7 @@ async def google_call_group(requests, *, concurrency=3):
         yield [None]*len(requests), seconds
         return
     planned = await _reserve_google_calls(requests)
-    state['notify']('model_group_admitted','All mandatory source reviews reserved before provider work',
+    state['notify']('model_group_admitted','All required source calls reserved before provider work',
                     calls=len(planned),estimated_tokens=sum(p['estimated'] for p in planned),seconds=round(seconds,3))
     try:
         yield planned, seconds
@@ -133,12 +133,12 @@ async def google_call_group(requests, *, concurrency=3):
                 async with get_pool().acquire() as conn:
                     await conn.execute("update chat_model_attempts set status='cancelled',actual_tokens=0,finished_at=now() where id=any($1::bigint[])", [p['id'] for p in unused])
             except Exception:
-                state['notify']('budget_retained','Could not release never-started review reservations; conservative counters remain')
+                state['notify']('budget_retained','Could not release never-started source-call reservations; conservative counters remain')
             else:
                 for p in unused:
                     state['calls'] -= 1
                     state['tokens'] -= state['reservations'].pop(p['id'])
-                state['notify']('model_group_released','Released reservations for reviews never started',calls=len(unused))
+                state['notify']('model_group_released','Released reservations for source calls never started',calls=len(unused))
 
 
 async def admit_google_call(model, messages, kwargs, output_limit):
@@ -148,7 +148,7 @@ async def admit_google_call(model, messages, kwargs, output_limit):
     p = _planned.get()
     if p is not None and not p['used']:
         if state['blocked'] or model!=p['model'] or _estimate(messages,kwargs,output_limit or 4096)>p['estimated']:
-            _reject(state,'The review request no longer fits its reserved model/input budget. No request was sent.')
+            _reject(state,'The source request no longer fits its reserved model/input budget. No request was sent.')
         p['used'] = True
         try:
             async with get_pool().acquire() as conn, conn.transaction():
@@ -156,7 +156,7 @@ async def admit_google_call(model, messages, kwargs, output_limit):
                 usage = await conn.fetchrow("""select coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where started_at>now()-interval '1 minute' and id!=$2),0) as minute_tokens,
                     bool_or(provider_status=429) as cooling from chat_model_attempts where model=$1 and started_at>now()-interval '24 hours'""",model,p['id'])
                 if usage['cooling'] or usage['minute_tokens']+p['estimated']>get_settings().gemini_max_estimated_tpm:
-                    _reject(state,'Reserved review paused by local token admission or a provider 429. No request was sent; retry later without changing keys.')
+                    _reject(state,'Reserved source call paused by local token admission or a provider 429. No request was sent; retry later without changing keys.')
                 await conn.execute('update chat_model_attempts set started_at=now() where id=$1',p['id'])
         except BaseException:
             p['used'] = False  # No provider work can start until admission returns.

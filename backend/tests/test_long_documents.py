@@ -241,6 +241,38 @@ def test_overview_generation_cannot_borrow_an_unselected_passage(monkeypatch):
     assert result.claims[0].text=='Inspect the filter every 17 days.'
 
 
+def test_all_overview_source_references_validate_before_any_rewrite(monkeypatch):
+    from app.workflows import chat
+    from app.services.evidence import evidence_spans
+    spans=evidence_spans({'a':'Inspect the filter every 17 days.'})
+    class Model:
+        async def ainvoke(self,*args,**kwargs):
+            pytest.fail('An invalid group must not start even its valid point')
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    draft=chat._ReferencedAnswer(answerable=True,claims=[
+        chat._ClaimReferences(text='Valid point.',evidence=[next(iter(spans))]),
+        chat._ClaimReferences(text='Invalid point.',evidence=['unknown-source-span'])])
+    with pytest.raises(ValueError,match='Unknown overview source span'):
+        asyncio.run(chat._ground_overview_points(draft,spans,1))
+
+
+def test_truncated_overview_keeps_usage_metrics_without_accepting_the_point(monkeypatch):
+    from app.workflows import chat
+    from app.services.evidence import evidence_spans
+    spans=evidence_spans({'a':'Inspect the filter every 17 days.'})
+    events=[]
+    class Model:
+        async def ainvoke(self,*args,**kwargs):
+            return SimpleNamespace(content='{"text":"partial',response_metadata={'finish_reason':'MAX_TOKENS'},usage_metadata={'total_tokens':100})
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'emit',lambda step,message,**data:events.append((step,data)))
+    draft=chat._ReferencedAnswer(answerable=True,claims=[chat._ClaimReferences(text='A point.',evidence=[next(iter(spans))])])
+    with pytest.raises(ValueError,match='Overview point exhausted'):
+        asyncio.run(chat._ground_overview_points(draft,spans,2))
+    metrics=next(data['metrics'] for step,data in events if step=='generation_complete')
+    assert metrics['total_tokens']==100 and metrics['attempt']==2 and metrics['answer_delivery']=='buffered_until_validated'
+
+
 def test_partial_layout_retains_native_pages_and_reports_its_actual_status(monkeypatch):
     from app.services import documents
     from test_document_qa import pdf_bytes

@@ -138,7 +138,8 @@ def test_completed_usage_reconciles_turn_reservation_before_next_call(monkeypatc
     asyncio.run(run())
 
 
-def test_review_group_that_cannot_fit_sends_no_partial_checks(monkeypatch):
+@pytest.mark.parametrize('stage',['review','overview'])
+def test_review_group_that_cannot_fit_sends_no_partial_checks(monkeypatch,stage):
     async def run():
         pool=await asyncpg.create_pool(get_settings().database_url,min_size=1,max_size=4)
         model='budget-review-'+uuid4().hex
@@ -155,7 +156,12 @@ def test_review_group_that_cannot_fit_sends_no_partial_checks(monkeypatch):
                 id=await budget.admit_google_call(model,messages,{**kwargs,'max_retries':0},4096)
                 calls.append(id)
                 await budget.finish_google_call(id,status='succeeded',usage={'total_tokens':100})
-                return SimpleNamespace(content='{"verdicts":[{"index":0,"supported":true,"reason":"Supported"}]}')
+                data=json.loads(messages[-1].content)
+                if 'proposed_point' in data:
+                    result={'text':'The value is 17.','evidence':[next(iter(data['sources']))]}
+                else:
+                    result={'verdicts':[{'index':data['claims'][0]['index'],'supported':True,'reason':'Supported'}]}
+                return SimpleNamespace(content=json.dumps(result))
         client=Model()
         client.model=model
         client.max_output_tokens=4096
@@ -163,7 +169,13 @@ def test_review_group_that_cannot_fit_sends_no_partial_checks(monkeypatch):
         try:
             claims=[{'text':'The value is 17.','support':[{'citation':'p1','quote':'The value is 17.'}]} for _ in range(3)]
             with budget.chat_budget('review-plan',lambda *a,**k:None), pytest.raises(budget.ChatBudgetExceeded):
-                await chat._check_claim_support(claims,{'p1':'The value is 17.'})
+                if stage=='review':
+                    await chat._check_claim_support(claims,{'p1':'The value is 17.'})
+                else:
+                    from app.services.evidence import evidence_spans
+                    spans=evidence_spans({'p1':'The value is 17.'})
+                    draft=chat._ReferencedAnswer(answerable=True,claims=[chat._ClaimReferences(text='A draft point.',evidence=[next(iter(spans))]) for _ in range(3)])
+                    await chat._ground_overview_points(draft,spans,1)
             assert calls == [], 'The complete review must be admitted before any provider work'
             async with pool.acquire() as conn:
                 assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1',model) == 0
@@ -175,7 +187,8 @@ def test_review_group_that_cannot_fit_sends_no_partial_checks(monkeypatch):
 
 
 @pytest.mark.parametrize('visual',[False,True])
-def test_public_review_calls_consume_reservations_once_and_keep_completeness_check(monkeypatch,review_environment,visual):
+@pytest.mark.parametrize('stage',['review','overview'])
+def test_public_source_calls_consume_reservations_once(monkeypatch,review_environment,visual,stage):
     from langchain_google_genai import ChatGoogleGenerativeAI
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatResult,ChatGeneration
@@ -184,8 +197,15 @@ def test_public_review_calls_consume_reservations_once_and_keep_completeness_che
             seen=[]
             async def generate(self,messages,**kwargs):
                 content=messages[-1].content
+                if visual:
+                    files=[block for block in content if isinstance(block,dict) and block.get('type')=='file']
+                    assert len(files)==1 and files[0]['base64']==page['data'] and files[0]['mime_type']==page['mime_type']
                 data=json.loads(content[0]['text'] if isinstance(content,list) else content)
-                if 'question' in data:
+                if 'proposed_point' in data:
+                    span=kwargs['response_json_schema']['properties']['evidence']['items']['enum'][0]
+                    output={'text':'The value is 17.','evidence':[span]}
+                    seen.append('overview')
+                elif 'question' in data:
                     span=kwargs['response_json_schema']['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
                     output={'requirements':[{'fact':'The value is 17.','evidence':[span],'covered':True}]}
                     seen.append('coverage')
@@ -199,6 +219,7 @@ def test_public_review_calls_consume_reservations_once_and_keep_completeness_che
             monkeypatch.setattr(chat,'get_fast_chat_model',lambda:client)
             monkeypatch.setattr(chat,'get_answer_model',lambda:client)
             events=[]
+            monkeypatch.setattr(chat,'emit',lambda *a,**k:events.append((a,k)))
             visuals={}
             support={'citation':'p1','quote':'The value is 17.'}
             if visual:
@@ -208,12 +229,24 @@ def test_public_review_calls_consume_reservations_once_and_keep_completeness_che
                 support={'kind':'visual',**page}
             claims=[{'text':'The value is 17.','support':[support]} for _ in range(2)]
             with budget.chat_budget('complete-review',lambda *a,**k:events.append((a,k))):
-                assert await chat._check_claim_support(claims,{'p1':'The value is 17.'},'What is the value?',visuals=visuals) == []
+                if stage=='review':
+                    assert await chat._check_claim_support(claims,{'p1':'The value is 17.'},'What is the value?',visuals=visuals) == []
+                else:
+                    from app.services.evidence import evidence_spans
+                    spans=evidence_spans({'p1':'The value is 17.'})
+                    selected=page['id'] if visual else next(iter(spans))
+                    draft=chat._ReferencedAnswer(answerable=True,claims=[chat._ClaimReferences(text='A proposed point.',evidence=[selected]) for _ in range(2)])
+                    grounded=await chat._ground_overview_points(draft,spans,2,visuals)
+                    assert len(grounded.claims)==2 and all(c.text=='The value is 17.' for c in grounded.claims)
             async with pool.acquire() as conn:
                 rows=await conn.fetch('select status,actual_tokens from chat_model_attempts where model=$1',config.chat_model)
-            assert sorted(seen,key=str)==[0,1,'coverage']
-            assert len(rows)==3 and all(r['status']=='succeeded' and r['actual_tokens']==100 for r in rows)
-            assert next(data['calls'] for args,data in events if args[0]=='model_group_admitted') == 3
+            assert sorted(seen,key=str)==([0,1,'coverage'] if stage=='review' else ['overview','overview'])
+            count=3 if stage=='review' else 2
+            assert len(rows)==count and all(r['status']=='succeeded' and r['actual_tokens']==100 for r in rows)
+            assert next(data['calls'] for args,data in events if args[0]=='model_group_admitted') == count
+            if stage=='overview':
+                metrics=[data['metrics'] for args,data in events if args[0]=='generation_complete']
+                assert len(metrics)==2 and all(m['attempt']==2 and m['stage']=='source_local_overview' and m['answer_delivery']=='buffered_until_validated' for m in metrics)
     asyncio.run(run())
 
 
