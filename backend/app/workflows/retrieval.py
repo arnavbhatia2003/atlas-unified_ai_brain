@@ -738,11 +738,7 @@ async def hybrid_search(
                 )
                 for rid in pool
             ]
-            from app.services.rate_limit import get_rate_limiter
-            await asyncio.to_thread(get_rate_limiter().acquire, blocking=True)
-            reranked = await asyncio.to_thread(
-                get_reranker(k).compress_documents, documents=docs, query=query
-            )
+            reranked = await get_reranker(k).acompress_documents(documents=docs,query=query)
             rr_ids = [d.metadata["rid"] for d in reranked if d.metadata.get("rid")]
             if rr_ids:
                 final_ids = rr_ids[:k]
@@ -898,10 +894,8 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 try:
                     from langchain_core.documents import Document
                     from app.services.llm import get_reranker
-                    from app.services.rate_limit import get_rate_limiter
-                    await asyncio.to_thread(get_rate_limiter().acquire,blocking=True)
                     candidates = [Document(page_content=retrieval_text(r['text'],r['section']),metadata={'key':key(r)}) for r in rows]
-                    reranked = await asyncio.to_thread(get_reranker(k).compress_documents,documents=candidates,query=query)
+                    reranked = await get_reranker(k).acompress_documents(documents=candidates,query=query)
                     rows = [by_id[tuple(d.metadata['key'])] for d in reranked]
                     method = "pdf_hybrid_reranked"
                 except Exception as exc:

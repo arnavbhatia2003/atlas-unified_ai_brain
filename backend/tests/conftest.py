@@ -25,10 +25,12 @@ Settings.model_config["env_file"] = None
 def no_hosted_models(monkeypatch):
     from app.services import llm
     from langchain_nvidia_ai_endpoints import embeddings
+    from langchain_nvidia_ai_endpoints.reranking import NVIDIARerank
     def disabled(*args, **kwargs):
         raise ConnectionError("Hosted models disabled in unit tests; use a live evaluation")
     monkeypatch.setattr(llm, "ChatNVIDIA", disabled)
     monkeypatch.setattr(llm, "ChatGoogleGenerativeAI", disabled)
     monkeypatch.setattr(llm, "_GoogleChatModel", disabled)
     monkeypatch.setattr(llm, "NVIDIARerank", disabled)
+    monkeypatch.setattr(NVIDIARerank, "__init__", disabled)
     monkeypatch.setattr(embeddings, "NVIDIAEmbeddings", disabled)

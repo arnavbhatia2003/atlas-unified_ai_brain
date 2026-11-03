@@ -4,10 +4,112 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
+from langchain_nvidia_ai_endpoints.reranking import NVIDIARerank as SDKReranker
 
 from app.config import Settings
 from app.services import llm, rate_limit
+
+_RERANKER_TYPE=llm.NVIDIARerank
+_SDK_RERANKER_INIT=SDKReranker.__init__
+
+
+def test_reranker_factory_keeps_the_sdk_client_identity(monkeypatch):
+    from langchain_nvidia_ai_endpoints import reranking
+    seen=[]
+    def clients(**kwargs):
+        seen.append(kwargs)
+        client=SimpleNamespace(mdl_name=kwargs['mdl_name'],base_url='https://integrate.api.nvidia.com/v1')
+        return client,client
+    monkeypatch.setattr(SDKReranker,'__init__',_SDK_RERANKER_INIT)
+    monkeypatch.setattr(llm,'NVIDIARerank',_RERANKER_TYPE)
+    monkeypatch.setattr(reranking,'_build_clients',clients)
+    ranker=llm.get_reranker(7)
+    assert len(seen)==1 and seen[0]['cls']=='NVIDIARerank'
+    assert ranker.top_n==7 and ranker.model==llm.get_settings().rerank_model
+
+
+@pytest.mark.parametrize('async_call',[False,True])
+@pytest.mark.parametrize('count,failure',[(0,None),(1,None),(33,None),(65,None),(65,'limiter'),(65,'provider')])
+def test_reranker_paces_every_sdk_batch_and_preserves_ranking(monkeypatch,async_call,count,failure):
+    from langchain_core.documents import Document
+    from langchain_nvidia_ai_endpoints import NVIDIARerank
+    # Keep the installed SDK's public batching/merge path; replace only network construction/I/O.
+    monkeypatch.setattr(NVIDIARerank,'__init__',BaseModel.__init__)
+    monkeypatch.setattr(llm,'NVIDIARerank',_RERANKER_TYPE)
+    events=[]
+    class Limiter:
+        def acquire(self,**kwargs):
+            assert kwargs=={'blocking':True}
+            events.append('admit')
+            if failure=='limiter' and events.count('admit')==2:
+                raise RuntimeError('Controlled limiter failure')
+            return True
+        async def aacquire(self,**kwargs):
+            return self.acquire(**kwargs)
+    monkeypatch.setattr(llm,'get_rate_limiter',lambda:Limiter())
+    ranker=llm.get_reranker(5)
+    batch_size=ranker.max_batch_size
+    documents=[Document(page_content=f'Passage {i}',metadata={'source':f'p{i}'}) for i in range(count)]
+    def response(payload):
+        events.append('request')
+        assert payload['query']=={'text':'serial A-001'}
+        assert 0<len(payload['passages'])<=batch_size
+        if failure=='provider' and events.count('request')==2:
+            raise RuntimeError('Controlled provider failure')
+        ranks=[{'index':i,'logit':float(p['text'].split()[-1])} for i,p in enumerate(payload['passages'])]
+        return {'rankings':sorted(ranks,key=lambda r:r['logit'],reverse=True)}
+    def get_req(*,payload,extra_headers):
+        data=response(payload)
+        return SimpleNamespace(status_code=200,json=lambda:data)
+    async def aget_req(*,payload,extra_headers):
+        return json.dumps(response(payload))
+    ranker._client=SimpleNamespace(get_req=get_req)
+    ranker._async_client=SimpleNamespace(aget_req=aget_req)
+    def invoke():
+        return asyncio.run(ranker.acompress_documents(documents,'serial A-001')) if async_call else ranker.compress_documents(documents,'serial A-001')
+    if failure:
+        with pytest.raises(RuntimeError,match='Controlled'):
+            invoke()
+        assert events==(['admit','request','admit'] if failure=='limiter' else ['admit','request']*2)
+        return
+    result=invoke()
+    assert events==['admit','request']*((count+batch_size-1)//batch_size), 'Each SDK batch needs its own shared NVIDIA limiter admission'
+    expected=list(reversed(range(len(documents))))[:5]
+    assert [d.metadata['source'] for d in result]==[f'p{i}' for i in expected]
+    assert [d.metadata['relevance_score'] for d in result]==expected
+    assert [(d.page_content,d.metadata['source']) for d in documents]==[(f'Passage {i}',f'p{i}') for i in range(count)]
+
+
+def test_async_reranker_cancellation_stops_before_the_waiting_batch(monkeypatch):
+    from langchain_core.documents import Document
+    from langchain_nvidia_ai_endpoints import NVIDIARerank
+    monkeypatch.setattr(NVIDIARerank,'__init__',BaseModel.__init__)
+    monkeypatch.setattr(llm,'NVIDIARerank',_RERANKER_TYPE)
+    async def scenario():
+        waiting=asyncio.Event()
+        requests=[]
+        class Limiter:
+            async def aacquire(self,**kwargs):
+                if requests:
+                    waiting.set()
+                    await asyncio.Event().wait()
+                return True
+        monkeypatch.setattr(llm,'get_rate_limiter',lambda:Limiter())
+        ranker=llm.get_reranker(5)
+        async def send(*,payload,extra_headers):
+            requests.append(payload)
+            return json.dumps({'rankings':[{'index':0,'logit':1.0}]})
+        ranker._async_client=SimpleNamespace(aget_req=send)
+        task=asyncio.create_task(ranker.acompress_documents([Document(page_content='Source passage') for _ in range(ranker.max_batch_size+1)],'Question'))
+        try:
+            await asyncio.wait_for(waiting.wait(),timeout=1)
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        assert len(requests)==1
+    asyncio.run(scenario())
 
 
 def settings(**values):

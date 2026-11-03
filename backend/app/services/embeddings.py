@@ -56,14 +56,12 @@ class EmbeddingClient:
     def embed(self, texts: list[str]) -> list[list[float]] | None:
         """Embed passages. Returns vectors, or None if the service failed.
 
-        All records are sent in ONE ``embed_documents`` call, so a batch of N
-        records costs a single request against the shared NVIDIA rate budget.
+        Each SDK-sized batch consumes one shared NVIDIA limiter admission.
         """
         if not self.available or not texts:
             return None
         try:
-            # Draw one token from the shared NVIDIA budget (embeddings + chat)
-            # before hitting the API, so we stay under the free-tier 40 rpm cap.
+            # This process-local pacing cannot establish the account's actual allowance.
             from app.services.rate_limit import get_rate_limiter
 
             embedder = self._embedder_or_load()

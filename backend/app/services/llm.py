@@ -21,7 +21,7 @@ from email.utils import parsedate_to_datetime
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_nvidia_ai_endpoints import ChatNVIDIA, NVIDIARerank
+from langchain_nvidia_ai_endpoints import ChatNVIDIA, NVIDIARerank as _SDKReranker
 
 from app.config import get_settings
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
@@ -131,6 +131,18 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
                     raise
 
 
+class NVIDIARerank(_SDKReranker):
+    """Pace every SDK batch; keep the class name used by its model registry."""
+
+    def _rank(self, documents, query):
+        get_rate_limiter().acquire(blocking=True)
+        return super()._rank(documents,query)
+
+    async def _arank(self, documents, query):
+        await get_rate_limiter().aacquire(blocking=True)
+        return await super()._arank(documents,query)
+
+
 def response_text(raw) -> str:
     """Read final text blocks; reasoning is never a fallback answer or record."""
     content = getattr(raw, "content", raw)
@@ -227,9 +239,7 @@ def structured_output_kwargs(name: str, schema: dict) -> dict:
 
 
 def get_reranker(top_n: int = 8) -> NVIDIARerank:
-    """Cross-encoder reranker (NIM) for the precision pass in hybrid retrieval.
-    One request scores the whole candidate pool against the query, so it's a
-    single call regardless of pool size. Construction is network-free."""
+    """NIM reranker with one shared limiter admission per SDK request batch."""
     settings = get_settings()
     return NVIDIARerank(model=settings.rerank_model, top_n=top_n)
 

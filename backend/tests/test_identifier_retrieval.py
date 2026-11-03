@@ -70,11 +70,11 @@ def test_literal_priority_survives_semantic_reranking(monkeypatch, kind):
     vector = [1.0] + [0.0]*2047
     monkeypatch.setattr(retrieval,"get_embedding_client",lambda:SimpleNamespace(embed_query=lambda q:vector))
     calls = []
-    def rerank(*,documents,query):
+    async def rerank(*,documents,query):
         calls.append(query)
         # Deliberately return the wrong identifier: this checks a deterministic contract, not model quality.
         return [next(d for d in documents if "ZX-00070" in d.page_content)]
-    monkeypatch.setattr(llm,"get_reranker",lambda k:SimpleNamespace(compress_documents=rerank))
+    monkeypatch.setattr(llm,"get_reranker",lambda k:SimpleNamespace(acompress_documents=rerank))
     monkeypatch.setattr(rate_limit,"get_rate_limiter",lambda:SimpleNamespace(acquire=lambda **kw:None))
     async def scenario():
         conn = await asyncpg.connect(get_settings().database_url,timeout=5)

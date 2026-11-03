@@ -1,12 +1,13 @@
 """Shared NVIDIA NIM rate budget.
 
-Chat and embeddings share a configured process-local token bucket. This is
+Chat, embeddings and reranking share a configured process-local token bucket. This is
 not a verified account/model quota and does not coordinate separate processes.
 
 - Embeddings call ``get_rate_limiter().acquire(blocking=True)`` before each API
   request (from a worker thread, so blocking is fine).
 - The chat model (ChatNVIDIA) is constructed with ``rate_limiter=`` set to this
   same instance, so both share one bucket.
+- The reranker acquires this limiter for every SDK request batch.
 
 Refill is steady at ``nvidia_max_rpm / 60`` tokens/second with a small burst
 allowance. Lower or changing provider limits can still produce HTTP 429.
