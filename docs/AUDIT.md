@@ -2,6 +2,16 @@
 
 Review date: 3 November 2026. Scope: the existing working checkout.
 
+## NVIDIA rerank batch pacing repaired — 3 November 2026
+
+Commit 8164384 fixes a reproduced T05 pacing gap. The pinned NVIDIA SDK splits reranking into batches of 32; Atlas's two retrieval callers acquired one limiter slot for the whole pool. A controlled 65-passage sync/async reproduction sent three SDK requests with no internal pacing. The shared reranker now acquires the existing NVIDIA limiter before each batch. Both retrieval callers use the SDK's async path, so cancellation while the next batch waits sends no next request. Work already dispatched may still consume provider quota.
+
+The SDK batching, payload, top-n merge and source identifiers are preserved. A constructor regression caught the SDK's class-name model-registry check; the final wrapper retains its NVIDIARerank identity. The failed initial constructor candidate remains retained. No new retry, dependency, model route, quota setting or schema change was added. The earlier pending-column upgrade is still required before restarting an existing app database.
+
+All 445 backend tests passed in a dedicated disposable database without hosted models or tracing. Tests cover empty/single/multiple batches, sync/async paths, limiter/provider failure, queued cancellation and exact-identifier priority in both retrieval callers. Frontend lint passed with four existing warnings/no errors; build passed; Import Linter kept one contract with none broken. The test database was removed and its container stopped. Evidence and source/SDK hashes: evaluation-results/nvidia-batch-20261103/verification-01.json. Original failures and intermediate checks remain retained.
+
+This fixes process-local request pacing, not durable NVIDIA usage accounting, actual shared account allowance or model quality. T05 and live demo acceptance remain open. No hosted answer, Ragas judge, LangSmith export or local Docling job ran; existing labels and scores are unchanged.
+
 ## Combined overview work admission repaired — 3 November 2026
 
 Commit 07739e1 fixes the next retained partial-spend defect. A three-point overview needs three rewrites, three isolated checks and one completeness check after its draft. With seven daily calls total, the baseline sent the draft and all three rewrites before rejecting review. The candidate sends the draft, then rejects the complete seven-call post-draft plan before any rewrite. With eight daily calls, the same controlled workflow completes all eight calls. No source check or label was removed.

@@ -62,6 +62,8 @@ The ledger marks future reservations pending=true. They hold daily/turn capacity
 
 Initial generation and a permitted correction draft are admitted individually, not reserved in advance with every possible retry. Each correction receives a fresh post-draft plan within the same turn caps and deadline. NVIDIA keeps its existing separate-stage behavior. Unknown external usage, provider failures or a later minute limit can still stop an admitted plan; local admission is not a completion guarantee.
 
+NVIDIA chat, embeddings and reranking share the existing process-local limiter. Reranking acquires one slot per SDK request batch, not per candidate pool. The pinned SDK's default batch size is 32. Both document and record retrieval await its async reranker; cancellation while a later batch waits prevents that batch from starting. Already-dispatched work may still use quota. The SDK still owns payload construction, ranking and top-n merging. This pacing does not add durable NVIDIA usage counters or establish account allowance.
+
 All chat routes have a 360-second total deadline, including rate admission and checks. Visual admission uses a declared page allowance plus native-text byte size; PDF container bytes are not tokens. Image input uses a larger allowance. Text/schema estimates and visual allowances are estimates, not a provider tokenizer or bill. Source checks are never skipped to fit a budget; excess work stops with an event and an unavailable-answer outcome. Independent quality, full trace lineage and whole-provider acceptance remain open in TASKS.md.
 
 ## Data flow
