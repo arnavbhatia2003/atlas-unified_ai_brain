@@ -1,7 +1,7 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 2 November 2026.
+Review date: 3 November 2026.
 
 The 2 November provider-recovery comparison is in [Audit](AUDIT.md#provider-recovery-and-langgraph-answer-stages--2-november-2026). Keep its three measurement layers separate: small synthetic-source client compatibility; one public manual through the actual HTTP/LangGraph path; and Ragas on that completed answer. The 3.8 service failures remain failures, not model-quality scores. One 3.6 answer does not establish performance on the eight-document corpus, diagrams or handwriting. No default model was promoted.
 
@@ -10,6 +10,8 @@ The actual-answer judge gave faithfulness 1.0 and factual F1 0.75. It accepted a
 The live report's request/first-output durations include application rate admission and retries. Output tokens can include reasoning and can arrive in buffered chunks. Therefore a rate derived by dividing all output tokens by the brief visible-stream interval is invalid; current runtime reports that token rate as unavailable. Keep historical values for diagnosis, with this limitation attached.
 
 The review-admission repair in commit 66221de has a retained paired offline reproduction: the same three mandatory reviews and two-call allowance previously sent two controlled calls before rejection; the candidate sends zero and creates no partial attempt rows. It uses a real disposable Postgres ledger with controlled provider responses, not generated-answer accuracy. The public LangChain text/visual boundary, completeness check, cancellation release, mixed-model admission, retry protection, concurrent counters/ticket use and pacing rejection are covered by backend regressions. All 413 tests passed. Evidence: evaluation-results/review-admission-20261102/paired-reproduction-01.json and the final review-admission-20261102-03.txt test log in langchain-docling-evals-20261031/. Source labels, prior Ragas scores and live failures are unchanged. T05 and the live answer gate remain open.
+
+The 3 November overview-admission comparison retains the original failing regression and the repaired run. With three required overview rewrites and only two calls available, the baseline sent two controlled calls before rejecting the third; commit 628b639 rejects before any rewrite, with no partial attempt rows. All 418 backend tests passed, including public text/visual calls, exact original-page bytes, source isolation and truncation metrics. The comparison is offline workflow evidence, not answer accuracy. See evaluation-results/overview-admission-20261103/verification-01.json and the baseline/candidate logs it names. T02 labels, prior Ragas scores and hosted failures are unchanged; combined-stage admission and live acceptance remain open.
 
 ## Prepare a blind run
 

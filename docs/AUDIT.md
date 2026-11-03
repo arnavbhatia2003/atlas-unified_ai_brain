@@ -1,6 +1,14 @@
 # Reliability audit
 
-Review date: 2 November 2026. Scope: the existing working checkout.
+Review date: 3 November 2026. Scope: the existing working checkout.
+
+## Overview rewrite admission repaired — 3 November 2026
+
+Commit 628b639 fixes a retained failing regression: a three-point overview with a two-call allowance previously rewrote two points before budget rejection. The candidate prepares and admits all rewrites before the first starts, then rejects this case with zero calls and no partial attempt rows. It reuses the source-call runner and existing ledger, cancellation accounting and transport caps. Original-page bytes, per-point source isolation and buffered generation metrics remain intact. Invalid source references stop before any rewrite. A truncated point records actual usage metrics but is not accepted.
+
+All 418 backend tests passed in a disposable database with hosted models/tracing disabled. Public LangChain tests cover text and visual rewrites; native checks loaded no Docling model. Import Linter kept one contract, none broken. Frontend lint had zero errors/four existing warnings; the build passed. Test Postgres was stopped. The original failure and both passing full runs remain in evaluation-results/langchain-docling-evals-20261031/overview-budget-20261103-*.txt; source hashes and the comparison are in evaluation-results/overview-admission-20261103/verification-01.json. No source label or earlier score was changed.
+
+T05 remains open: rewrites and later source checks are separate groups, not one combined plan across draft/rewrite/review/correction. NVIDIA tool/index accounting, unknown provider/project usage and live free-allowance acceptance remain unverified. No hosted evaluation, Ragas judge, LangSmith export, browser rehearsal or local Docling job ran in this pass. Earlier dated entries below remain historical evidence.
 
 ## Mandatory source-review admission repaired — 2 November 2026
 

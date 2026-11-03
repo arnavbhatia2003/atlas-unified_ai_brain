@@ -1,6 +1,6 @@
 # Chatbot delivery checklist
 
-Updated: 2 November 2026. Owner: Arnav Bhatia. Work in this checkout only.
+Updated: 3 November 2026. Owner: Arnav Bhatia. Work in this checkout only.
 
 ## Outcome and present status
 
@@ -63,7 +63,9 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 
   Progress: Gemini reservations survive request contexts/restarts; tests cover failed/cancelled usage, concurrent daily/turn admission and token reconciliation. Commit 66221de admits all isolated claim and completeness reviews in one transaction before any review call. It preserves text/visual inputs, adapts the group deadline to model pacing and remaining turn time, and releases only reservations known never to have reached inference. Extra transport attempts cannot consume another mandatory review's reserved slot. The paired offline reproduction changed a three-review/two-call rejection from two controlled calls to zero; no partial ledger rows remain. All 413 backend tests passed, including public LangChain text/visual invocation; frontend lint/build passed with four existing warnings and Import Linter kept its contract. Evidence: evaluation-results/review-admission-20261102/paired-reproduction-01.json and langchain-docling-evals-20261031/review-admission-20261102-03.txt.
 
-  Still open: NVIDIA tool/index accounting, shared provider/project/family limits not supplied by the provider, up-front planning of overview rewrites and the whole answer before its draft exists, and live acceptance within the user's free allowance. These review-group checks do not close T05 or change the current provider/model selection. Other-client account usage remains unknown.
+  Overview progress, 3 November: commit 628b639 applies the same atomic admission to all source-local overview rewrites before the first rewrite starts. The retained three-point/two-call regression changed from two controlled calls before rejection to zero calls/partial rows. Text/visual public LangChain tests preserve original-page bytes, per-point source scope and buffered generation metrics; invalid source references stop before any rewrite, and truncated output retains usage but is rejected. All 418 backend tests passed; frontend lint/build passed with four existing warnings and Import Linter kept its contract. Evidence: evaluation-results/overview-admission-20261103/verification-01.json and langchain-docling-evals-20261031/overview-budget-20261103-candidate-02.txt. The original failing log remains beside that test log.
+
+  Still open: NVIDIA tool/index accounting, shared provider/project/family limits not supplied by the provider, combined planning across draft/rewrite/review/correction stages, and live acceptance within the user's free allowance. Rewrites and later source checks are admitted as separate groups. This does not close T05 or change the current provider/model selection. Other-client account usage remains unknown.
 - [ ] **T06 — Define and test capability-aware model roles.** Keep 3.8 Flash as the preferred candidate, compare 3.6 Flash and 3.5 Flash-Lite for their assigned tasks, and retain DeepSeek NIM as an unaccepted text alternative until it returns valid final answers. Use the same frozen evidence and measure critical errors, false abstentions, latency and total calls. **Done when:** any enabled route has paired application evidence and an explicit reason. A fallback cannot discard images, bypass source checks, exceed free allowances or evade cooldowns. Provider selection must be visible; the saved runtime still defaults to NVIDIA.
 
 ### C. Supply the evidence the model needs

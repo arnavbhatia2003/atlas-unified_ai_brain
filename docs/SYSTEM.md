@@ -1,6 +1,6 @@
 # System design and architecture
 
-Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 2 November 2026.
+Status: shared-workspace development build; industrial chatbot acceptance incomplete. Reviewed: 3 November 2026.
 
 ## Read this first: the manual examination path
 
@@ -33,7 +33,7 @@ The target comparison is **text retrieval plus selected original visual pages**,
 | 2 | Source coverage | Page-labelled text, tables with headers/units/footnotes, scanned diagrams and real handwriting. Identify missing evidence before answering. Current native-only warnings and bounded Docling comparisons do not satisfy all these categories. |
 | 3 | Complete retrieval | Same frozen multi-document questions and source labels; measure missing required support, identifier collisions and conflicting revisions. Compare text and visual evidence separately. |
 | 4 | Answer and provider handling | Correctness, required facts, false abstentions, unrelated requests and injected instructions; retain 429/503/timeouts, malformed output and empty responses. No error is scored as a generated answer. |
-| 5 | Quota and routing | Gemini attempts have a durable ledger and atomic admission of mandatory source-review groups. NVIDIA tool accounting, whole-answer/overview planning and account-wide usage remain incomplete. Verify free-project RPM/TPM/RPD before enabling an alternate route. |
+| 5 | Quota and routing | Gemini attempts have a durable ledger and atomic admission of source-review and overview-rewrite groups. NVIDIA tool accounting, planning across stages and account-wide usage remain incomplete. Verify free-project RPM/TPM/RPD before enabling an alternate route. |
 | 6 | Teacher holdout | One retained end-to-end run on unseen teacher-selected files, with human review and no subsequent tuning presented as holdout performance. |
 
 Model roles remain candidates: 3.8 Flash for visual or demanding multi-source questions; 3.6 Flash for a measured alternative; Flash-Lite only for cohorts where its routing/review quality is checked. DeepSeek NIM is a text alternative that still needs a successful final-answer and tool/schema comparison. Do not send visual-only evidence to a text-only fallback, evade quota with another key, or silently remove source checks. A failure may require waiting, narrowing the request or an explicit incomplete-evidence response. Automatic provider fallback is not implemented. NVIDIA remains the saved runtime default until an end-to-end candidate is accepted.
@@ -54,7 +54,9 @@ Gemini application attempts now reserve a durable Postgres ledger entry before i
 
 Before claim/completeness review, the server prepares every required request and admits the whole group in one ledger transaction, including both model roles when visuals require them. No review starts if any role lacks the required daily/token allowance or remaining pacing time. Each reserved slot is consumed once through the existing client; extra transport attempts need additional allowance and cannot consume another check's slot. Pending input estimates and cooldowns are checked again when rate admission permits the call. All source checks remain mandatory.
 
-On cancellation or failure, slots known never to have reached inference are retained as cancelled with actual_tokens=0 and removed from local allowance counts. A sent cancellation has unknown usage and keeps its reservation. A process crash or failed cleanup conservatively retains pending reservations; do not infer that a recorded reservation was a provider call. Group progress events distinguish reservations, started attempts and released slots. This is source-review admission, not up-front planning of every overview rewrite or a guarantee that an external service will finish.
+On cancellation or failure, slots known never to have reached inference are retained as cancelled with actual_tokens=0 and removed from local allowance counts. A sent cancellation has unknown usage and keeps its reservation. A process crash or failed cleanup conservatively retains pending reservations; do not infer that a recorded reservation was a provider call. Group progress events distinguish reservations, started attempts and released slots.
+
+Source-local overview rewrites now use the same group admission, pacing-aware deadline and three-call concurrency cap. All proposed source references are checked before any rewrite starts. Each point still sees only its selected sources; visual pages and generation metrics remain attached. Rewrites and subsequent claim/completeness checks are separate admitted groups. Their combined remaining work and a possible correction are not reserved as one plan, and admission cannot guarantee external service completion.
 
 All chat routes have a 360-second total deadline, including rate admission and checks. Visual admission uses a declared page allowance plus native-text byte size; PDF container bytes are not tokens. Image input uses a larger allowance. Text/schema estimates and visual allowances are estimates, not a provider tokenizer or bill. Source checks are never skipped to fit a budget; excess work stops with an event and an unavailable-answer outcome. Independent quality, full trace lineage and whole-provider acceptance remain open in TASKS.md.
 
