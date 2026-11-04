@@ -47,6 +47,113 @@ def test_native_upload_progress_does_not_advertise_disabled_ocr(monkeypatch):
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize('failure',['empty','malformed','truncated','timeout','outage','configuration','database','missing_model','vision'])
+def test_http_answer_failures_are_terminal_safe_and_keep_uploaded_original(monkeypatch,failure):
+    from app.main import app
+    from app.workflows import chat
+    from time import monotonic
+    import hashlib
+    monkeypatch.setenv('DOCLING_ENABLED','false')
+    filename='failure-'+uuid4().hex+'.pdf'
+    original=(Path(__file__).parent/'fixtures/manual_exam/controlled/site-register.pdf').read_bytes()+b'\n% '+filename.encode()
+    expected_hash=hashlib.sha256(original).hexdigest()
+    calls=[]
+    class MissingModel(Exception): code=404
+    async def topic(*args,**kwargs): return {'scope':'in_scope','intent':'ask','clarify':''}
+    class Model:
+        async def ainvoke(self,*args,**kwargs):
+            calls.append('inference')
+            if failure=='timeout': raise TimeoutError('PRIVATE_PROVIDER_CANARY')
+            if failure=='outage': raise ConnectionError('PRIVATE_PROVIDER_CANARY')
+            if failure=='missing_model': raise MissingModel('PRIVATE_PROVIDER_CANARY')
+            return SimpleNamespace(content='{' if failure=='malformed' else '',response_metadata={'finish_reason':'length' if failure=='truncated' else 'stop'})
+    def model():
+        if failure=='configuration': raise ValueError('PRIVATE_CONFIGURATION_CANARY')
+        return Model()
+    monkeypatch.setattr(chat,'_triage',topic)
+    monkeypatch.setattr(chat,'get_answer_model',model)
+    with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
+        response=client.post('/api/documents/ingest',files={'files':(filename,original,'application/pdf')},params={'extract_assets':'false'})
+        assert response.status_code==200
+        events=[json.loads(line[5:]) for line in client.get('/api/documents/jobs/'+response.json()['job_id']+'/stream').text.splitlines() if line.startswith('data:')]
+        assert events[-1]['status']=='done'
+        document=next(d for d in client.get('/api/documents').json() if d['sha256']==expected_hash)
+        if failure=='database':
+            class Unavailable:
+                def acquire(self): raise ConnectionError('PRIVATE_DATABASE_CANARY')
+            monkeypatch.setattr(chat,'get_pool',lambda:Unavailable())
+        if failure=='vision':
+            config=get_settings().model_copy(update={'chat_provider':'nvidia'})
+            monkeypatch.setattr(chat,'get_settings',lambda:config)
+        started=monotonic()
+        payload={'message':'Which installed serial is listed?','document_id':document['id']}
+        if failure=='vision': payload['visual_pages']=[{'document_id':document['id'],'page':1}]
+        result=client.post('/api/chat',json=payload)
+        assert monotonic()-started<10
+        assert result.status_code==200 and 'PRIVATE_' not in result.text
+        events=[json.loads(line[5:]) for line in result.text.splitlines() if line.startswith('data:')]
+        assert events[0]['step']=='start'
+        if failure in ('database','vision'):
+            assert events[-1]['step']=='error' and calls==[]
+            if failure=='vision': assert events[-1]['error_type']=='visual_model_unavailable'
+        else:
+            assert events[-1]['step']=='complete' and events[-1]['result']['answer_mode']=='source_excerpts'
+            assert len(calls)<=2
+        source=client.get(f"/api/documents/{document['id']}/file",params={'sha256':expected_hash})
+        assert source.status_code==200 and source.content==original
+    async def cleanup():
+        conn=await asyncpg.connect(get_settings().database_url)
+        try:
+            await conn.execute('delete from document_parses where sha256=$1',expected_hash)
+            await conn.execute('delete from connectors where name=$1',document['system'])
+        finally: await conn.close()
+    asyncio.run(cleanup())
+
+
+@pytest.mark.parametrize('filename,data,admitted',[
+    ('invalid.pdf',b'not a PDF',False),('invalid.png',b'not a PNG',False),
+    ('unsupported.txt',b'%PDF-1.7\n',False),('broken.pdf',b'%PDF-1.7\nnot a valid PDF',True),
+])
+def test_http_invalid_upload_is_rejected_or_retained_for_retry(monkeypatch,filename,data,admitted):
+    from app.main import app
+    monkeypatch.setenv('DOCLING_ENABLED','false')
+    with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
+        before=client.get('/api/documents/jobs').json()['jobs']
+        response=client.post('/api/documents/ingest',files={'files':(filename,data,'application/octet-stream')},params={'extract_assets':'false'})
+        if not admitted:
+            assert response.status_code==415
+            assert client.get('/api/documents/jobs').json()['jobs']==before
+        else:
+            assert response.status_code==200
+            job=response.json()['job_id']
+            events=[json.loads(line[5:]) for line in client.get(f'/api/documents/jobs/{job}/stream').text.splitlines() if line.startswith('data:')]
+            assert events[-1]['status']=='error' and any(e['step']=='doc_error' for e in events)
+            retained=next(j for j in client.get('/api/documents/jobs').json()['jobs'] if j['id']==job)
+            assert retained['retryable']
+    if admitted:
+        async def inspect():
+            import base64
+            conn=await asyncpg.connect(get_settings().database_url)
+            try:
+                inputs=json.loads(await conn.fetchval('select inputs from document_jobs where id=$1',job))
+                assert base64.b64decode(inputs[0]['data'],validate=True)==data
+            finally: await conn.close()
+        asyncio.run(inspect())
+
+
+def test_http_unavailable_upload_worker_returns_503_without_queuing(monkeypatch):
+    from app.main import app
+    from app.services.document_jobs import JobRegistry
+    monkeypatch.setenv('DOCLING_ENABLED','false')
+    with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
+        before=client.get('/api/documents/jobs').json()['jobs']
+        monkeypatch.setattr(JobRegistry,'healthy',property(lambda self:False))
+        response=client.post('/api/documents/ingest',files={'files':('source.pdf',b'%PDF-1.7\nsource','application/pdf')})
+        assert response.status_code==503 and 'worker is unavailable' in response.json()['detail']
+        assert client.post('/api/documents/jobs/not-admitted/retry').status_code==503
+        assert client.get('/api/documents/jobs').json()['jobs']==before
+
+
 def test_evidence_version_changes_with_structure_but_source_identity_stays():
     parsed = ParsedDocument('arbitrary.pdf', 'b'*64, 'test', 2, '', '', [], chunks=[DocChunk(0, 'Pressure limit is 12 bar.', 2, 'Limits')])
     first = index_version(parsed)

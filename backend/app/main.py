@@ -49,19 +49,23 @@ async def lifespan(app: FastAPI):
             type(exc).__name__,
         )
         raise
-    from .services.document_index import initialize_document_index
-    await initialize_document_index(get_pool())
-    from .services.pipeline import initialize_source_revisions
-    await initialize_source_revisions(get_pool())
     from .services.document_jobs import registry
-    await registry.initialize(get_pool())
+    from .services.documents import close_docling_worker
     try:
+        from .services.document_index import initialize_document_index
+        await initialize_document_index(get_pool())
+        from .services.pipeline import initialize_source_revisions
+        await initialize_source_revisions(get_pool())
+        await registry.initialize(get_pool())
         yield
     finally:
-        await registry.close()
-        from .services.documents import close_docling_worker
-        await close_docling_worker()
-        await close_pool()
+        try:
+            await registry.close()
+        finally:
+            try:
+                await close_docling_worker()
+            finally:
+                await close_pool()
 
 
 app = FastAPI(title="Atlas API", version="0.1.0", lifespan=lifespan)

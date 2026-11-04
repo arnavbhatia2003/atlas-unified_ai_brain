@@ -58,3 +58,26 @@ def test_startup_does_not_start_hosted_inference_or_local_docling(monkeypatch,en
     asyncio.run(run())
     assert calls==[]
     warm.assert_not_called()
+
+
+@pytest.mark.parametrize('failure',['index','worker_close','parser_close'])
+def test_lifespan_failure_still_closes_database_and_parser(monkeypatch,failure):
+    from app import main
+    from app.services import document_index,pipeline,document_jobs,documents
+    failed=RuntimeError('Controlled lifecycle failure')
+    monkeypatch.setattr(main,'init_pool',AsyncMock())
+    close_pool=AsyncMock()
+    close_parser=AsyncMock(side_effect=failed if failure=='parser_close' else None)
+    monkeypatch.setattr(main,'close_pool',close_pool)
+    monkeypatch.setattr(main,'get_pool',lambda:object())
+    monkeypatch.setattr(document_index,'initialize_document_index',AsyncMock(side_effect=failed if failure=='index' else None))
+    monkeypatch.setattr(pipeline,'initialize_source_revisions',AsyncMock())
+    monkeypatch.setattr(document_jobs.registry,'initialize',AsyncMock())
+    monkeypatch.setattr(document_jobs.registry,'close',AsyncMock(side_effect=failed if failure=='worker_close' else None))
+    monkeypatch.setattr(documents,'close_docling_worker',close_parser)
+    async def scenario():
+        with pytest.raises(RuntimeError,match='Controlled lifecycle failure'):
+            async with main.lifespan(main.app): pass
+    asyncio.run(scenario())
+    close_pool.assert_awaited_once()
+    close_parser.assert_awaited_once()

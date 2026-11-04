@@ -59,6 +59,7 @@ class JobRegistry:
                 for row in interrupted:
                     await self._owner.execute("insert into document_job_events(job_id,event) values($1,$2::jsonb)", row["id"], json.dumps({"step": "recovered", "message": "Resuming after a service restart; saved documents are deduplicated"}))
                 await self._owner.execute("delete from document_jobs where finished_at < now()-interval '30 days'")
+            self._wake = asyncio.Event()
             self._worker = asyncio.create_task(self._work())
         except BaseException:
             if locked:

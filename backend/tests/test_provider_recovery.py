@@ -95,7 +95,7 @@ def test_public_visual_invocation_keeps_page_token_allowance(monkeypatch):
     assert seen[0]['estimate'] < 40000, seen
 
 
-@pytest.mark.parametrize('code,expected', [(503, 2), (429, 1), (400, 1)])
+@pytest.mark.parametrize('code,expected', [(503, 2), (429, 1), (400, 1), (404, 1)])
 def test_terminal_failure_retains_status_and_actual_attempt_count(monkeypatch, code, expected):
     fake = AsyncMock(side_effect=ProviderError(code, '0'))
     monkeypatch.setattr(ChatGoogleGenerativeAI, '_agenerate', fake)
