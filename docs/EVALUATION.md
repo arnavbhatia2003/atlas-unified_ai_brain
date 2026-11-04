@@ -21,6 +21,8 @@ The 4 November accounting comparison in commit f538c93 is also offline workflow 
 
 Commit 667f36c extends offline budget checks to durable upload jobs. Three baseline paths each sent two controlled requests under a one-call cap; the candidate stops before the second and retains failed inputs. Automatic restart/concurrent admission cannot reset prior job usage. Native ingestion of two frozen controlled PDFs retains both originals and keyword passages when the second hits the limit. All 472 backend tests passed; source hashes, failures, test corrections and verification are in evaluation-results/upload-budget-20261104/verification-01.json. This is custody/accounting evidence, with no new model answer, Ragas score, LangSmith trace or source-label change. Full long-corpus live capacity remains unverified.
 
+Commit 6b6a493 extends guards to standalone record/RCA/compliance streams and removes idle warm-up. Five retained perimeter failures now pass. The NVIDIA overview changes from four controlled calls before seven-call-plan rejection to only the draft; an eight-call plan still completes. All 485 backend tests passed. Source hashes, baselines and checks are in evaluation-results/perimeter-budget-20261104/verification-01.json. No source label, live answer, Ragas score or model route changed.
+
 ## Prepare a blind run
 
 The generic runner now accepts document_ids for a bounded manual corpus and visual_pages with document_id/page. With an upload corpus, document_keys and visual_pages entries using document_key bind the same case to the uploaded IDs. Validation reuses the actual chat request contract. The grader recognises visual page citations; phrase/page checks still do not establish arrow direction, table relations or visual correctness.

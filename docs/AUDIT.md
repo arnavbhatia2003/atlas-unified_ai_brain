@@ -2,6 +2,16 @@
 
 Review date: 4 November 2026. Scope: the existing working checkout.
 
+## Runtime entry points and NVIDIA overview plan repaired — 4 November 2026
+
+Commit 6b6a493 closes reproduced runtime bypasses. Idle startup no longer sends embedding warm-up or starts Docling; Docling now defaults to disabled. Pending upload recovery remains authorised work. Standalone record publication, RCA and compliance receive bounded contexts; nested work inherits its parent allowance. Streams release their context before yielding and invalidate the deadline on close. Tests cover closure from another task, timeout and nested-call rejection.
+
+Five baseline cases failed: startup warmed services, and each direct workflow sent two controlled requests under a one-call cap. The candidate removes warm-up and stops each workflow before its second request with a retained attempt and clear error. A separate NVIDIA overview baseline spent a draft plus three rewrites before rejecting review at a seven-call limit. Both providers now reserve the complete post-draft plan before rewriting: only the draft is spent with seven calls available; the controlled eight-call case still completes. NVIDIA source deadlines use configured pacing, generation bounds and remaining operation time instead of a fixed 60 seconds.
+
+All 485 backend tests passed in 38.12 seconds with a disposable database and no hosted inference/tracing. Frontend lint had zero errors/four existing warnings; build passed; Import Linter kept one contract, none broken. evaluation-results/perimeter-budget-20261104/verification-01.json binds source hashes, baselines, intermediate failures and final logs. Two older tests required explicit Docling enablement and updated overview stubs; their expected source assertions were retained. No dependency, environment credential, model selection or application schema changed. No local Docling or live answer/judge ran.
+
+T05 remains open for initial/correction/retry advance planning and live quota acceptance. Standalone diagnostics retain explicit evaluation budgets; other-client usage remains unknown. First-request cold latency, full trace lineage and teacher-demo acceptance still need measurement. Earlier fixed-60-second and unguarded-entry-point descriptions are historical checkpoints.
+
 ## Upload-job inference budgets and restart accounting repaired — 4 November 2026
 
 Commit 667f36c fixes the next T05 boundary. Upload jobs previously ran outside the inference context: NVIDIA chat, Google chat and embedding each sent two controlled SDK requests under a one-call limit. All three retained baseline regressions failed. A job now shares one context across its batch, extraction, embedding and nested graph work. It reuses CHAT_MAX_MODEL_CALLS, CHAT_MAX_ESTIMATED_TOKENS and CHAT_TIMEOUT_SECONDS; defaults remain 24 calls, 400,000 estimated tokens and 360 seconds. Configured defaults, dependencies, schema, environment files and model selection were unchanged.
