@@ -44,13 +44,12 @@ The guides use short sentences, active voice and consistent terms, informed by [
 
 Prerequisites: Python 3.13, Node.js 22.12 or later in the 22.x line, and Docker Desktop with Linux containers.
 Follow [Operations](docs/OPERATIONS.md) to create backend/.env and frontend/.env without replacing existing credentials.
-The local database uses port 5434; the backend uses 8001; the frontend uses 5173.
+New local Compose databases use port 5434; this checkout retains its existing database in supabase-db on 5433. Keep its existing DATABASE_URL and data. The backend uses 8001; the frontend uses 5173. The commands below start this checkout; use Operations for a new database and its schema setup.
 
 ```powershell
-docker compose --env-file backend/.env -f deploy/compose.local.yml up -d --wait
+docker start supabase-db
 py -3.13 -m venv backend/.venv
 backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
-backend/.venv/Scripts/python.exe backend/manage.py init-db
 backend/.venv/Scripts/python.exe backend/manage.py check
 backend/.venv/Scripts/python.exe backend/manage.py check-model
 backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1 --no-proxy-headers
@@ -74,7 +73,7 @@ Run the backend tests and frontend lint/build as described in Operations. Unit t
 For real answer evaluation, use teacher-authored cases with backend/evaluate.py and inspect every cited page.
 A passing test suite, valid citation or matching quote does not prove answer correctness.
 Known-document demo scripts remain regression tools, not a blind benchmark.
-The latest full offline run passed 445 backend tests with hosted models/tracing disabled. Gemini reserves known overview rewrites and their mandatory checks together before any rewrite; retained regressions verify rejection without partial rewrite spend. NVIDIA reranking now paces every SDK batch and stops queued batches on cancellation. Initial/correction drafts and extra retries still need separate admission; wider provider accounting remains incomplete. Existing databases need the additive budget-column upgrade in Operations before restart.
+The latest full offline run passed 460 backend tests with hosted models/tracing disabled. Google and NVIDIA inference inside active chat now share durable turn caps, including NVIDIA embedding/rerank batches. Gemini reserves known overview rewrites and mandatory checks together; NVIDIA reserves mandatory source reviews as a group. Retained regressions verify cap rejection and prevent queued dispatch after turn exit. This checkout's local ledger upgrade and readiness passed with existing counts/source digests preserved; other installations need the [additive upgrade](docs/OPERATIONS.md#application-inference-budget). Background inference budgets, NVIDIA combined overview planning, initial/correction/retry forecasting and live acceptance remain incomplete. These checks do not establish model quality or actual account allowance.
 
 The retained eight-PDF diagnostic covers 525 pages with native-only warnings. Explicit corpus/page selection, original visual evidence and local Gemini budget guards are implemented. One scanned NASA answer completed with source checks in 231.834 seconds and scored reference-based Ragas factual F1 1.0; the Pico question still failed before publication. These agent-reviewed development results are not calibrated accuracy or full demo acceptance. Browser scope/reload checks passed; multipart upload and recovery checks remain incomplete. The Codespaces parser is not connected to uploads. See [the current audit](docs/AUDIT.md) before the examination.
 

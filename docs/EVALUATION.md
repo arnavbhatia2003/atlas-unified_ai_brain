@@ -1,7 +1,7 @@
 # Independent manual evaluation
 
 Purpose: test answer quality on manuals selected after implementation.
-Review date: 3 November 2026.
+Review date: 4 November 2026.
 
 The 2 November provider-recovery comparison is in [Audit](AUDIT.md#provider-recovery-and-langgraph-answer-stages--2-november-2026). Keep its three measurement layers separate: small synthetic-source client compatibility; one public manual through the actual HTTP/LangGraph path; and Ragas on that completed answer. The 3.8 service failures remain failures, not model-quality scores. One 3.6 answer does not establish performance on the eight-document corpus, diagrams or handwriting. No default model was promoted.
 
@@ -16,6 +16,8 @@ The earlier 3 November overview-admission comparison retains the original failin
 Commit 07739e1 reserves known overview rewrites and later mandatory checks together. The retained seven-call-allowance failure previously spent four controlled calls (draft plus three rewrites); the candidate spends only the draft before rejecting the post-draft plan. An eight-call allowance admits and completes the same controlled workflow. All 431 backend tests passed, including mixed text/visual roles, unchanged original bytes, unused reservation release, correction caps, escaped future-text bounds, minute accounting and schema upgrade/readiness. Evidence: evaluation-results/combined-budget-20261103/verification-01.json. This is a workflow regression, not a hosted answer or new Ragas score. T02 labels, prior judge results and live failures remain unchanged. Initial/correction drafts and retries are still admitted separately; T05 and live acceptance remain open.
 
 The NVIDIA batching repair is a separate offline request-pacing comparison, not a Ragas result. Commit 8164384 moves limiter admission from each retrieval operation to each SDK batch and uses cancellable async retrieval calls. The retained 65-passage reproduction has three controlled SDK requests: zero internal admissions before the repair, three after it. Both old retrieval callers separately acquired only one outer slot. Tests also preserve controlled top-n/source order, reject later batches after failure, cancel a waiting batch and retain exact identifier priority. All 445 backend tests passed. evaluation-results/nvidia-batch-20261103/verification-01.json binds SDK/source hashes and all failed/passing logs. No live answer, source label or existing score changed.
+
+The 4 November accounting comparison in commit f538c93 is also offline workflow evidence. Baseline 4bea439 failed three one-call-cap cases because chat, embedding and rerank each sent a second controlled SDK request. The candidate rejects it. A retained queued-admission regression separately reproduced a request starting after turn exit; deadline rechecks now stop it before dispatch. NVIDIA draft-plus-two-check cases reject without partial review at a two-call cap and complete the controlled contract at a three-call cap. The final full suite passed 460 tests. Stream usage/failure, threaded admission, structured 429 persistence and idempotent ledger upgrades are covered. evaluation-results/nvidia-accounting-20261104/verification-01.json binds the sources, failures, final checks and successful retained-data local migration. No live answer, Ragas score, LangSmith trace or gold label changed. Background budgets, actual account limits and live acceptance remain open.
 
 ## Prepare a blind run
 

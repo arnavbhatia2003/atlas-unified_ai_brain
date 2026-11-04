@@ -1,6 +1,20 @@
 # Reliability audit
 
-Review date: 3 November 2026. Scope: the existing working checkout.
+Review date: 4 November 2026. Scope: the existing working checkout.
+
+## NVIDIA chat-time accounting and queued cancellation repaired — 4 November 2026
+
+Commit f538c93 extends the durable answer ledger to NVIDIA async chat/streams, embedding queries/passage batches and reranker batches inside active application chat. These requests share the turn's call, estimated-token and deadline limits, even when Google generates the answer. Rows record provider and inference kind; prompts and credentials are not stored. NVIDIA mandatory source checks are reserved as a complete group before the first check. Successful reported usage reconciles estimates; sent failures/cancellations retain unknown usage. Background ingestion/indexing and standalone diagnostics remain outside this chat ledger.
+
+The retained baseline from 4bea439 failed three one-call-cap regressions: each chat, embedding and rerank path sent a second controlled SDK request. The candidate rejects that second request. A separate regression reproduced admission waiting on the ledger lock and dispatching after the turn ended. Turn exit now invalidates the shared deadline; queued admission rechecks it and releases known-unsent reservations. A controlled draft with two mandatory checks publishes only when all three calls fit; a two-call cap permits the draft but sends no checks and publishes no answer. Controlled responses establish workflow behavior, not model quality.
+
+A structured NVIDIA HTTP 429 now pauses local NVIDIA admission across models for the rolling 24-hour window. The provider's account/model scope is unknown, so this is conservative. SDK errors that discard structured status remain unknown; Atlas does not parse error text, retry them blindly or invent a NVIDIA daily/TPM allowance. Existing process-local batch pacing and the 60-second NVIDIA source-group bound remain. Google combined overview planning is unchanged; NVIDIA rewrites and later checks remain separate plans.
+
+All 460 backend tests passed in 29.94 seconds in a dedicated disposable database, with hosted models and tracing disabled. Frontend lint had zero errors/four existing warnings; build passed; Import Linter kept one contract, none broken. Test databases were removed and the container stopped. Source hashes, original failures, final logs and coverage are bound in evaluation-results/nvidia-accounting-20261104/verification-01.json. No hosted answer, Ragas judge, LangSmith export or local Docling job ran. Existing source labels and scores are unchanged.
+
+The retained local application database on loopback port 5433 was also upgraded while the backend was stopped. Earlier attempts failed on schema ownership and rolled back; their reports remain. The successful attempt applied only ledger DDL and narrow ledger/sequence privileges through the existing local administrator. Existing project-table counts, source-payload digests and stored document-hash digests matched before/after. pending/provider/kind and application ledger permissions passed; manage.py check passed without inference. Evidence: local-schema-upgrade-04.json and local-readiness-04.txt in that same directory. No environment URL, source ownership or existing record was changed. The backend and database remain stopped. This supersedes the pending-migration status in the dated entries below.
+
+T05 remains open for background inference budgets, unknown shared provider/project/family limits, advance draft/retry planning, NVIDIA combined overview planning and live free-allowance acceptance. The offline repairs do not close the manual demo.
 
 ## NVIDIA rerank batch pacing repaired — 3 November 2026
 

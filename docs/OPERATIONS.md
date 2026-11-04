@@ -1,6 +1,6 @@
 # Local development, secrets and deployment
 
-Reviewed: 3 November 2026. Commands below use PowerShell from the repository root.
+Reviewed: 4 November 2026. Commands below use PowerShell from the repository root.
 Hosted AI needs network access. The chatbot has no web search.
 
 ## Prepare the environment
@@ -28,7 +28,7 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | CHAT_MODEL / CHAT_FAST_MODEL | Reasoning, answering and classification models. | Use models available to your NVIDIA account. |
 | EMBEDDING_MODEL / EMBEDDING_DIM | Vector model and stored vector size. | Keep 2048 dimensions. Do not change models without reindexing. |
 | EMBEDDINGS_ENABLED | Optional semantic indexing and matching. | Set false to use keyword retrieval and identifier matching. Chat still needs a model key. |
-| DOCLING_ENABLED | OCR for image pages. | Use true with the full requirements. False cannot answer image-only content. |
+| DOCLING_ENABLED | Remote OCR/layout worker. | Keep false in the local app. Use the student Codespace for bounded parsing; its CLI is not connected to uploads. Gemini original-page input is a separate path. |
 | FRONTEND_ORIGIN / FRONTEND_ORIGINS | Allowed browser origins. | Use the actual URL. CORS and unsafe-request origin checks use this list. |
 | ATLAS_ACCESS_MODE | local or gateway. | Local accepts loopback clients; hosted Compose forces gateway mode. |
 | ATLAS_GATEWAY_TOKEN | Server-to-server gateway credential. | Use at least 32 random characters for hosted mode. Never put it in VITE_* variables. |
@@ -41,7 +41,14 @@ Process environment values take precedence. Restart the process after changes; m
 
 ## Start the local database
 
-Keep an existing working database if you prefer. The following creates a separate local database on port 5434:
+This checkout's retained database uses the supabase-db container on loopback port 5433. Its ledger upgrade and readiness passed on 4 November. Keep its existing DATABASE_URL. Start that database and wait for readiness before starting the backend:
+
+```powershell
+docker start supabase-db
+docker exec supabase-db pg_isready
+```
+
+If readiness is still starting, repeat the second command. Both the backend and database were left stopped after verification. For a new installation, the following creates a separate local database on port 5434. It does not migrate the retained database's documents; do not start both paths for routine use.
 
 ```powershell
 docker compose --env-file backend/.env -f deploy/compose.local.yml up -d --wait
@@ -63,7 +70,7 @@ backend/.venv/Scripts/python.exe backend/manage.py check-model
 backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1 --no-proxy-headers
 ```
 
-The init command applies the schema without a reset. Back up an existing database before a schema update.
+The init command applies the schema without a reset. Back up an existing database before a schema update. Apply DDL as the existing schema owner or an authorised local administrator; a restricted application login may fail on objects it does not own. A failed transaction is not a completed migration. Do not change ownership, delete data or grant the app superuser access to bypass that failure.
 The check command tests database access, schema presence, vector support and configuration.
 It does not call the model or verify credit. It never prints keys or the database URL.
 The separate check-model command makes a small, real classification request and can spend credit.
@@ -96,20 +103,24 @@ Expand Original visual pages for a scan, diagram or table with missing text. Ope
 
 The selected Gemini profiles are still opt-in. Do not replace credentials or change the saved runtime merely to obtain a passing demonstration. Source links open physical pages; a changed source hash returns HTTP 409 and needs refreshed evidence.
 
-### Gemini application budget
+### Application inference budget
 
-Apply the additive schema before running this version against an existing database. chat_model_attempts retains safe attempt/usage metadata, not prompts or keys. The 3 November combined-plan change adds its pending boolean column. Stop the backend, run these commands, then restart it with the existing one-worker command:
+Other existing installations need the additive ledger upgrade before running this version. chat_model_attempts retains attempt/usage metadata, not prompts or keys. It needs pending:boolean, provider:text and kind:text. Stop the backend, apply schema with the owner/administrator credential in that process only, then check with the normal application login before restarting the one-worker backend:
 
 ```powershell
 backend/.venv/Scripts/python.exe backend/manage.py init-db
 backend/.venv/Scripts/python.exe backend/manage.py check
 ```
 
-init-db retains existing records. check now fails with an upgrade instruction if the budget column is absent. The upgrade is idempotent and defaults old rows to pending=false so unknown earlier usage remains conservative. It was verified on a dedicated test database; this pass did not migrate the application database.
+init-db retains existing records. check fails with an upgrade instruction when these columns are missing or mistyped. The upgrade is idempotent and defaults earlier rows to pending=false, provider=google_genai and kind=chat. Unknown earlier Google usage remains conservative; past NVIDIA usage is not invented. The application login needs SELECT/INSERT/UPDATE on the ledger and USAGE on its sequence, not wider schema ownership.
 
-The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKENS=400000, CHAT_TIMEOUT_SECONDS=360, GEMINI_MAX_ESTIMATED_TPM=200000, GEMINI_MAX_RPD=20 and GEMINI_FAST_MAX_RPD=500. Existing per-model RPM settings remain. Read actual AI Studio limits before changing these values.
+The current local database upgrade is complete. Earlier ownership failures were rolled back and retained. The successful administrator transaction applied only the ledger DDL and those narrow grants; existing project-table counts, source-payload digests and stored document-hash digests matched afterward. manage.py check passed with the application login and tracing disabled, without inference. Reports: evaluation-results/nvidia-accounting-20261104/local-schema-upgrade-04.json and local-readiness-04.txt. This result does not verify model access or live answers.
 
-The ledger covers Gemini calls inside application chat, including its retries and checks. It cannot see other applications, standalone diagnostic requests, or the account's actual remaining allowance. Its 24-hour window is deliberately rolling; Google's project RPD reset is midnight Pacific. Any recorded 429 pauses local model admission for that rolling window. Do not clear counters, create keys or switch providers to evade an unknown cooldown. No paid fallback is enabled.
+The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKENS=400000 and CHAT_TIMEOUT_SECONDS=360 for the complete active chat turn across both providers. Google additionally uses GEMINI_MAX_ESTIMATED_TPM=200000, GEMINI_MAX_RPD=20 and GEMINI_FAST_MAX_RPD=500. Existing model/shared NVIDIA pacing remains. Read actual provider limits before changing values; no NVIDIA daily/TPM allowance is inferred from Google's settings.
+
+The ledger covers Google chat/retries and NVIDIA async chat/streams, embedding queries/passage batches and reranker batches inside application chat. NVIDIA tools count even with Google as the answer provider. Mandatory NVIDIA source checks are admitted together; NVIDIA overview rewrites and later checks still use separate plans. Background ingestion/indexing and standalone diagnostics need separate budgets. Other clients and actual remaining account allowance are unknown.
+
+The ledger's 24-hour window is deliberately rolling; Google's project RPD reset is midnight Pacific. A structured 429 pauses Google's model or all NVIDIA models locally for that window because NVIDIA's account/model scope is unknown. SDK errors without structured status remain unknown; no error-text parsing or blanket retry is added. Do not clear counters, create keys or switch providers to evade an unknown cooldown. No paid fallback is enabled.
 
 Visual token allowances are coarse admission estimates. A large PDF container is not treated as that many tokens; actual provider usage remains separate. An over-budget or timed-out request stops with a clear event and retains sources. A provider request cancelled locally may still consume quota. Use the retained attempt IDs and LangSmith trace to diagnose it. [Google token counting](https://ai.google.dev/gemini-api/docs/tokens) and [project rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) describe the external contract; local counters cannot guarantee it.
 
@@ -134,7 +145,7 @@ The preview serves the local build; use the deployment section for a hosted rele
 - CSV/XLSX: use one header row, unique field names and stable, unique record_id values. Store serials and tags as text.
 - Every ingestion path requires stable, nonempty record_id values. Missing or duplicate IDs fail before source records change.
 - XLSX: use one worksheet and verified values. Formula and error cells are rejected. Export the intended sheet as CSV if necessary.
-- Limits: manual upload accepts five files, 50 MB each and 100 MB total. Structured import accepts 5 MB, 10,000 rows and 128 tabular columns.
+- Limits: manual upload accepts eight PDF/PNG/JPEG files, 50 MiB each and 100 MiB total. Structured import accepts 5 MB, 10,000 rows and 128 tabular columns.
 - API: supply a public HTTP(S) endpoint with a JSON array, records wrapper or supported system map. Responses are capped at 5 MB.
 
 The API connector supports GET only. It has no vendor login, pagination or write-back.
