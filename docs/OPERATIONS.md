@@ -382,6 +382,8 @@ After a Codespace restart, reopen it from https://github.com/codespaces and use 
 
 The observed Hugging Face message about unauthenticated downloads is a public-model rate-limit warning. Later user logs show the models loaded; that warning did not cause the reported validation failures. No HF token is required by this setup for those public weights. An actual download exception must be diagnosed separately.
 
+The 4 November local browser experiment verified multipart selection of eight public PDFs, all three upload limits, deduplication, stream reconnect, navigation/reload, cancellation, explicit retry and abrupt backend restart. Original HTTP hashes matched. Hosted inference and tracing were blocked; this is T18 recovery evidence, not a successful answer. Reports: evaluation-results/browser-recovery-20261104/. Native-only job messages now say Layout/OCR disabled instead of advertising Docling.
+
 Atlas upload jobs are different from those CLI jobs. Postgres retains their input and status. The browser can reconnect without resubmitting. After an error or explicit cancellation, Retry saved inputs starts a new linked job and keeps the previous attempt and events. Successfully saved documents are deduplicated; failed inputs remain until the existing 30-day job-retention cleanup. Concurrent jobs are rejected. No automatic retry loop or model-provider fallback is implied.
 
 Decision: prefer a personally owned GitHub Codespace for bounded parser comparisons if the student's Pro allowance is active. Use interactive Colab as the fallback for manual experiments. Neither is a production worker already integrated with Atlas. No account allowance was inspected and no cloud resource was provisioned by this review.
