@@ -33,6 +33,7 @@ from app.db import get_pool
 from app.engine.graph.model import RelationType, asset_node
 from app.engine.graph.store import GraphStore
 from app.services.llm import get_fast_chat_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
+from app.services.chat_budget import budgeted_workflow
 
 from .base import emit, sse
 from .resolve_mention import resolve_mention
@@ -484,6 +485,7 @@ def get_rca_graph() -> Any:
     return _compiled
 
 
+@budgeted_workflow(encode=sse)
 async def run_rca_events(
     question: str, asset_hint: str | None = None
 ) -> AsyncIterator[str]:

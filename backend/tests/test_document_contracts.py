@@ -224,6 +224,7 @@ def test_workflow_failure_cannot_masquerade_as_model_analysis(monkeypatch, workf
 
 def test_dead_ocr_worker_cannot_report_model_readiness(monkeypatch):
     from app.services import documents
+    monkeypatch.setenv('DOCLING_ENABLED','true')
     monkeypatch.setattr(documents, "_ocr_worker", SimpleNamespace(returncode=1, pid=123))
     monkeypatch.setattr(documents, "_ocr_ready", True)
     monkeypatch.setattr(documents, "_ocr_error", "BrokenPipeError")

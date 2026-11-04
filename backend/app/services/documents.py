@@ -40,7 +40,7 @@ def _docling_enabled() -> bool:
     hosts (e.g. a 512 MB free tier) where torch/Docling would OOM — every PDF
     then uses the low-memory text-only extractor. Tables/layout are lost; the
     narrative text (what IE reads) is retained, so PDF ingestion still works."""
-    return os.getenv("DOCLING_ENABLED", "true").strip().lower() not in (
+    return os.getenv("DOCLING_ENABLED", "false").strip().lower() not in (
         "0",
         "false",
         "no",

@@ -191,7 +191,7 @@ class _CoverageChecks(BaseModel):
 
 def _source_specs(requests):
     settings = get_settings()
-    return [(getattr(model,'model',settings.chat_fast_model),messages,kwargs,getattr(model,'max_output_tokens',4096))
+    return [(getattr(model,'model',settings.chat_fast_model),messages,kwargs,getattr(model,'max_output_tokens',None) or getattr(model,'max_tokens',None) or 4096)
             for model,messages,kwargs,name in requests]
 
 
@@ -627,7 +627,7 @@ async def _verify_overview_plan(references,spans,citations,question,visuals,atte
                 choices[i].append(len(requests))
                 requests.append(extra[i])
     specs=_source_specs(requests)
-    estimates=google_call_estimates(specs)
+    estimates=google_call_estimates(specs,provider=get_settings().chat_provider)
     # JSON escapes a text character into at most six bytes; source selections can only shrink.
     growth=6*_OverviewClaim.model_json_schema()['properties']['text']['maxLength']
     for i,request in enumerate(requests[len(rewrites):],len(rewrites)):
@@ -766,13 +766,10 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 grouped = _OverviewReferences.model_validate(data)
                 points = [point for point in (grouped.purpose, grouped.requirements) if point is not None] + grouped.topics
                 references = _ReferencedAnswer(answerable=grouped.answerable, claims=points)
-                if get_settings().chat_provider=='google_genai':
-                    answer,claims,issues,raw_text=await _verify_overview_plan(references,spans,citations,question,visuals,state['attempt'])
-                    if issues:
-                        raise _EvidenceValidationError(issues)
-                    return {'answer':answer,'claims':claims,'answerable':data['answerable'],'failure':None,'correction':None}
-                references = await _ground_overview_points(references,spans,state['attempt'],visuals=visuals) if visuals else await _ground_overview_points(references,spans,state['attempt'])
-                raw_text = references.model_dump_json()
+                answer,claims,issues,raw_text=await _verify_overview_plan(references,spans,citations,question,visuals,state['attempt'])
+                if issues:
+                    raise _EvidenceValidationError(issues)
+                return {'answer':answer,'claims':claims,'answerable':data['answerable'],'failure':None,'correction':None}
             else:
                 references = _ReferencedAnswer.model_validate(data)
             answer,claims=_resolve_answer_references(references,spans,citations,visuals)

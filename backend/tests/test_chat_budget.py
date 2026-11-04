@@ -19,6 +19,47 @@ _NVIDIA_CHAT=llm.ChatNVIDIA
 _NVIDIA_RERANK=llm.NVIDIARerank
 
 
+@pytest.mark.parametrize('workflow',['pipeline','rca','compliance'])
+def test_standalone_runtime_workflows_cannot_bypass_operation_cap(monkeypatch,review_environment,workflow):
+    from app.services import pipeline,persistence
+    from app.workflows import rca,compliance
+    from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatResult,ChatGeneration
+    from unittest.mock import AsyncMock
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_max_model_calls=1) as (pool,config):
+            calls=[]
+            async def generate(*args,**kwargs):
+                calls.append('request')
+                return ChatResult(generations=[ChatGeneration(message=AIMessage(content='Controlled response'))])
+            monkeypatch.setattr(SDKChat,'_agenerate',generate)
+            client=_NVIDIA_CHAT.model_construct(model=config.chat_model,max_tokens=64,rate_limiter=None)
+            async def events(*args,**kwargs):
+                yield {'step':'start','message':'Controlled workflow'}
+                await client.ainvoke([HumanMessage(content='Controlled source')])
+                await client.ainvoke([HumanMessage(content='Controlled source')])
+                yield {'step':'complete','result':{}}
+            if workflow=='pipeline':
+                monkeypatch.setattr(pipeline,'get_pool',lambda:pool)
+                monkeypatch.setattr(pipeline,'_ingest_records',events)
+                output=[event async for event in pipeline.ingest_records({})]
+            else:
+                module=rca if workflow=='rca' else compliance
+                monkeypatch.setattr(module,'get_pool',lambda:pool)
+                monkeypatch.setattr(persistence,'graph_is_current',AsyncMock(return_value=True))
+                monkeypatch.setattr(module,'save_workflow_run',AsyncMock())
+                monkeypatch.setattr(module,'get_rca_graph' if workflow=='rca' else 'get_compliance_graph',lambda:SimpleNamespace(astream=events))
+                output=[json.loads(event.removeprefix('data: ')) async for event in
+                    (rca.run_rca_events('Controlled question') if workflow=='rca' else compliance.run_compliance_events('Controlled question'))]
+            assert calls==['request']
+            assert any(e['step']=='budget_rejected' for e in output)
+            assert output[-1]['step']=='error' and not any(e['step']=='complete' for e in output)
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1',config.chat_model)==1
+    asyncio.run(run())
+
+
 @pytest.fixture
 def upload_environment(monkeypatch,review_environment):
     from app.services.document_jobs import JobRegistry,JOB_SQL
@@ -40,6 +81,65 @@ def upload_environment(monkeypatch,review_environment):
                 async with pool.acquire() as conn:
                     await conn.execute('delete from document_jobs where id=$1',job_id)
     return environment
+
+
+def test_standalone_stream_closes_without_leaking_context_between_tasks(review_environment):
+    async def run():
+        async with review_environment():
+            seen=[]
+            closed=[]
+            @budget.budgeted_workflow()
+            async def events():
+                try:
+                    seen.append(budget._current.get())
+                    yield {'step':'start'}
+                    await asyncio.Event().wait()
+                finally:
+                    closed.append(True)
+            stream=events()
+            assert (await anext(stream))['step']=='start'
+            assert budget._current.get() is None
+            await asyncio.create_task(stream.aclose())
+            assert budget._current.get() is None and closed==[True]
+            assert seen[0]['blocked'] and seen[0]['deadline']==0
+    asyncio.run(run())
+
+
+def test_standalone_stream_deadline_is_terminal_and_closes_source(review_environment):
+    async def run():
+        async with review_environment(chat_timeout_seconds=0.03):
+            closed=[]
+            @budget.budgeted_workflow()
+            async def events():
+                try:
+                    yield {'step':'start'}
+                    await asyncio.Event().wait()
+                finally:
+                    closed.append(True)
+            output=[event async for event in events()]
+            assert closed==[True] and output[-1]['step']=='error'
+            assert output[-1]['error_type']=='TimeoutError' and budget._current.get() is None
+    asyncio.run(run())
+
+
+def test_nested_pipeline_cannot_reset_parent_budget(monkeypatch,review_environment):
+    from app.services import pipeline
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_max_model_calls=1) as (pool,config):
+            async def admit():
+                async with budget.nvidia_request(config.chat_model,[],{},kind='embedding'):
+                    pass
+            async def events(*args):
+                await admit()
+                yield {'step':'complete'}
+            monkeypatch.setattr(pipeline,'get_pool',lambda:pool)
+            monkeypatch.setattr(pipeline,'_ingest_records',events)
+            with budget.chat_budget('parent-operation',lambda *a,**k:None),pytest.raises(budget.ChatBudgetExceeded):
+                await admit()
+                await _collect_events(pipeline.ingest_records({}))
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1 and run_id=$2',config.chat_model,'parent-operation')==1
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize('kind',['nvidia_chat','google_chat','embedding'])
@@ -821,6 +921,25 @@ def test_deadline_rejects_review_plan_before_database_or_model_work(monkeypatch)
     asyncio.run(run())
 
 
+def test_nvidia_source_plan_adapts_deadline_and_reuses_reservations(review_environment):
+    async def run():
+        async with review_environment(chat_provider='nvidia',nvidia_max_rpm=30,
+                chat_generation_timeout_seconds=90,chat_max_model_calls=2) as (pool,config):
+            requests=[(config.chat_model,[],{},4096)]*2
+            with budget.chat_budget('nvidia-group',lambda *a,**k:None):
+                async with budget.google_call_group(requests) as (tickets,seconds):
+                    assert 90<seconds<=360
+                    async with budget.google_call_group(requests,reserved=tickets) as (same,_):
+                        assert same is tickets
+                        for ticket in same:
+                            with budget.google_call_reservation(ticket):
+                                async with budget.nvidia_request(config.chat_model,[],{},4096,kind='chat'):
+                                    pass
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1','nvidia-group')==2
+    asyncio.run(run())
+
+
 def test_concurrent_single_calls_cannot_overbook_turn_cap(review_environment):
     async def run():
         async with review_environment(chat_max_model_calls=2) as (pool,config):
@@ -848,16 +967,18 @@ def test_concurrent_calls_cannot_reuse_one_review_reservation(review_environment
 
 
 @pytest.mark.parametrize('allowance,published',[(7,False),(8,True)])
-def test_overview_rewrites_cannot_spend_the_following_checks_allowance(monkeypatch,review_environment,allowance,published):
+@pytest.mark.parametrize('provider',['google_genai','nvidia'])
+def test_overview_rewrites_cannot_spend_the_following_checks_allowance(monkeypatch,review_environment,allowance,published,provider):
     async def run():
-        async with review_environment(gemini_max_rpd=allowance,gemini_max_rpm=120,gemini_fast_max_rpm=120) as (pool,config):
+        async with review_environment(chat_provider=provider,chat_max_model_calls=allowance if provider=='nvidia' else 24,
+                gemini_max_rpd=allowance,gemini_max_rpm=120,gemini_fast_max_rpm=120) as (pool,config):
             calls=[]
             class Model:
                 model=config.chat_model
                 max_output_tokens=4096
                 async def ainvoke(self,messages,**kwargs):
-                    id=await budget.admit_google_call(self.model,messages,{**kwargs,'max_retries':0},4096)
-                    schema=kwargs['response_json_schema']
+                    id=await budget._admit_call(self.model,messages,{**kwargs,'max_retries':0} if provider=='google_genai' else kwargs,4096,provider=provider)
+                    schema=kwargs['response_json_schema'] if provider=='google_genai' else kwargs['response_format']['json_schema']['schema']
                     if 'purpose' in schema['properties']:
                         calls.append('draft')
                         span=schema['$defs']['_OverviewClaim']['properties']['evidence']['items']['enum'][0]

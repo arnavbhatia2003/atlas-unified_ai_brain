@@ -6,8 +6,10 @@ import asyncio
 import math
 import json
 import time
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import aclosing, asynccontextmanager, contextmanager
 from contextvars import ContextVar
+from functools import wraps
+from uuid import uuid4
 
 from app.config import get_settings
 from app.db import get_pool
@@ -20,13 +22,17 @@ class ChatBudgetExceeded(RuntimeError):
     pass
 
 
-@contextmanager
-def chat_budget(run_id, notify, *, persistent=False):
-    """Share operation caps; recovered upload jobs also retain prior run usage."""
-    state={'run_id':str(run_id), 'calls':0, 'tokens':0, 'reservations':{}, 'notify':notify, 'blocked':False,
+def _budget_state(run_id, notify, persistent=False):
+    return {'run_id':str(run_id), 'calls':0, 'tokens':0, 'reservations':{}, 'notify':notify, 'blocked':False,
                           'persistent':persistent,
                           'loop':asyncio.get_running_loop(),
                           'deadline':time.monotonic()+getattr(get_settings(),'chat_timeout_seconds',360)}
+
+
+@contextmanager
+def chat_budget(run_id, notify, *, persistent=False):
+    """Share operation caps; recovered upload jobs also retain prior run usage."""
+    state = _budget_state(run_id, notify, persistent)
     token = _current.set(state)
     try:
         yield state
@@ -34,6 +40,53 @@ def chat_budget(run_id, notify, *, persistent=False):
         state['blocked']=True  # A cancelled worker thread must not start another batch after this turn ends.
         state['deadline']=0
         _current.reset(token)
+
+
+def budgeted_workflow(*, encode=None):
+    """Guard standalone event streams; nested work keeps its parent's allowance."""
+    def decorate(function):
+        @wraps(function)
+        async def guarded(*args,**kwargs):
+            if _current.get() is not None:
+                async with aclosing(function(*args,**kwargs)) as events:
+                    async for event in events:
+                        yield event
+                return
+            notices=[]
+            run_id=str(uuid4())
+            def notify(step,message,**data):
+                event={'step':step,'message':message,'run_id':run_id,**data}
+                notices.append(encode(event) if encode else event)
+            state=_budget_state(run_id,notify)
+            events=function(*args,**kwargs)
+            try:
+                async with asyncio.timeout_at(state['deadline']):
+                    while True:
+                        # Do not leave a ContextVar token active while yielding to another task.
+                        token=_current.set(state)
+                        try:
+                            event=await anext(events)
+                        except StopAsyncIteration:
+                            break
+                        finally:
+                            _current.reset(token)
+                        while notices:
+                            yield notices.pop(0)
+                        yield event
+            except (ChatBudgetExceeded,TimeoutError) as error:
+                notify('error',str(error) if isinstance(error,ChatBudgetExceeded) else 'The operation timed out. Saved sources remain available; an already sent provider request may still consume quota.',error_type=type(error).__name__)
+            finally:
+                state['blocked']=True
+                state['deadline']=0
+                token=_current.set(state)
+                try:
+                    await events.aclose()
+                finally:
+                    _current.reset(token)
+            while notices:
+                yield notices.pop(0)
+        return guarded
+    return decorate
 
 
 def _estimate(messages, kwargs, output_limit):
@@ -59,8 +112,9 @@ def _reject(state, reason):
     raise ChatBudgetExceeded(reason)
 
 
-def google_call_estimates(requests):
-    return [_estimate(messages,{**kwargs,'max_retries':0},limit or 4096) for model,messages,kwargs,limit in requests]
+def google_call_estimates(requests, *, provider='google_genai'):
+    return [_estimate(messages,{**kwargs,'max_retries':0} if provider=='google_genai' else kwargs,
+        (limit or 4096) if provider=='google_genai' else limit or 0) for model,messages,kwargs,limit in requests]
 
 
 async def _reserve_calls(requests, estimates=None, *, provider='google_genai', kind='chat'):
@@ -68,7 +122,7 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
         raise ValueError('Unknown provider or inference kind')
     state = _current.get()
     settings = get_settings()
-    values=google_call_estimates(requests) if provider=='google_genai' else [_estimate(messages,kwargs,limit or 0) for model,messages,kwargs,limit in requests]
+    values=google_call_estimates(requests,provider=provider)
     planned = [{'model':request[0],'provider':provider,'kind':kind,'estimated':value,'used':False} for request,value in zip(requests,values)]
     if estimates is not None:
         if len(estimates)!=len(planned) or any(type(value) is not int or value<p['estimated'] for p,value in zip(planned,estimates)):
@@ -130,20 +184,9 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
     """Reserve all required source calls before starting any; never-started work costs zero."""
     state = _current.get()
     settings = get_settings()
-    if settings.chat_provider != 'google_genai':
-        if state is None:
-            yield [None]*len(requests),60
-            return
-        planned=await _reserve_calls(requests,estimates,provider='nvidia')
-        seconds=min(60,state['deadline']-time.monotonic())
-        state['notify']('model_group_admitted','All required source calls reserved before provider work',provider='nvidia',calls=len(planned),estimated_tokens=sum(p['estimated'] for p in planned),seconds=round(seconds,3))
-        try:
-            yield planned,seconds
-        finally:
-            await _release_unstarted(planned)
-        return
+    provider=settings.chat_provider
     by_model = {model:sum(r[0]==model for r in requests) for model,*_ in requests}
-    paced_seconds = sum(count*60/(min(settings.gemini_max_rpm,settings.gemini_fast_max_rpm) if model==settings.chat_model==settings.chat_fast_model
+    paced_seconds = len(requests)*60/getattr(settings,'nvidia_max_rpm',35) if provider=='nvidia' else sum(count*60/(min(settings.gemini_max_rpm,settings.gemini_fast_max_rpm) if model==settings.chat_model==settings.chat_fast_model
                          else settings.gemini_fast_max_rpm if model==settings.chat_fast_model else settings.gemini_max_rpm)
                         for model,count in by_model.items())
     remaining = state['deadline']-time.monotonic() if state is not None else settings.chat_timeout_seconds
@@ -158,14 +201,14 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
         return
     if reserved is not None:
         if state['blocked'] or len(reserved)!=len(requests) or len({p['id'] for p in reserved})!=len(reserved) or any(
-            p['used'] or p['model']!=model or _estimate(messages,{**kwargs,'max_retries':0},limit or 4096)>p['estimated']
+            p['used'] or p['provider']!=provider or p['kind']!='chat' or p['model']!=model or google_call_estimates([(model,messages,kwargs,limit)],provider=provider)[0]>p['estimated']
             for p,(model,messages,kwargs,limit) in zip(reserved,requests)):
             _reject(state,'A source group no longer fits its reserved work plan. No call from this group was sent.')
         yield reserved,seconds
         return
-    planned = await _reserve_calls(requests,estimates)
+    planned = await _reserve_calls(requests,estimates,provider=provider)
     state['notify']('model_group_admitted','All required source calls reserved before provider work',
-                    calls=len(planned),estimated_tokens=sum(p['estimated'] for p in planned),seconds=round(seconds,3))
+                    provider=provider,calls=len(planned),estimated_tokens=sum(p['estimated'] for p in planned),seconds=round(seconds,3))
     try:
         yield planned, seconds
     finally:

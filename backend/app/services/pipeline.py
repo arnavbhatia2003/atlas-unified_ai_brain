@@ -34,6 +34,7 @@ from app.engine.schema_discovery import (
 from app.knowledge.identity import weight_of
 
 from .embeddings import build_similarity, get_embedding_client
+from .chat_budget import budgeted_workflow
 from .persistence import _vector_literal, rebuild_projection, source_fingerprint
 
 _IDENTIFIER_ROLES = {FieldRole.ANCHOR}
@@ -209,6 +210,7 @@ async def store_source_delta(conn, systems):
     return counts
 
 
+@budgeted_workflow()
 async def ingest_records(systems: dict[str, list[dict[str, Any]]]) -> AsyncIterator[dict[str, Any]]:
     async with _pipeline_lock:
         async with get_pool().acquire() as lock_conn:

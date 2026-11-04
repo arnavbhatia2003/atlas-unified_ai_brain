@@ -59,9 +59,9 @@ class Settings(BaseSettings):
 
     # Local process budget for chat and embeddings, not a verified provider quota.
     # NVIDIA's account/model limits can be lower and can change with shared load.
-    nvidia_max_rpm: int = Field(default=35, alias="NVIDIA_MAX_RPM")
+    nvidia_max_rpm: int = Field(default=35, ge=1, alias="NVIDIA_MAX_RPM")
     # Max burst allowed before the steady per-second refill throttles callers.
-    nvidia_burst: int = Field(default=5, alias="NVIDIA_BURST")
+    nvidia_burst: int = Field(default=5, ge=1, alias="NVIDIA_BURST")
 
     chat_provider: Literal["nvidia", "google_genai"] = Field(default="nvidia", alias="CHAT_PROVIDER")
     gemini_api_key: SecretStr = Field(default=SecretStr(""), alias="GEMINI_API_KEY")

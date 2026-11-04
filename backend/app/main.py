@@ -1,8 +1,7 @@
-"""FastAPI entrypoint, database lifecycle, parser warm-up and service health."""
+"""FastAPI entrypoint, database lifecycle and service health; no idle model calls."""
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import secrets
 import hashlib
@@ -31,37 +30,6 @@ from .config import get_settings
 from .db import check_database, close_pool, get_pool, init_pool
 
 
-async def _warm_embeddings() -> None:
-    """Pre-warm the NVIDIA NIM embedding model so the first real ingest isn't
-    cold. The hosted endpoint scales to zero when idle; a cold request can take
-    10-20s while warm requests are sub-second. Fire-and-forget: never blocks
-    startup and never fails it if the service is unavailable.
-    """
-    if not get_settings().embeddings_enabled:
-        return
-    try:
-        from .services.embeddings import get_embedding_client
-
-        client = get_embedding_client()
-        result = await asyncio.to_thread(client.embed, ["warmup"])
-        if result is not None:
-            logger.info("Embedding model warmed (dim=%d)", len(result[0]))
-        else:
-            logger.warning("Embedding warm-up skipped: service unavailable")
-    except Exception as exc:  # noqa: BLE001 - warm-up is best-effort
-        logger.warning("Embedding warm-up failed: %s", exc)
-
-
-async def _warm_docling() -> None:
-    from .services.documents import docling_status, warm_docling_worker
-    try:
-        await warm_docling_worker()
-        status = docling_status()
-        logger.info("Docling OCR state: %s", status["state"])
-    except Exception as exc:
-        logger.warning("Docling OCR warm-up unavailable (%s)", type(exc).__name__)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Create the Postgres pool on startup, tear it down on shutdown. If the DB
@@ -81,20 +49,15 @@ async def lifespan(app: FastAPI):
             type(exc).__name__,
         )
         raise
-    # Warm the embedding endpoint in the background (does not block readiness).
     from .services.document_index import initialize_document_index
     await initialize_document_index(get_pool())
     from .services.pipeline import initialize_source_revisions
     await initialize_source_revisions(get_pool())
     from .services.document_jobs import registry
     await registry.initialize(get_pool())
-    warmup_task = asyncio.create_task(_warm_embeddings())
-    docling_task = asyncio.create_task(_warm_docling())
     try:
         yield
     finally:
-        warmup_task.cancel()
-        docling_task.cancel()
         await registry.close()
         from .services.documents import close_docling_worker
         await close_docling_worker()
