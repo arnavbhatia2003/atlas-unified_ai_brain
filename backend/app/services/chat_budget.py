@@ -21,13 +21,15 @@ class ChatBudgetExceeded(RuntimeError):
 
 
 @contextmanager
-def chat_budget(run_id, notify):
+def chat_budget(run_id, notify, *, persistent=False):
+    """Share operation caps; recovered upload jobs also retain prior run usage."""
     state={'run_id':str(run_id), 'calls':0, 'tokens':0, 'reservations':{}, 'notify':notify, 'blocked':False,
+                          'persistent':persistent,
                           'loop':asyncio.get_running_loop(),
                           'deadline':time.monotonic()+getattr(get_settings(),'chat_timeout_seconds',360)}
     token = _current.set(state)
     try:
-        yield
+        yield state
     finally:
         state['blocked']=True  # A cancelled worker thread must not start another batch after this turn ends.
         state['deadline']=0
@@ -75,16 +77,23 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
             p['estimated']=value
     reason = None
     if time.monotonic()>=state['deadline']:
-        reason='The question deadline has ended. No new provider request was sent.'
+        reason='The operation deadline has ended. No new provider request was sent.'
     elif state['blocked'] or state['calls']+len(planned) > settings.chat_max_model_calls or state['tokens']+sum(p['estimated'] for p in planned) > settings.chat_max_estimated_tokens:
-        reason = 'This question reached its local model-call or estimated-token budget. Narrow the question or select fewer pages.'
+        reason = 'This operation reached its local model-call or estimated-token budget. Reduce the requested work; no new request was sent.'
     if reason is None:
         # Reserve turn capacity before yielding to concurrent admission tasks.
         state['calls'] += len(planned)
         state['tokens'] += sum(p['estimated'] for p in planned)
         async with get_pool().acquire() as conn, conn.transaction():
             await conn.execute('select pg_advisory_xact_lock(71920462)')
+            if state['persistent']:
+                previous=await conn.fetchrow("""select count(*) as calls,coalesce(sum(coalesce(actual_tokens,reserved_tokens)),0) as tokens
+                    from chat_model_attempts where run_id=$1 and (status!='cancelled' or actual_tokens is distinct from 0)""",state['run_id'])
+                if previous['calls']+len(planned)>settings.chat_max_model_calls or previous['tokens']+sum(p['estimated'] for p in planned)>settings.chat_max_estimated_tokens:
+                    reason='This upload job reached its retained model-call or estimated-token budget. Automatic recovery does not reset prior usage; inputs remain available for review and explicit retry.'
             for model in dict.fromkeys(p['model'] for p in planned):
+                if reason:
+                    break
                 own = [p for p in planned if p['model']==model]
                 daily = min([limit for name, limit in ((settings.chat_model,settings.gemini_max_rpd), (settings.chat_fast_model,settings.gemini_fast_max_rpd)) if name == model], default=0) if provider=='google_genai' else None
                 usage = await conn.fetchrow("""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
@@ -204,12 +213,12 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
             usage = await conn.fetchrow("""select coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where not pending and started_at>now()-interval '1 minute' and id!=$2),0) as minute_tokens,
                 bool_or(provider_status=429) as cooling from chat_model_attempts where provider=$3 and (model=$1 or $3='nvidia') and started_at>now()-interval '24 hours'""",model,p['id'],provider)
             if time.monotonic()>=state['deadline']:
-                _reject(state,'The question deadline has ended. No new provider request was sent.')
+                _reject(state,'The operation deadline has ended. No new provider request was sent.')
             if usage['cooling'] or (provider=='google_genai' and usage['minute_tokens']+estimated>get_settings().gemini_max_estimated_tpm):
                 _reject(state,'Reserved source call paused by local token admission or a provider 429. No request was sent; retry later without changing keys.')
             await conn.execute('update chat_model_attempts set pending=false,started_at=now(),reserved_tokens=$2 where id=$1',p['id'],estimated)
         if time.monotonic()>=state['deadline']:
-            _reject(state,'The question deadline has ended. No new provider request was sent.')
+            _reject(state,'The operation deadline has ended. No new provider request was sent.')
         state['tokens']+=estimated-p['estimated']
         state['reservations'][p['id']]=estimated
         p['estimated']=estimated

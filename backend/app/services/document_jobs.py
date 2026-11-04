@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-from contextlib import suppress
+from contextlib import aclosing, suppress
 from uuid import uuid4
 import asyncpg
 
@@ -156,19 +156,36 @@ class JobRegistry:
 
     async def _run(self, row):
         from .document_ingest import ingest_documents_events
+        from .chat_budget import chat_budget
+        notices = []
+        def notify(step, message, **data):
+            notices.append({'step': step, 'message': message, **data})
         try:
             inputs = json.loads(row["inputs"])
             items = [(i["system"], i["filename"], base64.b64decode(i["data"], validate=True)) for i in inputs]
             failed = False
-            async for event in ingest_documents_events(items, extract_assets=row["extract_assets"], force=row["force"]):
-                failed |= event.get("step") in ("error", "doc_error")
-                await self._add(row["id"], event)
+            with chat_budget(row['id'], notify, persistent=True) as allowance:
+                async with (
+                    asyncio.timeout_at(allowance['deadline']),
+                    aclosing(ingest_documents_events(items, extract_assets=row['extract_assets'], force=row['force'])) as events,
+                ):
+                    async for event in events:
+                        while notices:
+                            await self._add(row['id'], notices.pop(0))
+                        failed |= event.get("step") in ("error", "doc_error")
+                        await self._add(row["id"], event)
             status = "error" if failed else "done"
         except asyncio.CancelledError:
             raise  # Startup resumes interrupted work; explicit cancellation stays terminal.
+        except TimeoutError:
+            await self._add(row['id'], {'step': 'error', 'message': 'Upload job reached its processing deadline; retained inputs and already saved originals remain available. Review the job before retrying explicitly.'})
+            status = 'error'
         except Exception as exc:
             await self._add(row["id"], {"step": "error", "message": f"Ingestion failed ({type(exc).__name__}); inputs retained"})
             status = "error"
+        finally:
+            while notices:
+                await self._add(row['id'], notices.pop(0))
         async with self._pool.acquire() as conn:
             await conn.execute("update document_jobs set status=$2,finished_at=now(),inputs=case when $2='done' then null else inputs end where id=$1 and status='running'", row["id"], status)
 

@@ -32,6 +32,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.knowledge.identity import CanonicalConcept, weight_of
 from app.knowledge.patterns import ALL_PATTERNS
 from app.services.llm import get_extract_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
+from app.services.chat_budget import ChatBudgetExceeded
 
 from .documents import ParsedDocument
 
@@ -293,5 +294,7 @@ async def classify_doc_type(parsed: ParsedDocument) -> str:
         label = _text_of(out).strip().splitlines()[0] if _text_of(out).strip() else ""
         label = re.sub(r"[^a-z0-9_]+", "_", label.lower()).strip("_")
         return label[:40] or "document"
+    except ChatBudgetExceeded:
+        raise
     except Exception:
         return "document"

@@ -19,6 +19,237 @@ _NVIDIA_CHAT=llm.ChatNVIDIA
 _NVIDIA_RERANK=llm.NVIDIARerank
 
 
+@pytest.fixture
+def upload_environment(monkeypatch,review_environment):
+    from app.services.document_jobs import JobRegistry,JOB_SQL
+    @asynccontextmanager
+    async def environment(**overrides):
+        async with review_environment(**overrides) as (pool,config):
+            registry=JobRegistry()
+            registry._pool=pool
+            job_id=uuid4().hex
+            async with pool.acquire() as conn:
+                await conn.execute(JOB_SQL)
+                row=await conn.fetchrow("""insert into document_jobs(id,kind,label,status,inputs)
+                    values($1,'upload','Controlled budget case','running',$2::jsonb) returning *""",
+                    job_id,json.dumps([{'system':'test','filename':'source.pdf','data':'b3JpZ2luYWwgYnl0ZXM='}]))
+            try:
+                yield registry,row,pool,config
+            finally:
+                await registry.close()
+                async with pool.acquire() as conn:
+                    await conn.execute('delete from document_jobs where id=$1',job_id)
+    return environment
+
+
+@pytest.mark.parametrize('kind',['nvidia_chat','google_chat','embedding'])
+def test_upload_job_enforces_inference_cap_and_retains_inputs(monkeypatch,upload_environment,kind):
+    from app.services import document_ingest,rate_limit
+    from app.services.embeddings import EmbeddingClient
+    from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
+    from langchain_google_genai import ChatGoogleGenerativeAI as SDKGoogle
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatResult,ChatGeneration
+    async def run():
+        provider='google_genai' if kind=='google_chat' else 'nvidia'
+        async with upload_environment(chat_provider=provider,chat_max_model_calls=1) as (registry,row,pool,config):
+            calls=[]
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:SimpleNamespace(acquire=lambda **k:True))
+            if kind=='embedding':
+                client=EmbeddingClient(config.chat_model)
+                def query(text):
+                    calls.append(text)
+                    return [1.0]
+                client._embedder=SimpleNamespace(embed_query=query)
+                async def invoke(): await asyncio.to_thread(client.embed_query,'Controlled source')
+            else:
+                async def generate(*args,**kwargs):
+                    calls.append('request')
+                    return ChatResult(generations=[ChatGeneration(message=AIMessage(content='Controlled response'))])
+                monkeypatch.setattr(SDKGoogle if provider=='google_genai' else SDKChat,'_agenerate',generate)
+                client=(_GoogleChatModel.model_construct(model=config.chat_model,max_output_tokens=64,rate_limiter=None)
+                        if provider=='google_genai' else _NVIDIA_CHAT.model_construct(model=config.chat_model,max_tokens=64,rate_limiter=None))
+                async def invoke(): await client.ainvoke([HumanMessage(content='Controlled source')])
+            async def ingest(items,**options):
+                assert items==[('test','source.pdf',b'original bytes')]
+                yield {'step':'saved','message':'Original retained'}
+                await invoke()
+                await invoke()
+                yield {'step':'done','message':'Finished'}
+            monkeypatch.setattr(document_ingest,'ingest_documents_events',ingest)
+            await registry._run(row)
+            assert len(calls)==1
+            async with pool.acquire() as conn:
+                job=await conn.fetchrow('select status,inputs from document_jobs where id=$1',row['id'])
+                events=[json.loads(r['event']) for r in await conn.fetch('select event from document_job_events where job_id=$1 order by id',row['id'])]
+                attempts=await conn.fetch('select provider,kind,status from chat_model_attempts where run_id=$1',row['id'])
+            assert job['status']=='error' and job['inputs']==row['inputs']
+            assert any(e['step']=='saved' for e in events) and any(e['step']=='budget_rejected' for e in events)
+            assert len(attempts)==1 and attempts[0]['status']=='succeeded'
+            assert attempts[0]['provider']==provider and attempts[0]['kind']==('embedding' if kind=='embedding' else 'chat')
+    asyncio.run(run())
+
+
+def test_upload_job_restart_keeps_prior_inference_allowance(monkeypatch,upload_environment):
+    from app.services import document_ingest,rate_limit
+    from app.services.document_jobs import JobRegistry
+    from app.services.embeddings import EmbeddingClient
+    async def run():
+        async with upload_environment(chat_provider='nvidia',chat_max_model_calls=1) as (first,row,pool,config):
+            calls=[]
+            seen=asyncio.Event()
+            client=EmbeddingClient(config.chat_model)
+            def query(text):
+                calls.append(text)
+                return [1.0]
+            client._embedder=SimpleNamespace(embed_query=query)
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:SimpleNamespace(acquire=lambda **k:True))
+            async def ingest(items,**options):
+                yield {'step':'saved','message':'Original retained'}
+                await asyncio.to_thread(client.embed_query,'Controlled source')
+                seen.set()
+                await asyncio.Event().wait()
+            monkeypatch.setattr(document_ingest,'ingest_documents_events',ingest)
+            async with pool.acquire() as conn:
+                await conn.execute("update document_jobs set status='queued' where id=$1",row['id'])
+            await first.initialize(pool)
+            await asyncio.wait_for(seen.wait(),5)
+            await first.close()
+            recovered=JobRegistry()
+            try:
+                await recovered.initialize(pool)
+                events=await asyncio.wait_for(_collect_events(recovered.stream(row['id'])),8)
+                assert calls==['Controlled source'] and events[-1]['status']=='error'
+                assert any(e['step']=='recovered' for e in events)
+                assert any('does not reset prior usage' in e.get('message','') for e in events)
+                async with pool.acquire() as conn:
+                    job=await conn.fetchrow('select inputs,attempts from document_jobs where id=$1',row['id'])
+                    assert job['inputs']==row['inputs'] and job['attempts']==2
+                    assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1',row['id'])==1
+            finally:
+                await recovered.close()
+    asyncio.run(run())
+
+
+async def _collect_events(events):
+    return [event async for event in events]
+
+
+def test_upload_job_deadline_closes_processing_and_retains_input(monkeypatch,upload_environment):
+    from app.services import document_ingest
+    async def run():
+        async with upload_environment(chat_timeout_seconds=0.05) as (registry,row,pool,config):
+            closed=[]
+            async def ingest(items,**options):
+                try:
+                    yield {'step':'saved','message':'Original retained'}
+                    await asyncio.Event().wait()
+                finally:
+                    closed.append(True)
+            monkeypatch.setattr(document_ingest,'ingest_documents_events',ingest)
+            await asyncio.wait_for(registry._run(row),3)
+            async with pool.acquire() as conn:
+                job=await conn.fetchrow('select status,inputs from document_jobs where id=$1',row['id'])
+                events=[json.loads(r['event']) for r in await conn.fetch('select event from document_job_events where job_id=$1',row['id'])]
+            assert closed==[True] and job['status']=='error' and job['inputs']==row['inputs']
+            assert any('processing deadline' in e.get('message','') for e in events)
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('outcome',['succeeded','failed','pending','unsent'])
+def test_persistent_operation_reconciles_retained_token_capacity(review_environment,outcome):
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_max_estimated_tokens=2000) as (pool,config):
+            async def admit(): return await budget._admit_call(config.chat_model,[],{},0,provider='nvidia',kind='embedding')
+            with budget.chat_budget('persistent-tokens',lambda *a,**k:None,persistent=True):
+                first=await admit()
+                if outcome!='pending':
+                    await budget.finish_google_call(first,status='cancelled' if outcome=='unsent' else outcome,
+                        usage={'total_tokens':10} if outcome=='succeeded' else None)
+                    if outcome=='unsent':
+                        async with pool.acquire() as conn:
+                            await conn.execute("update chat_model_attempts set actual_tokens=0 where id=$1",first)
+            with budget.chat_budget('persistent-tokens',lambda *a,**k:None,persistent=True):
+                if outcome in ('succeeded','unsent'):
+                    await admit()
+                else:
+                    with pytest.raises(budget.ChatBudgetExceeded,match='retained'):
+                        await admit()
+    asyncio.run(run())
+
+
+def test_concurrent_recovered_operations_cannot_reset_call_allowance(review_environment):
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_max_model_calls=1) as (pool,config):
+            async def attempt():
+                with budget.chat_budget('persistent-race',lambda *a,**k:None,persistent=True):
+                    return await budget._admit_call(config.chat_model,[],{},0,provider='nvidia',kind='embedding')
+            results=await asyncio.gather(attempt(),attempt(),return_exceptions=True)
+            assert sum(isinstance(r,int) for r in results)==1
+            assert sum(isinstance(r,budget.ChatBudgetExceeded) for r in results)==1
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1','persistent-race')==1
+    asyncio.run(run())
+
+
+def test_document_type_fallback_does_not_swallow_budget_rejection(monkeypatch):
+    from app.services import doc_extract
+    class Model:
+        async def ainvoke(self,*args,**kwargs):
+            raise budget.ChatBudgetExceeded('Retained job budget exhausted')
+    monkeypatch.setattr(doc_extract,'get_extract_model',lambda:Model())
+    with pytest.raises(budget.ChatBudgetExceeded):
+        asyncio.run(doc_extract.classify_doc_type(SimpleNamespace(markdown='Controlled source',title='Source')))
+
+
+def test_native_pdf_custody_survives_upload_embedding_budget_rejection(monkeypatch,upload_environment):
+    import base64
+    from pathlib import Path
+    from app import db,config as app_config
+    from app.services import embeddings,rate_limit
+    from app.services.documents import sha256_of
+    async def run():
+        async with upload_environment(chat_provider='nvidia',chat_max_model_calls=1,embeddings_enabled=True,
+                embedding_model='controlled-embedding') as (registry,row,pool,config):
+            system='budget-custody-'+uuid4().hex
+            root=Path(__file__).parent/'fixtures/manual_exam/controlled'
+            sources=[(system+str(i),(root/name).read_bytes()) for i,name in enumerate(('site-register.pdf','maintenance-rev-a.pdf'))]
+            inputs=json.dumps([{'system':name,'filename':'source.pdf','data':base64.b64encode(data).decode('ascii')} for name,data in sources])
+            monkeypatch.setenv('DOCLING_ENABLED','false')
+            monkeypatch.setattr(db,'get_pool',lambda:pool)
+            monkeypatch.setattr(app_config,'get_settings',lambda:config)
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:SimpleNamespace(acquire=lambda **k:True))
+            client=embeddings.EmbeddingClient(config.embedding_model)
+            calls=[]
+            def embed(texts):
+                calls.append(list(texts))
+                return [[1.0]+[0.0]*2047 for _ in texts]
+            client._embedder=SimpleNamespace(max_batch_size=1,embed_documents=embed)
+            monkeypatch.setattr(embeddings,'get_embedding_client',lambda:client)
+            async with pool.acquire() as conn:
+                row=await conn.fetchrow('update document_jobs set inputs=$2::jsonb where id=$1 returning *',row['id'],inputs)
+            try:
+                await registry._run(row)
+                async with pool.acquire() as conn:
+                    job=await conn.fetchrow('select status,inputs from document_jobs where id=$1',row['id'])
+                    for i,(name,data) in enumerate(sources):
+                        saved=await conn.fetchrow('select id,status,parsed from document_parses where sha256=$1',sha256_of(data))
+                        parsed=json.loads(saved['parsed'])
+                        chunks=await conn.fetch('select text,embedding from document_chunks where document_id=$1',saved['id'])
+                        assert saved['status']==('processed' if i==0 else 'error')
+                        assert base64.b64decode(parsed['raw']['original_pdf_b64'])==data
+                        assert chunks and all(c['text'].strip() for c in chunks)
+                        assert all((c['embedding'] is not None)==(i==0) for c in chunks)
+                assert job['status']=='error' and job['inputs']==row['inputs']
+                assert len(calls)==1
+            finally:
+                async with pool.acquire() as conn:
+                    await conn.execute('delete from document_parses where system=any($1::text[])',[name for name,data in sources])
+                    await conn.execute('delete from connectors where name=any($1::text[])',[name for name,data in sources])
+                    await conn.execute('delete from chat_model_attempts where run_id=$1',row['id'])
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize('kind',['chat','rerank','embedding'])
 def test_nvidia_calls_share_the_turn_cap_and_durable_ledger(monkeypatch,review_environment,kind):
     from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
