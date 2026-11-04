@@ -48,8 +48,8 @@ def _docling_enabled() -> bool:
     )
 
 _converters: dict[tuple[bool, DoclingOptions], Any] = {}
-PARSER_VERSION = "atlas-evidence-4"
-_BAD_GLYPHS = re.compile(r"[\ue000-\uf8ff\ufffd\ufffe]")
+PARSER_VERSION = "atlas-evidence-5"
+_BAD_GLYPHS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ue000-\uf8ff\ufffd\ufffe]")
 
 
 @dataclass
@@ -610,8 +610,10 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False) -> ParsedD
         parsed.raw.update(source)
     if not _docling_enabled():
         parsed.raw["parse_warnings"] = ["Layout, table structure and OCR unavailable; native text only"]
+        if parsed.raw.get('text_quality_pages'):
+            parsed.raw['parse_warnings'].append('Some extracted text has undecodable or control glyphs; inspect the original pages')
         if not parsed.chunks:
-            raise ValueError("No readable text; enable Docling for scans")
+            raise ValueError("No native text; layout/OCR is disabled. Use original-page input with a supported visual model or remote OCR.")
         return parsed
     if parsed.page_count:
         selected = list(range(1, parsed.page_count + 1))

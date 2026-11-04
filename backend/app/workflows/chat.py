@@ -529,6 +529,8 @@ def _validate_claims(data: dict, passages: dict[str, str], visuals: dict[str,dic
     lines, claims, issues = [], [], []
     visual_by_citation = {page['citation']:page for page in (visuals or {}).values()}
     for index, claim in enumerate(parsed.claims):
+        if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]',claim.text):
+            raise ValueError('Generated claim contains a control character; inspect the source instead of silently changing its text')
         handles = []
         for support in claim.support:
             if isinstance(support, _VisualSupport):

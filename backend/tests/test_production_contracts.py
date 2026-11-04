@@ -154,6 +154,71 @@ def test_http_unavailable_upload_worker_returns_503_without_queuing(monkeypatch)
         assert client.get('/api/documents/jobs').json()['jobs']==before
 
 
+@pytest.mark.parametrize('character',['\x00','\x17','\x1b','\x7f'])
+def test_generated_claim_rejects_control_characters_without_rewriting_source(character):
+    source='Rating '+character+'±2500 V.'
+    payload={'answerable':True,'claims':[{'text':source,'support':[{'citation':'p1','quote':source}]}]}
+    with pytest.raises(ValueError,match='control character'):
+        _validate_claims(payload,{'p1':source})
+    assert payload['claims'][0]['text']==source and payload['claims'][0]['support'][0]['quote']==source
+
+
+def test_generated_claim_keeps_unicode_units_and_normal_whitespace():
+    source='Rating ±2500 V.\nTemperature\t−40 °C.'
+    payload={'answerable':True,'claims':[{'text':source,'support':[{'citation':'p1','quote':source}]}]}
+    answer,claims=_validate_claims(payload,{'p1':source})
+    assert claims[0]['text']==source and answer.startswith(source)
+
+
+def test_native_control_glyphs_are_retained_and_warned_without_local_ocr(monkeypatch):
+    from app.services import documents
+    import pypdfium2
+    source='Rating \x17±2500 V.'
+    class Page:
+        def get_objects(self,**kwargs): return []
+        def get_textpage(self): return self
+        def get_text_range(self): return source
+        def close(self): pass
+    class Pdf:
+        def __len__(self): return 1
+        def __getitem__(self,index): return Page()
+        def close(self): pass
+    monkeypatch.setattr(pypdfium2,'PdfDocument',lambda data:Pdf())
+    monkeypatch.setenv('DOCLING_ENABLED','false')
+    parsed=asyncio.run(documents.parse_pdf(b'%PDF-test','source.pdf'))
+    assert parsed.chunks[0].text==source and parsed.raw['text_quality_pages']==[1]
+    assert any('control' in warning for warning in parsed.raw['parse_warnings'])
+
+
+def test_native_only_image_failure_explains_remote_or_visual_recovery_and_keeps_original(monkeypatch):
+    from app.main import app
+    from io import BytesIO
+    from PIL import Image
+    import hashlib
+    monkeypatch.setenv('DOCLING_ENABLED','false')
+    buffer=BytesIO()
+    Image.new('RGB',(2,2),'white').save(buffer,format='PNG')
+    data=buffer.getvalue()
+    digest=hashlib.sha256(data).hexdigest()
+    with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
+        response=client.post('/api/documents/ingest',files={'files':('image-'+uuid4().hex+'.png',data,'image/png')},params={'extract_assets':'false'})
+        assert response.status_code==200
+        events=[json.loads(line[5:]) for line in client.get('/api/documents/jobs/'+response.json()['job_id']+'/stream').text.splitlines() if line.startswith('data:')]
+        errors=' '.join(event.get('message','') for event in events if event['step']=='doc_error')
+        assert events[-1]['status']=='error' and 'original-page' in errors and 'remote OCR' in errors
+        assert 'enable Docling' not in errors
+        document=next(doc for doc in client.get('/api/documents').json() if doc['sha256']==digest)
+        original=client.get(f"/api/documents/{document['id']}/file",params={'sha256':digest})
+        assert original.status_code==200 and original.content==data and original.headers['content-type']=='image/png'
+    async def cleanup():
+        conn=await asyncpg.connect(get_settings().database_url)
+        try:
+            await conn.execute('delete from document_parses where sha256=$1',digest)
+            await conn.execute('delete from connectors where name=$1',document['system'])
+        finally: await conn.close()
+    asyncio.run(cleanup())
+
+
 def test_evidence_version_changes_with_structure_but_source_identity_stays():
     parsed = ParsedDocument('arbitrary.pdf', 'b'*64, 'test', 2, '', '', [], chunks=[DocChunk(0, 'Pressure limit is 12 bar.', 2, 'Limits')])
     first = index_version(parsed)
