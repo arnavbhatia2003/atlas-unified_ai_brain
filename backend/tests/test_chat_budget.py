@@ -15,6 +15,282 @@ from app.workflows import chat
 from app.services import llm
 from app.services.llm import _GoogleChatModel
 
+_NVIDIA_CHAT=llm.ChatNVIDIA
+_NVIDIA_RERANK=llm.NVIDIARerank
+
+
+@pytest.mark.parametrize('kind',['chat','rerank','embedding'])
+def test_nvidia_calls_share_the_turn_cap_and_durable_ledger(monkeypatch,review_environment,kind):
+    from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatResult,ChatGeneration
+    from langchain_core.documents import Document
+    from app.services.embeddings import EmbeddingClient
+    from app.services import rate_limit
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_max_model_calls=1) as (pool,config):
+            calls=[]
+            async def permit(**kwargs): return True
+            limiter=SimpleNamespace(acquire=lambda **kwargs:True,aacquire=permit)
+            monkeypatch.setattr(llm,'get_rate_limiter',lambda:limiter)
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:limiter)
+            if kind=='chat':
+                async def generate(*args,**kwargs):
+                    calls.append(kind)
+                    return ChatResult(generations=[ChatGeneration(message=AIMessage(content='Controlled response',usage_metadata={'input_tokens':20,'output_tokens':10,'total_tokens':30}))])
+                monkeypatch.setattr(SDKChat,'_agenerate',generate)
+                client=_NVIDIA_CHAT.model_construct(model=config.chat_model,max_tokens=64,rate_limiter=None)
+                async def invoke(): return await client.ainvoke([HumanMessage(content='Source question')])
+            elif kind=='rerank':
+                client=_NVIDIA_RERANK.model_construct(model=config.chat_model,top_n=1)
+                async def generate(**kwargs):
+                    calls.append(kind)
+                    return json.dumps({'rankings':[{'index':0,'logit':1.0}]})
+                client._async_client=SimpleNamespace(aget_req=generate)
+                async def invoke(): return await client.acompress_documents([Document(page_content='Source fact')],'Question')
+            else:
+                client=EmbeddingClient(config.chat_model)
+                def generate(text):
+                    calls.append(kind)
+                    return [1.0]
+                client._embedder=SimpleNamespace(embed_query=generate)
+                async def invoke(): return await asyncio.to_thread(client.embed_query,'Question')
+            with budget.chat_budget('nvidia-cap',lambda *a,**k:None):
+                await invoke()
+                with pytest.raises(budget.ChatBudgetExceeded):
+                    await invoke()
+            assert calls==[kind]
+            async with pool.acquire() as conn:
+                rows=await conn.fetch('select provider,kind,status,actual_tokens from chat_model_attempts where model=$1',config.chat_model)
+            assert len(rows)==1 and (rows[0]['provider'],rows[0]['kind'],rows[0]['status'])==('nvidia',kind,'succeeded')
+            assert rows[0]['actual_tokens']==(30 if kind=='chat' else None)
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('kind',['embedding','rerank'])
+def test_nvidia_tool_batches_cannot_bypass_the_turn_cap(monkeypatch,review_environment,kind):
+    from app.services.embeddings import EmbeddingClient
+    from app.services import rate_limit
+    from langchain_core.documents import Document
+    async def run():
+        async with review_environment(chat_provider='google_genai',chat_max_model_calls=1) as (pool,config):
+            calls=[]
+            async def permit(**kwargs): return True
+            limiter=SimpleNamespace(acquire=lambda **kwargs:True,aacquire=permit)
+            monkeypatch.setattr(llm,'get_rate_limiter',lambda:limiter)
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:limiter)
+            if kind=='embedding':
+                client=EmbeddingClient(config.chat_model)
+                def generate(texts):
+                    calls.append(list(texts))
+                    return [[1.0] for _ in texts]
+                client._embedder=SimpleNamespace(max_batch_size=2,embed_documents=generate)
+                async def invoke(): return await asyncio.to_thread(client.embed,['First','Second','Third'])
+            else:
+                client=_NVIDIA_RERANK.model_construct(model=config.chat_model,top_n=3,max_batch_size=2)
+                async def generate(*,payload,**kwargs):
+                    calls.append([p['text'] for p in payload['passages']])
+                    return json.dumps({'rankings':[{'index':0,'logit':1.0}]})
+                client._async_client=SimpleNamespace(aget_req=generate)
+                async def invoke(): return await client.acompress_documents([Document(page_content=t) for t in ('First','Second','Third')],'Question')
+            with budget.chat_budget('tool-batches',lambda *a,**k:None),pytest.raises(budget.ChatBudgetExceeded):
+                await invoke()
+            assert calls==[['First','Second']]
+            if kind=='embedding': assert client.available
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1 and provider=$2 and kind=$3',config.chat_model,'nvidia',kind)==1
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('outcome',['succeeded','failed','cancelled'])
+def test_nvidia_streams_reconcile_only_completed_usage(monkeypatch,review_environment,outcome):
+    from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
+    from langchain_core.messages import AIMessageChunk
+    from langchain_core.outputs import ChatGenerationChunk
+    async def run():
+        async with review_environment(chat_provider='nvidia') as (pool,config):
+            calls=[]
+            async def stream(*args,**kwargs):
+                calls.append('request')
+                yield ChatGenerationChunk(message=AIMessageChunk(content='Controlled ',usage_metadata={'input_tokens':20,'output_tokens':0,'total_tokens':20}))
+                if outcome=='cancelled': raise asyncio.CancelledError()
+                if outcome=='failed': raise RuntimeError('Controlled transport failure')
+                yield ChatGenerationChunk(message=AIMessageChunk(content='response',usage_metadata={'input_tokens':0,'output_tokens':10,'total_tokens':10}))
+            monkeypatch.setattr(SDKChat,'_astream',stream)
+            client=_NVIDIA_CHAT.model_construct(model=config.chat_model,max_tokens=64,rate_limiter=None)
+            async def consume():
+                return [chunk async for chunk in client.astream([HumanMessage(content='Source question')])]
+            with budget.chat_budget('nvidia-stream',lambda *a,**k:None):
+                if outcome=='succeeded': await consume()
+                else:
+                    with pytest.raises(asyncio.CancelledError if outcome=='cancelled' else RuntimeError):
+                        await consume()
+            async with pool.acquire() as conn:
+                row=await conn.fetchrow('select status,actual_tokens,reserved_tokens from chat_model_attempts where model=$1',config.chat_model)
+            assert calls==['request'] and row['status']==outcome
+            assert row['actual_tokens']==(30 if outcome=='succeeded' else None) and row['reserved_tokens']>64
+    asyncio.run(run())
+
+
+def test_nvidia_429_survives_turns_without_blocking_google(review_environment):
+    from requests import Response,HTTPError
+    async def run():
+        async with review_environment(chat_fast_model='other-'+uuid4().hex) as (pool,config):
+            response=Response()
+            response.status_code=429
+            with budget.chat_budget('nvidia-cooldown',lambda *a,**k:None),pytest.raises(HTTPError):
+                async with budget.nvidia_request(config.chat_model,[],{},kind='rerank'):
+                    raise HTTPError('Controlled limit',response=response)
+            with budget.chat_budget('new-turn',lambda *a,**k:None),pytest.raises(budget.ChatBudgetExceeded,match='429'):
+                async with budget.nvidia_request(config.chat_fast_model,[],{},kind='chat'):
+                    pytest.fail('Do not switch NVIDIA models after an unknown-scope cooldown')
+            with budget.chat_budget('independent-provider',lambda *a,**k:None):
+                id=await budget.admit_google_call(config.chat_model,[],{},64)
+                await budget.finish_google_call(id,status='succeeded',usage={'total_tokens':30})
+            async with pool.acquire() as conn:
+                rows=await conn.fetch('select provider,status,actual_tokens,provider_status from chat_model_attempts where model=$1 order by id',config.chat_model)
+            assert [(r['provider'],r['status'],r['actual_tokens'],r['provider_status']) for r in rows]==[('nvidia','failed',None,429),('google_genai','succeeded',30,None)]
+    asyncio.run(run())
+
+
+def test_embedding_thread_cannot_start_another_batch_after_turn_exit(monkeypatch,review_environment):
+    import threading
+    from app.services.embeddings import EmbeddingClient
+    from app.services import rate_limit
+    async def run():
+        async with review_environment() as (pool,config):
+            loop=asyncio.get_running_loop()
+            started=asyncio.Event()
+            finished=asyncio.Event()
+            release=threading.Event()
+            calls,errors=[],[]
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:SimpleNamespace(acquire=lambda **kwargs:True))
+            client=EmbeddingClient(config.chat_model)
+            def generate(texts):
+                calls.append(list(texts))
+                loop.call_soon_threadsafe(started.set)
+                assert release.wait(3)
+                return [[1.0]]
+            client._embedder=SimpleNamespace(max_batch_size=1,embed_documents=generate)
+            def work():
+                try: client.embed(['First','Second'])
+                except Exception as error: errors.append(error)
+                finally: loop.call_soon_threadsafe(finished.set)
+            try:
+                with budget.chat_budget('ended-turn',lambda *a,**k:None):
+                    task=asyncio.create_task(asyncio.to_thread(work))
+                    await asyncio.wait_for(started.wait(),2)
+                    task.cancel()
+                    with pytest.raises(asyncio.CancelledError): await task
+            finally:
+                release.set()
+            await asyncio.wait_for(finished.wait(),2)
+            assert calls==[['First']] and len(errors)==1 and isinstance(errors[0],budget.ChatBudgetExceeded)
+            async with pool.acquire() as conn:
+                row=await conn.fetchrow('select status,actual_tokens from chat_model_attempts where model=$1',config.chat_model)
+            assert row['status']=='succeeded' and row['actual_tokens'] is None
+    asyncio.run(run())
+
+
+def test_nvidia_sync_admission_on_the_event_loop_stops_without_deadlock(review_environment):
+    async def run():
+        async with review_environment() as (pool,config):
+            with budget.chat_budget('wrong-thread',lambda *a,**k:None),pytest.raises(budget.ChatBudgetExceeded,match='worker thread'):
+                with budget.nvidia_request_in_thread(config.chat_model,[],{},kind='embedding'):
+                    pytest.fail('No synchronous provider call on the event loop')
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1',config.chat_model)==0
+    asyncio.run(run())
+
+
+def test_nvidia_output_override_is_admitted_before_provider_work(monkeypatch,review_environment):
+    from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_max_estimated_tokens=4000) as (pool,config):
+            async def forbidden(*args,**kwargs): pytest.fail('Oversized output budget must stop before provider work')
+            monkeypatch.setattr(SDKChat,'_agenerate',forbidden)
+            client=_NVIDIA_CHAT.model_construct(model=config.chat_model,max_tokens=64,rate_limiter=None)
+            with budget.chat_budget('output-override',lambda *a,**k:None),pytest.raises(budget.ChatBudgetExceeded):
+                await client.ainvoke([HumanMessage(content='Source question')],max_completion_tokens=5000)
+    asyncio.run(run())
+
+
+def test_nvidia_admission_waiting_on_the_ledger_stops_when_its_turn_ends(monkeypatch,review_environment):
+    from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatResult,ChatGeneration
+    async def run():
+        async with review_environment() as (pool,config):
+            waiting=asyncio.Event()
+            calls=[]
+            class ProbePool:
+                @asynccontextmanager
+                async def acquire(self):
+                    async with pool.acquire() as conn:
+                        waiting.set()
+                        yield conn
+            monkeypatch.setattr(budget,'get_pool',lambda:ProbePool())
+            async def generate(*args,**kwargs):
+                calls.append('request')
+                return ChatResult(generations=[ChatGeneration(message=AIMessage(content='Controlled response'))])
+            monkeypatch.setattr(SDKChat,'_agenerate',generate)
+            client=_NVIDIA_CHAT.model_construct(model=config.chat_model,max_tokens=64,rate_limiter=None)
+            task=None
+            try:
+                async with pool.acquire() as conn,conn.transaction():
+                    await conn.execute('select pg_advisory_xact_lock(71920462)')
+                    with budget.chat_budget('ended-admission',lambda *a,**k:None):
+                        task=asyncio.create_task(client.ainvoke([HumanMessage(content='Source question')]))
+                        await asyncio.wait_for(waiting.wait(),2)
+                with pytest.raises(budget.ChatBudgetExceeded):
+                    await asyncio.wait_for(task,2)
+                assert calls==[]
+                async with pool.acquire() as conn:
+                    row=await conn.fetchrow('select status,actual_tokens from chat_model_attempts where model=$1',config.chat_model)
+                assert row['status']=='cancelled' and row['actual_tokens']==0
+            finally:
+                if task is not None and not task.done():
+                    task.cancel()
+                    await asyncio.gather(task,return_exceptions=True)
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('cap,published',[(2,False),(3,True)])
+def test_nvidia_answer_admits_all_mandatory_reviews_before_any_check(monkeypatch,review_environment,cap,published):
+    from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
+    from langchain_core.messages import AIMessage,AIMessageChunk
+    from langchain_core.outputs import ChatResult,ChatGeneration,ChatGenerationChunk
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_max_model_calls=cap) as (pool,config):
+            calls=[]
+            async def draft(self,messages,**kwargs):
+                calls.append('draft')
+                schema=kwargs['response_format']['json_schema']['schema']
+                span=schema['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum'][0]
+                yield ChatGenerationChunk(message=AIMessageChunk(content=json.dumps({'answerable':True,'claims':[{'text':'Inspect every 17 days.','evidence':[span]}]}),usage_metadata={'input_tokens':20,'output_tokens':10,'total_tokens':30}))
+            async def review(self,messages,**kwargs):
+                schema=kwargs['response_format']['json_schema']['schema']
+                if 'verdicts' in schema['properties']:
+                    calls.append('support')
+                    data={'verdicts':[{'index':0,'supported':True,'reason':'Controlled source'}]}
+                else:
+                    calls.append('coverage')
+                    span=schema['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
+                    data={'requirements':[{'fact':'Inspect every 17 days.','evidence':[span],'covered':True}]}
+                return ChatResult(generations=[ChatGeneration(message=AIMessage(content=json.dumps(data),usage_metadata={'input_tokens':20,'output_tokens':10,'total_tokens':30}))])
+            monkeypatch.setattr(SDKChat,'_astream',draft)
+            monkeypatch.setattr(SDKChat,'_agenerate',review)
+            client=_NVIDIA_CHAT.model_construct(model=config.chat_model,max_tokens=64,rate_limiter=None)
+            monkeypatch.setattr(chat,'get_answer_model',lambda:client)
+            monkeypatch.setattr(chat,'get_fast_chat_model',lambda:client)
+            with budget.chat_budget('nvidia-answer',lambda *a,**k:None):
+                answer=await chat._stream_grounded_answer('','What is the interval?',{'p1':'Inspect every 17 days.'},question='What is the interval?')
+            assert ('17 days' in answer)==published
+            assert calls==(['draft','support','coverage'] if published else ['draft'])
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1 and provider=$2',config.chat_model,'nvidia')==(3 if published else 1)
+    asyncio.run(run())
+
 
 @pytest.fixture
 def review_environment(monkeypatch):
@@ -515,11 +791,12 @@ def test_schema_upgrade_keeps_old_reservations_conservative():
                 await conn.execute('create temporary table chat_model_attempts(id bigint,status text,reserved_tokens bigint,actual_tokens bigint) on commit drop')
                 await conn.execute("insert into chat_model_attempts values(1,'reserved',5000,null),(2,'failed',4000,null)")
                 sql=(Path(__file__).parents[1]/'app/db/schema.sql').read_text()
-                migration=next(line for line in sql.splitlines() if line.startswith('alter table chat_model_attempts add column if not exists pending'))
+                migration='\n'.join(line for line in sql.splitlines() if line.startswith('alter table chat_model_attempts add column if not exists'))
                 await conn.execute(migration)
                 await conn.execute(migration)
                 rows=await conn.fetch('select * from chat_model_attempts order by id')
                 assert [(r['status'],r['reserved_tokens'],r['actual_tokens'],r['pending']) for r in rows]==[('reserved',5000,None,False),('failed',4000,None,False)]
+                assert all(r['provider']=='google_genai' and r['kind']=='chat' for r in rows)
         finally:
             await conn.close()
     asyncio.run(run())

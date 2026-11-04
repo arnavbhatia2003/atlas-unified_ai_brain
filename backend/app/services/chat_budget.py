@@ -1,7 +1,8 @@
-"""Application-owned Gemini admission; other clients' account usage is unknown."""
+"""Application-owned provider admission; other clients' account usage is unknown."""
 from __future__ import annotations
 
 import base64
+import asyncio
 import math
 import json
 import time
@@ -21,11 +22,15 @@ class ChatBudgetExceeded(RuntimeError):
 
 @contextmanager
 def chat_budget(run_id, notify):
-    token = _current.set({'run_id':str(run_id), 'calls':0, 'tokens':0, 'reservations':{}, 'notify':notify, 'blocked':False,
-                          'deadline':time.monotonic()+getattr(get_settings(),'chat_timeout_seconds',360)})
+    state={'run_id':str(run_id), 'calls':0, 'tokens':0, 'reservations':{}, 'notify':notify, 'blocked':False,
+                          'loop':asyncio.get_running_loop(),
+                          'deadline':time.monotonic()+getattr(get_settings(),'chat_timeout_seconds',360)}
+    token = _current.set(state)
     try:
         yield
     finally:
+        state['blocked']=True  # A cancelled worker thread must not start another batch after this turn ends.
+        state['deadline']=0
         _current.reset(token)
 
 
@@ -56,17 +61,22 @@ def google_call_estimates(requests):
     return [_estimate(messages,{**kwargs,'max_retries':0},limit or 4096) for model,messages,kwargs,limit in requests]
 
 
-async def _reserve_google_calls(requests, estimates=None):
+async def _reserve_calls(requests, estimates=None, *, provider='google_genai', kind='chat'):
+    if provider not in ('google_genai','nvidia') or kind not in ('chat','embedding','rerank'):
+        raise ValueError('Unknown provider or inference kind')
     state = _current.get()
     settings = get_settings()
-    planned = [{'model':request[0],'estimated':value,'used':False} for request,value in zip(requests,google_call_estimates(requests))]
+    values=google_call_estimates(requests) if provider=='google_genai' else [_estimate(messages,kwargs,limit or 0) for model,messages,kwargs,limit in requests]
+    planned = [{'model':request[0],'provider':provider,'kind':kind,'estimated':value,'used':False} for request,value in zip(requests,values)]
     if estimates is not None:
         if len(estimates)!=len(planned) or any(type(value) is not int or value<p['estimated'] for p,value in zip(planned,estimates)):
             raise ValueError('Future call estimates must bound every prepared request')
         for p,value in zip(planned,estimates):
             p['estimated']=value
     reason = None
-    if state['blocked'] or state['calls']+len(planned) > settings.chat_max_model_calls or state['tokens']+sum(p['estimated'] for p in planned) > settings.chat_max_estimated_tokens:
+    if time.monotonic()>=state['deadline']:
+        reason='The question deadline has ended. No new provider request was sent.'
+    elif state['blocked'] or state['calls']+len(planned) > settings.chat_max_model_calls or state['tokens']+sum(p['estimated'] for p in planned) > settings.chat_max_estimated_tokens:
         reason = 'This question reached its local model-call or estimated-token budget. Narrow the question or select fewer pages.'
     if reason is None:
         # Reserve turn capacity before yielding to concurrent admission tasks.
@@ -76,21 +86,21 @@ async def _reserve_google_calls(requests, estimates=None):
             await conn.execute('select pg_advisory_xact_lock(71920462)')
             for model in dict.fromkeys(p['model'] for p in planned):
                 own = [p for p in planned if p['model']==model]
-                daily = min([limit for name, limit in ((settings.chat_model,settings.gemini_max_rpd), (settings.chat_fast_model,settings.gemini_fast_max_rpd)) if name == model], default=0)
+                daily = min([limit for name, limit in ((settings.chat_model,settings.gemini_max_rpd), (settings.chat_fast_model,settings.gemini_fast_max_rpd)) if name == model], default=0) if provider=='google_genai' else None
                 usage = await conn.fetchrow("""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
                     bool_or(provider_status=429) as cooling
-                    from chat_model_attempts where model=$1 and started_at > now()-interval '24 hours'""", model)
-                if daily <= 0 or usage['daily']+len(own) > daily:
+                    from chat_model_attempts where provider=$2 and (model=$1 or $2='nvidia') and started_at > now()-interval '24 hours'""", model,provider)
+                if daily is not None and (daily <= 0 or usage['daily']+len(own) > daily):
                     reason = 'The local rolling 24-hour allowance cannot fit the required calls. No new request was sent. Provider/project usage elsewhere is not known.'
                 elif usage['cooling']:
-                    reason = 'This model returned HTTP 429 within the last 24 hours. Local admission is paused for that window; check the provider quota/cooldown. No fallback or new key was used.'
-                elif any(p['estimated']>settings.gemini_max_estimated_tpm for p in own):
+                    reason = 'This provider/model returned HTTP 429 within the last 24 hours. Local admission is paused for that window; check the provider quota/cooldown. No fallback or new key was used.'
+                elif provider=='google_genai' and any(p['estimated']>settings.gemini_max_estimated_tpm for p in own):
                     reason = 'A required call exceeds the local estimated token-per-minute allowance. Select fewer passages/pages; no request from this plan was sent.'
                 if reason:
                     break
             if reason is None:
                 for p in planned:
-                    p['id'] = await conn.fetchval("insert into chat_model_attempts(run_id,model,reserved_tokens,pending) values($1,$2,$3,true) returning id",state['run_id'],p['model'],p['estimated'])
+                    p['id'] = await conn.fetchval("insert into chat_model_attempts(run_id,model,reserved_tokens,pending,provider,kind) values($1,$2,$3,true,$4,$5) returning id",state['run_id'],p['model'],p['estimated'],provider,kind)
         if reason is None:
             state['reservations'].update({p['id']:p['estimated'] for p in planned})
             return planned
@@ -112,7 +122,16 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
     state = _current.get()
     settings = get_settings()
     if settings.chat_provider != 'google_genai':
-        yield [None]*len(requests), 60
+        if state is None:
+            yield [None]*len(requests),60
+            return
+        planned=await _reserve_calls(requests,estimates,provider='nvidia')
+        seconds=min(60,state['deadline']-time.monotonic())
+        state['notify']('model_group_admitted','All required source calls reserved before provider work',provider='nvidia',calls=len(planned),estimated_tokens=sum(p['estimated'] for p in planned),seconds=round(seconds,3))
+        try:
+            yield planned,seconds
+        finally:
+            await _release_unstarted(planned)
         return
     by_model = {model:sum(r[0]==model for r in requests) for model,*_ in requests}
     paced_seconds = sum(count*60/(min(settings.gemini_max_rpm,settings.gemini_fast_max_rpm) if model==settings.chat_model==settings.chat_fast_model
@@ -135,7 +154,7 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
             _reject(state,'A source group no longer fits its reserved work plan. No call from this group was sent.')
         yield reserved,seconds
         return
-    planned = await _reserve_google_calls(requests,estimates)
+    planned = await _reserve_calls(requests,estimates)
     state['notify']('model_group_admitted','All required source calls reserved before provider work',
                     calls=len(planned),estimated_tokens=sum(p['estimated'] for p in planned),seconds=round(seconds,3))
     try:
@@ -162,25 +181,35 @@ async def _release_unstarted(planned):
 
 
 async def admit_google_call(model, messages, kwargs, output_limit):
+    return await _admit_call(model,messages,kwargs,output_limit)
+
+
+async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_genai',kind='chat'):
     state = _current.get()
     if state is None:
         return None  # Explicit standalone evaluations own a separate declared budget.
     p = _planned.get()
+    if p is not None and (p['provider']!=provider or p['kind']!=kind):
+        p=None
     own=p is None or p['used']
     if own:
-        p=(await _reserve_google_calls([(model,messages,kwargs,output_limit)]))[0]
+        p=(await _reserve_calls([(model,messages,kwargs,output_limit)],provider=provider,kind=kind))[0]
     try:
-        estimated=_estimate(messages,kwargs,output_limit or 4096)
+        estimated=_estimate(messages,kwargs,(output_limit or 4096) if provider=='google_genai' else output_limit or 0)
         if (state['blocked'] and not own) or model!=p['model'] or estimated>p['estimated']:
             _reject(state,'The source request no longer fits its reserved model/input budget. No request was sent.')
         p['used'] = True
         async with get_pool().acquire() as conn, conn.transaction():
             await conn.execute('select pg_advisory_xact_lock(71920462)')
             usage = await conn.fetchrow("""select coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where not pending and started_at>now()-interval '1 minute' and id!=$2),0) as minute_tokens,
-                bool_or(provider_status=429) as cooling from chat_model_attempts where model=$1 and started_at>now()-interval '24 hours'""",model,p['id'])
-            if usage['cooling'] or usage['minute_tokens']+estimated>get_settings().gemini_max_estimated_tpm:
+                bool_or(provider_status=429) as cooling from chat_model_attempts where provider=$3 and (model=$1 or $3='nvidia') and started_at>now()-interval '24 hours'""",model,p['id'],provider)
+            if time.monotonic()>=state['deadline']:
+                _reject(state,'The question deadline has ended. No new provider request was sent.')
+            if usage['cooling'] or (provider=='google_genai' and usage['minute_tokens']+estimated>get_settings().gemini_max_estimated_tpm):
                 _reject(state,'Reserved source call paused by local token admission or a provider 429. No request was sent; retry later without changing keys.')
             await conn.execute('update chat_model_attempts set pending=false,started_at=now(),reserved_tokens=$2 where id=$1',p['id'],estimated)
+        if time.monotonic()>=state['deadline']:
+            _reject(state,'The question deadline has ended. No new provider request was sent.')
         state['tokens']+=estimated-p['estimated']
         state['reservations'][p['id']]=estimated
         p['estimated']=estimated
@@ -189,11 +218,12 @@ async def admit_google_call(model, messages, kwargs, output_limit):
         if own:
             await _release_unstarted([p])
         raise
-    state['notify']('model_attempt',f'{model}: starting admitted application attempt',model=model,attempt_id=p['id'],estimated_tokens=p['estimated'])
+    state['notify']('model_attempt',f'{model}: starting admitted application attempt',provider=provider,kind=kind,model=model,attempt_id=p['id'],estimated_tokens=p['estimated'])
     return p['id']
 
 
 async def finish_google_call(id, *, status, usage=None, provider_status=None):
+    """Record either provider's outcome; retain unknown or failed usage."""
     if id is None:
         return
     state = _current.get()
@@ -212,3 +242,52 @@ async def finish_google_call(id, *, status, usage=None, provider_status=None):
         return
     if state:
         state['notify']('model_attempt_finished', f'Model attempt {id}: {status}', attempt_id=id, status=status, provider_status=provider_status, usage=usage if status=='succeeded' else None)
+
+
+@asynccontextmanager
+async def nvidia_request(model,messages,kwargs,output_limit=0,*,kind):
+    """Meter one actual NVIDIA inference attempt inside the active chat budget."""
+    id=await _admit_call(model,messages,kwargs,output_limit,provider='nvidia',kind=kind)
+    record={}
+    try:
+        yield record
+    except BaseException as error:
+        from app.services.llm import provider_error_metadata
+        await finish_google_call(id,status='cancelled' if isinstance(error,asyncio.CancelledError) else 'failed',provider_status=provider_error_metadata(error)['provider_status'])
+        raise
+    else:
+        await finish_google_call(id,status='succeeded',usage=record.get('usage'))
+
+
+@contextmanager
+def nvidia_request_in_thread(model,messages,kwargs,output_limit=0,*,kind):
+    state=_current.get()
+    if state is None:
+        yield {}
+        return
+    try:
+        loop=asyncio.get_running_loop()
+    except RuntimeError:
+        loop=None
+    if loop is state['loop']:
+        _reject(state,'Synchronous NVIDIA work must run in a worker thread so its budget can be admitted safely.')
+    def on_loop(coroutine):
+        try:
+            future=asyncio.run_coroutine_threadsafe(coroutine,state['loop'])
+        except BaseException:
+            coroutine.close()
+            raise
+        try:
+            return future.result(timeout=10)
+        except BaseException:
+            future.cancel()
+            raise
+    request=nvidia_request(model,messages,kwargs,output_limit,kind=kind)
+    record=on_loop(request.__aenter__())
+    try:
+        yield record
+    except BaseException as error:
+        on_loop(request.__aexit__(type(error),error,error.__traceback__))
+        raise
+    else:
+        on_loop(request.__aexit__(None,None,None))

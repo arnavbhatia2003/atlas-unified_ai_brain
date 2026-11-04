@@ -14,6 +14,7 @@ import warnings
 from functools import lru_cache
 
 from app.config import get_settings
+from app.services.chat_budget import ChatBudgetExceeded, nvidia_request_in_thread
 from app.engine.resolution.extractors import SimilarityFn
 from app.engine.resolution.models import SourceRecord
 
@@ -69,8 +70,12 @@ class EmbeddingClient:
             vectors = []
             for start in range(0, len(texts), batch_size):
                 get_rate_limiter().acquire(blocking=True)
-                vectors.extend(embedder.embed_documents(texts[start:start + batch_size]))
+                batch=texts[start:start+batch_size]
+                with nvidia_request_in_thread(self.model,[],{'passages':batch},kind='embedding'):
+                    vectors.extend(embedder.embed_documents(batch))
             return vectors
+        except ChatBudgetExceeded:
+            raise
         except Exception:
             self._retry_at = time.monotonic() + 10
             return None
@@ -88,7 +93,10 @@ class EmbeddingClient:
             from app.services.rate_limit import get_rate_limiter
 
             get_rate_limiter().acquire(blocking=True)
-            return self._embedder_or_load().embed_query(text)
+            with nvidia_request_in_thread(self.model,[],{'query':text},kind='embedding'):
+                return self._embedder_or_load().embed_query(text)
+        except ChatBudgetExceeded:
+            raise
         except Exception:
             self._retry_at = time.monotonic() + 10
             return None

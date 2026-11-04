@@ -21,11 +21,11 @@ from email.utils import parsedate_to_datetime
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_nvidia_ai_endpoints import ChatNVIDIA, NVIDIARerank as _SDKReranker
+from langchain_nvidia_ai_endpoints import ChatNVIDIA as _SDKChatNVIDIA, NVIDIARerank as _SDKReranker
 
 from app.config import get_settings
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
-from app.services.chat_budget import admit_google_call, finish_google_call
+from app.services.chat_budget import admit_google_call, finish_google_call, nvidia_request, nvidia_request_in_thread
 
 
 def provider_error_metadata(error: Exception) -> dict:
@@ -33,7 +33,7 @@ def provider_error_metadata(error: Exception) -> dict:
     status = None
     cause = error
     for _ in range(4):
-        candidate = getattr(cause, 'code', None) or getattr(cause, 'status_code', None)
+        candidate = getattr(cause, 'code', None) or getattr(cause, 'status_code', None) or getattr(getattr(cause,'response',None),'status_code',None)
         if type(candidate) is int and 100 <= candidate <= 599:
             status = candidate
             break
@@ -131,16 +131,38 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
                     raise
 
 
+class ChatNVIDIA(_SDKChatNVIDIA):
+    """Keep SDK behavior while admitting each async application chat attempt."""
+
+    async def _agenerate(self,messages,stop=None,run_manager=None,**kwargs):
+        limit=max(self.max_tokens or 1024,kwargs.get('max_tokens') or 0,kwargs.get('max_completion_tokens') or 0)
+        async with nvidia_request(self.model,messages,kwargs,limit,kind='chat') as record:
+            result=await super()._agenerate(messages,stop=stop,run_manager=run_manager,**kwargs)
+            record['usage']=result.generations[0].message.usage_metadata
+            return result
+
+    async def _astream(self,messages,stop=None,run_manager=None,**kwargs):
+        limit=max(self.max_tokens or 1024,kwargs.get('max_tokens') or 0,kwargs.get('max_completion_tokens') or 0)
+        async with nvidia_request(self.model,messages,kwargs,limit,kind='chat') as record:
+            accumulated=None
+            async for chunk in super()._astream(messages,stop=stop,run_manager=run_manager,**kwargs):
+                accumulated=chunk.message if accumulated is None else accumulated+chunk.message
+                yield chunk
+            record['usage']=getattr(accumulated,'usage_metadata',None)
+
+
 class NVIDIARerank(_SDKReranker):
     """Pace every SDK batch; keep the class name used by its model registry."""
 
     def _rank(self, documents, query):
         get_rate_limiter().acquire(blocking=True)
-        return super()._rank(documents,query)
+        with nvidia_request_in_thread(self.model,[],{'query':query,'documents':[(d.page_content,d.metadata) for d in documents]},kind='rerank'):
+            return super()._rank(documents,query)
 
     async def _arank(self, documents, query):
         await get_rate_limiter().aacquire(blocking=True)
-        return await super()._arank(documents,query)
+        async with nvidia_request(self.model,[],{'query':query,'documents':[(d.page_content,d.metadata) for d in documents]},kind='rerank'):
+            return await super()._arank(documents,query)
 
 
 def response_text(raw) -> str:
