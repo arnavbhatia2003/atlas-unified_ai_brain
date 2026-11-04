@@ -209,6 +209,8 @@ Use the provider's [tracing and region guidance](https://docs.langchain.com/lang
 The current model disables thinking mode and requests answers below 180 words. A short model answer can complete quickly.
 Guarded replies, greetings and computed lookups are distinct answer modes. They do not establish that an answer-generation model ran.
 The app buffers generated answers until validation. When the provider delivers one content chunk, first-token time and token rate remain unavailable.
+
+The interface labels the observed first output as including waiting. It includes client admission, retries and local waiting, not isolated provider TTFT. The historical model_ttft_seconds field name remains for compatibility. Validated-answer delivery also includes evidence checks.
 Use reported generation time, token usage and the real trace to inspect execution; response speed alone does not establish quality.
 
 ### Planned trace and release record
@@ -357,13 +359,13 @@ The machine has at most 16 GB RAM. Run one parser/model job at a time. Check fre
 
 Atlas currently uses Ragas as an evaluation library. It saves metric results and judge decisions in private JSON reports; no separate Ragas dashboard is configured. LangSmith contains traced application/judge calls. Enabling tracing does not publish these local metric values as experiment feedback; that needs an explicit evaluation/feedback integration. The [official Ragas integration guide](https://docs.ragas.io/en/stable/howtos/integrations/_langsmith/) describes tracing and evaluation separately.
 
-Open evaluation-results/fullflow-20261101/ragas-review-20261102-02.html on this Windows laptop. It is a local read-only snapshot with two scored answers, metric definitions, references, judge decisions/trace IDs, four retrieval cases, failed visual runs and a new unscored handwriting fixture. It makes no provider calls and changes no scores. In File Explorer, open that folder and double-click the HTML file. From Windows PowerShell at the repository root, the equivalent is:
+Open evaluation-results/fullflow-20261101/ragas-review-20261104-01.html on this Windows laptop. This read-only snapshot shows all 26 frozen outcomes and source-review notes, 22 retrieval checks, an actual TI answer's Ragas scores/judge decisions and the separate repaired ESD answer. It makes no provider calls and changes no scores. In File Explorer, double-click the HTML file. From Windows PowerShell at the repository root:
 
 ```powershell
-Invoke-Item .\evaluation-results\fullflow-20261101\ragas-review-20261102-02.html
+Invoke-Item .\evaluation-results\fullflow-20261101\ragas-review-20261104-01.html
 ```
 
-The raw reports beside it are ragas-application-20261102-01.json, ragas-visual-20261102-01.json and ragas-retrieval-02.json. JSON can be opened in VS Code. In LangSmith, select tracing project Atlas-Application-20261102 and search for Ragas public application answer or a saved judge trace ID. The existing runs show judge prompts/decisions, timing and usage. No new experiment or external feedback was published by making this local view. It is a dated snapshot, not a live monitor.
+The current raw reports beside it include ragas-text-lite-20261104-01.json and application-public-lite-20261104-01.json, application-controlled-lite-20261104-01.json and their attempt-trace readbacks. Native retrieval metrics are in evaluation-results/failure-matrix-20261104/ragas-frozen-native-03.json. Open JSON in VS Code. In LangSmith, select Atlas-Application-20261104 and search for a saved run or judge trace ID. The runs show decisions, timing and usage. Older snapshots remain historical. No metric feedback was published as an experiment; this is a dated local view, not a live monitor.
 
 Keep reference-based factual F1, text-context faithfulness and page-retrieval metrics separate. A high score on one case is not corpus accuracy. The NASA diagram has no measured image-grounded faithfulness; independent human calibration remains incomplete. Review T02's coverage table in Evaluation before claiming benchmark coverage.
 
@@ -373,7 +375,7 @@ Open backend/tests/fixtures/manual_exam/suites.json in VS Code. It maps all 15 r
 
 The completion snapshot is evaluation-results/t02-completion-20261102/label-verification-02.json. Original pages/previews and two ready-bound local corpora are beside it. public-mixed-cases-02.json and controlled-and-revision-cases-02.json contain the frozen case lists; their corresponding *-corpus.json files resolve the retained originals. suites.json is an index, not a new runner format. Pass one case list and its matching corpus to the existing evaluate.py --cases/--corpus options when the live run is authorised and T05's budget is declared. Do not combine the 13 files into a single upload or start live inference merely to inspect labels.
 
-Each answer case lists required_facts and source_page_groups. The new serial/revision cases also use literal_groups; these preserve exact characters but do not judge meaning. Source review and 404 offline tests completed T02, not answer acceptance. The saved Ragas HTML/JSON still contains only the previously scored answers; no new-case scores are implied. See Evaluation for the source conflict and synthetic-data limits.
+Each answer case lists required_facts and source_page_groups. Serial/revision cases also use literal_groups; these preserve exact characters but do not judge meaning. T02's source review completed development labels, not answer acceptance. The current HTML includes every frozen case's outcome; it does not assign Ragas answer scores to all cases. See Evaluation for source conflicts, judge disagreements and synthetic-data limits.
 
 The controlled PDF generator build_controlled_sources.py uses the existing bundled ReportLab 4.4.9 runtime. Application/test environments read the committed bytes and need no new dependency. Rebuild into a fresh directory inside this checkout, compare against adversarial-corpus.json hashes, and keep the labelled originals. Do not install a second parser/model stack to inspect these cases.
 
