@@ -97,6 +97,7 @@ Chat has no web-search tool. A connector may fetch an API during sync.
 NVIDIA is the saved chat default; AI Studio chat is an opt-in candidate. Embeddings and reranking use NVIDIA.
 Selected source text leaves the computer for those requests.
 Optional LangSmith tracing can also export prompts, evidence and answers. It is off in the example configuration.
+When enabled, a dispatched inference attempt has a separate child span with run/attempt IDs, provider/model/kind, terminal status, structured HTTP status and reported token counts. It has no input content or raw error text. It uses the chain type to avoid duplicate model token/cost aggregation. Attempt telemetry is best effort and cannot change ledger/inference outcomes. Unfinished spans close as operation_ended when their operation exits. The full retrieval/prompt lineage target remains open.
 
 Two evidence paths serve different questions. Manual questions use document passages directly.
 Installed-asset questions use retained site records, reviewed identities and graph links.
