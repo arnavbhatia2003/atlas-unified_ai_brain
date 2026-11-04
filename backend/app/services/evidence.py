@@ -52,7 +52,7 @@ def evidence_spans(passages: dict[str, str]) -> dict[str, dict]:
             start = position + len(piece)-len(piece.lstrip())
             stop = position + len(piece.rstrip())
             quote = text[start:stop]
-            if len(quote) >= 12:
+            if quote:
                 span_id = "E"+text_hash(f"{citation}:{digest}:{start}:{stop}")[:16]
                 span = {"citation": citation, "quote": quote, "start": start, "end": stop, "text_sha256": digest}
                 if span_id in spans and spans[span_id] != span:

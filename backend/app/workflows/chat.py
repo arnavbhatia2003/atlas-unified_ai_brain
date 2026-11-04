@@ -111,7 +111,7 @@ class _Triage(BaseModel):
 class _SupportQuote(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     citation: str
-    quote: str = Field(min_length=12, max_length=160)
+    quote: str = Field(min_length=1, max_length=160)
 
 
 class _VisualSupport(BaseModel):
@@ -539,7 +539,7 @@ def _validate_claims(data: dict, passages: dict[str, str], visuals: dict[str,dic
                     issues.append({'claim':index,'citation':support.citation,'error':'Visual support is absent or does not match the original page'})
             elif support.citation not in passages:
                 issues.append({"claim": index, "citation": support.citation, "error": "Unknown support handle"})
-            elif normalized_quote(support.quote) not in normalized_quote(passages[support.citation]):
+            elif not normalized_quote(support.quote) or normalized_quote(support.quote) not in normalized_quote(passages[support.citation]):
                 issues.append({"claim": index, "citation": support.citation, "error": "Quote is absent from cited passage", "source_text": passages[support.citation]})
             handles.append(support.citation)
         inline = re.findall(r"\[([^\[\]\n]+)\]", claim.text)

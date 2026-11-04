@@ -451,10 +451,49 @@ def test_span_catalogue_preserves_exact_offsets_values_and_source_identity():
     for span in spans.values():
         original = passages[span['citation']]
         assert span['quote'] == original[span['start']:span['end']]
-        assert 12 <= len(span['quote']) <= 160
+        assert 1 <= len(span['quote']) <= 160
         assert span['text_sha256'] == text_hash(original)
     changed = evidence_spans({'PDF:1:p2:c0': source.replace('12 bar', '14 bar')})
     assert not set(changed).intersection(spans)
+
+
+@pytest.mark.parametrize('source', [
+    '0', 'SN-0001', 'V', '  \r\n  ',
+    'A' * 149 + ' Modified: 30/10/2026',
+    'Temperature condition ' * 8 + 'TMAX in',
+])
+def test_span_catalogue_keeps_short_values_and_trailing_qualifiers(source):
+    from app.services.evidence import evidence_spans
+    spans = evidence_spans({'PDF:1:p1:c0': source})
+    covered = set()
+    for span in spans.values():
+        assert 1 <= len(span['quote']) <= 160
+        assert span['quote'] == source[span['start']:span['end']]
+        covered.update(range(span['start'], span['end']))
+    assert all(i in covered for i, character in enumerate(source) if not character.isspace())
+
+
+def test_short_source_value_resolves_through_the_answer_contract():
+    from app.services.evidence import evidence_spans
+    from app.workflows.chat import _ReferencedAnswer, _resolve_answer_references
+    citation = 'PDF:1:p1:c0'
+    passages = {citation: 'SN-0001'}
+    spans = evidence_spans(passages)
+    references = _ReferencedAnswer.model_validate({'answerable': True, 'claims': [
+        {'text': 'The recorded identifier is SN-0001.', 'evidence': list(spans)}]})
+    answer, claims = _resolve_answer_references(references, spans, passages, {})
+    assert 'SN-0001' in answer
+    assert claims[0]['support'][0]['quote'] == 'SN-0001'
+    assert claims[0]['support'][0]['start'] == 0
+    assert claims[0]['support'][0]['end'] == 7
+
+
+def test_blank_support_cannot_match_every_passage():
+    from app.workflows.chat import _EvidenceValidationError, _validate_claims
+    with pytest.raises(_EvidenceValidationError):
+        _validate_claims({'answerable': True, 'claims': [
+            {'text': 'The recorded identifier is SN-0001.',
+             'support': [{'citation': 'p1', 'quote': ' \t\r\n '}]}]}, {'p1': 'SN-0001'})
 
 
 def test_graph_fingerprint_detects_unpublished_source_changes():
