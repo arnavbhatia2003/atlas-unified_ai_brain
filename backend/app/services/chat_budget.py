@@ -39,6 +39,8 @@ def chat_budget(run_id, notify, *, persistent=False):
     finally:
         state['blocked']=True  # A cancelled worker thread must not start another batch after this turn ends.
         state['deadline']=0
+        for id in list(state.get('attempt_traces',{})):
+            _finish_attempt_trace(state,id,'operation_ended')
         _current.reset(token)
 
 
@@ -78,6 +80,8 @@ def budgeted_workflow(*, encode=None):
             finally:
                 state['blocked']=True
                 state['deadline']=0
+                for id in list(state.get('attempt_traces',{})):
+                    _finish_attempt_trace(state,id,'operation_ended')
                 token=_current.set(state)
                 try:
                     await events.aclose()
@@ -270,8 +274,47 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
         if own:
             await _release_unstarted([p])
         raise
-    state['notify']('model_attempt',f'{model}: starting admitted application attempt',provider=provider,kind=kind,model=model,attempt_id=p['id'],estimated_tokens=p['estimated'])
+    span_id=_start_attempt_trace(state,p['id'],model,provider,kind)
+    state['notify']('model_attempt',f'{model}: starting admitted application attempt',provider=provider,kind=kind,model=model,attempt_id=p['id'],estimated_tokens=p['estimated'],trace_span_id=span_id)
     return p['id']
+
+
+def _start_attempt_trace(state,id,model,provider,kind):
+    from langsmith import run_helpers,run_trees,utils
+    enabled=utils.tracing_is_enabled()
+    if not enabled:
+        return None
+    metadata={'atlas_run_id':state['run_id'],'atlas_attempt_id':id,'model':model,'provider':provider,'kind':kind}
+    try:
+        parent=run_trees.RunTree.from_runnable_config(None) or run_helpers.get_current_run_tree()
+        # Keep token/cost aggregation on the enclosing LangChain model span.
+        options={'name':'Atlas inference attempt','run_type':'chain','inputs':{}}
+        span=parent.create_child(**options) if parent else run_trees.RunTree(**options)
+        span.extra={'metadata':metadata}
+        if enabled is True:
+            span.post()
+        state.setdefault('attempt_traces',{})[id]=(span,enabled is True)
+        return str(span.id)
+    except Exception as error:
+        import logging
+        logging.getLogger(__name__).warning('Attempt trace unavailable (%s)',type(error).__name__)
+        return None
+
+
+def _finish_attempt_trace(state,id,status,usage=None,provider_status=None):
+    entry=state.get('attempt_traces',{}).pop(id,None) if state else None
+    if entry is None:
+        return
+    span,export=entry
+    counts={key:value for key,value in (usage or {}).items() if key in ('input_tokens','output_tokens','total_tokens') and type(value) is int and value>=0}
+    outputs={'status':status,'provider_status':provider_status,'usage':counts or None}
+    try:
+        span.end(outputs=outputs,error=None if status=='succeeded' else f'Provider attempt {status}; HTTP status {provider_status or "unknown"}')
+        if export:
+            span.patch()
+    except Exception as error:
+        import logging
+        logging.getLogger(__name__).warning('Attempt trace completion unavailable (%s)',type(error).__name__)
 
 
 async def finish_google_call(id, *, status, usage=None, provider_status=None):
@@ -279,6 +322,7 @@ async def finish_google_call(id, *, status, usage=None, provider_status=None):
     if id is None:
         return
     state = _current.get()
+    _finish_attempt_trace(state,id,status,usage,provider_status)
     tokens = (usage or {}).get('total_tokens')
     if status != 'succeeded' or type(tokens) is not int or tokens < 0:
         tokens = None

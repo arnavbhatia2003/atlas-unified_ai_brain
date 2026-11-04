@@ -19,6 +19,124 @@ _NVIDIA_CHAT=llm.ChatNVIDIA
 _NVIDIA_RERANK=llm.NVIDIARerank
 
 
+@pytest.mark.parametrize('mode',['invoke','stream','public'])
+def test_provider_retries_have_safe_separate_local_trace_spans(monkeypatch,review_environment,mode):
+    from langsmith import Client,trace,tracing_context
+    from langsmith.run_trees import RunTree
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    from langchain_core.messages import AIMessage,AIMessageChunk
+    from langchain_core.outputs import ChatResult,ChatGeneration,ChatGenerationChunk
+    from unittest.mock import AsyncMock
+    class Outage(Exception):
+        code=503
+    calls=[]
+    async def generate(*args,**kwargs):
+        calls.append('attempt')
+        if len(calls)==1: raise Outage('PRIVATE_PROVIDER_BODY_CANARY')
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content='PRIVATE_OUTPUT_CANARY',usage_metadata={'input_tokens':3,'output_tokens':2,'total_tokens':5}))])
+    async def stream(*args,**kwargs):
+        result=await generate(*args,**kwargs)
+        yield ChatGenerationChunk(message=AIMessageChunk(content=result.generations[0].message.content,usage_metadata=result.generations[0].message.usage_metadata))
+    def no_export(*args,**kwargs): raise AssertionError('Local tracing must not export')
+    monkeypatch.setattr(RunTree,'post',no_export)
+    monkeypatch.setattr(RunTree,'patch',no_export)
+    monkeypatch.setattr(ChatGoogleGenerativeAI,'_agenerate',generate)
+    monkeypatch.setattr(ChatGoogleGenerativeAI,'_astream',stream)
+    monkeypatch.setattr(llm.asyncio,'sleep',AsyncMock())
+    async def scenario():
+        async with review_environment() as (pool,config):
+            client=_GoogleChatModel.model_construct(model=config.chat_model,max_output_tokens=64,rate_limiter=None)
+            with tracing_context(enabled='local',client=Client(api_url='http://127.0.0.1:9',api_key='offline-no-credential')),trace('Offline parent') as parent:
+                with budget.chat_budget('trace-'+uuid4().hex,lambda *a,**k:None):
+                    if mode=='stream':
+                        assert len([c async for c in client._astream([HumanMessage(content='PRIVATE_SOURCE_CANARY')])])==1
+                    elif mode=='public':
+                        await client.ainvoke([HumanMessage(content='PRIVATE_SOURCE_CANARY')])
+                    else:
+                        await client._agenerate([HumanMessage(content='PRIVATE_SOURCE_CANARY')])
+            def descendants(run):
+                return [child for c in run.child_runs for child in [c,*descendants(c)]]
+            children=[c for c in descendants(parent) if c.name=='Atlas inference attempt']
+            assert len(children)==2 and len({c.id for c in children})==2
+            assert all(c.run_type=='chain' for c in children)
+            assert [c.outputs['status'] for c in children]==['failed','succeeded']
+            assert children[0].outputs['provider_status']==503 and children[0].error
+            assert children[1].outputs['usage']['total_tokens']==5 and not children[1].error
+            assert all(c.trace_id==parent.trace_id and c.end_time for c in children)
+            assert len({c.metadata['atlas_attempt_id'] for c in children})==2
+            assert all(c.metadata['provider']=='google_genai' for c in children)
+            assert 'PRIVATE_' not in json.dumps([c.model_dump(mode='json',exclude={'client'}) for c in children],default=str)
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('outcome',['succeeded','cancelled','operation_ended','thread'])
+def test_nvidia_attempt_trace_finishes_without_leaking_context(monkeypatch,review_environment,outcome):
+    from langsmith import trace,tracing_context
+    from langsmith.run_helpers import get_current_run_tree
+    async def scenario():
+        async with review_environment(chat_provider='nvidia') as (pool,config):
+            with tracing_context(enabled='local'),trace('Offline parent') as parent:
+                with budget.chat_budget('nvidia-trace-'+uuid4().hex,lambda *a,**k:None):
+                    if outcome=='operation_ended':
+                        await budget._admit_call(config.chat_model,[],{},0,provider='nvidia',kind='rerank')
+                    elif outcome=='thread':
+                        def worker():
+                            with budget.nvidia_request_in_thread(config.chat_model,[],{},kind='embedding') as record:
+                                record['usage']={'total_tokens':5,'untrusted':'PRIVATE_USAGE_CANARY'}
+                        await asyncio.to_thread(worker)
+                    else:
+                        async def request():
+                            async with budget.nvidia_request(config.chat_model,[],{},kind='rerank') as record:
+                                if outcome=='cancelled': raise asyncio.CancelledError()
+                                record['usage']={'total_tokens':5}
+                        if outcome=='cancelled':
+                            with pytest.raises(asyncio.CancelledError): await request()
+                        else: await request()
+                    assert get_current_run_tree() is parent
+            span=parent.child_runs[0]
+            assert len(parent.child_runs)==1 and span.end_time
+            assert span.outputs['status']==('succeeded' if outcome=='thread' else outcome)
+            assert span.metadata['provider']=='nvidia' and span.metadata['atlas_attempt_id']
+            assert bool(span.error)==(outcome in ('cancelled','operation_ended'))
+            assert 'PRIVATE_' not in json.dumps(span.model_dump(mode='json',exclude={'client'}),default=str)
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize('failure',['disabled','start','finish'])
+def test_telemetry_failure_cannot_change_inference_or_ledger(monkeypatch,review_environment,caplog,failure):
+    from langsmith import run_helpers,run_trees,utils
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatResult,ChatGeneration
+    from unittest.mock import AsyncMock
+    exports=[]
+    def post(*args,**kwargs):
+        exports.append('start')
+        if failure=='start': raise RuntimeError('PRIVATE_TRACE_FAILURE_CANARY')
+    def patch(*args,**kwargs):
+        exports.append('finish')
+        if failure=='finish': raise RuntimeError('PRIVATE_TRACE_FAILURE_CANARY')
+    monkeypatch.setattr(utils,'tracing_is_enabled',lambda *a,**k:failure!='disabled')
+    monkeypatch.setattr(run_trees.RunTree,'from_runnable_config',lambda *a,**k:None)
+    monkeypatch.setattr(run_helpers,'get_current_run_tree',lambda:None)
+    monkeypatch.setattr(run_trees.RunTree,'post',post)
+    monkeypatch.setattr(run_trees.RunTree,'patch',patch)
+    generate=AsyncMock(return_value=ChatResult(generations=[ChatGeneration(message=AIMessage(content='Controlled result'))]))
+    monkeypatch.setattr(ChatGoogleGenerativeAI,'_agenerate',generate)
+    async def scenario():
+        async with review_environment() as (pool,config):
+            run_id='trace-failure-'+uuid4().hex
+            with budget.chat_budget(run_id,lambda *a,**k:None):
+                result=await _GoogleChatModel.model_construct(model=config.chat_model,max_output_tokens=64,rate_limiter=None)._agenerate([])
+                assert result.generations[0].text=='Controlled result'
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select status from chat_model_attempts where run_id=$1',run_id)=='succeeded'
+    asyncio.run(scenario())
+    assert generate.await_count==1
+    assert exports==([] if failure=='disabled' else ['start'] if failure=='start' else ['start','finish'])
+    assert 'PRIVATE_' not in caplog.text
+
+
 @pytest.mark.parametrize('workflow',['pipeline','rca','compliance'])
 def test_standalone_runtime_workflows_cannot_bypass_operation_cap(monkeypatch,review_environment,workflow):
     from app.services import pipeline,persistence
