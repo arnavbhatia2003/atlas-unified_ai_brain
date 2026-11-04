@@ -23,7 +23,7 @@ import operator
 import re
 import os
 import time
-from uuid import uuid4
+from contextlib import aclosing
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal, TypedDict
 
@@ -36,7 +36,7 @@ from app.db import get_pool
 from app.engine.graph.model import asset_node
 from app.services.llm import get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
 from app.services.document_visuals import VisualEvidenceError, prepare_visual_pages, visual_content, visual_description
-from app.services.chat_budget import ChatBudgetExceeded, chat_budget, google_call_group, google_call_reservation, google_call_estimates
+from app.services.chat_budget import ChatBudgetExceeded, budgeted_workflow, budget_run_id, google_call_group, google_call_reservation, google_call_estimates
 
 from .base import emit, sse
 from .compliance import get_compliance_graph
@@ -1299,19 +1299,18 @@ def get_chat_graph() -> Any:
     return _compiled
 
 
+@budgeted_workflow(encode=sse)
 async def run_chat_events(
     message: str, intent: str | None = None, document_id: int | None = None, history: list[dict[str, str]] | None = None, *, document_ids: list[int] | None = None, visual_pages: list[dict] | None = None
 ) -> AsyncIterator[str]:
     """Run the chatbot, streaming routing + status + answer tokens (SSE)."""
-    run_id = uuid4()
+    run_id = budget_run_id()
     started = time.perf_counter()
     metrics, verifications, answer_evidence = [], [], {}
     tracing = (os.getenv("LANGSMITH_TRACING") or os.getenv("LANGCHAIN_TRACING_V2", "false")).lower() == "true"
     project = os.getenv("LANGSMITH_PROJECT") or os.getenv("LANGCHAIN_PROJECT", "default")
     settings = get_settings()
     yield sse({"step": "start", "message": f"Received your message; answer model {settings.chat_model} ({settings.chat_provider})", "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project, 'provider':settings.chat_provider, 'answer_model':settings.chat_model, 'review_model':settings.chat_fast_model})
-    budget = chat_budget(run_id, emit)
-    budget.__enter__()
     try:
         pool = get_pool()
         async with asyncio.timeout(settings.chat_timeout_seconds), pool.acquire() as conn, conn.transaction(isolation="repeatable_read"):
@@ -1335,20 +1334,19 @@ async def run_chat_events(
                 state["graph_current"] = await graph_is_current(conn)
             if intent:
                 state["intent"] = intent
-            async for chunk in get_chat_graph().astream(state, config={"run_id": run_id, "run_name": "Atlas Copilot", "metadata": {"document_id": document_id, 'document_ids': selected}, "tags": ["atlas-chat"]}, stream_mode="custom"):
-                if chunk.get("step") == "answer_evidence":
-                    answer_evidence = {"claims": chunk["claims"], "answerable": chunk["answerable"]}
-                if chunk.get("step") == "generation_complete":
-                    metrics.append(chunk["metrics"])
-                if chunk.get("step") == "verification_complete":
-                    verifications.append({"seconds": chunk["seconds"], "usage": chunk.get("usage")})
-                if chunk.get("step") == "complete":
-                    chunk["result"].update({**answer_evidence, "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project,
-                        "metrics": {"total_seconds": round(time.perf_counter()-started,3), "generations": metrics, "verifications": verifications}})
-                yield sse(chunk)
+            async with aclosing(get_chat_graph().astream(state, config={"run_id": run_id, "run_name": "Atlas Copilot", "metadata": {"document_id": document_id, 'document_ids': selected}, "tags": ["atlas-chat"]}, stream_mode="custom")) as chunks:
+                async for chunk in chunks:
+                    if chunk.get("step") == "answer_evidence":
+                        answer_evidence = {"claims": chunk["claims"], "answerable": chunk["answerable"]}
+                    if chunk.get("step") == "generation_complete":
+                        metrics.append(chunk["metrics"])
+                    if chunk.get("step") == "verification_complete":
+                        verifications.append({"seconds": chunk["seconds"], "usage": chunk.get("usage")})
+                    if chunk.get("step") == "complete":
+                        chunk["result"].update({**answer_evidence, "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project,
+                            "metrics": {"total_seconds": round(time.perf_counter()-started,3), "generations": metrics, "verifications": verifications}})
+                    yield sse(chunk)
     except Exception as exc:
         # Exception text may contain provider credentials or source text.
         message = str(exc) if isinstance(exc, VisualEvidenceError) else "The answer workflow reached its time limit. Saved documents are retained; a timed-out provider call may still consume quota." if isinstance(exc, TimeoutError) else "The answer workflow failed. Please retry; the saved documents are retained."
         yield sse({"step": "error", "message": message, "error_type": type(exc).__name__, "run_id": str(run_id)})
-    finally:
-        budget.__exit__(None,None,None)

@@ -223,6 +223,39 @@ def test_standalone_stream_closes_without_leaking_context_between_tasks(review_e
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('close_in_other_task', [False, True])
+def test_chat_stream_releases_caller_context_and_closes_graph(monkeypatch, review_environment, close_in_other_task):
+    from app.services import persistence
+    from unittest.mock import AsyncMock
+    async def run():
+        async with review_environment() as (pool, config):
+            seen, closed = [], []
+            async def graph_events(*args, **kwargs):
+                try:
+                    seen.append(budget._current.get())
+                    yield {'step': 'probe', 'message': 'Controlled stream pause'}
+                    await asyncio.Event().wait()
+                finally:
+                    closed.append(True)
+            monkeypatch.setattr(chat, 'get_pool', lambda: pool)
+            monkeypatch.setattr(chat, 'get_chat_graph', lambda: SimpleNamespace(astream=graph_events))
+            monkeypatch.setattr(persistence, 'graph_is_current', AsyncMock(return_value=True))
+            events = chat.run_chat_events('Controlled question')
+            assert json.loads((await anext(events)).removeprefix('data: '))['step'] == 'start'
+            assert json.loads((await anext(events)).removeprefix('data: '))['step'] == 'probe'
+            try:
+                assert budget._current.get() is None
+            finally:
+                if close_in_other_task:
+                    await asyncio.create_task(events.aclose())
+                else:
+                    await events.aclose()
+            assert closed == [True]
+            assert budget._current.get() is None
+            assert seen[0]['blocked'] and seen[0]['deadline'] == 0
+    asyncio.run(run())
+
+
 def test_standalone_stream_deadline_is_terminal_and_closes_source(review_environment):
     async def run():
         async with review_environment(chat_timeout_seconds=0.03):

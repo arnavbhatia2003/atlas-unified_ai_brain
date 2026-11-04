@@ -44,6 +44,13 @@ def chat_budget(run_id, notify, *, persistent=False):
         _current.reset(token)
 
 
+def budget_run_id():
+    state = _current.get()
+    if state is None:
+        raise RuntimeError('No active workflow budget')
+    return state['run_id']
+
+
 def budgeted_workflow(*, encode=None):
     """Guard standalone event streams; nested work keeps its parent's allowance."""
     def decorate(function):
