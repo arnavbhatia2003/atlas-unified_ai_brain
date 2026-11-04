@@ -405,7 +405,7 @@ function AssistantMessage({
               {result?.metrics && ` · ${result.metrics.total_seconds.toFixed(2)}s total`}
             </p>}
             {!turn.streaming && result?.metrics?.generations.map((m,i) => <p key={i} className="text-[10px] text-muted-foreground">
-              Model first output: {m.model_ttft_seconds == null ? 'unavailable' : `${m.model_ttft_seconds}s`} · Output tokens: {m.output_tokens ?? 'provider did not report'} · {m.tokens_per_second == null ? 'Token rate unavailable' : `${m.tokens_per_second} tokens/s`} · Answer displayed after validation
+              First output including wait: {m.model_ttft_seconds == null ? 'unavailable' : `${m.model_ttft_seconds}s`} · Output tokens: {m.output_tokens ?? 'provider did not report'} · {m.tokens_per_second == null ? 'Token rate unavailable' : `${m.tokens_per_second} tokens/s`} · Answer displayed after validation
             </p>)}
             {!turn.streaming && result && !turn.answer && <RoutedResult result={result} />}
           </>
