@@ -18,6 +18,35 @@ from app.workflows.chat import _validate_claims
 from evaluate_components import label_coverage, load_component_cases, map_labels, retrieval_metrics
 
 
+def test_native_upload_progress_does_not_advertise_disabled_ocr(monkeypatch):
+    from app import db
+    from app.services.document_ingest import ingest_documents_events
+    import base64
+    async def scenario():
+        pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=5)
+        monkeypatch.setattr(db, 'get_pool', lambda: pool)
+        monkeypatch.setenv('DOCLING_ENABLED', 'false')
+        system = '__test_native_progress__' + uuid4().hex
+        data = (Path(__file__).parent/'fixtures/manual_exam/controlled/site-register.pdf').read_bytes() + b'\n% ' + system.encode()
+        try:
+            events = [event async for event in ingest_documents_events([(system, 'source.pdf', data)])]
+            progress = [event['message'] for event in events if event['step'] in ('parse', 'saved', 'searchable')]
+            assert progress and all('Layout/OCR disabled' in message for message in progress)
+            assert all('then Docling' not in message and 'may still be running' not in message for message in progress)
+            assert events[-1]['step'] == 'done'
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow('select status,parsed from document_parses where system=$1', system)
+                assert row['status'] == 'processed'
+                parsed = json.loads(row['parsed'])
+                assert base64.b64decode(parsed['raw']['original_pdf_b64']) == data and parsed['chunks']
+        finally:
+            async with pool.acquire() as conn:
+                await conn.execute('delete from document_parses where system=$1', system)
+                await conn.execute('delete from connectors where name=$1', system)
+            await pool.close()
+    asyncio.run(scenario())
+
+
 def test_evidence_version_changes_with_structure_but_source_identity_stays():
     parsed = ParsedDocument('arbitrary.pdf', 'b'*64, 'test', 2, '', '', [], chunks=[DocChunk(0, 'Pressure limit is 12 bar.', 2, 'Limits')])
     first = index_version(parsed)

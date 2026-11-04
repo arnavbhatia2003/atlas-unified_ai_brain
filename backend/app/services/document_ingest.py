@@ -28,6 +28,7 @@ from typing import Any, Protocol
 
 from .documents import (
     ParsedDocument,
+    _docling_enabled,
     parse_pdf,
     parse_pdf_fast,
     parsed_from_dict,
@@ -264,7 +265,8 @@ async def ingest_document_events(
     pool = get_pool()
     store = PgDocumentStore(pool)
 
-    yield {"step": "parse", "message": f"Parsing {filename} with Docling…", "filename": filename}
+    mode = "Docling layout, tables and OCR" if _docling_enabled() else "native text only; Layout/OCR disabled"
+    yield {"step": "parse", "message": f"Reading {filename}: {mode}", "filename": filename}
     res = await ingest_document(
         store, system, filename, data, post_save=post_save, doc_type_infer=doc_type_infer
     )
@@ -380,6 +382,7 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
     any_ok = False
     failed = 0
     processed_ids = []
+    layout_enabled = _docling_enabled()
 
     for system, filename, data in items:
         async with pool.acquire() as conn:
@@ -388,7 +391,10 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
             system, filename = existing["system"], existing["filename"]
         yield {
             "step": "parse",
-            "message": f"Reading {filename}: native text first, then Docling layout, tables and OCR…",
+            "message": f"Reading {filename}: " + (
+                "native text first, then Docling layout, tables and OCR"
+                if layout_enabled else "native text only; Layout/OCR disabled"
+            ),
             "filename": filename,
         }
         state: dict[str, Any] = {"records": 0, "doc_type": None}
@@ -399,7 +405,9 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
             progress.put_nowait({
                 "step": "searchable" if parsed.chunks else "saved",
                 "parse_id": parse_id,
-                "message": f"{filename}: original saved; {len(parsed.chunks)} native passages available for questions. Layout/OCR and optional asset extraction may still be running.",
+                "message": f"{filename}: original saved; {len(parsed.chunks)} native passages available for questions. "
+                    + ("Layout/OCR processing follows. " if layout_enabled else "Layout/OCR disabled; native text only. ")
+                    + ("Asset extraction follows." if extract_assets else "Asset extraction not requested."),
             })
             enriched = await parse_pdf(data, filename)
             await _store.save_parse(system, enriched, None)
