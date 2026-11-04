@@ -312,7 +312,7 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
         for requirement in checked.requirements:
             if any(id not in spans and id not in visuals for id in requirement.evidence):
                 raise ValueError("Coverage check invented or misplaced omission evidence")
-            if not requirement.covered:
+            if not claims or not requirement.covered:
                 issues.append({"error":"Missing required fact: "+requirement.fact,
                     "source_fragments":[{"span_id":id,**(spans[id] if id in spans else visual_description(visuals[id]))} for id in dict.fromkeys(requirement.evidence)]})
     return issues

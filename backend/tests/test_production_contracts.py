@@ -170,6 +170,22 @@ def test_generated_claim_keeps_unicode_units_and_normal_whitespace():
     assert claims[0]['text']==source and answer.startswith(source)
 
 
+@pytest.mark.parametrize('covered',[True,False])
+def test_source_check_cannot_mark_an_empty_answer_as_covering_required_facts(monkeypatch,covered):
+    from app.workflows import chat
+    from app.services.evidence import evidence_spans
+    passages={'p1':'Disconnect the main supply before servicing.'}
+    span=next(iter(evidence_spans(passages)))
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:object())
+    async def check(requests,reserved=None):
+        assert len(requests)==1
+        assert json.loads(requests[0][1][-1].content)['claims']==[]
+        return [{'requirements':[{'fact':'Disconnect the main supply before servicing.','evidence':[span],'covered':covered}]}]
+    monkeypatch.setattr(chat,'_run_source_requests',check)
+    issues=asyncio.run(chat._check_claim_support([],passages,'What must happen before servicing?'))
+    assert issues and 'Missing required fact' in issues[0]['error']
+
+
 def test_native_control_glyphs_are_retained_and_warned_without_local_ocr(monkeypatch):
     from app.services import documents
     import pypdfium2
