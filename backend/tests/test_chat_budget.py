@@ -937,6 +937,25 @@ def test_completed_usage_reconciles_turn_reservation_before_next_call(monkeypatc
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('provider', ['google_genai', 'nvidia'])
+def test_reserved_review_rechecks_actual_usage_before_dispatch(review_environment, provider):
+    async def run():
+        async with review_environment(chat_provider=provider, chat_max_estimated_tokens=6000) as (pool, config):
+            request = (config.chat_model, [], {}, 1024)
+            with budget.chat_budget('reconciled-plan', lambda *args, **kwargs: None):
+                async with budget.google_call_group([request, request]) as (tickets, _):
+                    with budget.google_call_reservation(tickets[0]):
+                        first = await budget._admit_call(*request, provider=provider)
+                    await budget.finish_google_call(first, status='succeeded', usage={'total_tokens': 5000})
+                    with budget.google_call_reservation(tickets[1]), pytest.raises(budget.ChatBudgetExceeded, match='estimated-token'):
+                        await budget._admit_call(*request, provider=provider)
+                async with pool.acquire() as conn:
+                    row = await conn.fetchrow('select status, actual_tokens from chat_model_attempts where id=$1', tickets[1]['id'])
+                assert (row['status'], row['actual_tokens']) == ('cancelled', 0)
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize('stage',['review','overview'])
 def test_review_group_that_cannot_fit_sends_no_partial_checks(monkeypatch,stage):
     async def run():
@@ -1203,6 +1222,41 @@ def test_overview_rewrites_cannot_spend_the_following_checks_allowance(monkeypat
                 assert calls==['draft'], 'Reserve rewrites and their checks together, before any rewrite'
             async with pool.acquire() as conn:
                 assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1',config.chat_model)==(8 if published else 1)
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('stage', ['initial', 'correction', 'transport_retry'])
+def test_draft_keeps_capacity_for_required_fact_check(monkeypatch, review_environment, stage):
+    from langchain_core.messages import AIMessageChunk
+    from langchain_core.outputs import ChatGenerationChunk
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
+    class ServiceUnavailable(Exception):
+        code = 503
+
+    async def run():
+        initial_draft_fits = stage != 'initial'
+        async with review_environment(chat_max_model_calls=2 if initial_draft_fits else 1) as (pool, config):
+            calls, notices = [], []
+
+            async def stream(self, messages, **kwargs):
+                calls.append(self.model)
+                if stage == 'transport_retry':
+                    raise ServiceUnavailable('Controlled provider outage')
+                yield ChatGenerationChunk(message=AIMessageChunk(content='Invalid JSON to trigger correction'))
+
+            monkeypatch.setattr(ChatGoogleGenerativeAI, '_astream', stream)
+            monkeypatch.setattr(llm, '_retry_delay', lambda error: 0)
+            model = _GoogleChatModel.model_construct(model=config.chat_model, max_output_tokens=4096, rate_limiter=None)
+            monkeypatch.setattr(chat, 'get_answer_model', lambda: model)
+            with budget.chat_budget('draft-floor', lambda step, *args, **kwargs: notices.append(step)):
+                answer = await chat._stream_grounded_answer('', 'When do I inspect it?', {'p1': 'Inspect every 17 days.'}, question='When do I inspect it?')
+            assert answer == ''
+            assert len(calls) == int(initial_draft_fits)
+            assert 'budget_rejected' in notices
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1', 'draft-floor') == len(calls)
+
     asyncio.run(run())
 
 

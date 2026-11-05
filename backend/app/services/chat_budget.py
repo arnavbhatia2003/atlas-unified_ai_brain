@@ -16,6 +16,7 @@ from app.db import get_pool
 
 _current = ContextVar('chat_budget', default=None)
 _planned = ContextVar('planned_google_call', default=None)
+_coverage_required = ContextVar('coverage_call_required', default=False)
 
 
 class ChatBudgetExceeded(RuntimeError):
@@ -128,6 +129,16 @@ def google_call_estimates(requests, *, provider='google_genai'):
         (limit or 4096) if provider=='google_genai' else limit or 0) for model,messages,kwargs,limit in requests]
 
 
+@asynccontextmanager
+async def keep_coverage_call(required):
+    """Leave one call for completeness across a draft and its transport retry."""
+    token = _coverage_required.set(required or _coverage_required.get())
+    try:
+        yield
+    finally:
+        _coverage_required.reset(token)
+
+
 async def _reserve_calls(requests, estimates=None, *, provider='google_genai', kind='chat'):
     if provider not in ('google_genai','nvidia') or kind not in ('chat','embedding','rerank'):
         raise ValueError('Unknown provider or inference kind')
@@ -141,8 +152,11 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
         for p,value in zip(planned,estimates):
             p['estimated']=value
     reason = None
+    required_calls = len(planned) + int(_coverage_required.get())
     if time.monotonic()>=state['deadline']:
         reason='The operation deadline has ended. No new provider request was sent.'
+    elif _coverage_required.get() and state['calls']+required_calls>settings.chat_max_model_calls:
+        reason='The remaining model-call budget cannot fit a draft and its mandatory completeness check. No new request was sent.'
     elif state['blocked'] or state['calls']+len(planned) > settings.chat_max_model_calls or state['tokens']+sum(p['estimated'] for p in planned) > settings.chat_max_estimated_tokens:
         reason = 'This operation reached its local model-call or estimated-token budget. Reduce the requested work; no new request was sent.'
     if reason is None:
@@ -154,7 +168,7 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
             if state['persistent']:
                 previous=await conn.fetchrow("""select count(*) as calls,coalesce(sum(coalesce(actual_tokens,reserved_tokens)),0) as tokens
                     from chat_model_attempts where run_id=$1 and (status!='cancelled' or actual_tokens is distinct from 0)""",state['run_id'])
-                if previous['calls']+len(planned)>settings.chat_max_model_calls or previous['tokens']+sum(p['estimated'] for p in planned)>settings.chat_max_estimated_tokens:
+                if previous['calls']+required_calls>settings.chat_max_model_calls or previous['tokens']+sum(p['estimated'] for p in planned)>settings.chat_max_estimated_tokens:
                     reason='This upload job reached its retained model-call or estimated-token budget. Automatic recovery does not reset prior usage; inputs remain available for review and explicit retry.'
             for model in dict.fromkeys(p['model'] for p in planned):
                 if reason:
@@ -273,6 +287,8 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
             await conn.execute('update chat_model_attempts set pending=false,started_at=now(),reserved_tokens=$2 where id=$1',p['id'],estimated)
         if time.monotonic()>=state['deadline']:
             _reject(state,'The operation deadline has ended. No new provider request was sent.')
+        if state['tokens']-p['estimated']+estimated>get_settings().chat_max_estimated_tokens:
+            _reject(state,'Reported usage leaves insufficient room in this operation’s estimated-token budget. No new request was sent; narrow the question or upload.')
         state['tokens']+=estimated-p['estimated']
         state['reservations'][p['id']]=estimated
         p['estimated']=estimated

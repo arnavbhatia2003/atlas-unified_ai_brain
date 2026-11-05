@@ -36,7 +36,7 @@ from app.db import get_pool
 from app.engine.graph.model import asset_node
 from app.services.llm import get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
 from app.services.document_visuals import VisualEvidenceError, prepare_visual_pages, visual_content, visual_description
-from app.services.chat_budget import ChatBudgetExceeded, budgeted_workflow, budget_run_id, google_call_group, google_call_reservation, google_call_estimates
+from app.services.chat_budget import ChatBudgetExceeded, budgeted_workflow, budget_run_id, google_call_group, google_call_reservation, google_call_estimates, keep_coverage_call
 
 from .base import emit, sse
 from .compliance import get_compliance_graph
@@ -725,7 +725,7 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
             first = None
             usage, content_chunks = {}, 0
             output_kwargs = structured_output_kwargs("ClaimAnswer", schema)
-            async with asyncio.timeout(get_settings().chat_generation_timeout_seconds):
+            async with keep_coverage_call(bool(question)), asyncio.timeout(get_settings().chat_generation_timeout_seconds):
                 if hasattr(model, "astream"):
                     raw = None
                     async for chunk in model.astream(messages, **output_kwargs):
