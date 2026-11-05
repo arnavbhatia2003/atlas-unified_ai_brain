@@ -122,7 +122,7 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
     </form>
     {findError && <p role="alert" className="text-destructive">{findError}</p>}
     {matches && <div className="mb-3 space-y-2">
-      <p role="status" className="text-muted-foreground">{matches.pages.length ? 'Possible locations from imported OCR labels. Check the original before selecting a page.' : 'No imported figure label matched. Open the original and choose its physical page.'} {matches.truncated && 'Showing the first 20 matches.'}</p>
+      <p role="status" className="text-muted-foreground">{matches.pages.length ? 'Possible locations from indexed figure labels. Check the original before selecting a page.' : 'No indexed figure label matched. Open the original and choose its physical page.'} {matches.truncated && 'Showing the first 20 matches.'}</p>
       {matches.pages.map(match => <div key={`${match.document_id}:${match.page}`} className="flex flex-wrap items-center gap-2">
         <a className="underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${match.document_id}/file?sha256=${match.sha256}#page=${match.page}`}>{match.filename} · page {match.page}</a>
         <Button type="button" size="sm" variant="outline" onClick={() => setDraft(current => {

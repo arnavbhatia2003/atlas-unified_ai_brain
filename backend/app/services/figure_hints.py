@@ -1,4 +1,4 @@
-"""Bounded navigation metadata from an operator-selected Codespace parse."""
+"""Find figure pages in source passages and operator-selected Codespace output."""
 from __future__ import annotations
 
 import hashlib
@@ -11,7 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from .document_validation import read_json
 
 FIGURE_NUMBER = r"[0-9]{1,4}(?:[.-][0-9]{1,4}){0,2}"
-_FIGURE_LABEL = re.compile(rf"^[ \t]*fig(?:ure)?\.?[ \t]+({FIGURE_NUMBER})(?![\w-]|\.[0-9])", re.I | re.M)
+_CAPTION_START = r"^[ \t]*fig(?:ure)?\.?[ \t]+"
+_NUMBER_END = r"(?![\w-]|\.[0-9])"
+_FIGURE_LABEL = re.compile(rf"{_CAPTION_START}({FIGURE_NUMBER}){_NUMBER_END}", re.I | re.M)
 _Page = Annotated[int, Field(ge=1, le=1000)]
 
 
@@ -96,10 +98,20 @@ async def store_figure_hints(conn, document_id: int, source_sha256: str, hints: 
 
 
 async def find_figure_pages(conn, document_ids: list[int], figure: str) -> list[dict]:
+    caption = rf"(?n){_CAPTION_START}{re.escape(figure)}{_NUMBER_END}"
     rows = await conn.fetch("""
-        select d.id as document_id, d.filename, d.sha256, h.page
-        from document_figure_hints h join document_parses d on d.id=h.document_id and d.sha256=h.source_sha256
-        where h.document_id=any($1::bigint[]) and $2=any(h.figures) and h.page<=d.page_count
-        order by d.id, h.page limit 21
-    """, document_ids, figure)
+        select d.id as document_id, d.filename, d.sha256, pages.page
+        from (
+            select document_id, source_sha256, page
+            from document_figure_hints
+            where document_id=any($1::bigint[]) and $2=any(figures)
+            union
+            select document_id, evidence->>'source_sha256', page
+            from document_chunks
+            where document_id=any($1::bigint[]) and page between 1 and 1000
+              and tsv @@ to_tsquery('simple', 'figure | fig') and text ~* $3
+        ) pages join document_parses d on d.id=pages.document_id and d.sha256=pages.source_sha256
+        where pages.page<=d.page_count
+        order by d.id, pages.page limit 21
+    """, document_ids, figure, caption)
     return [dict(row) for row in rows]

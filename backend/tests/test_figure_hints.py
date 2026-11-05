@@ -88,6 +88,37 @@ def test_figure_hints_are_scoped_and_keep_native_evidence(exported_job):
     asyncio.run(run())
 
 
+def test_native_figure_captions_are_scoped_exact_and_current():
+    async def run():
+        conn = await asyncpg.connect(get_settings().database_url)
+        try:
+            async with conn.transaction():
+                sha = '1' * 64
+                doc = await conn.fetchval("insert into document_parses(system,filename,sha256,page_count,parsed) values('fixture','native.pdf',$1,5,'{}') returning id", sha)
+                rows = [(1, 'See Figure 2-2 for details.', sha),
+                        (2, 'Figure 2-21: different connector\nFigure 2-2B', sha),
+                        (3, 'Caption follows\r\nFigure 2-2. Pin layout', sha),
+                        (4, 'Figure 2-2.3: a subfigure', sha),
+                        (5, 'Figure 2-2. Stale caption', '0' * 64)]
+                await conn.executemany("""
+                    insert into document_chunks(document_id,chunk_index,page,text,evidence)
+                    values($1,$2,$2,$3,$4::jsonb)
+                """, [(doc, page, text, json.dumps({'source_sha256': digest})) for page, text, digest in rows])
+                expected = [{'document_id': doc, 'filename': 'native.pdf', 'sha256': sha, 'page': 3}]
+                assert await find_figure_pages(conn, [doc], '2-2') == expected
+                assert await find_figure_pages(conn, [doc + 1], '2-2') == []
+                await conn.execute("""
+                    insert into document_figure_hints(document_id,page,source_sha256,artifact_sha256,figures)
+                    values($1,3,$2,$2,array['2-2'])
+                """, doc, sha)
+                assert await find_figure_pages(conn, [doc], '2-2') == expected
+                await conn.execute('delete from document_parses where id=$1', doc)
+        finally:
+            await conn.close()
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize('params', [{'figure': '7-2'}, {'figure': '7-2x', 'document_id': 1},
                                     {'figure': '7-2', 'document_id': 2**63}, {'figure': '7-2', 'document_id': list(range(1, 10))}])
 def test_figure_endpoint_rejects_invalid_search_without_a_database(monkeypatch, params):
