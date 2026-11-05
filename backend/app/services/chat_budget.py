@@ -8,7 +8,7 @@ import json
 import time
 from contextlib import aclosing, asynccontextmanager, contextmanager
 from contextvars import ContextVar
-from functools import wraps
+from functools import partial, wraps
 from uuid import uuid4
 
 from app.config import get_settings
@@ -51,7 +51,7 @@ def budget_run_id():
     return state['run_id']
 
 
-def budgeted_workflow(*, encode=None):
+def budgeted_workflow(*, encode=None, stream_notify=None):
     """Guard standalone event streams; nested work keeps its parent's allowance."""
     def decorate(function):
         @wraps(function)
@@ -66,7 +66,7 @@ def budgeted_workflow(*, encode=None):
             def notify(step,message,**data):
                 event={'step':step,'message':message,'run_id':run_id,**data}
                 notices.append(encode(event) if encode else event)
-            state=_budget_state(run_id,notify)
+            state=_budget_state(run_id,partial(stream_notify,run_id=run_id) if stream_notify else notify)
             events=function(*args,**kwargs)
             try:
                 async with asyncio.timeout_at(state['deadline']):

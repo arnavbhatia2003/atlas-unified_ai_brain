@@ -256,6 +256,47 @@ def test_chat_stream_releases_caller_context_and_closes_graph(monkeypatch, revie
     asyncio.run(run())
 
 
+def test_chat_reports_admission_before_inference_finishes(monkeypatch, review_environment):
+    from contextlib import aclosing
+    from unittest.mock import AsyncMock
+
+    from langgraph.graph import END, START, StateGraph
+
+    from app.services import persistence
+
+    async def run():
+        async with review_environment() as (pool, config):
+            held = asyncio.Event()
+
+            async def infer(state):
+                attempt = await budget.admit_google_call(config.chat_model, [HumanMessage(content='Evidence')], {}, 256)
+                try:
+                    await held.wait()
+                finally:
+                    await budget.finish_google_call(attempt, status='cancelled')
+                return {}
+
+            graph = StateGraph(chat.ChatState)
+            graph.add_node('infer', infer)
+            graph.add_edge(START, 'infer')
+            graph.add_edge('infer', END)
+            compiled = graph.compile()
+            monkeypatch.setattr(chat, 'get_pool', lambda: pool)
+            monkeypatch.setattr(chat, 'get_chat_graph', lambda: compiled)
+            monkeypatch.setattr(persistence, 'graph_is_current', AsyncMock(return_value=True))
+            async with aclosing(chat.run_chat_events('Controlled question')) as events:
+                start = json.loads((await anext(events)).removeprefix('data: '))
+                async with asyncio.timeout(3):
+                    event = json.loads((await anext(events)).removeprefix('data: '))
+                assert event['step'] == 'model_attempt'
+                assert event['run_id'] == start['run_id']
+                assert event['attempt_id'] > 0
+                assert not held.is_set()
+                assert budget._current.get() is None
+
+    asyncio.run(run())
+
+
 def test_standalone_stream_deadline_is_terminal_and_closes_source(review_environment):
     async def run():
         async with review_environment(chat_timeout_seconds=0.03):

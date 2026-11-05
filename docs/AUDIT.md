@@ -1,6 +1,18 @@
 # Reliability audit
 
-Review date: 4 November 2026. Scope: the existing working checkout.
+Review date: 5 November 2026. Scope: the existing working checkout.
+
+## OCR picture export and chat stream repairs — 5 November 2026
+
+Both user-run Codespace parses of the frozen NASA physical page 38 produced the required frequency and station labels in raw Docling text. Atlas skipped picture children during export. Commit 4234b38 preserves visible picture text and provenance. The user replayed both saved artifacts on parser branch commit 3c940b6. The same source hash and physical page now retain all three checked labels. The two OCR modes produced the same reported text. The 76.729 and 13.431 second runs used different startup conditions, so they do not establish a speed gain. Arrow directions, other OCR errors, handwriting and authenticated upload integration remain open. The reports and original-page preview are in evaluation-results/codespace-parsing-20261104/.
+
+Commit 40b8ee6 keeps short values and trailing qualifiers in the evidence catalogue. Across the same 139 retained passages, the number with dropped non-whitespace text fell from 16 to zero. Exact spans and source hashes passed. Commit 6dd6d4b fixes a separate chat cancellation defect reproduced in both caller and cross-task closure. Chat restores the caller's budget context before yielding, closes the graph and invalidates its deadline on exit. The offline suite passed 534 tests in 55.21 seconds. Frontend lint/build passed with four existing warnings and Import Linter kept its contract. See evaluation-results/failure-matrix-20261104/ and the evidence-tail, chat-stream-context and picture-text logs under evaluation-results/langchain-docling-evals-20261031/.
+
+An offline LangGraph test reproduced delayed admission events while inference was held open. Chat now sends budget notices through the graph's custom stream and still clears the caller's context on each yield. All 535 backend tests passed in 44.96 seconds. The browser client labels interrupted requests. Frontend lint passed with four existing warnings, and the production build passed. See the chat-progress logs under evaluation-results/langchain-docling-evals-20261031/.
+
+The existing local database returned an I/O error opening `global/pg_filenode.map`, despite Docker reporting it healthy. The original volume was preserved. A separate memory-capped PostgreSQL container from the cached image passed SQL readiness and ran the offline suite and the HP check. Earlier HP attempts stopped before SDK dispatch and remain in the run folder.
+
+The isolated HP rerun uploaded the public manual and retrieved 15 passages. Gemini 3.5 Flash-Lite completed topic routing, then returned HTTP 503 during draft generation. Atlas displayed source excerpts in 16.644 seconds. The evaluation guard stopped the retry before SDK dispatch. LangSmith readback matched three admitted attempts to the ledger and two to SDK calls. Windows had at least 2,724 MiB available at those dispatches. The run produced no answer to grade for prerequisite coverage, so the campaign stopped without a prompt comparison. Reports are `application-hp-prerequisite-baseline-20261105-04.json` and its `-attempt-traces.json` companion under evaluation-results/fullflow-20261101/.
 
 ## Current frozen-case checkpoint — 4 November 2026
 

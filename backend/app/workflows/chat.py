@@ -1299,7 +1299,7 @@ def get_chat_graph() -> Any:
     return _compiled
 
 
-@budgeted_workflow(encode=sse)
+@budgeted_workflow(encode=sse, stream_notify=emit)
 async def run_chat_events(
     message: str, intent: str | None = None, document_id: int | None = None, history: list[dict[str, str]] | None = None, *, document_ids: list[int] | None = None, visual_pages: list[dict] | None = None
 ) -> AsyncIterator[str]:

@@ -194,10 +194,10 @@ function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: n
       }
       if (!completed) throw new Error("The connection ended before an answer was completed. Please retry.")
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) {
-        const msg = e instanceof Error ? e.message : 'Request failed'
-        patchAssistant(aId, (t) => ({ ...t, error: msg }))
-      }
+      const msg = controller.signal.aborted
+        ? 'Request interrupted. You can ask again.'
+        : e instanceof Error ? e.message : 'Request failed'
+      patchAssistant(aId, (t) => ({ ...t, error: msg }))
     } finally {
       patchAssistant(aId, (t) => ({ ...t, streaming: false }))
       abortRef.current = null
