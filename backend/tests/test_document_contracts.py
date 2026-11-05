@@ -66,6 +66,29 @@ def test_docling_blank_items_and_page_changes_keep_provenance():
     assert [(c.page,c.text) for c in chunks] == [(1,"First page fact."),(2,"Second page fact.")]
 
 
+def test_docling_picture_children_retain_ocr_without_generated_descriptions():
+    from docling_core.types.doc import BoundingBox, ContentLayer, DocItemLabel, DoclingDocument, ProvenanceItem
+    from docling_core.types.doc.common.annotations import DescriptionAnnotation
+    doc = DoclingDocument(name='synthetic-picture-source')
+    def provenance():
+        return ProvenanceItem(page_no=2, bbox=BoundingBox(l=10, t=10, r=200, b=40), charspan=(0, 10))
+    picture = doc.add_picture(prov=provenance(), annotations=[
+        DescriptionAnnotation(text='GENERATED_DESCRIPTION_MUST_NOT_BECOME_A_QUOTE', provenance='test-model')])
+    label = doc.add_text(label=DocItemLabel.TEXT, text='INLET-0042', parent=picture, prov=provenance())
+    doc.add_text(label=DocItemLabel.TEXT, text='Rated pressure: 35 bar', parent=picture, prov=provenance())
+    doc.add_text(label=DocItemLabel.TEXT, text='HIDDEN_NOTE', parent=picture,
+                 content_layer=ContentLayer.NOTES, prov=provenance())
+    before = doc.export_to_dict()
+    assert label.self_ref not in {item.self_ref for item, _ in doc.iterate_items()}
+    chunks, _ = _extract_chunks_and_outline(doc)
+    text = '\n'.join(c.text for c in chunks)
+    assert 'INLET-0042' in text and 'Rated pressure: 35 bar' in text
+    assert 'GENERATED_DESCRIPTION' not in text and 'HIDDEN_NOTE' not in text
+    assert {c.page for c in chunks} == {2}
+    assert any(p['item'] == label.self_ref and p['page_no'] == 2 for c in chunks for p in c.provenance)
+    assert doc.export_to_dict() == before
+
+
 def test_docling_furniture_retains_revision_pages_without_changing_body_headings():
     from docling_core.types.doc import BoundingBox, ContentLayer, DocItemLabel, DoclingDocument, ProvenanceItem
     doc=DoclingDocument(name="synthetic-source-layers")

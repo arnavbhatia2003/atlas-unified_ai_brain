@@ -48,7 +48,7 @@ def _docling_enabled() -> bool:
     )
 
 _converters: dict[tuple[bool, DoclingOptions], Any] = {}
-PARSER_VERSION = "atlas-evidence-5"
+PARSER_VERSION = "atlas-evidence-6"
 _BAD_GLYPHS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ue000-\uf8ff\ufffd\ufffe]")
 
 
@@ -253,8 +253,8 @@ def _extract_chunks_and_outline(doc: Any) -> tuple[list[DocChunk], list[str]]:
 
     if hasattr(doc,"iterate_items"):
         from docling_core.types.doc import ContentLayer
-        # Docling's body-only default omits source headers, footers and revision text.
-        texts = [item for item,_ in doc.iterate_items(included_content_layers={ContentLayer.BODY,ContentLayer.FURNITURE})]
+        # Defaults omit furniture and OCR text nested inside pictures.
+        texts = [item for item,_ in doc.iterate_items(traverse_pictures=True, included_content_layers={ContentLayer.BODY,ContentLayer.FURNITURE})]
     else:
         texts = getattr(doc,"texts",None)
     if texts:
