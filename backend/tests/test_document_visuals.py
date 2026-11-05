@@ -159,6 +159,36 @@ def test_visual_draft_and_isolated_reviewer_receive_original_bytes(monkeypatch):
     assert 'data' not in json.dumps([e for e in events if e['step']=='answer_evidence'])
 
 
+@pytest.mark.parametrize('cited', ['text', 'other_page', 'required_page'])
+def test_visual_coverage_cannot_borrow_an_unreviewed_original(monkeypatch, cited):
+    required = visuals._packet(8, 'a'*64, 3, b'%PDF-required', 'application/pdf')
+    other = visuals._packet(8, 'a'*64, 4, b'%PDF-other', 'application/pdf')
+    pages = {page['id']: page for page in (required, other)}
+    support = {'citation': 'p1', 'quote': 'Connection direction'}
+    if cited != 'text':
+        page = required if cited == 'required_page' else other
+        support = {'kind': 'visual', **{key: page[key] for key in ('citation', 'source_sha256', 'payload_sha256', 'physical_page')}}
+
+    async def review(requests, **kwargs):
+        assert [request[3] for request in requests] == ['ClaimSupport', 'AnswerCoverage']
+        return [
+            {'verdicts': [{'index': 0, 'supported': True, 'reason': 'Controlled verdict'}]},
+            {'requirements': [{'fact': 'Connection direction', 'evidence': [required['id']], 'covered': True}]},
+        ]
+
+    monkeypatch.setattr(chat, 'get_answer_model', object)
+    monkeypatch.setattr(chat, 'get_fast_chat_model', object)
+    monkeypatch.setattr(chat, '_run_source_requests', review)
+    issues = asyncio.run(chat._check_claim_support([{'text': 'Connection direction', 'support': [support]}],
+        {'p1': 'Connection direction'}, 'What does the diagram show?', visuals=pages))
+    if cited == 'required_page':
+        assert issues == []
+    else:
+        assert len(issues) == 1
+        assert issues[0]['source_fragments'][0]['span_id'] == required['id']
+        assert 'data' not in issues[0]['source_fragments'][0]
+
+
 def test_original_link_rejects_stale_source_revision(monkeypatch):
     class Pool:
         def acquire(self):

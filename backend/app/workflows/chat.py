@@ -274,6 +274,7 @@ def _prepare_claim_checks(claims, passages, question, visuals):
             "Covered=true requires the answer to state the fact and its material conditions; do not infer an "
             "omitted rule from a related fact. For a broad overview require the main themes, not every item. "
             "For supplied original visual pages, inspect the original diagram/table and preserve requested direction, units and qualifications. "
+            "Include original visual IDs for facts that depend on those images. Use text span IDs for facts established by the supplied text. "
             "Do not require unrelated background, infer diagram meaning from text labels alone, repair OCR or invent facts. For an empty "
             "answer, mark available required facts covered=false; use requirements=[] only if no answer is established. "
             "Each requirement has fact, evidence=[exact source span IDs], and covered=true or false. Select enough "
@@ -309,12 +310,18 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
         checked = _CoverageChecks.model_validate(results[slot])
         if claims and not checked.requirements:
             raise ValueError("Required-fact checklist was empty for a nonempty answer")
+        reviewed_pages = {support['citation'] for claim in claims for support in claim['support'] if support.get('kind') == 'visual'}
         for requirement in checked.requirements:
             if any(id not in spans and id not in visuals for id in requirement.evidence):
                 raise ValueError("Coverage check invented or misplaced omission evidence")
             if not claims or not requirement.covered:
-                issues.append({"error":"Missing required fact: "+requirement.fact,
-                    "source_fragments":[{"span_id":id,**(spans[id] if id in spans else visual_description(visuals[id]))} for id in dict.fromkeys(requirement.evidence)]})
+                reason = 'Missing required fact: '
+            elif any(id in visuals and visuals[id]['citation'] not in reviewed_pages for id in requirement.evidence):
+                reason = 'Required visual fact lacks a checked original-page citation: '
+            else:
+                continue
+            issues.append({'error': reason + requirement.fact,
+                'source_fragments': [{'span_id': id, **(spans[id] if id in spans else visual_description(visuals[id]))} for id in dict.fromkeys(requirement.evidence)]})
     return issues
 
 
