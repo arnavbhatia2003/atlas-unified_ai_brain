@@ -167,6 +167,19 @@ These tasks follow the manual demo unless the teacher explicitly tests the corre
 
 ## Next execution order
 
-T02–T04 and T18/T21 are complete at their stated scope. The first full frozen candidate pass exposed missing HP prerequisites, incomplete TI qualifications and four visual-capability failures. Work on the first failed evidence stage, then rerun those cases and related regressions. The ESD control-character repair is already verified separately. Hosted calls stopped after a 503 at 142/150 campaign attempts; do not start another comparison merely to spend the remainder. The existing Codespace now has verified NASA export replays. Next validate mixed scans and handwriting before choosing the authenticated upload transport. Continue T05/T08–T22 before T23–T26; preserve the saved runtime and all failed reports. No silent loss of visual evidence is an acceptable fallback.
+**5 November checkpoint.** Seven of 33 delivery tasks are checked. Nineteen demo tasks and seven wider delivery tasks remain open. The five groundwork items are complete. Use the presentation checklist during the actual demo.
+
+The local PostgreSQL volume returned a storage I/O error. Re-establish demo database readiness while preserving the existing volume. Offline work can continue on a disposable database. The HP rerun reached Gemini and stopped after a generation 503. Keep that result with the earlier omission and resume the targeted live comparison when the endpoint is healthy within the agreed allowance. See [the current audit](docs/AUDIT.md#ocr-picture-export-and-chat-stream-repairs--5-november-2026).
+
+| Open tasks | What closes them |
+|---|---|
+| T05–T06 | Validate budget handling across the full workflow, then select model roles using paired results for quality, latency and allowance. |
+| T08–T10 | Find and cite original diagram pages. Reject wrong visual claims. Compare mixed scans and handwriting in Codespaces, then verify authenticated upload processing and visible worker failure. |
+| T11–T14 | Verify qualified table values and exact identifiers. Compare bounded context on frozen cases and verify complete retrieval, revision conflicts and stale references. |
+| T15–T17 | Repair and rerun the HP and TI omissions. Verify supported answers, injection resistance, follow-ups and source changes. |
+| T19–T20, T22 | Finish live progress and source review in the browser. Link complete LangSmith traces and calibrate Ragas and model checks against independent source review. |
+| T23–T26 | Pass the post-repair frozen suite and the browser upload-to-citation rehearsal within the laptop and allowance limits. Run the teacher-selected holdout last. |
+| T27–T30 | Validate record imports and sync, asset identity and graph evidence, RCA/compliance, and any additional formats with representative sources. |
+| T31–T33 | Verify identity and corpus isolation, scale and database recovery, and release monitoring before wider deployment. |
 
 Use the existing tools only where they help: Context7 for installed SDK contracts; the PDF skill for original-page review; Ponytail for focused fixes; Ragas and LangSmith for their defined measurements; Exa/DeepWiki for a specific public research question. [Operations](docs/OPERATIONS.md#developer-tools-and-skills) owns their commands and boundaries. No extra tool installation is required to begin this list.
