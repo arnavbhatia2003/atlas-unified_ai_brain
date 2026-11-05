@@ -99,7 +99,7 @@ That mode supports selectable text, structured records and hosted chat. It does 
 
 In Ask Copilot, choose one to eight uploaded manuals. All sources and asset records is a separate explicit choice. Changing manuals or visual pages starts a new conversation. Refresh retains source/page selection in the URL; it does not retain the conversation. Missing IDs stop the request rather than selecting other files.
 
-The original-page picker offers a checkbox for page 1 of a one-page source. For longer manuals, open the original to identify a physical page, then enter that number in the picker.
+The original-page picker offers a checkbox for page 1 of a one-page source. For longer manuals, search by exact figure number or open the original to identify a physical page. Search uses indexed captions and imported OCR labels from the selected manuals.
 
 For a reviewed Codespace result, copy its `manifest.json`, `source.pdf` and `document.json` to one local folder. Apply the additive schema update with `backend/manage.py init-db` as the schema owner. Then explicitly import the figure hints against the ID of the saved original:
 
@@ -107,7 +107,7 @@ For a reviewed Codespace result, copy its `manifest.json`, `source.pdf` and `doc
 backend/.venv/Scripts/python.exe backend/manage.py import-figure-hints --document-id 42 --job-output evaluation-results/your-reviewed-codespace-job
 ```
 
-Use your actual document ID and folder. The import needs read access to the saved document and insert/update access to `document_figure_hints`. The API needs read access to that table. The import accepts successful batches of up to ten physical pages and output files up to 16 MiB. In Ask Copilot, select the manual, open **Original visual pages**, and enter a figure number such as `1-4`. Check the suggested original page before adding it. Imported labels do not establish which arrow, value or condition the source supports. Pages without an imported matching label still need manual selection. This import makes no remote request.
+Use your actual document ID and folder. The import needs read access to the saved document and insert/update access to `document_figure_hints`. The API needs read access to that table. The import accepts successful batches of up to ten physical pages and output files up to 16 MiB. In Ask Copilot, select the manual, open **Original visual pages**, and enter a figure number such as `1-4`. Check the suggested original page before adding it. Imported labels do not establish which arrow, value or condition the source supports. Pages without a matching label still need manual selection. This import makes no remote request.
 
 Expand Original visual pages for a scan, diagram or table with missing text. Open the original, enter physical PDF page numbers beside the manual (comma separated, within 1–1000), then Apply physical pages. Select at most four pages total and ask the question. Prepared input is limited to 8 MiB; original images are limited to 16 million pixels. This performs no local OCR/model inference. An unsupported configured model produces an explicit capability error. Check Audit for actual visual-answer measurements before presenting this route as accepted.
 
