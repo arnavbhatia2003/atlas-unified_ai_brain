@@ -86,6 +86,11 @@ export const api = {
     getJSON<AssetDoc>(`/api/asset/${encodeURIComponent(id)}`, signal),
   documents: (signal?: AbortSignal) =>
     getJSON<DocumentParse[]>('/api/documents', signal),
+  figurePages: (ids: number[], figure: string) => {
+    const query = new URLSearchParams({ figure })
+    ids.forEach(id => query.append('document_id', String(id)))
+    return getJSON<{ pages: { document_id: number; filename: string; sha256: string; page: number }[]; truncated: boolean }>(`/api/documents/figure-pages?${query}`)
+  },
   startIngestPath: (path: string, extract_assets = false) =>
     sendJSON<IngestJob>('POST', '/api/documents/ingest-path', { path, extract_assets }),
   reprocessDocument: (id: number, extract_assets = false) =>

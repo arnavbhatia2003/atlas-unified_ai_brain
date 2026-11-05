@@ -92,9 +92,45 @@ export function AskCopilot() {
 function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; filename:string; page_count:number; sha256:string}[]; pages:VisualPage[]; onApply:(pages:VisualPage[]) => void}) {
   const [draft, setDraft] = useState<Record<number,string>>(() => Object.fromEntries(documents.map(doc => [doc.id, pages.filter(item => item.document_id === doc.id).map(item => item.page).join(', ')])))
   const [error, setError] = useState('')
+  const [figure, setFigure] = useState('')
+  const [finding, setFinding] = useState(false)
+  const [findError, setFindError] = useState('')
+  const [matches, setMatches] = useState<Awaited<ReturnType<typeof api.figurePages>> | null>(null)
+
+  async function findFigure(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFinding(true)
+    setFindError('')
+    setMatches(null)
+    try {
+      setMatches(await api.figurePages(documents.map(doc => doc.id), figure.trim()))
+    } catch (error) {
+      setFindError(error instanceof Error ? error.message : 'Figure search failed. Open the original to choose a page.')
+    } finally {
+      setFinding(false)
+    }
+  }
+
   return <details className="mb-4 border border-border p-3 text-sm" open={pages.length > 0}>
     <summary className="cursor-pointer">Original visual pages · {pages.length} selected</summary>
     <p className="my-2 text-muted-foreground">For diagrams, scans or missing table labels, select up to four physical pages in total, within pages 1–1000 (8 MiB prepared input). For a longer manual, open the original to find its physical page. A supported Gemini model must inspect the selected pages. This does not run Docling. Changing pages starts a new conversation.</p>
+    <form className="mb-3 flex items-end gap-2" onSubmit={findFigure}>
+      <label className="space-y-1">Figure number
+        <Input required maxLength={14} pattern={'[0-9]{1,4}(?:[.\\-][0-9]{1,4}){0,2}'} placeholder="e.g. 1-4" value={figure} disabled={finding} onChange={event => { setFigure(event.target.value); setMatches(null); setFindError('') }} />
+      </label>
+      <Button type="submit" size="sm" variant="outline" disabled={finding || !documents.length}>{finding ? 'Searching…' : 'Find figure pages'}</Button>
+    </form>
+    {findError && <p role="alert" className="text-destructive">{findError}</p>}
+    {matches && <div className="mb-3 space-y-2">
+      <p role="status" className="text-muted-foreground">{matches.pages.length ? 'Possible locations from imported OCR labels. Check the original before selecting a page.' : 'No imported figure label matched. Open the original and choose its physical page.'} {matches.truncated && 'Showing the first 20 matches.'}</p>
+      {matches.pages.map(match => <div key={`${match.document_id}:${match.page}`} className="flex flex-wrap items-center gap-2">
+        <a className="underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${match.document_id}/file?sha256=${match.sha256}#page=${match.page}`}>{match.filename} · page {match.page}</a>
+        <Button type="button" size="sm" variant="outline" onClick={() => setDraft(current => {
+          const selected = (current[match.document_id] ?? '').split(',').map(value => value.trim()).filter(Boolean)
+          return { ...current, [match.document_id]: [...new Set([...selected, String(match.page)])].join(', ') }
+        })}>Add page {match.page}</Button>
+      </div>)}
+    </div>}
     <form className="space-y-3" onSubmit={event => {
       event.preventDefault()
       const next = documents.flatMap(doc => (draft[doc.id] ?? '').trim() ? draft[doc.id].split(',').map(value => ({document_id:doc.id, page:/^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN})) : [])

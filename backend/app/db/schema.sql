@@ -181,6 +181,15 @@ create table if not exists document_parses (
 create index if not exists document_parses_system_idx on document_parses (system);
 create index if not exists document_parses_status_idx on document_parses (status);
 
+create table if not exists document_figure_hints (
+    document_id bigint not null references document_parses(id) on delete cascade,
+    page int not null check (page between 1 and 1000),
+    source_sha256 text not null,
+    artifact_sha256 text not null,
+    figures text[] not null,
+    primary key (document_id, page)
+);
+
 create table if not exists document_chunks (
     document_id bigint not null references document_parses(id) on delete cascade,
     chunk_index int not null,

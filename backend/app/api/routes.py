@@ -9,8 +9,9 @@ from __future__ import annotations
 import json
 import asyncio
 from typing import Any
-from typing import Literal
+from typing import Annotated, Literal
 
+from asyncpg import UndefinedTableError
 from fastapi import APIRouter, File, Query, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
@@ -24,6 +25,7 @@ from app.services.document_ingest import (
     _clean_system_name,
 )
 from app.services.document_jobs import JobBusy, JobUnavailable, registry as job_registry
+from app.services.figure_hints import FIGURE_NUMBER, find_figure_pages
 from app.workflows.chat import run_chat_events
 from app.workflows.compliance import run_compliance_events
 from app.workflows.rca import run_rca_events
@@ -333,6 +335,20 @@ async def list_documents() -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+@router.get('/documents/figure-pages')
+async def document_figure_pages(
+    figure: str = Query(pattern=rf'^{FIGURE_NUMBER}$', max_length=14),
+    document_id: list[Annotated[int, Field(gt=0, le=2**63 - 1)]] = Query(min_length=1, max_length=_DOCUMENT_COUNT_LIMIT),
+) -> dict[str, Any]:
+    """Return possible locations in selected originals, with no extracted answer text."""
+    try:
+        async with get_pool().acquire() as conn:
+            pages = await find_figure_pages(conn, document_id, figure)
+    except UndefinedTableError:
+        raise HTTPException(503, 'Figure index unavailable. Apply the database schema upgrade or open the original to choose a page.') from None
+    return {'pages': pages[:20], 'truncated': len(pages) > 20}
 
 
 @router.get("/documents/{document_id}/file")

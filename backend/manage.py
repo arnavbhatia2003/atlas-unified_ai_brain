@@ -10,10 +10,29 @@ from dotenv import load_dotenv
 from app.config import ENV_FILE, get_settings
 
 
-async def run(action):
+async def run(action, document_id=None, job_output=None):
     load_dotenv(ENV_FILE)
     try:
         settings = get_settings()
+        if action == 'import-figure-hints':
+            from app.services.figure_hints import read_figure_hints, store_figure_hints
+            try:
+                source_sha256, hints = read_figure_hints(job_output)
+            except (OSError, ValueError):
+                print('Figure hints rejected. Check the job files, size, successful validation, source hash and physical page mapping.')
+                return 1
+            conn = await asyncpg.connect(settings.database_url, timeout=10)
+            try:
+                if not await store_figure_hints(conn, document_id, source_sha256, hints):
+                    print('Figure hints rejected. The selected saved PDF does not match the source hash or page range.')
+                    return 1
+            except asyncpg.UndefinedTableError:
+                print('Figure index unavailable. Apply the database schema upgrade with backend/manage.py init-db.')
+                return 1
+            finally:
+                await conn.close()
+            print(f'Indexed navigation hints from {len(hints)} physical page(s). Inspect the original before using a hint as evidence.')
+            return 0
         if action == "check-model":
             from app.workflows.chat import _triage
             result = await _triage("How do I find firmware recovery steps in an uploaded technical manual?")
@@ -52,5 +71,10 @@ async def run(action):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "check-model", "init-db"))
-    raise SystemExit(asyncio.run(run(parser.parse_args().action)))
+    parser.add_argument("action", choices=("check", "check-model", "init-db", "import-figure-hints"))
+    parser.add_argument('--document-id', type=int)
+    parser.add_argument('--job-output', type=Path)
+    args = parser.parse_args()
+    if args.action == 'import-figure-hints' and (args.document_id is None or not 1 <= args.document_id <= 2**63 - 1 or args.job_output is None):
+        parser.error('import-figure-hints requires --document-id and --job-output')
+    raise SystemExit(asyncio.run(run(args.action, args.document_id, args.job_output)))
