@@ -824,7 +824,7 @@ def review_environment(monkeypatch):
         values=dict(chat_provider='google_genai',chat_model=model,chat_fast_model=model,
             gemini_max_rpd=20,gemini_fast_max_rpd=500,chat_max_model_calls=24,
             chat_max_estimated_tokens=400000,gemini_max_estimated_tpm=200000,
-            gemini_max_rpm=4,gemini_fast_max_rpm=12,chat_generation_timeout_seconds=90,chat_timeout_seconds=360)
+            gemini_max_rpm=120,gemini_fast_max_rpm=120,nvidia_max_rpm=35,chat_generation_timeout_seconds=90,chat_timeout_seconds=360)
         config=SimpleNamespace(**(values|overrides))
         monkeypatch.setattr(budget,'get_pool',lambda:pool)
         for module in (budget,chat,llm):
@@ -851,7 +851,7 @@ def test_reservations_survive_contexts_and_failed_or_cancelled_attempts(monkeypa
         model = 'budget-test-'+uuid4().hex
         config = SimpleNamespace(chat_model=model,chat_fast_model='fast-'+model,gemini_max_rpd=2,
             gemini_fast_max_rpd=10,chat_max_model_calls=10,chat_max_estimated_tokens=100000,
-            gemini_max_estimated_tpm=20000)
+            gemini_max_estimated_tpm=20000,gemini_max_rpm=120)
         monkeypatch.setattr(budget,'get_pool',lambda:pool)
         monkeypatch.setattr(budget,'get_settings',lambda:config)
         events = []
@@ -886,7 +886,7 @@ def test_concurrent_admission_cannot_overbook_daily_limit(monkeypatch):
         monkeypatch.setattr(budget,'get_pool',lambda:pool)
         monkeypatch.setattr(budget,'get_settings',lambda:SimpleNamespace(chat_model=model,chat_fast_model=model,
             gemini_max_rpd=2,gemini_fast_max_rpd=500,chat_max_model_calls=24,chat_max_estimated_tokens=400000,
-            gemini_max_estimated_tpm=200000))
+            gemini_max_estimated_tpm=200000,gemini_max_rpm=120,gemini_fast_max_rpm=120))
         try:
             with budget.chat_budget('concurrent',lambda *a,**k:None):
                 results = await asyncio.gather(*(budget.admit_google_call(model,[],{},4096) for _ in range(4)),return_exceptions=True)
@@ -910,6 +910,34 @@ def test_per_turn_rejection_is_terminal_and_does_not_touch_database(monkeypatch)
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('provider', ['google_genai', 'nvidia'])
+def test_rolling_request_limit_survives_operation_boundary(review_environment, provider):
+    async def run():
+        config_overrides = {'nvidia_max_rpm': 1, 'chat_fast_model': 'fast-' + uuid4().hex} if provider == 'nvidia' else {
+            'gemini_max_rpm': 4, 'gemini_fast_max_rpm': 1,
+        }
+        async with review_environment(chat_provider=provider, **config_overrides) as (pool, config):
+            async def admit(model, kind):
+                return await budget._admit_call(model, [], {}, 128, provider=provider, kind=kind)
+
+            with budget.chat_budget('minute-first', lambda *args, **kwargs: None):
+                first = await admit(config.chat_model, 'chat')
+                await budget.finish_google_call(first, status='cancelled')
+            kind = 'embedding' if provider == 'nvidia' else 'chat'
+            with budget.chat_budget('minute-blocked', lambda *args, **kwargs: None):
+                with pytest.raises(budget.ChatBudgetExceeded, match='one-minute request'):
+                    await admit(config.chat_fast_model, kind)
+
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select actual_tokens from chat_model_attempts where id=$1', first) is None
+                await conn.execute("update chat_model_attempts set started_at=now()-interval '61 seconds' where id=$1", first)
+            with budget.chat_budget('minute-recovered', lambda *args, **kwargs: None):
+                second = await admit(config.chat_fast_model, kind)
+                await budget.finish_google_call(second, status='succeeded', usage={'total_tokens': 100})
+
+    asyncio.run(run())
+
+
 def test_completed_usage_reconciles_turn_reservation_before_next_call(monkeypatch):
     async def run():
         pool=await asyncpg.create_pool(get_settings().database_url,min_size=1,max_size=2)
@@ -917,7 +945,7 @@ def test_completed_usage_reconciles_turn_reservation_before_next_call(monkeypatc
         monkeypatch.setattr(budget,'get_pool',lambda:pool)
         monkeypatch.setattr(budget,'get_settings',lambda:SimpleNamespace(chat_model=model,chat_fast_model=model,
             gemini_max_rpd=20,gemini_fast_max_rpd=500,chat_max_model_calls=24,chat_max_estimated_tokens=20000,
-            gemini_max_estimated_tpm=20000))
+            gemini_max_estimated_tpm=20000,gemini_max_rpm=120,gemini_fast_max_rpm=120))
         try:
             with budget.chat_budget('reconcile',lambda *a,**k:None):
                 for _ in range(2):

@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from app.config import get_settings
 from app.db import get_pool
+from app.services.rate_limit import gemini_requests_per_minute
 
 _current = ContextVar('chat_budget', default=None)
 _planned = ContextVar('planned_google_call', default=None)
@@ -211,8 +212,7 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
     settings = get_settings()
     provider=settings.chat_provider
     by_model = {model:sum(r[0]==model for r in requests) for model,*_ in requests}
-    paced_seconds = len(requests)*60/getattr(settings,'nvidia_max_rpm',35) if provider=='nvidia' else sum(count*60/(min(settings.gemini_max_rpm,settings.gemini_fast_max_rpm) if model==settings.chat_model==settings.chat_fast_model
-                         else settings.gemini_fast_max_rpm if model==settings.chat_fast_model else settings.gemini_max_rpm)
+    paced_seconds = len(requests)*60/settings.nvidia_max_rpm if provider=='nvidia' else sum(count*60/gemini_requests_per_minute(settings, model)
                         for model,count in by_model.items())
     remaining = state['deadline']-time.monotonic() if state is not None else settings.chat_timeout_seconds
     if paced_seconds >= remaining:
@@ -272,22 +272,31 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
     if own:
         p=(await _reserve_calls([(model,messages,kwargs,output_limit)],provider=provider,kind=kind))[0]
     try:
+        settings = get_settings()
+        rpm = settings.nvidia_max_rpm if provider == 'nvidia' else gemini_requests_per_minute(settings, model)
         estimated=_estimate(messages,kwargs,(output_limit or 4096) if provider=='google_genai' else output_limit or 0)
         if (state['blocked'] and not own) or model!=p['model'] or estimated>p['estimated']:
             _reject(state,'The source request no longer fits its reserved model/input budget. No request was sent.')
         p['used'] = True
         async with get_pool().acquire() as conn, conn.transaction():
             await conn.execute('select pg_advisory_xact_lock(71920462)')
-            usage = await conn.fetchrow("""select coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where not pending and started_at>now()-interval '1 minute' and id!=$2),0) as minute_tokens,
-                bool_or(provider_status=429) as cooling from chat_model_attempts where provider=$3 and (model=$1 or $3='nvidia') and started_at>now()-interval '24 hours'""",model,p['id'],provider)
+            usage = await conn.fetchrow("""select
+                count(*) filter(where not pending and started_at>statement_timestamp()-interval '1 minute'
+                    and id!=$2 and (status!='cancelled' or actual_tokens is distinct from 0)) as minute_calls,
+                coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where not pending
+                    and started_at>statement_timestamp()-interval '1 minute' and id!=$2),0) as minute_tokens,
+                bool_or(provider_status=429) as cooling from chat_model_attempts
+                where provider=$3 and (model=$1 or $3='nvidia') and started_at>statement_timestamp()-interval '24 hours'""",model,p['id'],provider)
             if time.monotonic()>=state['deadline']:
                 _reject(state,'The operation deadline has ended. No new provider request was sent.')
-            if usage['cooling'] or (provider=='google_genai' and usage['minute_tokens']+estimated>get_settings().gemini_max_estimated_tpm):
+            if usage['cooling'] or (provider=='google_genai' and usage['minute_tokens']+estimated>settings.gemini_max_estimated_tpm):
                 _reject(state,'Reserved source call paused by local token admission or a provider 429. No request was sent; retry later without changing keys.')
-            await conn.execute('update chat_model_attempts set pending=false,started_at=now(),reserved_tokens=$2 where id=$1',p['id'],estimated)
+            if usage['minute_calls'] >= max(1, math.floor(rpm)):
+                _reject(state,'The local rolling one-minute request allowance is full. No request was sent; retry later.')
+            await conn.execute('update chat_model_attempts set pending=false,started_at=statement_timestamp(),reserved_tokens=$2 where id=$1',p['id'],estimated)
         if time.monotonic()>=state['deadline']:
             _reject(state,'The operation deadline has ended. No new provider request was sent.')
-        if state['tokens']-p['estimated']+estimated>get_settings().chat_max_estimated_tokens:
+        if state['tokens']-p['estimated']+estimated>settings.chat_max_estimated_tokens:
             _reject(state,'Reported usage leaves insufficient room in this operation’s estimated-token budget. No new request was sent; narrow the question or upload.')
         state['tokens']+=estimated-p['estimated']
         state['reservations'][p['id']]=estimated

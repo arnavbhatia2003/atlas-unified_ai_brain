@@ -94,7 +94,7 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
   const [error, setError] = useState('')
   return <details className="mb-4 border border-border p-3 text-sm" open={pages.length > 0}>
     <summary className="cursor-pointer">Original visual pages · {pages.length} selected</summary>
-    <p className="my-2 text-muted-foreground">For diagrams, scans or missing table labels, select up to four physical pages in total, within pages 1–1000 (8 MiB prepared input). A supported Gemini model must inspect them. This does not run Docling. Changing pages starts a new conversation.</p>
+    <p className="my-2 text-muted-foreground">For diagrams, scans or missing table labels, select up to four physical pages in total, within pages 1–1000 (8 MiB prepared input). For a longer manual, open the original to find its physical page. A supported Gemini model must inspect the selected pages. This does not run Docling. Changing pages starts a new conversation.</p>
     <form className="space-y-3" onSubmit={event => {
       event.preventDefault()
       const next = documents.flatMap(doc => (draft[doc.id] ?? '').trim() ? draft[doc.id].split(',').map(value => ({document_id:doc.id, page:/^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN})) : [])
@@ -107,7 +107,14 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
     }}>
       {documents.map(doc => <label key={doc.id} className="block space-y-1">
         <span>{doc.filename} · <a className="underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${doc.id}/file?sha256=${doc.sha256}`}>Open original ({doc.page_count} pages)</a></span>
-        <Input aria-label={`Physical pages from ${doc.filename}`} placeholder="Physical pages, e.g. 2, 5" value={draft[doc.id] ?? ''} onChange={event => setDraft({...draft,[doc.id]:event.target.value})} />
+        {doc.page_count === 1 ? (
+          <span className="flex items-center gap-2">
+            <input type="checkbox" aria-label={`Include physical page 1 from ${doc.filename}`} checked={draft[doc.id] === '1'} onChange={event => setDraft({...draft,[doc.id]:event.target.checked ? '1' : ''})} />
+            Include physical page 1
+          </span>
+        ) : (
+          <Input aria-label={`Physical pages from ${doc.filename}`} placeholder="Physical pages, e.g. 2, 5" value={draft[doc.id] ?? ''} onChange={event => setDraft({...draft,[doc.id]:event.target.value})} />
+        )}
       </label>)}
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <Button type="submit" size="sm" variant="outline">Apply physical pages</Button>

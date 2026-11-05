@@ -4,6 +4,8 @@ Review date: 5 November 2026. Scope: the existing working checkout.
 
 ## OCR picture export and chat stream repairs — 5 November 2026
 
+The guarded request path now enforces a rolling one-minute request limit from the ledger. Two offline regressions showed a second admission after the first operation ended at a one-request limit. Both now reject it and admit work after the first row leaves the minute window. The full suite passed 542 tests in 49.06 seconds. The capped HP follow-up again received a generation 503 and returned source excerpts in 17.497 seconds. LangSmith confirmed three admitted attempts, including the retry stopped before SDK dispatch, and two SDK calls. See `application-hp-budget-rerun-20261105-01.json` and its trace companion. There was no new generated answer to grade.
+
 The original database later passed a read-only SQL query and `manage.py check` with its normal login. The check verified pgvector, application tables and the budget schema. No repair or volume change was applied. The cause of the earlier I/O error remains unknown. Evidence is `evaluation-results/hp-prerequisite-20261105/local-readiness-recheck-01.txt`.
 
 Two offline cases showed that a reserved check could start after actual usage pushed the turn over its token limit. Two more showed initial or correction drafts spending the last available call. Both providers now recheck reconciled usage at admission. Drafts leave a call for completeness, including on Google transport retry. All 540 offline backend tests passed in 48.72 seconds. See the reserved-review-budget and draft-budget logs under evaluation-results/langchain-docling-evals-20261031/. The run tested local enforcement without hosted inference.

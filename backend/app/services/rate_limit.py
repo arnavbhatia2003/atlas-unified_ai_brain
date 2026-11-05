@@ -35,17 +35,19 @@ def get_rate_limiter() -> InMemoryRateLimiter:
     )
 
 
+def gemini_requests_per_minute(settings, model: str) -> float:
+    if model != settings.chat_fast_model:
+        return settings.gemini_max_rpm
+    if model == settings.chat_model:
+        return min(settings.gemini_max_rpm, settings.gemini_fast_max_rpm)
+    return settings.gemini_fast_max_rpm
+
+
 @lru_cache
 def get_gemini_rate_limiter(model: str) -> InMemoryRateLimiter:
     """Share a bucket for the same model across stages, independent of NVIDIA."""
-    settings = get_settings()
-    rpm = settings.gemini_max_rpm
-    if model == settings.chat_fast_model and model != settings.chat_model:
-        rpm = settings.gemini_fast_max_rpm
-    elif model == settings.chat_fast_model:
-        rpm = min(rpm, settings.gemini_fast_max_rpm)
     return InMemoryRateLimiter(
-        requests_per_second=rpm / 60.0,
+        requests_per_second=gemini_requests_per_minute(get_settings(), model) / 60.0,
         check_every_n_seconds=0.1,
         max_bucket_size=1,
     )
