@@ -27,6 +27,7 @@ class _Validation(_WorkerModel):
 
 class _Manifest(_WorkerModel):
     source_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    artifact_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     physical_pages: list[_Page] = Field(min_length=1, max_length=10)
     exit_code: Literal[0]
     failure: Literal[None]
@@ -66,11 +67,13 @@ def read_figure_hints(directory: Path) -> tuple[str, dict[int, dict]]:
         data = artifact.read(limit + 1)
     if len(data) > limit:
         raise ValueError('Parser output exceeds 16 MiB. Run a smaller page batch.')
+    digest = hashlib.sha256(data).hexdigest()
+    if manifest.artifact_sha256 is not None and manifest.artifact_sha256 != digest:
+        raise ValueError('The parser output hash does not match its job manifest.')
     parsed = _WorkerOutput.model_validate_json(data)
     pages = sorted(page for batch in parsed.documents for page in batch.physical_pages)
     if len(set(pages)) != len(pages) or pages != sorted(manifest.physical_pages) or set(pages) != {c.page for c in parsed.chunks}:
         raise ValueError('The parser output does not match the completed physical pages.')
-    digest = hashlib.sha256(data).hexdigest()
     hints = {page: set() for page in pages}
     for chunk in parsed.chunks:
         hints[chunk.page].update(_FIGURE_LABEL.findall(chunk.text))

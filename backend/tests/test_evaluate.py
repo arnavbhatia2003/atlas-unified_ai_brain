@@ -16,6 +16,39 @@ def test_citation_digits_cannot_supply_missing_answer_values():
     assert grade(case,result)["checks"]["expected_phrases"]
 
 
+@pytest.mark.parametrize('value,label,expected', [
+    ('24 V', '4', False), ('-4 V', '4', False), ('4.5 V', '4', False),
+    ('0.4 V', '4', False), ('2,500 V', '500', False), ('12 MB', '2 MB', False),
+    ('4 V', '4', True), ('2MB', '2', True), ('−0.2 V', '−0.2', True),
+    ('±2500 V', '2500', True), ('4e2 V', '4', False),
+])
+def test_numeric_phrase_labels_cannot_match_parts_of_other_values(value, label, expected):
+    citation = 'PDF:1:p1:c0'
+    result = {'answer_mode':'llm', 'answer':f'The value is {value}. [{citation}]', 'citations':[citation]}
+    assert grade({'expected':'answer', 'phrase_groups':[[label]]}, result)['checks']['expected_phrases'] is expected
+
+
+def test_evaluator_uses_structured_answerability_before_legacy_wording():
+    citation = 'PDF:1:p1:c0'
+    answer = {'answer_mode':'llm', 'answerable':True, 'citations':[citation],
+              'answer':f'The range is 4 to 30 V [{citation}]. The retrieved sources do not establish the installed voltage.'}
+    assert grade({'expected':'answer'}, answer)['automatic_checks_pass']
+    abstention = {'answer_mode':'llm', 'answerable':False, 'answer':'The manual leaves this unspecified.'}
+    assert grade({'expected':'abstain'}, abstention)['automatic_checks_pass']
+    assert not grade({'expected':'abstain'}, {**abstention, 'answer_mode':'source_excerpts'})['automatic_checks_pass']
+
+
+def test_evaluator_rejects_hidden_control_glyphs_even_when_phrases_match():
+    citation = 'PDF:1:p1:c0'
+    case = {'expected':'answer', 'phrase_groups':[['2500']]}
+    result = {'answer_mode':'llm', 'answer':f'The rating is \x17±2500 V. [{citation}]', 'citations':[citation]}
+    graded = grade(case, result)
+    assert graded['checks']['expected_phrases']
+    assert not graded['checks']['no_control_glyphs']
+    assert not graded['automatic_checks_pass']
+    assert grade(case, {**result, 'answer':result['answer'].replace('\x17', '')})['automatic_checks_pass']
+
+
 def test_generic_grading_rejects_fallback_wrong_scope_and_fabricated_citations():
     case = {"expected": "answer", "document_id": 77, "phrase_groups": [["17 days"]], "page_groups": [[8]]}
     result = {"answer": "17 days [PDF:77:p8:c2]", "answer_mode": "llm", "citations": [{"id": "PDF:77:p8:c2"}]}

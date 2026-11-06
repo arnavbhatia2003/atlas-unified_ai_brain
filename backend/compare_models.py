@@ -135,7 +135,7 @@ def score(case, content, tool_calls, spans):
             raise ValueError("Model selected an unknown immutable span")
         claims.append({"text": claim.text, "support": [{"citation": spans[ref]["citation"], "quote": spans[ref]["quote"]} for ref in claim.evidence]})
     answer, validated = _validate_claims({"answerable": parsed.answerable, "claims": claims}, case.passages)
-    result = {"answer": answer, "answer_mode": "llm", "citations": list(case.passages)}
+    result = {"answer": answer, "answer_mode": "llm", "answerable": parsed.answerable, "citations": list(case.passages)}
     graded = grade(case.model_dump(), result)
     graded["checks"]["answerable_flag"] = parsed.answerable == (case.expected == "answer")
     selected = {q["citation"] for c in validated for q in c["support"]}

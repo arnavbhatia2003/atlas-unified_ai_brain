@@ -88,6 +88,19 @@ def test_figure_hints_are_scoped_and_keep_native_evidence(exported_job):
     asyncio.run(run())
 
 
+def test_manifest_digest_binds_same_page_parser_output(exported_job):
+    directory, manifest, output = exported_job
+    artifact = directory / 'document.json'
+    manifest['artifact_sha256'] = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    (directory / 'manifest.json').write_text(json.dumps(manifest))
+    assert read_figure_hints(directory)[1][2]['figures'] == ['7-2', '7.2']
+
+    output['chunks'][1]['text'] = 'Figure 8-6: unrelated layout'
+    artifact.write_text(json.dumps(output))
+    with pytest.raises(ValueError, match='output hash'):
+        read_figure_hints(directory)
+
+
 def test_native_figure_captions_are_scoped_exact_and_current():
     async def run():
         conn = await asyncpg.connect(get_settings().database_url)

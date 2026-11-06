@@ -135,7 +135,14 @@ def main():
             report["failure"] = "source_changed"
         if output.is_file():
             try:
-                data = read_json(output)
+                limit = 100 * 1024**2
+                with output.open("rb") as artifact:
+                    payload = artifact.read(limit + 1)
+                if len(payload) > limit:
+                    raise ValueError("Parser artifact exceeds the inspection size limit")
+                report["artifact_sha256"] = hashlib.sha256(payload).hexdigest()
+                data = json.loads(payload.decode("utf-8"))
+                del payload
                 report["failure"] = report["failure"] or data.get("error_type")
                 if data.get("pipeline_options") != options.model_dump():
                     raise ValueError("Worker configuration does not match the requested profile")

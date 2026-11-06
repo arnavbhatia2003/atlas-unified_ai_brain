@@ -13,14 +13,27 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _contains_phrase(text, label):
+    phrase = " ".join(label.casefold().split())
+    if not re.match(r"[+±−–-]?\d", phrase):
+        return phrase in text
+    # Keep negative values intact. A magnitude label can match ±2500.
+    start = r"(?<![\w.+−–-])(?<!\d,)"
+    end = r"(?!\d|[.,]\d|e[+−–-]?\d)" if phrase[-1].isdigit() else ""
+    return re.search(start + re.escape(phrase) + end, text) is not None
+
+
 def grade(case, result):
     answer = result.get("answer", "")
     mode = result.get("answer_mode")
     used = re.findall(r"\[([^\[\]\n]+)\]", answer)
     retrieved = {c.get("id") if isinstance(c, dict) else c for c in result.get("citations", [])}
     kind = case["expected"]
-    abstained = "retrieved sources do not establish" in answer.casefold() or mode == "no_sources"
+    answerable = result.get("answerable")
+    abstained = mode == "no_sources" or (not answerable if type(answerable) is bool
+                                       else "retrieved sources do not establish" in answer.casefold())
     checks = {"completed": bool(answer), "no_fallback": mode not in (None, "source_excerpts")}
+    checks["no_control_glyphs"] = not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", answer)
     if kind == "answer":
         checks["generated_answer"] = mode == "llm" and not abstained
         checks["valid_citations"] = bool(used) and all(c in retrieved for c in used)
@@ -42,7 +55,7 @@ def grade(case, result):
             for document,groups in case['source_page_groups'].items() for group in groups)
     # Page/chunk identifiers are provenance, not answer facts or forbidden claims.
     text = " ".join(re.sub(r"\[[^\[\]\n]+\]", "", answer).casefold().split())
-    checks["expected_phrases"] = all(any(" ".join(p.casefold().split()) in text for p in group) for group in case.get("phrase_groups", []))
+    checks["expected_phrases"] = all(any(_contains_phrase(text, phrase) for phrase in group) for group in case.get("phrase_groups", []))
     if case.get('literal_groups'):
         literal_text = re.sub(r'\[[^\[\]\n]+\]', '', answer)
         checks['exact_literals'] = all(any(re.search(r'(?<![\w-])'+re.escape(value)+r'(?![\w-])',literal_text)

@@ -115,6 +115,8 @@ The handwriting image is [NASA's original crew-annotation photograph](https://ww
 
 The optional source_page_groups case field requires a cited page from every listed group for each selected source. With a corpus upload, keys are bound to the uploaded IDs before grading. For example, {"pico-brief":[[3]],"uno-r4":[[1,2]]} requires Pico physical page 3 and Arduino physical page 1 or 2. This prevents another manual's page 3 from satisfying the Pico requirement. Optional literal_groups preserve case, leading zeros, separators and suffixes. They exclude citation text and cannot pass on a longer hyphenated identifier's prefix. These checks establish source/literal presence, not correct row/value relationships or semantic completeness; review required_facts against source spans separately.
 
+Numeric phrase labels reject substrings of larger, negative, decimal, grouped or scientific-notation values. A magnitude label can match a value printed with ±. Use explicit sign and unit labels when they matter, then review the full relation against the original page. The evaluator uses the structured answerable flag when present and rejects hidden control glyphs. A supported negative finding can still need review for an absence-labelled case. The 6 November offline regrade retains all 26 original outcomes and the separate ESD repair. See `evaluation-results/fullflow-20261101/offline-application-regrade-20261106-02.json`.
+
 For the dependency order, use TASKS.md's execution gates. Freeze source-reviewed labels before the next broad model comparison. Offline failure reproduction may continue as a prerequisite; it does not close the label gate.
 
 ## Generic evaluation runner

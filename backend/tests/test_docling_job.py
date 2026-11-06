@@ -107,3 +107,46 @@ def test_job_memory_limit_is_terminal():
     result = supervise(process, memory_mib=0)
     assert result["failure"] == "memory_limit"
     assert process.poll() is not None
+
+
+def test_batch_manifest_hash_matches_the_inspected_worker_bytes(monkeypatch, tmp_path):
+    import hashlib
+    import importlib.metadata
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    import pypdfium2 as pdfium
+    import docling_job
+    from app.services.figure_hints import read_figure_hints
+
+    source, output = tmp_path / "sample.pdf", tmp_path / "job"
+    with pdfium.PdfDocument.new() as pdf:
+        pdf.new_page(200, 200).close()
+        pdf.save(source)
+
+    def stub_worker(args, *, env, **kwargs):
+        original, artifact = Path(args[-3]), Path(args[-2])
+        options = json.loads(env["ATLAS_DOCLING_OPTIONS"])
+        artifact.write_text(json.dumps({"pipeline_options":options,
+            "documents":[{"status":"success","physical_pages":[1]}],
+            "chunks":[{"page":1,"text":"Figure 2: sample layout"}]}), encoding="utf-8")
+        artifact.with_name("source-evidence.json").write_text(json.dumps({
+            "source_sha256":hashlib.sha256(original.read_bytes()).hexdigest(),
+            "native_pages":[{"page":1,"text":""}],
+        }), encoding="utf-8")
+
+    config = tmp_path / "parser.json"
+    config.write_text('{"export_page_images":false}', encoding="utf-8")
+    monkeypatch.setenv("CODESPACES", "true")
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "argv", ["docling_job.py", str(source), "--pages", "1", "--config", str(config), "--output", str(output)])
+    monkeypatch.setitem(sys.modules, "fcntl", SimpleNamespace(LOCK_EX=1, LOCK_NB=2, flock=lambda *args: None))
+    monkeypatch.setattr(docling_job.psutil, "virtual_memory", lambda: SimpleNamespace(available=3 * 1024**3))
+    monkeypatch.setattr(docling_job.subprocess, "Popen", stub_worker)
+    monkeypatch.setattr(docling_job, "supervise", lambda process: {"exit_code":0, "failure":None})
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: "test")
+
+    assert docling_job.main() == 0
+    manifest = json.loads((output / "manifest.json").read_bytes())
+    assert manifest["artifact_sha256"] == hashlib.sha256((output / "document.json").read_bytes()).hexdigest()
+    assert read_figure_hints(output)[1][1]["figures"] == ["2"]

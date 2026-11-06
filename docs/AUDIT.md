@@ -2,6 +2,12 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Frozen evaluator and parser artifact binding — 6 November 2026
+
+Seven offline evaluator regressions exposed numeric substring matches and an answerability verdict overridden by prose. The evaluator now checks numeric boundaries, uses a structured verdict when supplied, and detects hidden control glyphs. The offline replay reproduced 19 original mechanical passes in 26 cases. It found 18 with the corrected evaluator. The original ESD answer is the only status change because it contains U+0017. The separately retained repaired ESD answer still passes. The four visual errors stayed unscored, and the HP/TI omission reviews still apply. No source labels or old reports changed. See `evaluation-results/fullflow-20261101/offline-application-regrade-20261106-02.json`.
+
+The figure importer accepted a substituted parser output with the same physical-page mapping. The batch controller now records the digest of the bytes it validates, and the importer checks that digest before extracting labels. The controller-to-import test uses a controlled worker output. The retained three-page Codespace export still reads under the earlier manifest format and locates Apollo Figure 1-4 on physical page 2 of the mixed PDF. Old manifests lack artifact binding. Digests do not authenticate the worker. See the `artifact-binding-20261106` logs and the mixed export's `legacy-import-check-20261106-01.json`. All 579 offline backend tests passed in 51.69 seconds. No hosted inference or Docling conversion ran.
+
 ## Daily review allowance and eight-manual rehearsal — 6 November 2026
 
 Google could spend its last local daily request on a draft or retry that required another call for completeness. Three offline regressions sent 1, 1 and 2 controlled SDK requests. Admission now checks the actual completeness model's remaining daily capacity and cooldown before sending a draft or retry. The same cases sent 0, 0 and 1 requests. This forecasts one call without holding it across turns. The full offline suite passed 564 tests in 49.73 seconds. See the `daily-review-floor-20261106` logs under `evaluation-results/langchain-docling-evals-20261031/`.
