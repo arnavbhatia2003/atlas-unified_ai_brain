@@ -65,7 +65,11 @@ async def index_document_embeddings(pool, document_id):
     if not settings.embeddings_enabled:
         return "disabled"
     async with pool.acquire() as conn:
-        rows = await conn.fetch("select chunk_index,text,section from document_chunks where document_id=$1 and (embedding is null or embedding_model is distinct from $2) order by chunk_index", document_id, settings.embedding_model)
+        rows = await conn.fetch("""
+            select chunk_index,text,section,evidence->>'index_version' as index_version
+            from document_chunks where document_id=$1 and (embedding is null or embedding_model is distinct from $2)
+            order by chunk_index
+        """, document_id, settings.embedding_model)
     # Bound each batch; the shared provider limiter also applies to these calls.
     for start in range(0, len(rows), 50):
         batch = rows[start:start+50]
@@ -75,6 +79,15 @@ async def index_document_embeddings(pool, document_id):
         if any(len(v) != 2048 or _vector_literal(v) is None for v in vectors):
             return "incomplete"
         async with pool.acquire() as conn:
-            await conn.executemany("update document_chunks set embedding=$3::vector,embedding_model=$4 where document_id=$1 and chunk_index=$2 and text=$5",
-                [(document_id,r['chunk_index'],_vector_literal(v),settings.embedding_model,r['text']) for r,v in zip(batch,vectors)])
-    return "ready"
+            await conn.executemany("""
+                update document_chunks set embedding=$3::vector,embedding_model=$4
+                where document_id=$1 and chunk_index=$2 and text=$5 and section=$6
+                  and evidence->>'index_version' is not distinct from $7
+            """, [(document_id,r['chunk_index'],_vector_literal(v),settings.embedding_model,r['text'],r['section'],r['index_version'])
+                   for r,v in zip(batch,vectors)])
+    async with pool.acquire() as conn:
+        missing = await conn.fetchval("""
+            select exists(select 1 from document_chunks
+                          where document_id=$1 and (embedding is null or embedding_model is distinct from $2))
+        """, document_id, settings.embedding_model)
+    return "incomplete" if missing else "ready"

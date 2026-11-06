@@ -1,6 +1,6 @@
 # Chatbot delivery checklist
 
-Updated: 5 November 2026. Owner: Arnav Bhatia. Work in this checkout only.
+Updated: 6 November 2026. Owner: Arnav Bhatia. Work in this checkout only.
 
 ## Outcome and present status
 
@@ -112,6 +112,8 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 
   Progress: all 26 frozen cases ran through native upload/retrieval offline. Twenty of 22 answerable cases had complete required source/page groups; Ragas group recall averaged 0.9091. Scanned-arrow and genuine-handwriting cases lacked text support. Exact literal presence does not prove table/asset relationships. Reports: evaluation-results/failure-matrix-20261104/retrieval-verification-01.json and ragas-frozen-native-03.json. Passage/fact and visual recall remain open.
 - [ ] **T14 — Handle revisions, conflicts and stale evidence.** Preserve source revisions and dates; invalidate or reject stale passage/embedding references after reprocessing or sync. A newer upload is not automatically authoritative. **Done when:** conflicting manuals remain distinguishable, supersession needs explicit evidence, and answers cannot reuse a stale citation or infer the current state of equipment from a product manual.
+
+  A reproduced reindex race accepted a delayed vector for identical text under a different heading and reported the replacement index ready. Writes now require the same text, heading and index version. The run reports incomplete until current passages have vectors for the selected model. The old vector was rejected and a fresh run indexed the replacement. See the retained `stale-document-embedding-20261105` baseline and full suite. Conflicting-revision answer acceptance remains open.
 
 ### D. Produce useful, bounded and honest answers
 

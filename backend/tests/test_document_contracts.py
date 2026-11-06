@@ -198,6 +198,51 @@ def test_changed_records_keep_previous_payload_and_clear_stale_enrichment():
     asyncio.run(scenario())
 
 
+def test_document_embeddings_do_not_write_into_a_reindexed_passage(monkeypatch):
+    import threading
+    import asyncpg
+    from app import config
+    from app.services import document_index, embeddings
+
+    db_url = config.get_settings().database_url
+    monkeypatch.setattr(config, 'get_settings', lambda: SimpleNamespace(embeddings_enabled=True, embedding_model='fixture'))
+    started, release = threading.Event(), threading.Event()
+    supplied = []
+
+    def embed(inputs):
+        supplied.extend(inputs)
+        started.set()
+        assert release.wait(5)
+        return [[0.5] * 2048]
+
+    monkeypatch.setattr(embeddings, 'get_embedding_client', lambda: SimpleNamespace(embed=embed))
+
+    async def scenario():
+        async with asyncpg.create_pool(db_url, min_size=1, max_size=2) as pool:
+            async with pool.acquire() as conn:
+                doc = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed) values('fixture','changed.pdf',$1,'{}') returning id", '7' * 64)
+                await conn.execute("insert into document_chunks(document_id,chunk_index,page,section,text,evidence) values($1,0,1,'Old heading','Limit is 4 V',$2::jsonb)", doc, json.dumps({'index_version': 'old'}))
+            task = asyncio.create_task(document_index.index_document_embeddings(pool, doc))
+            try:
+                assert await asyncio.to_thread(started.wait, 5)
+                async with pool.acquire() as conn:
+                    await conn.execute("update document_chunks set section='New heading', evidence=$2::jsonb where document_id=$1", doc, json.dumps({'index_version': 'new'}))
+                release.set()
+                assert await task == 'incomplete'
+                async with pool.acquire() as conn:
+                    assert await conn.fetchval('select embedding is null from document_chunks where document_id=$1', doc)
+                assert await document_index.index_document_embeddings(pool, doc) == 'ready'
+                assert supplied == ['Section: Old heading\nLimit is 4 V', 'Section: New heading\nLimit is 4 V']
+            finally:
+                release.set()
+                if not task.done():
+                    await task
+                async with pool.acquire() as conn:
+                    await conn.execute('delete from document_parses where id=$1', doc)
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize("records", [[{"name":"missing id"}], [{"record_id":"x"},{"record_id":"x"}], [{"record_id":True}]])
 def test_invalid_source_identity_is_rejected_before_any_database_write(records):
     from app.services.pipeline import store_source_delta
