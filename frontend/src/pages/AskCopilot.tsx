@@ -443,7 +443,7 @@ function AssistantMessage({
             {turn.answer && <AnswerBody text={turn.answer} />}
             {!turn.streaming && result?.answer_mode && (
               <p className="text-xs text-muted-foreground">
-                {{llm: 'Model answer · retrieved sources', source_excerpts: 'Source excerpts · generated answer unavailable', no_sources: 'No matching passages · model not called', conversation: 'Conversation reply', guard: 'Guarded response', computed: 'Computed from recorded graph data · model not called'}[result.answer_mode]}
+                {{llm: 'Model answer · retrieved sources', source_excerpts: 'Source excerpts · generated answer unavailable', no_sources: 'No matching passages · generation skipped', incomplete_evidence: 'Incomplete document evidence · generation skipped', conversation: 'Conversation reply', guard: 'Guarded response', computed: 'Computed from recorded graph data · model not called'}[result.answer_mode]}
               </p>
             )}
             {!turn.streaming && turn.runId && <p className="break-all font-mono text-[10px] text-muted-foreground">

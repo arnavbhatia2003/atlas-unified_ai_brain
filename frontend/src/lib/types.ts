@@ -158,7 +158,7 @@ export interface ChatResult {
   run_id?: string
   metrics?: {total_seconds: number; generations: {model_ttft_seconds: number | null; output_tokens: number | null; tokens_per_second: number | null}[]}
   intent: 'ask' | 'asset_lookup' | 'rca' | 'compliance' | 'overview' | 'conversation' | 'clarify' | 'off_topic' | 'injection'
-  answer_mode?: 'llm' | 'source_excerpts' | 'no_sources' | 'conversation' | 'guard' | 'computed'
+  answer_mode?: 'llm' | 'source_excerpts' | 'no_sources' | 'incomplete_evidence' | 'conversation' | 'guard' | 'computed'
   answer?: string
   citations?: Citation[] | string[]
   confidence?: number | null

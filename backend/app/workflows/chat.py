@@ -1089,17 +1089,29 @@ def build_chat_graph() -> Any:
             facts_d["source_records"] if facts_d else []
         )
         if not records and not facts_d and not visuals:
+            selected_ids = document_ids or ([document_id] if document_id else [])
+            incomplete_sources = bool(selected_ids) and await conn.fetchval("""
+                select exists (
+                    select 1 from document_parses where id=any($1::bigint[])
+                    and (status in ('parsed','error') or parsed #> '{raw,unreadable_pages,0}' is not null)
+                )
+            """, selected_ids)
+            if incomplete_sources:
+                answer = ("The selected manuals have unreadable pages or incomplete processing. "
+                          "Atlas cannot tell whether the requested information is present. "
+                          "Check the document status or select the original page with a supported visual model.")
+            elif selected:
+                answer = "No passages matched this question in the selected manuals. Try using their terminology or a specific identifier."
+            else:
+                answer = "I couldn't find anything in the indexed sources to answer that. Try naming a specific asset or identifier."
             result = {
                 "intent": "ask",
-                "answer": "No passages matched this question in the selected manuals. Try using their terminology or a specific identifier." if selected else (
-                    "I couldn't find anything in the indexed sources to answer that. "
-                    "Try naming a specific asset or identifier."
-                ),
+                "answer": answer,
                 "citations": [],
                 "confidence": 0.0,
                 "contradictions": [],
                 "evidence_from": "index",
-                "answer_mode": "no_sources",
+                "answer_mode": "incomplete_evidence" if incomplete_sources else "no_sources",
             }
             emit("complete", "Answer complete", result=result)
             return {"stages": ["ask"], "result": result}

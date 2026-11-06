@@ -93,6 +93,9 @@ def test_pdf_chat_distinguishes_model_answer_and_fallback(monkeypatch, mode):
     calls = []
     class Connection:
         async def fetch(self, *args): return []
+        async def fetchval(self, query, ids):
+            assert ids == [22]
+            return False
     async def search(conn, message, document_id):
         assert document_id == 22
         return [] if mode == "no_sources" else [RetrievedRecord(citation="PDF:22:p3:c6", system="test.pdf", text="Inspection interval: 3 days.", raw={"document_status":"processed","parse_warnings":["A table header is missing"]})]

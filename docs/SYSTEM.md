@@ -46,6 +46,8 @@ The current API contracts are Google's [PDF document guide](https://ai.google.de
 
 The API accepts one document ID or an explicit list of one to eight distinct document IDs. Retrieval and topic context use that same selection; asset workflows cannot widen it. Missing documents fail before a model request. The browser retains the selection in its URL. All sources now requires an explicit choice.
 
+An empty search over selected manuals checks processing status and unreadable pages in that scope. When processing is incomplete, chat reports incomplete evidence and skips generation. The evaluator records that outcome separately from a supported absence. The browser directs the user to document status or original-page input.
+
 For visual questions, the browser can select up to four physical pages from those manuals. The server checks original hashes and extracts PDF pages in an isolated, bounded PDFium process, without OCR or a local model. Original PNG/JPEG inputs keep their bytes and have a 16-million-pixel limit. Prepared inputs have an 8 MiB total limit. Each visual reference binds the document hash, physical page and derived payload hash. Generation and isolated visual review receive those same bytes. Text claims still use literal source spans; visual claims carry page references and no invented quote. Citation links reject a changed source hash.
 
 This is an explicit-page route. The figure picker suggests locations from indexed captions and reviewed Codespace exports. The user checks and selects the original page. Only the selected Gemini 3.6/3.8 profiles have an enabled original-page contract. Another provider fails visibly rather than dropping images. Remote Docling is still unconnected. General handwriting and diagram acceptance remain open.

@@ -56,6 +56,9 @@ def test_selected_corpus_cannot_route_to_assets_or_search_all_sources(monkeypatc
     class Connection:
         async def fetch(self, *args):
             pytest.fail('Selected-document routing searched asset/other document data')
+        async def fetchval(self, query, ids):
+            assert ids == [12,15]
+            return False
     async def allowed(*args, **kwargs):
         assert kwargs['document_ids'] == [12, 15]
         return {'scope': 'in_scope', 'intent': 'asset_lookup', 'clarify': ''}
@@ -68,6 +71,43 @@ def test_selected_corpus_cannot_route_to_assets_or_search_all_sources(monkeypatc
         'document_ids': [12,15], 'intent': 'rca', 'graph_current': False, 'stages': []}))
     assert state['intent'] == 'ask' and state['result']['answer_mode'] == 'no_sources'
     assert seen == [{'document_ids': [12,15]}]
+
+
+@pytest.mark.parametrize('status,unreadable,expected_mode', [
+    ('processed',[1],'incomplete_evidence'),
+    ('error',[],'incomplete_evidence'),
+    ('processed',[],'no_sources'),
+])
+def test_unreadable_selected_sources_cannot_be_graded_as_absent(monkeypatch, status, unreadable, expected_mode):
+    from evaluate import grade
+
+    async def allowed(*args, **kwargs):
+        return {'scope':'in_scope'}
+
+    async def no_generation(*args, **kwargs):
+        pytest.fail('Empty evidence reached answer generation')
+
+    monkeypatch.setattr(chat, '_triage', allowed)
+    monkeypatch.setattr(chat, '_stream_grounded_answer', no_generation)
+
+    async def run():
+        conn = await asyncpg.connect(get_settings().database_url)
+        try:
+            async with conn.transaction():
+                document = await conn.fetchval("""
+                    insert into document_parses(system,filename,sha256,page_count,status,parsed)
+                    values('fixture','scan.pdf',$1,1,$2,$3::jsonb) returning id
+                """, uuid4().hex * 2, status, json.dumps({'raw':{'unreadable_pages':unreadable}}))
+                result = (await chat.build_chat_graph().ainvoke({
+                    'conn':conn, 'message':'Which voltage is specified?', 'document_id':document,
+                }))['result']
+                assert result['answer_mode'] == expected_mode
+                assert not result['citations']
+                assert grade({'expected':'abstain'}, result)['automatic_checks_pass'] is (expected_mode == 'no_sources')
+        finally:
+            await conn.close()
+
+    asyncio.run(run())
 
 
 def test_topic_guard_precedes_corpus_scope(monkeypatch):

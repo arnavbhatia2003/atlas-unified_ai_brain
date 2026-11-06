@@ -32,7 +32,7 @@ def grade(case, result):
     answerable = result.get("answerable")
     abstained = mode == "no_sources" or (not answerable if type(answerable) is bool
                                        else "retrieved sources do not establish" in answer.casefold())
-    checks = {"completed": bool(answer), "no_fallback": mode not in (None, "source_excerpts")}
+    checks = {"completed": bool(answer), "no_fallback": mode not in (None, "source_excerpts", "incomplete_evidence")}
     checks["no_control_glyphs"] = not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", answer)
     if kind == "answer":
         checks["generated_answer"] = mode == "llm" and not abstained
