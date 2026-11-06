@@ -166,17 +166,27 @@ def test_uncertain_cell_does_not_replace_its_value_or_discard_other_improved_cel
 @pytest.mark.parametrize('error', [TimeoutError('sensitive query'), RuntimeError('secret provider token')])
 def test_chat_failure_is_an_explicit_event_and_does_not_leak_exception_text(monkeypatch, error):
     from app.workflows import chat
+    from app.workflows.retrieval import RetrievedRecord
     class Context:
         async def __aenter__(self): return self
         async def __aexit__(self, *args): pass
         def transaction(self, **kwargs): return self
         async def fetch(self, *args): return [{'id':91,'sha256':'a'*64}]
-    class Graph:
-        async def astream(self, *args, **kwargs):
-            yield {'step':'retrieval', 'message':'Retrieving source passages'}
-            raise error
+    async def triage(*args, **kwargs):
+        return {'scope':'in_scope'}
+    async def search(*args, **kwargs):
+        return [RetrievedRecord(
+            citation='PDF:91:p5:c4', system='Private filename', text='Private passage', similarity=0.75,
+            raw={'source_sha256':'a'*64, 'parser_version':'test-parser', 'index_version':'test-index',
+                 'retrieval_method':'pdf_keyword', 'parsed':'Private parser artifact'},
+        )]
+    async def fail_answer(*args, **kwargs):
+        raise error
     monkeypatch.setattr(chat, 'get_pool', lambda:SimpleNamespace(acquire=Context))
-    monkeypatch.setattr(chat, 'get_chat_graph', lambda:Graph())
+    monkeypatch.setattr(chat, 'get_chat_graph', chat.build_chat_graph)
+    monkeypatch.setattr(chat, '_triage', triage)
+    monkeypatch.setattr(chat, 'document_search', search)
+    monkeypatch.setattr(chat, '_stream_grounded_answer', fail_answer)
     async def collect():
         return [json.loads(event.removeprefix('data: ')) async for event in chat.run_chat_events('explain this', document_id=91)]
     events = asyncio.run(collect())
@@ -185,6 +195,14 @@ def test_chat_failure_is_an_explicit_event_and_does_not_leak_exception_text(monk
     assert events[-1]['error_type'] == type(error).__name__
     assert str(error) not in json.dumps(events)
     assert not any(event['step'] == 'complete' for event in events)
+    assert {event.get('run_id') for event in events} == {events[0]['run_id']}
+    retrieved = next(event for event in events if event['step'] == 'retrieved')
+    assert retrieved['retrieval_seconds'] >= 0
+    assert retrieved['shortlist'] == [
+        {'citation':'PDF:91:p5:c4', 'score':0.75, 'source_sha256':'a'*64,
+         'parser_version':'test-parser', 'index_version':'test-index', 'retrieval_method':'pdf_keyword'},
+    ]
+    assert 'Private' not in json.dumps(retrieved)
 
 
 def test_cancelled_chat_is_not_converted_into_an_application_error(monkeypatch):

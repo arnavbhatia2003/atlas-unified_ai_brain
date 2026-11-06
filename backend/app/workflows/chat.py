@@ -1046,6 +1046,7 @@ def build_chat_graph() -> Any:
         visuals = state.get('visuals') or {}
         selected = bool(document_id or document_ids)
         emit("retrieve", "Searching only the selected manuals" if selected else "Hybrid search (vector + keyword + OKF bundles) with reranking")
+        retrieval_started = time.perf_counter()
         query = message
         if re.match(r"^(and\b|what about\b|how about\b|its\b|their\b)", message, re.I):
             previous = next((t["content"] for t in reversed(state.get("history", [])) if t["role"] == "user"), "")
@@ -1069,7 +1070,12 @@ def build_chat_graph() -> Any:
             emit("coverage", "Answering from available text; processing incomplete for: " + ", ".join(incomplete))
         if not selected:
             records += await hybrid_search(conn, message, k=6)
-        emit("retrieved", f"Retrieved {len(records)} passages or asset records", sources=[r.citation for r in records])
+        lineage_keys = ("source_sha256", "source_revision_sha256", "parser_version", "index_version", "retrieval_method")
+        emit("retrieved", f"Retrieved {len(records)} passages or asset records",
+             sources=[r.citation for r in records],
+             retrieval_seconds=round(time.perf_counter() - retrieval_started, 3),
+             shortlist=[{"citation": r.citation, "score": r.similarity,
+                         **{key: r.raw[key] for key in lineage_keys if key in r.raw}} for r in records])
         retrieval_warnings = sorted({w for r in records for w in r.raw.get("retrieval_warnings", [])})
         for warning in retrieval_warnings:
             emit("retrieval_warning", warning)
@@ -1330,14 +1336,14 @@ async def run_chat_events(
                 if len(found) != len(selected):
                     yield sse({'step': 'error', 'message': 'A selected manual is unavailable. Select the documents again.', 'error_type': 'document_scope_unavailable', 'run_id': str(run_id)})
                     return
-                yield sse({'step': 'source_scope', 'message': f'Using {len(found)} selected manual(s)', 'documents': [dict(row) for row in found]})
+                yield sse({'step': 'source_scope', 'message': f'Using {len(found)} selected manual(s)', 'documents': [dict(row) for row in found], 'run_id': run_id})
             if visual_pages:
                 if settings.chat_provider != 'google_genai' or settings.chat_model not in ('gemini-3.6-flash','gemini-3.8-flash'):
                     yield sse({'step':'error', 'message':'The configured answer model has no validated original-page input route. Use a supported Gemini profile or complete remote extraction; visual evidence was not discarded.', 'error_type':'visual_model_unavailable', 'run_id':str(run_id)})
                     return
-                yield sse({'step':'prepare_visuals', 'message':'Preparing bounded original physical pages; no local OCR model is used'})
+                yield sse({'step':'prepare_visuals', 'message':'Preparing bounded original physical pages; no local OCR model is used', 'run_id':run_id})
                 state['visuals'] = await prepare_visual_pages(conn, visual_pages, selected)
-                yield sse({'step':'visual_sources', 'message':f"Prepared {len(state['visuals'])} original page(s) for visual questions and evidence review", 'sources':[visual_description(page) for page in state['visuals'].values()]})
+                yield sse({'step':'visual_sources', 'message':f"Prepared {len(state['visuals'])} original page(s) for visual questions and evidence review", 'sources':[visual_description(page) for page in state['visuals'].values()], 'run_id':run_id})
             if not selected:
                 from app.services.persistence import graph_is_current
                 state["graph_current"] = await graph_is_current(conn)
@@ -1354,7 +1360,7 @@ async def run_chat_events(
                     if chunk.get("step") == "complete":
                         chunk["result"].update({**answer_evidence, "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project,
                             "metrics": {"total_seconds": round(time.perf_counter()-started,3), "generations": metrics, "verifications": verifications}})
-                    yield sse(chunk)
+                    yield sse({**chunk, 'run_id': run_id})
     except Exception as exc:
         # Exception text may contain provider credentials or source text.
         message = str(exc) if isinstance(exc, VisualEvidenceError) else "The answer workflow reached its time limit. Saved documents are retained; a timed-out provider call may still consume quota." if isinstance(exc, TimeoutError) else "The answer workflow failed. Please retry; the saved documents are retained."

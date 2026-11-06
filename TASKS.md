@@ -155,6 +155,8 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 
   HP rerun readback matched three admitted attempts and two SDK calls. The evaluation guard prevented the third attempt from reaching the SDK after a 503. An admission event or span alone does not establish dispatch.
 
+  Stream lineage, 6 November. Every chat event carries the operation ID. The Q&A retrieval event retains ordered handles, scores, elapsed time and available source/parse/index versions before generation can fail. Two offline regressions verify the fields and exclude raw passages, filenames and exception text. See the `shortlist-lineage-20261106` logs. Shortlist readback in LangSmith and full candidate lineage remain open.
+
 ### F. Prove readiness before presenting it
 
 - [x] **T21 — Run failure tests offline.** Completed 4 November; commit 85a8e90. The declared finite matrix covers 429/503/Retry-After, timeouts, empty/truncated/malformed output, missing model/vision support, stale hash/page references, parser custody, invalid files, unavailable worker/database, interrupted jobs and stream cancellation. Actual HTTP cases retain originals, reject invalid files without jobs, retain admitted corrupt input for retry and expose safe terminal outcomes. Repeated lifespans exposed cross-loop worker state and database cleanup leaks; both were repaired. T18 supplies actual browser disconnect/restart evidence. All 514 backend tests passed in 63.92 seconds; frontend lint/build and Import Linter passed with four existing lint warnings. Retained matrix, source hashes, baselines and final logs: evaluation-results/failure-matrix-20261104/verification-01.json. This completes the specified offline handling checks, not exhaustive failures, hosted answer quality or teacher acceptance.
@@ -206,7 +208,7 @@ These tasks follow the manual demo unless the teacher explicitly tests the corre
 
 **6 November checkpoint.** Eight of 33 delivery tasks are checked. Eighteen demo tasks and seven wider delivery tasks remain open. The five groundwork items are complete. Use the presentation checklist during the actual demo.
 
-The existing PostgreSQL volume passed a read-only SQL query and Atlas readiness check on recheck. The cause of the earlier storage I/O error remains unknown. Gemini returned HTTP 503 in the HP generation and Apollo visual topic check. The mixed-page Codespace result and a healthy endpoint are the next prerequisites for the live visual path. See [the current audit](docs/AUDIT.md#apollo-provider-check-and-browser-history--6-november-2026).
+The existing PostgreSQL volume passed a read-only SQL query and Atlas readiness check on recheck. The cause of the earlier storage I/O error remains unknown. The mixed-page Codespace result has been reviewed and still needs an authenticated upload path. Gemini returned HTTP 503 in the HP generation and Apollo visual topic check. The next paired model run requires a healthy endpoint within the declared allowance. See [the current audit](docs/AUDIT.md#apollo-provider-check-and-browser-history--6-november-2026).
 
 | Open tasks | What closes them |
 |---|---|

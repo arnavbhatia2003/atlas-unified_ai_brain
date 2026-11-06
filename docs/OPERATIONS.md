@@ -217,6 +217,7 @@ Set LANGSMITH_TRACING=true and LANGCHAIN_TRACING_V2=true in backend/.env only wh
 Configure a LangSmith key in LANGSMITH_API_KEY or the existing LANGCHAIN_API_KEY setting, and set the project with LANGSMITH_PROJECT or LANGCHAIN_PROJECT.
 Restart the backend after changes. Confirm that its chat run ID exists in LangSmith and inspect the child ChatNVIDIA calls, inputs, outputs, errors and token usage.
 Each admitted attempt also has an Atlas inference attempt child span. Match its atlas_attempt_id to model_attempt/model_attempt_finished events and the durable ledger. Inspect status, structured HTTP status, duration and reported token counts. These small spans omit prompts and raw error text; the enclosing model trace still follows the content-export setting. Failed or cancelled usage can remain unknown. Attempt spans use the chain type so they do not duplicate model token/cost totals. Telemetry failure must not stop inference.
+Use the same run ID to find chat events in the local evaluation report. The Q&A retrieved event records the ordered shortlist, retrieval scores and elapsed time, and available source/parse/index versions. The event omits passages and filenames. Scores measure retrieval ranking, not answer confidence.
 A tracing-enabled flag alone does not prove that export succeeded. HTTP 401/403 requires checking the credential, workspace permission and account region.
 Use the provider's [tracing and region guidance](https://docs.langchain.com/langsmith/trace-with-langchain).
 
