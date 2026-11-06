@@ -48,7 +48,7 @@ def _docling_enabled() -> bool:
     )
 
 _converters: dict[tuple[bool, DoclingOptions], Any] = {}
-PARSER_VERSION = "atlas-evidence-6"
+PARSER_VERSION = "atlas-evidence-7"
 _BAD_GLYPHS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ue000-\uf8ff\ufffd\ufffe]")
 
 
@@ -198,7 +198,21 @@ def _provenance(item: Any) -> list[dict[str, Any]]:
 
 def _extract_tables(doc: Any) -> list[DocTable]:
     tables: list[DocTable] = []
-    for t in getattr(doc, "tables", []) or []:
+    table_items = getattr(doc, "tables", []) or []
+    sections = {}
+    if table_items and hasattr(doc, "iterate_items"):
+        from docling_core.types.doc import ContentLayer, DocItemLabel
+
+        headings = {}
+        for item, _ in doc.iterate_items(included_content_layers={ContentLayer.BODY}):
+            page = _page_of(item)
+            if page is None:
+                continue
+            if item.label in (DocItemLabel.SECTION_HEADER, DocItemLabel.TITLE) and item.text.strip():
+                headings[page] = item.text.strip()
+            elif item.label == DocItemLabel.TABLE:
+                sections[item.self_ref] = headings.get(page, "")
+    for t in table_items:
         cols: list[str] = []
         rows: list[dict[str, Any]] = []
         try:
@@ -212,7 +226,8 @@ def _extract_tables(doc: Any) -> list[DocTable]:
             continue
         if rows:
             cells = [c.model_dump(mode="json") for c in t.data.table_cells] if getattr(t, "data", None) else []
-            tables.append(DocTable(page=_page_of(t), section="", columns=cols, rows=rows, provenance=_provenance(t), cells=cells))
+            tables.append(DocTable(page=_page_of(t), section=sections.get(getattr(t, "self_ref", None), ""),
+                                   columns=cols, rows=rows, provenance=_provenance(t), cells=cells))
     return tables
 
 

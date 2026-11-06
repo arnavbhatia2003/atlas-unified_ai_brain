@@ -76,6 +76,34 @@ def test_duplicate_and_blank_table_headers_do_not_discard_cells():
     assert len(result.rows[0]) == 4
 
 
+def test_docling_tables_keep_preceding_body_heading_on_the_same_page():
+    from docling_core.types.doc import BoundingBox, ContentLayer, DocItemLabel, DoclingDocument, ProvenanceItem, TableCell, TableData
+    from app.services.documents import _extract_tables
+
+    doc = DoclingDocument(name='table-section-fixture')
+
+    def provenance(page):
+        return ProvenanceItem(page_no=page, bbox=BoundingBox(l=5, t=5, r=240, b=25), charspan=(0, 5))
+
+    def heading(text, page, layer=ContentLayer.BODY):
+        doc.add_text(label=DocItemLabel.SECTION_HEADER, text=text, prov=provenance(page), content_layer=layer)
+
+    def table(value, page):
+        data = TableData(num_rows=1, num_cols=1, table_cells=[TableCell(text=value, row_span=1, col_span=1,
+            start_row_offset_idx=0, end_row_offset_idx=1, start_col_offset_idx=0, end_col_offset_idx=1)])
+        doc.add_table(data=data, prov=provenance(page))
+
+    heading('Absolute limits', 1)
+    heading('Page furniture', 1, ContentLayer.FURNITURE)
+    table('35 V', 1)
+    heading('Normal operation', 1)
+    table('4 to 30 V', 1)
+    table('36 V', 2)
+    assert [(t.page, t.section, t.cells[0]['text']) for t in _extract_tables(doc)] == [
+        (1, 'Absolute limits', '35 V'), (1, 'Normal operation', '4 to 30 V'), (2, '', '36 V'),
+    ]
+
+
 def test_only_damaged_or_scanned_pages_receive_forced_ocr():
     from app.services.document_worker import _page_batches
     assert list(_page_batches(list(range(1, 14)), [2, 3, 12])) == [([1],False),([2,3],True),(list(range(4,12)),False),([12],True),([13],False)]
