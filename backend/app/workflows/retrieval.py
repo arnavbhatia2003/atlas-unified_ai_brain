@@ -798,6 +798,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         raise ValueError('Invalid document scope')
     scope = document_ids if document_ids is not None else [document_id] if document_id else None
     document_id = scope[0] if scope and len(scope) == 1 else None
+    diversify = min(k, len(scope or [])) > 1
     overview = document_overview_request(query)
     patterns = _identifier_patterns(query)
     rows = []
@@ -830,17 +831,20 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         warnings.append("Overview uses sampled passages across the document; it is not an exhaustive review of every page")
     if not rows:
         # shortcut: bounded literal scans suit the current corpus; index identifiers if measured query cost grows.
-        exact_rows = await conn.fetch("""
+        literal_priority = "row_number() over (partition by c.document_id order by c.chunk_index) > 1," if diversify else ""
+        exact_rows = await conn.fetch(f"""
             select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,0::real as rank
             from document_chunks c join document_parses d on d.id=c.document_id
             where ($1::bigint[] is null or d.id=any($1)) and c.text ~ any($2::text[])
-            order by c.document_id,c.chunk_index limit $3
+            order by {literal_priority} c.document_id,c.chunk_index limit $3
         """, scope, list(patterns.values()), k*3) if patterns else []
         stop = set("a an the is are was were do does did of to in for and or on with what which who how when where can could would should please tell me give about from this that it its have has had according document manual pdf section compare consistent".split())
         terms = [t for t in re.findall(r"[^\W_]+(?:[-_][^\W_]+)*", query, re.UNICODE)[:80] if t.casefold() not in stop]
         search = ' OR '.join(terms)
         if search:
-            rows = await conn.fetch("""
+            keyword_priority = ("row_number() over (partition by id order by rank desc,lexical_rank desc,chunk_index) > 1,"
+                                if diversify else "")
+            rows = await conn.fetch(f"""
                 with terms as materialized (
                     select distinct unnest(tsvector_to_array(to_tsvector('english',$1) || to_tsvector('simple',$1))) as term
                 ), frequencies as materialized (
@@ -849,17 +853,21 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                       on ($2::bigint[] is null or c.document_id=any($2))
                      and c.tsv @@ plainto_tsquery('simple',term)
                     group by term
+                ), scored as (
+                    select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,
+                        (select coalesce(sum(1.0/(frequency+1)),0) from frequencies
+                         where c.tsv @@ plainto_tsquery('simple',term)) as rank,
+                        ts_rank_cd(c.tsv,websearch_to_tsquery('english',$1) || websearch_to_tsquery('simple',$1)) as lexical_rank
+                    from document_chunks c join document_parses d on d.id=c.document_id
+                    where ($2::bigint[] is null or c.document_id=any($2))
+                      and c.tsv @@ (websearch_to_tsquery('english',$1) || websearch_to_tsquery('simple',$1))
                 )
-                select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,
-                    (select coalesce(sum(1.0/(frequency+1)),0) from frequencies
-                     where c.tsv @@ plainto_tsquery('simple',term)) as rank
-                from document_chunks c join document_parses d on d.id=c.document_id
-                where ($2::bigint[] is null or c.document_id=any($2))
-                  and c.tsv @@ (websearch_to_tsquery('english',$1) || websearch_to_tsquery('simple',$1))
-                order by rank desc,
-                    ts_rank_cd(c.tsv,websearch_to_tsquery('english',$1) || websearch_to_tsquery('simple',$1)) desc,
-                    c.document_id,c.chunk_index limit $3
+                select * from scored order by {keyword_priority} rank desc,lexical_rank desc,id,chunk_index limit $3
             """, search, scope, k*3)
+        keyword_heads = {}
+        if diversify:
+            for row in rows:
+                keyword_heads.setdefault(row['id'], row)
         settings = get_settings()
         model = settings.embedding_model
         indexed = await conn.fetchval("select count(*) from document_chunks where ($1::bigint[] is null or document_id=any($1)) and embedding is not null and embedding_model=$2", scope, model)
@@ -900,8 +908,16 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                     method = "pdf_hybrid_reranked"
                 except Exception as exc:
                     warnings.append(f"PDF reranking unavailable ({type(exc).__name__}); retaining fused ranking")
-        by_id = {key(r):r for r in [*exact_rows,*rows]}
-        ordered = _literal_first([key(r) for r in rows], [key(r) for r in exact_rows], k)
+        by_id = {key(r):r for r in [*keyword_heads.values(),*exact_rows,*rows]}
+        ranked_ids = [key(r) for r in rows]
+        exact_ids = [key(r) for r in exact_rows]
+        ordered = _literal_first(ranked_ids, exact_ids, k)
+        if diversify:
+            heads = {}
+            for candidate in [*ordered, *exact_ids, *ranked_ids, *map(key, keyword_heads.values())]:
+                heads.setdefault(candidate[0], candidate)
+            if len(heads) > len({candidate[0] for candidate in ordered}):
+                ordered = list(dict.fromkeys([*heads.values(), *ordered]))[:k]
         rows = [by_id[rid] for rid in ordered]
     if method == 'document_overview':
         # Bound overview context while preserving the original citation handles.

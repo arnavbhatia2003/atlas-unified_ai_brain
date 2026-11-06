@@ -2,6 +2,12 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Selected-manual retrieval coverage — 6 November 2026
+
+Two PostgreSQL regressions gave one selected manual 50 matches and a second manual one conflicting match. Global ordering excluded the second manual for both keyword and exact serial queries. Both now retain the 17-bar and 21-bar passages with their source and page references inside the same 12-passage result. A third unselected manual stays out. All 584 offline backend tests passed in 51.63 seconds. See the `source-balance-20261106` logs.
+
+Both retrieval versions used the same stored uploads for all 26 frozen cases. The same 20 of 22 answerable cases kept every required page group and a maximum context of 46,542 characters. One shortlist changed order while keeping the same passages. Ragas measured mean required-page-group recall of 0.9091 with zero external connection attempts during scoring. The scanned arrow and handwriting still lack native text support. The initial scorer launch timed out while opening its Windows event-loop socket. The local retry completed. See `frozen-source-balance-paired-20261106-01.json` and `ragas-source-balance-20261106-01.json` under `evaluation-results/failure-matrix-20261104/`. These checks did not generate answers.
+
 ## Frozen evaluator and parser artifact binding — 6 November 2026
 
 Seven offline evaluator regressions exposed numeric substring matches and an answerability verdict overridden by prose. The evaluator now checks numeric boundaries, uses a structured verdict when supplied, and detects hidden control glyphs. The offline replay reproduced 19 original mechanical passes in 26 cases. It found 18 with the corrected evaluator. The original ESD answer is the only status change because it contains U+0017. The separately retained repaired ESD answer still passes. The four visual errors stayed unscored, and the HP/TI omission reviews still apply. No source labels or old reports changed. See `evaluation-results/fullflow-20261101/offline-application-regrade-20261106-02.json`.

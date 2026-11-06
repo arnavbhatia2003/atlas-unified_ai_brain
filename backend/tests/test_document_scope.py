@@ -170,3 +170,30 @@ def test_retrieval_excludes_unselected_documents_and_keeps_source_hashes(query):
             await tx.rollback()
             await conn.close()
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('query', ['What calibration pressure is specified?', 'Find serial QZ-0081.'])
+def test_repeated_passages_cannot_hide_a_matching_selected_manual(query):
+    async def run():
+        conn = await asyncpg.connect(get_settings().database_url)
+        try:
+            async with conn.transaction():
+                selected = []
+                for pressure, count in [('17', 50), ('21', 1), ('999', 1)]:
+                    doc = await conn.fetchval("""
+                        insert into document_parses(system,filename,sha256,page_count,parsed)
+                        values('scope-test','calibration.pdf',$1,$2,'{}') returning id
+                    """, uuid4().hex * 2, count)
+                    selected.append(doc)
+                    await conn.executemany("""
+                        insert into document_chunks(document_id,chunk_index,page,text) values($1,$2,$3,$4)
+                    """, [(doc, i, i+1, f'Calibration pressure is {pressure} bar for serial QZ-0081.') for i in range(count)])
+                rows = await document_search(conn, query, document_ids=selected[:2])
+                assert len(rows) == 12
+                assert {row.raw['document_id'] for row in rows} == set(selected[:2])
+                assert any('21 bar' in row.text and row.raw['page'] == 1 for row in rows)
+                assert not any('999 bar' in row.text for row in rows)
+        finally:
+            await conn.close()
+
+    asyncio.run(run())
