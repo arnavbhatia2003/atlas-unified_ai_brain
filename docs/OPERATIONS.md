@@ -173,7 +173,7 @@ Use exported records for protected vendor systems until a proper server-side ada
 ## Rotate credentials or recover after quota runs out
 
 1. Create or obtain a replacement credential from the same provider account.
-2. Replace NVIDIA_API_KEY in backend/.env or the deployment host's secret settings.
+2. Replace NVIDIA_API_KEY for NVIDIA or GEMINI_API_KEY for Google AI Studio in backend/.env or the deployment host's secret settings.
 3. Stop and restart the backend. For containers, recreate the backend service; a restart alone can retain old environment values.
 4. Run manage.py check and manage.py check-model. Ask one source-backed manual question and inspect its answer mode and cited page.
 5. Revoke the old credential after the replacement works. Do not retain old keys in backup environment files.
@@ -181,6 +181,8 @@ Use exported records for protected vendor systems until a proper server-side ada
 Key rotation does not restore credit or bypass an account quota. A new key on an exhausted account can fail too.
 During an outage, topic checks stop with a service message. A failed generation after retrieval produces labelled excerpts.
 Do not report either outcome as a successful AI answer.
+
+The offline restart rehearsal uses two temporary test credentials and checks that both Gemini roles receive the replacement at client construction. The eight uploaded PDF IDs and original hashes survive the restart. Run the live model check separately to verify provider authentication.
 
 For a database password change, back up first. Change the database role password through the database administrator or provider console.
 Then update DATABASE_URL and the local Compose password setting, and restart the backend.
