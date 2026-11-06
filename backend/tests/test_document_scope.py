@@ -24,10 +24,31 @@ def test_plural_manual_overview_does_not_become_keyword_search(question):
     {'document_ids': []}, {'document_ids': [1]*2}, {'document_ids': list(range(1,10))},
     {'document_ids': [0]}, {'document_ids': [True]}, {'document_ids': ['1']},
     {'document_ids': [1], 'document_id': 1}, {'documents': [1]},
+    {'document_id': 2**63}, {'document_ids': [1, 2**63]},
 ])
 def test_ambiguous_or_invalid_scope_is_rejected(data):
     with pytest.raises(ValidationError):
         ChatRequest(message='Explain the maintenance procedure.', **data)
+
+
+def test_oversized_document_id_never_starts_chat(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import routes
+
+    started = []
+
+    async def unexpected_chat(*args, **kwargs):
+        started.append(True)
+        yield 'data: {}\n\n'
+
+    monkeypatch.setattr(routes, 'run_chat_events', unexpected_chat)
+    app = FastAPI()
+    app.include_router(routes.router)
+    with TestClient(app) as client:
+        response = client.post('/api/chat', json={'message': 'Explain this', 'document_id': 2**63})
+    assert response.status_code == 422
+    assert not started
 
 
 def test_selected_corpus_cannot_route_to_assets_or_search_all_sources(monkeypatch):

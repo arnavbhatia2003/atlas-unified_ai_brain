@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from asyncpg import UndefinedTableError
 from fastapi import APIRouter, File, Query, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db import get_pool
 from app.engine.graph.model import asset_node, rule_node
@@ -73,17 +73,20 @@ class ChatTurn(BaseModel):
     content: str = Field(max_length=2000)
 
 
+_DocumentID = Annotated[int, Field(gt=0, le=2**63 - 1)]
+
+
 class VisualPageSelection(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
-    document_id: PositiveInt
+    document_id: _DocumentID
     page: int = Field(gt=0, le=1000)
 
 
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     message: str = Field(min_length=1, max_length=8000)
-    document_id: int | None = Field(default=None, gt=0)
-    document_ids: list[PositiveInt] | None = Field(default=None, min_length=1, max_length=8)
+    document_id: _DocumentID | None = None
+    document_ids: list[_DocumentID] | None = Field(default=None, min_length=1, max_length=8)
     visual_pages: list[VisualPageSelection] = Field(default_factory=list, max_length=4)
     intent: Literal["ask", "rca", "compliance", "asset_lookup", "overview"] | None = None
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
@@ -340,7 +343,7 @@ async def list_documents() -> list[dict[str, Any]]:
 @router.get('/documents/figure-pages')
 async def document_figure_pages(
     figure: str = Query(pattern=rf'^{FIGURE_NUMBER}$', max_length=14),
-    document_id: list[Annotated[int, Field(gt=0, le=2**63 - 1)]] = Query(min_length=1, max_length=_DOCUMENT_COUNT_LIMIT),
+    document_id: list[_DocumentID] = Query(min_length=1, max_length=_DOCUMENT_COUNT_LIMIT),
 ) -> dict[str, Any]:
     """Return possible locations in selected originals, with no extracted answer text."""
     try:

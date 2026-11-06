@@ -8,6 +8,8 @@ The capped Gemini 3.8 rerun of the public Apollo arrow question stopped during t
 
 The old browser sent interrupted response text and fallback excerpts in the next question's history. The paired loopback test retained those baseline requests. The new request keeps the completed answer and prior questions but excludes the two failed assistant messages. Changing to a selected manual sent an empty history. See the `browser-history-` logs for 6 November. Frontend lint passed with four existing warnings, and the build passed. These were controlled responses and request checks.
 
+The chat request previously accepted document IDs outside PostgreSQL's range. The API now rejects them before starting chat. The provider-attempt message also displays an available numeric HTTP status, including the reproduced 503. The message uses the recorded status field and omits raw error details. The `oversized-document-id-20261106` and `provider-status-display-20261106` logs preserve the regressions.
+
 ## OCR picture export and chat stream repairs — 5 November 2026
 
 The stale embedding baseline wrote a vector derived from an old heading into the replacement passage because its literal text matched. It reported the index ready. The repaired write checks the heading and index version too, and verifies whether current rows still need embeddings. The delayed write now leaves the new passage searchable by text. The next indexing run uses the new heading and returns ready. All 557 offline backend tests passed in 46.00 seconds. See `stale-document-embedding-20261105-baseline-01.txt` and `stale-document-embedding-20261105-full-01.txt`.

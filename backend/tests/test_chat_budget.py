@@ -872,6 +872,8 @@ def test_reservations_survive_contexts_and_failed_or_cancelled_attempts(monkeypa
                 assert [row['status'] for row in rows] == ['failed','cancelled']
                 assert rows[0]['provider_status'] == 503 and all(row['actual_tokens'] is None for row in rows)
             assert any(args[0]=='budget_rejected' for args,_ in events)
+            messages = [args[1] for args, _ in events if args[0] == 'model_attempt_finished']
+            assert messages == [f'Model attempt {first}: failed (provider HTTP 503)', f'Model attempt {second}: cancelled']
         finally:
             async with pool.acquire() as conn:
                 await conn.execute('delete from chat_model_attempts where model=$1',model)

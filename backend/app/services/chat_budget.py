@@ -369,7 +369,8 @@ async def finish_google_call(id, *, status, usage=None, provider_status=None):
         # Keep the durable reservation when usage recording fails; never free unknown spend.
         return
     if state:
-        state['notify']('model_attempt_finished', f'Model attempt {id}: {status}', attempt_id=id, status=status, provider_status=provider_status, usage=usage if status=='succeeded' else None)
+        http_status = f' (provider HTTP {provider_status})' if provider_status is not None else ''
+        state['notify']('model_attempt_finished', f'Model attempt {id}: {status}{http_status}', attempt_id=id, status=status, provider_status=provider_status, usage=usage if status=='succeeded' else None)
 
 
 @asynccontextmanager
