@@ -732,7 +732,9 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
             first = None
             usage, content_chunks = {}, 0
             output_kwargs = structured_output_kwargs("ClaimAnswer", schema)
-            async with keep_coverage_call(bool(question)), asyncio.timeout(get_settings().chat_generation_timeout_seconds):
+            settings = get_settings()
+            coverage_model = (settings.chat_model if visuals else settings.chat_fast_model) if question else None
+            async with keep_coverage_call(coverage_model), asyncio.timeout(settings.chat_generation_timeout_seconds):
                 if hasattr(model, "astream"):
                     raw = None
                     async for chunk in model.astream(messages, **output_kwargs):

@@ -17,7 +17,7 @@ from app.services.rate_limit import gemini_requests_per_minute
 
 _current = ContextVar('chat_budget', default=None)
 _planned = ContextVar('planned_google_call', default=None)
-_coverage_required = ContextVar('coverage_call_required', default=False)
+_coverage_model = ContextVar('coverage_review_model', default=None)
 
 
 class ChatBudgetExceeded(RuntimeError):
@@ -131,13 +131,13 @@ def google_call_estimates(requests, *, provider='google_genai'):
 
 
 @asynccontextmanager
-async def keep_coverage_call(required):
-    """Leave one call for completeness across a draft and its transport retry."""
-    token = _coverage_required.set(required or _coverage_required.get())
+async def keep_coverage_call(model):
+    """Check capacity for the mandatory review on each draft or transport attempt."""
+    token = _coverage_model.set(model or _coverage_model.get())
     try:
         yield
     finally:
-        _coverage_required.reset(token)
+        _coverage_model.reset(token)
 
 
 async def _reserve_calls(requests, estimates=None, *, provider='google_genai', kind='chat'):
@@ -153,10 +153,11 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
         for p,value in zip(planned,estimates):
             p['estimated']=value
     reason = None
-    required_calls = len(planned) + int(_coverage_required.get())
+    coverage_model = _coverage_model.get()
+    required_calls = len(planned) + int(coverage_model is not None)
     if time.monotonic()>=state['deadline']:
         reason='The operation deadline has ended. No new provider request was sent.'
-    elif _coverage_required.get() and state['calls']+required_calls>settings.chat_max_model_calls:
+    elif coverage_model is not None and state['calls']+required_calls>settings.chat_max_model_calls:
         reason='The remaining model-call budget cannot fit a draft and its mandatory completeness check. No new request was sent.'
     elif state['blocked'] or state['calls']+len(planned) > settings.chat_max_model_calls or state['tokens']+sum(p['estimated'] for p in planned) > settings.chat_max_estimated_tokens:
         reason = 'This operation reached its local model-call or estimated-token budget. Reduce the requested work; no new request was sent.'
@@ -171,7 +172,10 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                     from chat_model_attempts where run_id=$1 and (status!='cancelled' or actual_tokens is distinct from 0)""",state['run_id'])
                 if previous['calls']+required_calls>settings.chat_max_model_calls or previous['tokens']+sum(p['estimated'] for p in planned)>settings.chat_max_estimated_tokens:
                     reason='This upload job reached its retained model-call or estimated-token budget. Automatic recovery does not reset prior usage; inputs remain available for review and explicit retry.'
-            for model in dict.fromkeys(p['model'] for p in planned):
+            models = dict.fromkeys(p['model'] for p in planned)
+            if provider == 'google_genai' and coverage_model is not None:
+                models.setdefault(coverage_model)
+            for model in models:
                 if reason:
                     break
                 own = [p for p in planned if p['model']==model]
@@ -179,7 +183,8 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                 usage = await conn.fetchrow("""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
                     bool_or(provider_status=429) as cooling
                     from chat_model_attempts where provider=$2 and (model=$1 or $2='nvidia') and started_at > now()-interval '24 hours'""", model,provider)
-                if daily is not None and (daily <= 0 or usage['daily']+len(own) > daily):
+                review_floor = int(model == coverage_model)
+                if daily is not None and (daily <= 0 or usage['daily']+len(own)+review_floor > daily):
                     reason = 'The local rolling 24-hour allowance cannot fit the required calls. No new request was sent. Provider/project usage elsewhere is not known.'
                 elif usage['cooling']:
                     reason = 'This provider/model returned HTTP 429 within the last 24 hours. Local admission is paused for that window; check the provider quota/cooldown. No fallback or new key was used.'

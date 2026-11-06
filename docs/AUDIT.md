@@ -2,6 +2,14 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Daily review allowance and eight-manual rehearsal — 6 November 2026
+
+Google could spend its last local daily request on a draft or retry that required another call for completeness. Three offline regressions sent 1, 1 and 2 controlled SDK requests. Admission now checks the actual completeness model's remaining daily capacity and cooldown before sending a draft or retry. The same cases sent 0, 0 and 1 requests. This forecasts one call without holding it across turns. The full offline suite passed 564 tests in 49.73 seconds. See the `daily-review-floor-20261106` logs under `evaluation-results/langchain-docling-evals-20261031/`.
+
+The HP replay verified the original PDF, all 15 retrieved handles and the literal span offsets. The retained retrieval contained all five required source facts in 9,814 characters. A two-passage oracle contained the same five facts in 2,309 characters. The actual answer and completeness checklist both missed the AC-adapter requirement despite the two supporting adjacent spans. The replay locates the failure after retrieval. It supplies no new model score. See `evaluation-results/fullflow-20261101/hp-evidence-oracle-20261106-01.json`.
+
+Two fresh backend processes shared a disposable database for the eight-PDF, 525-page rehearsal. The first reached readiness in 4.685 seconds and read, uploaded and processed the PDFs in 17.559 seconds. The second reached readiness in 4.047 seconds, retained every ID and verified every downloaded PDF hash. Native retrieval plus context construction took 0.105 seconds for the HP scope and 0.414 seconds for the eight-manual scope. Sampled backend process tree peaks were 410.22 MiB and 179.17 MiB. Available system RAM stayed above 1,198 MiB. Earlier samples of the Windows launcher and a sampler exit race are retained as failed measurements. See `evaluation-results/fullflow-20261101/offline-laptop-rehearsal-20261106-03.json`. Live answer latency and memory, credential rotation and teacher acceptance remain open.
+
 ## Apollo provider check and browser history — 6 November 2026
 
 The original mixed-page Codespace result matched the frozen PDF and all three physical pages. Docling used two inference threads and finished in 80.534 seconds at 1,678.4 MiB peak RSS. The worker reported three warnings. A local recheck of existing source labels gave 8/11 strict TI matches, with three diagnostic numeric-sign glyph differences. Apollo retained all four requested text labels, but the image establishes direction. The handwriting retained three of four checked strings and misread `JEREMY` as `JElEMY`. This run supplied no remote preview files for a hash recheck. The original-page render remains the visual reference. The historical direct Apollo answer has the two directions, but it is not a paired run on this three-page PDF. See `evaluation-results/fullflow-20261101/mixed-visual-ocr-20261106-01/review-01.json`.

@@ -1290,6 +1290,46 @@ def test_draft_keeps_capacity_for_required_fact_check(monkeypatch, review_enviro
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('case', ['same_model', 'separate_model', 'transport_retry'])
+def test_google_draft_leaves_daily_room_for_required_review(monkeypatch, review_environment, case):
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
+    class ServiceUnavailable(Exception):
+        code = 503
+
+    async def run():
+        overrides = {'gemini_max_rpd': 2 if case == 'transport_retry' else 1}
+        if case == 'separate_model':
+            overrides.update(chat_fast_model='fast-'+uuid4().hex, gemini_fast_max_rpd=1)
+        async with review_environment(**overrides) as (pool, config):
+            calls, notices = [], []
+
+            async def stream(self, *args, **kwargs):
+                calls.append(self.model)
+                raise ServiceUnavailable('Controlled provider outage')
+                yield  # Match the SDK's async stream contract.
+
+            monkeypatch.setattr(ChatGoogleGenerativeAI, '_astream', stream)
+            monkeypatch.setattr(llm, '_retry_delay', lambda error: 0)
+            model = _GoogleChatModel.model_construct(model=config.chat_model, max_output_tokens=4096, rate_limiter=None)
+            monkeypatch.setattr(chat, 'get_answer_model', lambda: model)
+            if case == 'separate_model':
+                with budget.chat_budget('earlier-review', lambda *a, **k: None):
+                    id = await budget.admit_google_call(config.chat_fast_model, [], {}, 4096)
+                    await budget.finish_google_call(id, status='succeeded', usage={'total_tokens': 100})
+
+            with budget.chat_budget('daily-review-floor', lambda step, *args, **kwargs: notices.append(step)):
+                answer = await chat._stream_grounded_answer('', 'When do I inspect it?', {'p1': 'Inspect every 17 days.'}, question='When do I inspect it?')
+            assert answer == ''
+            expected = 1 if case == 'transport_retry' else 0
+            assert len(calls) == expected
+            assert 'budget_rejected' in notices
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1', 'daily-review-floor') == expected
+
+    asyncio.run(run())
+
+
 def test_pending_plans_do_not_count_as_tokens_already_sent(review_environment):
     async def run():
         async with review_environment(gemini_max_estimated_tpm=6000) as (pool,config):
