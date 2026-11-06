@@ -1,6 +1,12 @@
 # Reliability audit
 
-Review date: 5 November 2026. Scope: the existing working checkout.
+Review date: 6 November 2026. Scope: the existing working checkout.
+
+## Apollo provider check and browser history — 6 November 2026
+
+The capped Gemini 3.8 rerun of the public Apollo arrow question stopped during topic review with HTTP 503. Atlas displayed the unavailable topic-check message at 59.742 seconds. It dispatched one SDK call and recorded two admitted attempts. LangSmith readback matched both attempts and the durable ledger. The second attempt failed before SDK dispatch. The source fingerprint matched. Keep `application-visual-apollo-20261106-01.json` and its trace companion under `evaluation-results/fullflow-20261101/`. No answer was available for Ragas. Visual acceptance and runtime promotion remain open.
+
+The old browser sent interrupted response text and fallback excerpts in the next question's history. The paired loopback test retained those baseline requests. The new request keeps the completed answer and prior questions but excludes the two failed assistant messages. Changing to a selected manual sent an empty history. See the `browser-history-` logs for 6 November. Frontend lint passed with four existing warnings, and the build passed. These were controlled responses and request checks.
 
 ## OCR picture export and chat stream repairs — 5 November 2026
 

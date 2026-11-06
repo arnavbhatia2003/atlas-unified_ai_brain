@@ -218,7 +218,10 @@ function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: n
     abortRef.current = controller
     let completed = false
     try {
-      const history = turns.slice(-6).map(t => ({ role: t.role, content: (t.role === 'user' ? t.text : t.answer).slice(0, 2000) }))
+      const history = turns
+        .filter(t => t.role === 'user' || (!t.error && t.answer && ['llm', 'computed', 'conversation'].includes(t.result?.answer_mode ?? '')))
+        .slice(-6)
+        .map(t => ({ role: t.role, content: (t.role === 'user' ? t.text : t.answer).slice(0, 2000) }))
       for await (const ev of streamWorkflow('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages:visualPages, history }, controller.signal)) {
         if (ev.step === 'start') {
           patchAssistant(aId, t => ({...t, runId: String(ev.run_id ?? ''), tracing: ev.tracing_enabled === true, model: `${ev.provider ?? 'unknown provider'} · answer ${ev.answer_model ?? 'unknown'} · text review ${ev.review_model ?? 'unknown'}`, activity:ev.message ? [...t.activity,ev.message] : t.activity}))
