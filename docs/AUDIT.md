@@ -663,6 +663,7 @@ Next acceptance work: independently review representative procedures and merged 
     Postgres retains jobs, source inputs and replayable events. Interrupted work resumes; explicit cancellation stays terminal.
     An advisory lock enforces one upload worker, and graph rebuilds have a separate database lock. An unavailable worker cannot accept a new job and makes service health fail.
     Keep one worker and one replica. Multi-worker rate limits, queue leases and workload capacity are not established by these tests.
+    Search cost, 13 November: on synthetic passages in the disposable database, one search over eight selected manuals took about 1.4–1.7 s at 14,000 passages (the declared eight 1000-page manuals) and 6–7 s at 56,000. The literal identifier scan was about 175 ms of the 14,000-passage time; keyword ranking dominates. No identifier index was added. See `evaluation-results/scale-search-20261113/`.
 
 11. **Citation validity does not prove answer correctness** (workflows/chat.py).
     A model can cite a real phrase but omit a condition, choose the wrong table row or add an unsupported claim.
