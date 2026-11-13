@@ -2,6 +2,16 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Free-tier model screen — 13 November 2026
+
+The user authorised a capped screen for T06: at most 40 NVIDIA and 10 Gemini calls. It used 14 and 2. compare_models.py now also runs AI Studio Gemini through the app's client and limiter, without transport retry. Each candidate got one call on the frozen literal-record case.
+
+Super VL, Gemma 4 31B, MiniMax M3.1 Flash and Step 5 Preview passed. Step 5 took 213 seconds, beyond the 90-second generation deadline. Nemotron Lightning and Ultra, both with thinking off, stated that ZX-0007 was waived, which is a critical identity error. Mistral Large 4 failed by repeating distractors that it labelled as different records. DeepSeek V4.1 Flash and Gemini 3.8 Flash low timed out at 240 seconds. GLM 5.3 Flash and Kimi K2.6 returned 404 although /v1/models lists them. Kimi K3.1 Pro returned 404; its model page lists it, but the API catalogue does not.
+
+Gemini 4 Hydrogen returned 503, which stopped the Gemini screen, so 3.6 Flash and 3.5 Flash-Lite were not called. Argon and Carbon have no free allowance and were not called. In the quality stage, Super VL and Gemma passed the table case, and source review confirmed both answers. MiniMax then returned 503, which stopped the NVIDIA screen with 18 pairs unrun. No 429 occurred, and neither 503 carried a Retry-After value. Pacing stayed under 2 NVIDIA calls per minute.
+
+Super VL remains the best measured candidate for both roles. Gemma 4 31B is the text challenger. Confidence is low, because only two cases ran and the fast-role cases did not run. No setting changed. The reranker is absent from /v1/models, and its availability is unverified. All 604 offline backend tests passed. See `evaluation-results/model-screen-20261113/`.
+
 ## Selected-manual retrieval coverage — 6 November 2026
 
 Two PostgreSQL regressions gave one selected manual 50 matches and a second manual one conflicting match. Global ordering excluded the second manual for both keyword and exact serial queries. Both now retain the 17-bar and 21-bar passages with their source and page references inside the same 12-passage result. A third unselected manual stays out. All 584 offline backend tests passed in 51.63 seconds. See the `source-balance-20261106` logs.
