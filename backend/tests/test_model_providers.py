@@ -131,6 +131,20 @@ def test_google_factory_uses_developer_api_without_sampling_or_retries(monkeypat
         llm._build("gemini-candidate", 0)
 
 
+@pytest.mark.parametrize("provider,temperature,thinking", [
+    ("google_genai", "provider_default", "medium"), ("nvidia", 0.0, "provider_default")])
+def test_answer_lineage_records_only_the_sampling_settings_sent(monkeypatch, provider, temperature, thinking):
+    config = settings(chat_provider=provider, chat_model="candidate", chat_thinking_level="medium",
+                      gemini_api_key=SecretStr("test-only"))
+    monkeypatch.setattr(llm, "get_settings", lambda: config)
+    monkeypatch.setattr(llm, "_GoogleChatModel", lambda **kw: kw)
+    monkeypatch.setattr(llm, "get_gemini_rate_limiter", lambda model: None)
+    lineage = llm.answer_settings()
+    assert lineage["temperature"] == temperature and lineage["thinking"] == thinking
+    if provider == "google_genai":
+        assert "temperature" not in llm._build("candidate", 0.0, max_tokens=4096, thinking_level="medium")
+
+
 def test_gemini_grammar_preserves_named_fields_and_original_validation(monkeypatch):
     monkeypatch.setattr(llm, "get_settings", lambda: settings(chat_provider="google_genai"))
     schema = {"type":"object", "properties":{

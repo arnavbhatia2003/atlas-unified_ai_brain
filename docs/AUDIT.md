@@ -30,7 +30,7 @@ A controlled loopback stream sent start, a failed attempt and a terminal error t
 
 ## Generation lineage on failed attempts — 13 November 2026
 
-A controlled 503 on the first draft left the stream with the model's attempt and error but no record of the prompt, settings or evidence it was offered. Each generate stage now carries provider, model, temperature, output cap, thinking setting, schema, a prompt SHA-256 and the offered span and visual-page IDs. It is emitted before dispatch, so failed attempts keep it. Prompt text, passages and images stay out of the stream. All 599 offline tests passed. See `evaluation-results/answer-lineage-20261113/`. LangSmith readback of this lineage needs a live run.
+A controlled 503 on the first draft left the stream with the model's attempt and error but no record of the prompt, settings or evidence it was offered. Each generate stage now carries provider, model, temperature, output cap, thinking setting, schema, a prompt SHA-256 and the offered span and visual-page IDs. It is emitted before dispatch, so failed attempts keep it. Prompt text, passages and images stay out of the stream. Atlas sends no temperature to Gemini, so Gemini lineage records `provider_default`; NVIDIA records the 0.0 it sends. All 601 offline tests passed. See `evaluation-results/answer-lineage-20261113/`. LangSmith readback of this lineage needs a live run.
 
 ## Retrieval recall by evidence kind — 13 November 2026
 

@@ -211,7 +211,9 @@ def _thinking(model: str, level: str | None) -> str:
 def answer_settings() -> dict:
     """Safe identity of the get_answer_model configuration for run lineage."""
     settings = get_settings()
-    return {"provider": settings.chat_provider, "model": settings.chat_model, "temperature": 0.0,
+    # _build sends no temperature to Gemini, so the SDK/provider default applies.
+    temperature = "provider_default" if settings.chat_provider == "google_genai" else 0.0
+    return {"provider": settings.chat_provider, "model": settings.chat_model, "temperature": temperature,
             "max_output_tokens": 4096, "thinking": _thinking(settings.chat_model, settings.chat_thinking_level)}
 
 
