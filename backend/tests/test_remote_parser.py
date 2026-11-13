@@ -83,6 +83,29 @@ def configure(monkeypatch, fake):
     monkeypatch.setenv("REMOTE_PARSER_CODESPACE", NAME)
     monkeypatch.setattr(remote_parser, "run_gh", fake)
 
+    async def no_key():  # Never write to the real ~/.ssh in tests.
+        pass
+    monkeypatch.setattr(remote_parser, "ensure_key", no_key)
+
+
+def test_missing_key_is_created_without_a_passphrase(monkeypatch, tmp_path):
+    calls = []
+
+    class Done:
+        returncode = 0
+
+        async def communicate(self):
+            return b"", b""
+
+    async def exec_(*args, **kwargs):
+        calls.append(args)
+        return Done()
+    monkeypatch.setattr(remote_parser.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(remote_parser.shutil, "which", lambda name: name)
+    monkeypatch.setattr(remote_parser.asyncio, "create_subprocess_exec", exec_)
+    asyncio.run(remote_parser.ensure_key())
+    assert calls == [("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "atlas-codespace", "-f", str(tmp_path / ".ssh" / "codespaces.auto"))]
+
 
 def test_scanned_pages_use_codespace_and_keep_native_pages(monkeypatch):
     fake, events = FakeGh(), []

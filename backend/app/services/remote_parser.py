@@ -23,9 +23,29 @@ ARTIFACT_LIMIT = 16 * 1024**2  # Same bound as the reviewed figure-hint import.
 JOB_SECONDS = 960  # docling_job.py stops itself after 900 s; leave room for the SSH session.
 
 
+def _key() -> Path:
+    return Path.home() / ".ssh" / "codespaces.auto"  # gh's own automatic key name
+
+
 def _ssh_flags() -> list[str]:
-    # gh creates this passphrase-free key on first use; BatchMode fails instead of waiting for a key prompt.
-    return ["-i", str(Path.home() / ".ssh" / "codespaces.auto"), "-o", "BatchMode=yes"]
+    # A passphrase-free key; BatchMode fails instead of waiting for a key prompt.
+    return ["-i", str(_key()), "-o", "BatchMode=yes"]
+
+
+async def ensure_key() -> None:
+    """Create gh's automatic key if missing; gh 2.104 on Windows does not create it when given -i."""
+    if _key().exists() and _key().with_suffix(".pub").exists():
+        return
+    keygen = shutil.which("ssh-keygen")
+    if not keygen:
+        raise RemoteParserUnavailable("ssh-keygen is not available to create the Codespace SSH key; scanned pages were not read")
+    _key().parent.mkdir(mode=0o700, exist_ok=True)
+    process = await asyncio.create_subprocess_exec(keygen, "-q", "-t", "ed25519", "-N", "", "-C", "atlas-codespace", "-f", str(_key()),
+                                                   stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
+                                                   stderr=asyncio.subprocess.PIPE)
+    _, err = await asyncio.wait_for(process.communicate(), 60)
+    if process.returncode:
+        raise RemoteParserUnavailable(f"Could not create the Codespace SSH key (ssh-keygen exit {process.returncode}). {_tail(err.decode('utf-8', 'replace'))}")
 
 
 class RemoteParserUnavailable(ValueError):
@@ -88,6 +108,7 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
             raise RemoteParserUnavailable(
                 f"Codespace {name} is {found.get('state') or 'unknown'}. Atlas does not start it because of the $0 stop budget; "
                 "start it yourself, then retry this job")
+        await ensure_key()
         backend = "/workspaces/" + str(found.get("repository", "")).split("/")[-1] + "/backend"
         remote = f"/tmp/atlas-remote-parser/{uuid4().hex}"
 
