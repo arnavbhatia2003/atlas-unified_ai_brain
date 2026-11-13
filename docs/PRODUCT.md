@@ -70,4 +70,4 @@ It does not provide safety approval, legal certification or a guarantee of compl
 The current API connector supports a public, unauthenticated JSON GET response.
 Vendor authentication, pagination, webhooks and write-back need separate adapters and acceptance tests.
 Handwriting and general diagram interpretation remain outside the accepted contract. Explicit original-page input has one successful scanned-diagram development case; it is not full visual acceptance. Only the formats listed above are advertised.
-Hosted operation uses a Caddy HTTPS login and an internal gateway token. All authorised users share one corpus. A public multi-tenant service still requires an identity and isolation design.
+Hosted operation uses a Caddy HTTPS login and an internal gateway token. All authorised users share one corpus. On 13 November 2026 the user decided that Atlas stays single-owner: one operator owns the whole pipeline and corpus. Per-user or per-organisation isolation is out of scope until that decision changes; a public multi-tenant service would need its own identity and isolation design.
