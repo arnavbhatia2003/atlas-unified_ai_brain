@@ -297,6 +297,20 @@ def test_verification_failure_corrects_on_the_same_model_and_never_falls_back(mo
     assert not any(e['step'] == 'token' for e in events)
 
 
+@pytest.mark.parametrize('workflow', ['rca', 'compliance'])
+def test_report_narratives_use_the_answer_chain_and_never_reach_flash_lite(members, workflow):
+    from importlib import import_module
+    module = import_module('app.workflows.' + workflow)
+    calls = members(chain_config(), {'first': Status(503), 'second': '{}', 'third': 'unused', 'lite': 'unused'})
+    llm.get_answer_model.cache_clear(); llm.get_fast_chat_model.cache_clear()
+    try:
+        evidence = {'at_risk': [{'asset': 'test', 'rule': 'R1'}], 'observed_failures': [{'citation': 'INC-1', 'detail': 'Alarm'}]}
+        run_in_budget(lambda: module._default_reason('Analyze', evidence))
+    finally:
+        llm.get_answer_model.cache_clear(); llm.get_fast_chat_model.cache_clear()
+    assert [m for m, _ in calls] == ['first', 'second'], 'The fast-only fallback must not write report text'
+
+
 def test_answer_after_fallback_records_the_answering_model(monkeypatch, members):
     async def valid(messages, kwargs):
         schema = kwargs['response_format']['json_schema']['schema']

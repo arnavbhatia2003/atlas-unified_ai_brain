@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field
 from app.db import get_pool
 from app.engine.graph.model import RelationType, asset_node
 from app.engine.graph.store import GraphStore
-from app.services.llm import get_fast_chat_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
+from app.services.llm import get_answer_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
 from app.services.chat_budget import budgeted_workflow
 
 from .base import emit, sse
@@ -273,7 +273,7 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
     data: dict[str, Any] | None = None
     error_type = None
     try:
-        model = resilient(get_fast_chat_model())
+        model = resilient(get_answer_model())
         raw = await model.ainvoke(
             [SystemMessage(content=_SYSTEM), HumanMessage(content=human)],
             **structured_output_kwargs("RCAReport", schema),

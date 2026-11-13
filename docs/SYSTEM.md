@@ -306,7 +306,7 @@ Enforce request/token budgets and provider cooldowns across generation and check
 
 ### Model roles and fallback — 13 November 2026
 
-Decision (parent session, delegated by the user, from the two 13 November screens): the answer chain is nvidia/nemotron-3.5-super-vl-120b-a12b, then google/gemma-4-31b-it on NVIDIA, then gemini-4-hydrogen on AI Studio. The fast chain (topic checks, routing, claim and completeness checks, extraction) is Super VL, then gemini-3.5-flash-lite. Flash-Lite never writes answer text: drafts and overview rewrites use the answer chain. Embeddings and reranking stay on NVIDIA with no fallback, because the 2048-dimension index would need reindexing.
+Decision (parent session, delegated by the user, from the two 13 November screens): the answer chain is nvidia/nemotron-3.5-super-vl-120b-a12b, then google/gemma-4-31b-it on NVIDIA, then gemini-4-hydrogen on AI Studio. The fast chain (topic checks, routing, claim and completeness checks, extraction) is Super VL, then gemini-3.5-flash-lite. Flash-Lite never writes answer text: drafts, overview rewrites and the RCA and compliance narratives use the answer chain. Embeddings and reranking stay on NVIDIA with no fallback, because the 2048-dimension index would need reindexing.
 
 Contract (`ModelChain` in llm.py; CHAT_MODEL_CHAIN and CHAT_FAST_MODEL_CHAIN replace CHAT_PROVIDER, CHAT_MODEL and CHAT_FAST_MODEL):
 - The next member runs only after HTTP 404, 429 or 503, a timeout or a connection error. HTTP 429 also pauses that scope for the existing rolling 24-hour window (all NVIDIA models, or one Google model). Retry-After is not parsed. Keys and accounts never change.

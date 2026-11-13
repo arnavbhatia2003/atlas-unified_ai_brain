@@ -302,7 +302,7 @@ def test_workflow_failure_cannot_masquerade_as_model_analysis(monkeypatch, workf
     def model():
         if failure == "configuration": raise ValueError("API key not configured")
         return Model()
-    monkeypatch.setattr(module, "get_fast_chat_model", model)
+    monkeypatch.setattr(module, "get_answer_model", model)
     monkeypatch.setattr(module, "resilient", lambda m: m)
     evidence = {"at_risk":[{"asset":"test", "rule":"R1"}], "observed_failures":[{"citation":"INC-1", "detail":"Alarm"}]}
     result = asyncio.run(module._default_reason("Analyze", evidence))
@@ -350,7 +350,7 @@ def test_rca_cannot_accept_a_fabricated_model_citation(monkeypatch):
             allowed = kwargs["response_format"]["json_schema"]["schema"]["$defs"]["Hypothesis"]["properties"]["evidence"]["items"]["enum"]
             assert allowed == ["INC-1"]
             return SimpleNamespace(content=json.dumps({"summary":"Alarm", "hypotheses":[{"cause":"Imbalance", "explanation":"Possible", "evidence":["FAKE-1"], "confidence":0.6}], "contradictions":[], "unresolved":[]}))
-    monkeypatch.setattr(rca, "get_fast_chat_model", lambda:Model())
+    monkeypatch.setattr(rca, "get_answer_model", lambda:Model())
     monkeypatch.setattr(rca, "resilient", lambda m:m)
     result=asyncio.run(rca._default_reason("Analyze", {"observed_failures":[{"citation":"INC-1", "detail":"Alarm"}]}))
     assert result["generation_mode"] == "manual_evidence"
