@@ -2,6 +2,10 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Hosted gateway boundary — 13 November 2026
+
+A new offline regression reads the deployment files. Caddy asks for its login on every path and replaces any client-supplied gateway token before proxying `/api/*`. Only Caddy publishes ports, and the backend runs in gateway mode. Both image builds exclude `.env` files, and the browser code reads only `VITE_API_URL`. No defect was found, so no code changed. All 613 offline backend tests passed. See `evaluation-results/gateway-boundary-20261113/`. No hosted deployment was run. Per-user corpus and trace isolation is not designed; all signed-in users share one corpus.
+
 ## Free-tier model screen — 13 November 2026
 
 The user authorised a capped screen for T06: at most 40 NVIDIA and 10 Gemini calls. It used 14 and 2. compare_models.py now also runs AI Studio Gemini through the app's client and limiter, without transport retry. Each candidate got one call on the frozen literal-record case.

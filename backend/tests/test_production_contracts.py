@@ -368,6 +368,23 @@ def test_gateway_needs_a_secret_and_remote_local_requests_cannot_spoof_loopback(
     assert client.get('/', headers={'X-Atlas-Gateway-Token': 'x'*40}).status_code == 200
 
 
+def test_hosted_deployment_keeps_login_token_and_env_files_server_side():
+    import re
+    root = Path(__file__).resolve().parents[2]
+    caddy = (root/'deploy/Caddyfile').read_text()
+    compose = (root/'deploy/docker-compose.yml').read_text()
+    # Caddy requires its login for every path and replaces any client-supplied gateway token.
+    assert caddy.index('basic_auth') < caddy.index('handle /api/*') < caddy.index('header_up X-Atlas-Gateway-Token {$ATLAS_GATEWAY_TOKEN}')
+    # Only Caddy publishes ports; the backend is reachable on the internal network alone.
+    backend = compose.split('\n  caddy:')[0]
+    assert 'ports:' not in backend and 'ATLAS_ACCESS_MODE=gateway' in backend
+    # Neither image build context can copy local env files, and the browser bundle reads only its API URL.
+    ignored = (root/'.dockerignore').read_text().split()
+    assert {'**/.env', '**/.env.*'} <= set(ignored)
+    browser_vars = {m for p in (root/'frontend/src').rglob('*.ts*') for m in re.findall(r'VITE_[A-Z0-9_]+', p.read_text(encoding='utf-8'))}
+    assert browser_vars == {'VITE_API_URL'}
+
+
 def test_hosted_server_path_ingestion_is_disabled(monkeypatch):
     from fastapi import HTTPException
     from app import config
