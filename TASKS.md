@@ -244,6 +244,8 @@ These tasks follow the manual demo unless the teacher explicitly tests the corre
   Search cost, 13 November (commit f112b91). On synthetic passages, one search over eight selected manuals took about 1.4–1.7 s at 14,000 passages, the declared bound, and 6–7 s at 56,000. The literal identifier scan was about 175 ms of that, so no index was added and no code changed. See `evaluation-results/scale-search-20261113/verification-01.json`. T32 stays open: queue capacity, concurrency, migration and rollback are unmeasured.
 - [ ] **T33 — Establish release monitoring.** Keep a fixed regression suite and versioned prompts/models/parsers; inspect failures and quality drift after changes. Add alerts for queue/provider failures and quota pressure through the existing stack. **Done when:** a release records its evaluation evidence, known limits and rollback path. Add another agent/telemetry framework only for a measured unmet need.
 
+  Health alerts, 13 November (commit 9026c4b). `/api/health` now lists failed upload jobs, failed provider attempts, HTTP 429 cooldowns and Google daily use at 80% of the local allowance over 24 hours. Before the change, health had no alerts. No new framework was added. 614 backend tests passed on the disposable database without hosted inference. See `evaluation-results/release-alerts-20261113/verification-01.json`. T33 stays open: no release has a live evaluation report, and the account quota is still unknown.
+
 ## Demo presentation checklist
 
 - [ ] Start the tested build; show active provider/model and source-processing limitations.
