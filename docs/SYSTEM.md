@@ -96,6 +96,7 @@ flowchart TD
 ```
 
 Chat has no web-search tool. A connector may fetch an API during sync.
+Sync is accumulative: records missing from a later sync stay stored, and the sync reports how many are absent.
 NVIDIA is the saved chat default; AI Studio chat is an opt-in candidate. Embeddings and reranking use NVIDIA.
 Selected source text leaves the computer for those requests.
 Optional LangSmith tracing can also export prompts, evidence and answers. It is off in the example configuration.

@@ -243,6 +243,27 @@ def test_document_embeddings_do_not_write_into_a_reindexed_passage(monkeypatch):
     asyncio.run(scenario())
 
 
+def test_partial_sync_reports_retained_records_it_did_not_receive():
+    from app.config import get_settings
+    from app.services.pipeline import store_source_delta
+    import asyncpg
+    async def scenario():
+        conn = await asyncpg.connect(get_settings().database_url, timeout=5)
+        transaction = conn.transaction()
+        await transaction.start()
+        try:
+            system, other = "__test_partial_sync__", "__test_partial_sync_other__"
+            await store_source_delta(conn,{system:[{"record_id":"r1"},{"record_id":"r2"}],other:[{"record_id":"r9"}]})
+            counts = await store_source_delta(conn,{system:[{"record_id":"r1"}]})
+            # r2 stays stored (sync is accumulative) but must be reported, not silently treated as current.
+            assert counts == {"new":0,"updated":0,"skipped":1,"absent":1}
+            assert await conn.fetchval("select count(*) from source_records where system=$1",system) == 2
+        finally:
+            await transaction.rollback()
+            await conn.close()
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize("records", [[{"name":"missing id"}], [{"record_id":"x"},{"record_id":"x"}], [{"record_id":True}]])
 def test_invalid_source_identity_is_rejected_before_any_database_write(records):
     from app.services.pipeline import store_source_delta

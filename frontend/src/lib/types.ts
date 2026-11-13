@@ -14,6 +14,7 @@ export interface Connector {
     new?: number
     updated?: number
     skipped?: number
+    absent?: number
     unified_assets?: number
     edges?: number
     review_items?: number

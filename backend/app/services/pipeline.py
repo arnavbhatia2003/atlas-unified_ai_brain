@@ -189,9 +189,12 @@ async def store_source_delta(conn, systems):
             raise ValueError(f"Source {system}: every record needs a stable, nonempty record_id")
         if len({str(rid) for rid in ids}) != len(ids):
             raise ValueError(f"Source {system}: duplicate record_id values are not accepted")
-    counts = {"new": 0, "updated": 0, "skipped": 0}
+    counts = {"new": 0, "updated": 0, "skipped": 0, "absent": 0}
     async with conn.transaction():
         for system, recs in systems.items():
+            # Earlier records missing from this sync stay stored; report them so a partial sync is visible.
+            counts["absent"] += await conn.fetchval("select count(*) from source_records where system=$1 and not (record_id = any($2::text[]))",
+                                                    system, [f"{system}:{rec['record_id']}" for rec in recs])
             for rec in recs:
                 rid = str(rec["record_id"])
                 full = f"{system}:{rid}"
@@ -243,7 +246,9 @@ async def _ingest_records(
         new_count, skip_count = counts["new"], counts["skipped"]
         yield {
             "step": "delta",
-            "message": f"{new_count} new; {counts['updated']} updated; {skip_count} unchanged record(s)",
+            "message": f"{new_count} new; {counts['updated']} updated; {skip_count} unchanged record(s)"
+                + (f"; {counts['absent']} earlier record(s) not in this sync are still stored" if counts["absent"] else ""),
+            "absent": counts["absent"],
             "new": new_count,
             "skipped": skip_count,
             "updated": counts["updated"],
@@ -442,6 +447,7 @@ async def _ingest_records(
                 "new": new_count,
                 "updated": counts["updated"],
                 "skipped": skip_count,
+                "absent": counts["absent"],
                 "unified_assets": len(result.clusters),
                 "edges": len(edges),
                 "review_items": len(result.review_items),
