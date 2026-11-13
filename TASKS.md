@@ -141,6 +141,8 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 
   A reproduced reindex race accepted a delayed vector for identical text under a different heading and reported the replacement index ready. Writes now require the same text, heading and index version. The run reports incomplete until current passages have vectors for the selected model. The old vector was rejected and a fresh run indexed the replacement. See the retained `stale-document-embedding-20261105` baseline and full suite. Conflicting-revision answer acceptance remains open.
 
+  Same-name revisions, 13 November: commit daa15f6. Two draft revisions uploaded under one filename keep separate IDs, hashes, original bytes and passages. A mismatched revision hash returns 409, and a scoped search returns only the selected revision. No failure reproduced, so no app code changed; 590 offline tests passed. See `evaluation-results/revision-custody-20261113/`. T14 stays open: stale citations during reprocessing are unverified, and conflicting-revision answers need a live provider.
+
 ### D. Produce useful, bounded and honest answers
 
 - [ ] **T15 — Pass the complete answer contract.** Test direct facts, comparisons, procedures, multi-source reasoning and summaries for correct model/value/unit, prerequisites, order, warnings and exceptions. Verify every cited text span or visual reference and each substantive claim. Keep unsupported, missing-evidence, unrelated, service-error and source-excerpt outcomes distinct. **Done when:** required facts are covered without unsupported additions and critical omissions fail the case; a fluent answer or valid quote alone cannot pass it.
