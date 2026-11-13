@@ -238,6 +238,8 @@ These tasks follow the manual demo unless the teacher explicitly tests the corre
 
   Scope decision, 13 November: the user kept Atlas single-owner, with one operator owning the pipeline and corpus. Multi-user isolation is out of scope and not built; the gateway login boundary stays. The done-when condition is not met, so T31 stays unchecked. See [Product](docs/PRODUCT.md).
 - [ ] **T32 — Validate scale, operations and recovery.** Measure queue capacity, long-running jobs, concurrency/backpressure, indexed identifier search and database/query cost before adding workers, caches or infrastructure. Test schema migration, backup/restore and compatible rollback with retained sources. **Done when:** limits and recovery are measured and documented; multi-worker operation is not enabled on the current single-owner design without its own contract.
+
+  Search cost, 13 November (commit f112b91). On synthetic passages, one search over eight selected manuals took about 1.4–1.7 s at 14,000 passages, the declared bound, and 6–7 s at 56,000. The literal identifier scan was about 175 ms of that, so no index was added and no code changed. See `evaluation-results/scale-search-20261113/verification-01.json`. T32 stays open: queue capacity, concurrency, migration and rollback are unmeasured.
 - [ ] **T33 — Establish release monitoring.** Keep a fixed regression suite and versioned prompts/models/parsers; inspect failures and quality drift after changes. Add alerts for queue/provider failures and quota pressure through the existing stack. **Done when:** a release records its evaluation evidence, known limits and rollback path. Add another agent/telemetry framework only for a measured unmet need.
 
 ## Demo presentation checklist
