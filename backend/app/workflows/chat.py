@@ -733,8 +733,11 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
             usage, content_chunks = {}, 0
             output_kwargs = structured_output_kwargs("ClaimAnswer", schema)
             settings = get_settings()
-            coverage_model = (settings.chat_model if visuals else settings.chat_fast_model) if question else None
-            async with keep_coverage_call(coverage_model), asyncio.timeout(settings.chat_generation_timeout_seconds):
+            review_model = settings.chat_model if visuals else settings.chat_fast_model
+            # An answer needs >=1 claim check and the completeness check; an overview also rewrites >=1 point.
+            # shortcut: abstentions need only the completeness check and visual answers assume visual-role checks; refine with paired quota measurements.
+            floor = (review_model,)*(3 if overview else 2) if question else ()
+            async with keep_coverage_call(*floor), asyncio.timeout(settings.chat_generation_timeout_seconds):
                 if hasattr(model, "astream"):
                     raw = None
                     async for chunk in model.astream(messages, **output_kwargs):

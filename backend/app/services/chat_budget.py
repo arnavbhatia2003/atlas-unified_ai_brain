@@ -131,9 +131,9 @@ def google_call_estimates(requests, *, provider='google_genai'):
 
 
 @asynccontextmanager
-async def keep_coverage_call(model):
-    """Check capacity for the mandatory review on each draft or transport attempt."""
-    token = _coverage_model.set(model or _coverage_model.get())
+async def keep_coverage_call(*models):
+    """Check capacity for the minimum mandatory post-draft calls on each draft or transport attempt."""
+    token = _coverage_model.set(tuple(m for m in models if m) or _coverage_model.get())
     try:
         yield
     finally:
@@ -153,12 +153,12 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
         for p,value in zip(planned,estimates):
             p['estimated']=value
     reason = None
-    coverage_model = _coverage_model.get()
-    required_calls = len(planned) + int(coverage_model is not None)
+    floor = _coverage_model.get() or ()
+    required_calls = len(planned) + len(floor)
     if time.monotonic()>=state['deadline']:
         reason='The operation deadline has ended. No new provider request was sent.'
-    elif coverage_model is not None and state['calls']+required_calls>settings.chat_max_model_calls:
-        reason='The remaining model-call budget cannot fit a draft and its mandatory completeness check. No new request was sent.'
+    elif floor and state['calls']+required_calls>settings.chat_max_model_calls:
+        reason='The remaining model-call budget cannot fit a draft and its minimum mandatory claim and completeness checks. No new request was sent.'
     elif state['blocked'] or state['calls']+len(planned) > settings.chat_max_model_calls or state['tokens']+sum(p['estimated'] for p in planned) > settings.chat_max_estimated_tokens:
         reason = 'This operation reached its local model-call or estimated-token budget. Reduce the requested work; no new request was sent.'
     if reason is None:
@@ -173,8 +173,9 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                 if previous['calls']+required_calls>settings.chat_max_model_calls or previous['tokens']+sum(p['estimated'] for p in planned)>settings.chat_max_estimated_tokens:
                     reason='This upload job reached its retained model-call or estimated-token budget. Automatic recovery does not reset prior usage; inputs remain available for review and explicit retry.'
             models = dict.fromkeys(p['model'] for p in planned)
-            if provider == 'google_genai' and coverage_model is not None:
-                models.setdefault(coverage_model)
+            if provider == 'google_genai':
+                for model in floor:
+                    models.setdefault(model)
             for model in models:
                 if reason:
                     break
@@ -183,7 +184,7 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                 usage = await conn.fetchrow("""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
                     bool_or(provider_status=429) as cooling
                     from chat_model_attempts where provider=$2 and (model=$1 or $2='nvidia') and started_at > now()-interval '24 hours'""", model,provider)
-                review_floor = int(model == coverage_model)
+                review_floor = floor.count(model)
                 if daily is not None and (daily <= 0 or usage['daily']+len(own)+review_floor > daily):
                     reason = 'The local rolling 24-hour allowance cannot fit the required calls. No new request was sent. Provider/project usage elsewhere is not known.'
                 elif usage['cooling']:

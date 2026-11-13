@@ -809,9 +809,10 @@ def test_nvidia_answer_admits_all_mandatory_reviews_before_any_check(monkeypatch
             with budget.chat_budget('nvidia-answer',lambda *a,**k:None):
                 answer=await chat._stream_grounded_answer('','What is the interval?',{'p1':'Inspect every 17 days.'},question='What is the interval?')
             assert ('17 days' in answer)==published
-            assert calls==(['draft','support','coverage'] if published else ['draft'])
+            # A draft whose minimum two reviews cannot fit is never sent.
+            assert calls==(['draft','support','coverage'] if published else [])
             async with pool.acquire() as conn:
-                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1 and provider=$2',config.chat_model,'nvidia')==(3 if published else 1)
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=$1 and provider=$2',config.chat_model,'nvidia')==(3 if published else 0)
     asyncio.run(run())
 
 
@@ -1266,7 +1267,8 @@ def test_draft_keeps_capacity_for_required_fact_check(monkeypatch, review_enviro
 
     async def run():
         initial_draft_fits = stage != 'initial'
-        async with review_environment(chat_max_model_calls=2 if initial_draft_fits else 1) as (pool, config):
+        # One draft needs room for its minimum claim check and completeness check.
+        async with review_environment(chat_max_model_calls=3 if initial_draft_fits else 2) as (pool, config):
             calls, notices = [], []
 
             async def stream(self, messages, **kwargs):
@@ -1298,7 +1300,7 @@ def test_google_draft_leaves_daily_room_for_required_review(monkeypatch, review_
         code = 503
 
     async def run():
-        overrides = {'gemini_max_rpd': 2 if case == 'transport_retry' else 1}
+        overrides = {'gemini_max_rpd': 3 if case == 'transport_retry' else 1}
         if case == 'separate_model':
             overrides.update(chat_fast_model='fast-'+uuid4().hex, gemini_fast_max_rpd=1)
         async with review_environment(**overrides) as (pool, config):
@@ -1326,6 +1328,55 @@ def test_google_draft_leaves_daily_room_for_required_review(monkeypatch, review_
             assert 'budget_rejected' in notices
             async with pool.acquire() as conn:
                 assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1', 'daily-review-floor') == expected
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('case,published', [('turn_cap', False), ('daily_review_model', False), ('overview', False), ('fits', True)])
+def test_draft_reserves_room_for_minimum_answer_review(monkeypatch, review_environment, case, published):
+    overrides = {'chat_max_model_calls': {'turn_cap': 2, 'overview': 3, 'fits': 3}.get(case, 24)}
+    if case == 'daily_review_model':
+        overrides.update(chat_fast_model='fast-'+uuid4().hex, gemini_fast_max_rpd=1)
+
+    async def run():
+        async with review_environment(**overrides) as (pool, config):
+            calls, notices = [], []
+
+            class Model:
+                max_output_tokens = 4096
+                def __init__(self, model):
+                    self.model = model
+                async def ainvoke(self, messages, **kwargs):
+                    id = await budget.admit_google_call(self.model, messages, {**kwargs, 'max_retries': 0}, 4096)
+                    schema = kwargs['response_json_schema']
+                    if 'claims' in schema['properties'] or 'purpose' in schema['properties']:
+                        calls.append('draft')
+                        span = schema['$defs']['_OverviewClaim' if case == 'overview' else '_ClaimReferences']['properties']['evidence']['items']['enum'][0]
+                        point = {'text': 'Inspect every 17 days.', 'evidence': [span]}
+                        data = {'answerable': True, 'purpose': point, 'requirements': None, 'topics': []} if case == 'overview' else {'answerable': True, 'claims': [point]}
+                    elif 'verdicts' in schema['properties']:
+                        calls.append('support')
+                        index = schema['$defs']['_ClaimVerdict']['properties']['index']['enum'][0]
+                        data = {'verdicts': [{'index': index, 'supported': True, 'reason': 'Controlled source'}]}
+                    else:
+                        calls.append('coverage')
+                        span = schema['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
+                        data = {'requirements': [{'fact': 'Inspect every 17 days.', 'evidence': [span], 'covered': True}]}
+                    await budget.finish_google_call(id, status='succeeded', usage={'total_tokens': 100})
+                    return SimpleNamespace(content=json.dumps(data))
+
+            monkeypatch.setattr(chat, 'get_answer_model', lambda: Model(config.chat_model))
+            monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model(config.chat_fast_model))
+            with budget.chat_budget('review-floor-'+case, lambda step, *args, **kwargs: notices.append(step)):
+                answer = await chat._stream_grounded_answer('', 'When do I inspect it?', {'p1': 'Inspect every 17 days.'},
+                                                            overview=case == 'overview', question='When do I inspect it?')
+            if published:
+                assert '17 days' in answer and calls == ['draft', 'support', 'coverage']
+            else:
+                assert answer == '' and 'budget_rejected' in notices
+                assert calls == [], 'Reject before a draft whose minimum review cannot fit'
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1', 'review-floor-'+case) == len(calls)
 
     asyncio.run(run())
 

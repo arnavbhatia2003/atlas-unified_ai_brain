@@ -10,6 +10,10 @@ Both retrieval versions used the same stored uploads for all 26 frozen cases. Th
 
 A second eight-manual rehearsal replaced a temporary test credential between two fresh backend processes. Both Gemini model factories received the replacement after restart. All eight document IDs and source hashes matched. Readiness took 4.969 seconds after restart. The client factory was controlled and the test made no hosted calls. See `evaluation-results/fullflow-20261101/offline-key-rotation-20261106-01.json`.
 
+## Minimum review floor before a draft — 6 November 2026
+
+The draft check reserved room for the completeness call only. A claim answer also needs a claim check, and an overview needs a rewrite. Under the old code, seven offline regressions sent a draft that the review stage then rejected. The cases covered the turn cap, a separate review model's daily allowance, an overview and transport retry. Admission now forecasts one claim check, one completeness call and one rewrite for overviews. Rejected cases send no draft, and a three-call budget still publishes after draft, support and coverage. Existing tests rose by one call each to keep their scenarios, and the NVIDIA cap-two case now expects zero sent drafts. All 588 offline backend tests passed in 49.73 seconds. See `evaluation-results/review-floor-20261106/`. Live allowance acceptance remains open.
+
 ## Frozen evaluator and parser artifact binding — 6 November 2026
 
 Seven offline evaluator regressions exposed numeric substring matches and an answerability verdict overridden by prose. The evaluator now checks numeric boundaries, uses a structured verdict when supplied, and detects hidden control glyphs. The offline replay reproduced 19 original mechanical passes in 26 cases. It found 18 with the corrected evaluator. The original ESD answer is the only status change because it contains U+0017. The separately retained repaired ESD answer still passes. The four visual errors stayed unscored, and the HP/TI omission reviews still apply. No source labels or old reports changed. See `evaluation-results/fullflow-20261101/offline-application-regrade-20261106-02.json`.
