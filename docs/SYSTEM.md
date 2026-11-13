@@ -164,6 +164,7 @@ A manual model or component type does not establish an installed asset.
 Document asset extraction is optional and samples at most 24 eligible narrative passages, plus eligible tables.
 Full-text document questions do not require asset extraction. Layout/table processing is independent of that option. Undecodable/control glyphs are flagged; where Docling is enabled in the Codespace, they request OCR from the rendered page. Native-only mode preserves them with a warning and never repairs a value. Parser version atlas-evidence-6 keeps those warnings and exports visible OCR text nested inside pictures. Keep picture annotations and hidden layers outside source quotes. Missing/repeated table headers, unreadable text and numeric-token discrepancies produce visible warnings. Image-only native failures point to original-page input or remote OCR; originals remain available.
 Source records survive a graph rebuild. Physical links, operational links, asset dossiers and the published source fingerprint commit together. A publication failure rolls back the derived changes. Asset workflows check the published fingerprint against current records and stop when they differ; raw updates remain available for retry.
+RCA calls the model only when the asked asset has a recorded failure. A failure on a depended-on asset can explain that failure but cannot replace it; it is listed as unresolved instead.
 
 ## Retrieval and answer checks
 

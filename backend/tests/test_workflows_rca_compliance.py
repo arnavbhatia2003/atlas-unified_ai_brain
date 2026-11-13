@@ -147,6 +147,43 @@ def test_rca_workflow_unknown_asset_is_flagged_not_fabricated():
     _run(scenario)
 
 
+def test_rca_needs_a_failure_on_the_asked_asset_not_only_upstream():
+    async def fake_reasoner(question, evidence):  # must NOT be called
+        raise AssertionError("reasoner called without an observed failure on this asset")
+
+    async def scenario():
+        conn = await asyncpg.connect(dsn=DSN, timeout=5)
+        tr = conn.transaction()
+        await tr.start()
+        try:
+            await _seed_asset(conn, RCA_ASSET, RCA_SERIAL)
+            await _seed_asset(conn, "ua-wf-upstream", "sn-wf-upstream-1")
+            await GraphStore().write_edges(conn, [
+                Edge(source_id=asset_node(RCA_ASSET), relation_type=RelationType.DEPENDS_ON,
+                     target_id=asset_node("ua-wf-upstream"), layer=GraphLayer.PHYSICAL, metadata={}),
+                Edge(source_id=asset_node("ua-wf-upstream"), relation_type=RelationType.HAS_FAILURE,
+                     target_id=failure_node("WFLinkDown"), layer=GraphLayer.OPERATIONAL,
+                     metadata={"citation": "INC-UP-1", "detail": "link down"}),
+            ])
+
+            graph = build_rca_graph(reasoner=fake_reasoner)
+            state = await graph.ainvoke(
+                {"conn": conn, "question": "why did it fail",
+                 "asset_hint": RCA_SERIAL, "stages": []}
+            )
+            report = state["result"]["report"]
+            assert state["has_failure_evidence"] is False
+            assert report["generation_mode"] == "no_evidence"
+            assert report["hypotheses"] == []
+            # The depended-on failure stays visible for review instead of being diagnosed here.
+            assert any("ua-wf-upstream" in u for u in report["unresolved"])
+        finally:
+            await tr.rollback()
+            await conn.close()
+
+    _run(scenario)
+
+
 def test_compliance_workflow_at_risk_is_deterministic():
     async def fake_reasoner(question, evidence):
         # narrative only; at-risk list must come from SQL, not from here

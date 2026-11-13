@@ -348,9 +348,11 @@ def build_rca_graph(reasoner: Reasoner = _default_reason) -> Any:
         facts = await asset_facts(conn, uid)
         neighborhood = await graph_neighborhood(conn, asset_node(uid))
         upstream = await _upstream_failures(conn, uid)
+        # RCA explains an observed failure on THIS asset; upstream failures can
+        # explain it but cannot stand in for it.
         has_failure = any(
             row["relation_type"] in _FAILURE_RELATIONS for row in chain
-        ) or bool(upstream)
+        )
         emit(
             "gather",
             f"Gathering evidence: {len(chain)} causal-chain hop(s), "
@@ -384,6 +386,10 @@ def build_rca_graph(reasoner: Reasoner = _default_reason) -> Any:
                 "contradictions": [],
                 "unresolved": [
                     "No operational (failure/work-order) evidence found for this asset."
+                ] + [
+                    f"Depended-on asset {u['depends_on']} has a recorded failure "
+                    f"[{u.get('citation') or '?'}]; run RCA on that asset to review it."
+                    for u in state.get("upstream") or []
                 ],
             }
             return {"stages": ["reason"], "report": report}
