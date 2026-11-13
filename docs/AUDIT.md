@@ -10,6 +10,10 @@ Both retrieval versions used the same stored uploads for all 26 frozen cases. Th
 
 A second eight-manual rehearsal replaced a temporary test credential between two fresh backend processes. Both Gemini model factories received the replacement after restart. All eight document IDs and source hashes matched. Readiness took 4.969 seconds after restart. The client factory was controlled and the test made no hosted calls. See `evaluation-results/fullflow-20261101/offline-key-rotation-20261106-01.json`.
 
+## Offline regression checks at c6880d3 — 13 November 2026
+
+All 602 backend tests passed on the disposable database with no hosted inference or tracing. An earlier attempt was stopped by the 512 MiB free-memory guard and is not a result. Frontend lint passed with four existing warnings, the build passed and Import Linter kept its one contract. See `evaluation-results/regression-20261113/`. The browser upload-to-answer-to-citation flow and the live backend fingerprint check need a live provider answer.
+
 ## Rejected visual claim — 13 November 2026
 
 A controlled regression drafted a reversed flow direction that cited one of two original pages. The support check received only the cited page's bytes. Both rejections, before and after the one allowed correction, ended in a visible failure carrying the reviewer's reason. No claim text reached the stream. No failure reproduced, so no app code changed. All 602 offline tests passed. See `evaluation-results/visual-rejection-20261113/`. The verdicts were controlled, so this does not show that a model detects a reversed arrow. Region references and live diagram acceptance remain open.
