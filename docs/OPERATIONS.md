@@ -31,7 +31,8 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | CHAT_FALLBACK_TIMEOUT_SECONDS | Wait for a response before a non-final chain member is abandoned. | Default 15. The last member is bounded only by the caller's deadline. |
 | EMBEDDING_MODEL / EMBEDDING_DIM | Vector model and stored vector size. | Keep 2048 dimensions. Do not change models without reindexing. |
 | EMBEDDINGS_ENABLED | Optional semantic indexing and matching. | Set false to use keyword retrieval and identifier matching. Chat still needs a model key. |
-| DOCLING_ENABLED | Remote OCR/layout worker. | Keep false in the local app. Use the student Codespace for bounded parsing; its CLI is not connected to uploads. Gemini original-page input is a separate path. |
+| DOCLING_ENABLED | Local OCR/layout worker. | Keep false in the local app. Docling runs only in the student Codespace. Gemini original-page input is a separate path. |
+| REMOTE_PARSER_CODESPACE | Codespace that reads scanned upload pages. | Empty by default: scanned pages fail visibly. Set the full name from `gh codespace list`. See Remote parsing for uploads. |
 | FRONTEND_ORIGIN / FRONTEND_ORIGINS | Allowed browser origins. | Use the actual URL. CORS and unsafe-request origin checks use this list. |
 | ATLAS_ACCESS_MODE | local or gateway. | Local accepts loopback clients; hosted Compose forces gateway mode. |
 | ATLAS_GATEWAY_TOKEN | Server-to-server gateway credential. | Use at least 32 random characters for hosted mode. Never put it in VITE_* variables. |
@@ -93,7 +94,7 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open http://localhost:5173. The app starts at the landing page; the dashboard is /home.
 Check http://localhost:8001/api/health. Database health does not prove model availability or answer quality.
-Keep DOCLING_ENABLED=false on this laptop. For an image-only page, use the experimental original-page route below with a supported Gemini profile, or wait for the remote parsing integration. Do not enable local OCR to work around a failed request.
+Keep DOCLING_ENABLED=false on this laptop. For an image-only page, use the experimental original-page route below with a supported Gemini profile, or set REMOTE_PARSER_CODESPACE (see Remote parsing for uploads). Do not enable local OCR to work around a failed request.
 
 For a text-only installation, use backend/requirements-slim.txt and DOCLING_ENABLED=false.
 That mode supports selectable text, structured records and hosted chat. It does not provide OCR.
@@ -400,6 +401,19 @@ The completion snapshot is evaluation-results/t02-completion-20261102/label-veri
 Each answer case lists required_facts and source_page_groups. Serial/revision cases also use literal_groups; these preserve exact characters but do not judge meaning. T02's source review completed development labels, not answer acceptance. The current HTML includes every frozen case's outcome; it does not assign Ragas answer scores to all cases. See Evaluation for source conflicts, judge disagreements and synthetic-data limits.
 
 The controlled PDF generator build_controlled_sources.py uses the existing bundled ReportLab 4.4.9 runtime. Application/test environments read the committed bytes and need no new dependency. Rebuild into a fresh directory inside this checkout, compare against adversarial-corpus.json hashes, and keep the labelled originals. Do not install a second parser/model stack to inspect these cases.
+
+## Remote parsing for uploads
+
+With DOCLING_ENABLED=false and REMOTE_PARSER_CODESPACE set, an upload page that has an image and no native text goes to that Codespace. Selectable pages keep native extraction and are searchable first. Transport is the authenticated GitHub CLI only: `gh codespace ssh` and `gh codespace cp`. There is no tunnel or third-party service.
+
+1. Install the GitHub CLI and run `gh auth login` with the `codespace` scope. Start the backend from a shell where `gh` is on PATH.
+2. Run `gh codespace list`. Put the full name in backend/.env as `REMOTE_PARSER_CODESPACE=<name>` and restart the backend.
+3. The Codespace must use the parser branch with backend/.venv-docling ready. Atlas runs its `backend/docling_job.py` under /workspaces/<repository>/backend.
+4. Atlas checks the state with `gh codespace list` before each document. It never starts the Codespace because of the $0 stop budget. Start it yourself, then retry the failed job.
+
+The job shows `waiting_remote_parser` while the Codespace works. Atlas sends the whole original PDF and up to ten scanned physical pages per remote job, in a fresh /tmp/atlas-remote-parser/<id> folder that it deletes afterwards. It accepts only a manifest with no failure, the saved original's SHA-256, the requested pages, a matching artifact hash when the manifest has one, successful batches and content on the requested pages. document.json may be at most 16 MiB. Validation and source-export warnings become parse warnings.
+
+If gh is missing, the Codespace is stopped or a check fails, the document is marked failed with the reason. The original and native passages stay saved; the job keeps its input for explicit retry. Restart recovery reruns the whole document. The remote job's own 900-second limit still bounds a run that Atlas abandoned, and its lock rejects a second job until then. The upload deadline (CHAT_TIMEOUT_SECONDS, default 360) covers the remote wait.
 
 ## Remote parsing within a free allowance
 

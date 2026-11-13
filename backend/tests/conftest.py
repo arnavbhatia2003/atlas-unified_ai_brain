@@ -14,6 +14,7 @@ os.environ["LANGCHAIN_TRACING_V2"] = "false"
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["EMBEDDINGS_ENABLED"] = "false"
 os.environ["PYTHON_DOTENV_DISABLED"] = "true"
+os.environ["REMOTE_PARSER_CODESPACE"] = ""  # Tests use a fake gh runner, never the user's Codespace.
 
 from app.config import Settings
 

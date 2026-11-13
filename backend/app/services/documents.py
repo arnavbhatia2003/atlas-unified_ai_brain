@@ -611,7 +611,40 @@ async def parse_pdf_fast(data: bytes, filename: str) -> ParsedDocument:
     return parsed
 
 
-async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False) -> ParsedDocument:
+async def _remote_scans(parsed: ParsedDocument, data: bytes, scans: list[int], progress) -> ParsedDocument:
+    """Keep native pages; add Codespace Docling passages for scanned pages only."""
+    from . import remote_parser
+    try:
+        result = await remote_parser.parse_remote(data, scans, progress=progress)
+        remote = [DocChunk(**c) for c in result["chunks"]]
+        tables = [DocTable(**t) for t in result["tables"]]
+    except (TypeError, ValueError) as exc:
+        reason = str(exc) if isinstance(exc, ValueError) else "Remote parser result has an unexpected structure"
+        raise ValueError(f"{reason}. Scanned page(s) {', '.join(map(str, scans))} were not read; the original and native text "
+                         "for other pages are saved. Retry this job when the remote parser is available.") from None
+    parsed.chunks = sorted(parsed.chunks + remote, key=lambda c: (c.page or 0, c.index))
+    for i, chunk in enumerate(parsed.chunks):
+        chunk.index = i
+    parsed.tables = tables
+    parsed.sections = result["sections"]
+    parsed.markdown = "\n\n".join(c.text for c in parsed.chunks)
+    parsed.parser = "pypdfium2+remote-docling"
+    read = {c.page for c in remote}
+    parsed.raw["docling_documents"] = result["documents"]
+    parsed.raw["remote_parser"] = {"transport": "gh codespace", "codespace": result["codespace"], "physical_pages": scans, "jobs": result["jobs"]}
+    parsed.raw["ocr_pages"] = sorted(read)
+    parsed.raw["unreadable_pages"] = sorted(set(parsed.raw.get("empty_pages", [])) - read)
+    parsed.raw["parse_warnings"] = ["Native text only on selectable pages; remote Docling OCR on page(s) " + ", ".join(map(str, scans))
+                                    + "; verify OCR values against the original pages", *result["warnings"]]
+    parsed.raw["parse_warnings"].extend(f"Page {table.page}: {warning}" for table in parsed.tables for warning in table.warnings)
+    if parsed.raw["unreadable_pages"]:
+        parsed.raw["parse_warnings"].append("Some pages yielded no native or OCR text; inspect the originals")
+    if parsed.raw.get("text_quality_pages"):
+        parsed.raw["parse_warnings"].append("Some extracted text has undecodable or control glyphs; inspect the original pages")
+    return parsed
+
+
+async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=None) -> ParsedDocument:
     """Parse layout and tables for every page, independently of asset extraction."""
     import json
     import tempfile
@@ -623,6 +656,13 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False) -> ParsedD
     if source:
         parsed.sha256 = sha256_of(original)
         parsed.raw.update(source)
+    scans = sorted(set(parsed.raw.get("image_pages", [])).intersection(parsed.raw.get("empty_pages", [])))
+    from .remote_parser import configured_codespace
+    if not _docling_enabled() and scans and configured_codespace():
+        await _remote_scans(parsed, data, scans, progress)
+        if not parsed.chunks:
+            raise ValueError("No readable text found after remote OCR. Blank pages, handwriting or diagrams may need manual transcription.")
+        return parsed
     if not _docling_enabled():
         parsed.raw["parse_warnings"] = ["Layout, table structure and OCR unavailable; native text only"]
         if parsed.raw.get('text_quality_pages'):

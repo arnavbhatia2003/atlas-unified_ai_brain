@@ -383,6 +383,8 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
     failed = 0
     processed_ids = []
     layout_enabled = _docling_enabled()
+    from .remote_parser import configured_codespace
+    remote = configured_codespace()
 
     for system, filename, data in items:
         async with pool.acquire() as conn:
@@ -393,7 +395,8 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
             "step": "parse",
             "message": f"Reading {filename}: " + (
                 "native text first, then Docling layout, tables and OCR"
-                if layout_enabled else "native text only; Layout/OCR disabled"
+                if layout_enabled else f"native text; scanned pages go to remote parser Codespace {remote}"
+                if remote else "native text only; Layout/OCR disabled"
             ),
             "filename": filename,
         }
@@ -406,10 +409,12 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 "step": "searchable" if parsed.chunks else "saved",
                 "parse_id": parse_id,
                 "message": f"{filename}: original saved; {len(parsed.chunks)} native passages available for questions. "
-                    + ("Layout/OCR processing follows. " if layout_enabled else "Layout/OCR disabled; native text only. ")
+                    + ("Layout/OCR processing follows. " if layout_enabled else "Scanned pages, if any, go to the remote parser. " if remote
+                       else "Layout/OCR disabled; native text only. ")
                     + ("Asset extraction follows." if extract_assets else "Asset extraction not requested."),
             })
-            enriched = await parse_pdf(data, filename)
+            enriched = await parse_pdf(data, filename, progress=lambda step, message: progress.put_nowait(
+                {"step": step, "message": f"{filename}: {message}", "filename": filename, "parse_id": parse_id}))
             await _store.save_parse(system, enriched, None)
             parsed.__dict__.update(enriched.__dict__)
             if not parsed.chunks:
@@ -441,9 +446,14 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
         task = asyncio.create_task(ingest_document(store, system, filename, data, parser=parse_pdf_fast, post_save=_post))
         notice = asyncio.create_task(progress.get())
         try:
-            done, _ = await asyncio.wait([task, notice], return_when=asyncio.FIRST_COMPLETED)
-            if notice in done:
-                yield notice.result()
+            # Relay every progress event while parsing waits, e.g. on the remote parser.
+            while not task.done():
+                done, _ = await asyncio.wait([task, notice], return_when=asyncio.FIRST_COMPLETED)
+                if notice in done:
+                    yield notice.result()
+                    notice = asyncio.create_task(progress.get())
+            while not progress.empty():
+                yield progress.get_nowait()
             res = await task
         finally:
             for pending in (task, notice):
