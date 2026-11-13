@@ -120,6 +120,8 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 
   The XTR117 native replay matched all 44 saved retrieval handles. The retrieved physical page 5 retained `MIN NOM MAX UNIT`, the `7.5 24 40 V` row and the absolute-maximum warning. Page 16 retained the dated revision change. The earlier answer omitted some of these facts after retrieval. Evidence: `evaluation-results/fullflow-20261101/xtr117-context-replay-20261105-01.json`. The frozen labels still need independent review, including whether the question about maxima requires minimum and nominal values.
 
+  Register identifiers, 13 November: commit 79669fa adds a regression for the three controlled serial near-collision cases on a native parse. Each asked serial stayed with its asset tag and station in one passage. No failure reproduced, so no app code changed. All 589 offline tests passed. See `evaluation-results/table-identifier-20261113/`. T11 stays open: scanned tables need a Codespace run and the labels need independent review.
+
 - [ ] **T12 — Compare chunk/context construction.** Test the current page-bounded windows against procedure sections with prerequisites/warnings, table/header/footnote groups and bounded neighbouring passages across pages. Keep literal source spans separate from generated retrieval context. **Done when:** the same frozen cases show improved complete supporting evidence without losing source/page identity or exceeding T05's budget.
 
   Commit 40b8ee6 preserves short source values and trailing qualifiers. The same 139 retained passages went from 16 with omitted non-whitespace text to zero. Further section and cross-page comparisons remain open.
