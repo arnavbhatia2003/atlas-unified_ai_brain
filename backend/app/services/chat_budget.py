@@ -426,3 +426,26 @@ def nvidia_request_in_thread(model,messages,kwargs,output_limit=0,*,kind):
         raise
     else:
         on_loop(request.__aexit__(None,None,None))
+
+
+async def operational_alerts(conn):
+    """Rolling 24-hour upload/provider failures and local Google quota pressure; no prompts or keys."""
+    settings = get_settings()
+    alerts = [{'kind':'upload_failed','count':r['count'],'latest_job_id':r['latest']} for r in await conn.fetch(
+        """select count(*) as count, (array_agg(id order by coalesce(finished_at,started_at) desc))[1] as latest
+           from document_jobs where status='error' and coalesce(finished_at,started_at) > now()-interval '24 hours'
+           having count(*)>0""")]
+    for r in await conn.fetch("""select provider, model, count(*) filter(where status='failed') as failed,
+            coalesce(bool_or(provider_status=429),false) as cooling,
+            count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily
+            from chat_model_attempts where started_at > now()-interval '24 hours' group by provider, model order by provider, model"""):
+        where = {'provider':r['provider'],'model':r['model']}
+        if r['cooling']:
+            alerts.append({'kind':'provider_cooldown',**where})
+        if r['failed']:
+            alerts.append({'kind':'provider_failures',**where,'count':r['failed']})
+        limits = [limit for name,limit in ((settings.chat_model,settings.gemini_max_rpd),(settings.chat_fast_model,settings.gemini_fast_max_rpd)) if name==r['model']]
+        # Warn at 80% of the local allowance, before admission starts rejecting turns.
+        if r['provider']=='google_genai' and limits and r['daily'] >= 0.8*min(limits):
+            alerts.append({'kind':'quota_pressure',**where,'daily_attempts':r['daily'],'daily_limit':min(limits)})
+    return alerts

@@ -200,6 +200,39 @@ def test_http_unavailable_upload_worker_returns_503_without_queuing(monkeypatch)
         assert client.get('/api/documents/jobs').json()['jobs']==before
 
 
+def test_health_alerts_on_failed_jobs_provider_cooldown_and_quota_pressure(monkeypatch):
+    from app.main import app
+    from app.services import chat_budget
+    monkeypatch.setenv('DOCLING_ENABLED','false')
+    model,job='alert-'+uuid4().hex,'alert-'+uuid4().hex
+    monkeypatch.setattr(chat_budget,'get_settings',lambda:SimpleNamespace(chat_model=model,chat_fast_model='fast-'+model,gemini_max_rpd=20,gemini_fast_max_rpd=500))
+    async def database(sql,*args):
+        conn=await asyncpg.connect(get_settings().database_url)
+        try: await conn.execute(sql,*args)
+        finally: await conn.close()
+    with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
+        assert not any(a.get('model')==model for a in client.get('/api/health').json()['checks']['alerts'].get('items',[]))
+        try:
+            asyncio.run(database("insert into document_jobs(id,kind,label,status,inputs,finished_at) values($1,'upload','Alert case','error','[]',now())",job))
+            asyncio.run(database("""insert into chat_model_attempts(run_id,model,status,reserved_tokens,provider_status,provider)
+                select $1,$2,case when n=1 then 'failed' else 'succeeded' end,10,case when n=1 then 429 end,'google_genai' from generate_series(1,16) n""",job,model))
+            response=client.get('/api/health')
+            assert response.status_code==200
+            alerts=response.json()['checks']['alerts']
+            assert alerts['ok'] is False
+            mine=[a for a in alerts['items'] if a.get('model')==model]
+            assert {a['kind'] for a in mine}=={'provider_cooldown','provider_failures','quota_pressure'}
+            assert next(a for a in mine if a['kind']=='quota_pressure')=={'kind':'quota_pressure','provider':'google_genai','model':model,'daily_attempts':16,'daily_limit':20}
+            assert {'kind':'upload_failed','count':alerts['items'][0]['count'],'latest_job_id':job}==alerts['items'][0]
+            async def broken(conn): raise RuntimeError('Controlled alert failure')
+            monkeypatch.setattr(chat_budget,'operational_alerts',broken)
+            response=client.get('/api/health')
+            assert response.status_code==200 and response.json()['checks']['alerts']=={'ok':False,'error_type':'RuntimeError'}
+        finally:
+            asyncio.run(database('delete from chat_model_attempts where model=$1',model))
+            asyncio.run(database('delete from document_jobs where id=$1',job))
+
+
 @pytest.mark.parametrize('character',['\x00','\x17','\x1b','\x7f'])
 def test_generated_claim_rejects_control_characters_without_rewriting_source(character):
     source='Rating '+character+'±2500 V.'

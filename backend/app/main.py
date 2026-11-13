@@ -128,6 +128,13 @@ async def health() -> JSONResponse:
     from .services.document_jobs import registry
     try:
         db = await check_database()
+        try:
+            from .services.chat_budget import operational_alerts
+            async with get_pool().acquire() as conn:
+                items = await operational_alerts(conn)
+            alerts = {"ok": not items, "items": items}
+        except Exception as exc:  # noqa: BLE001 - alert failure must not hide database health
+            alerts = {"ok": False, "error_type": type(exc).__name__}
         return JSONResponse(
             status_code=200 if registry.healthy else 503,
             content={
@@ -137,6 +144,7 @@ async def health() -> JSONResponse:
                     "database": {"ok": True, **db},
                     "docling": ocr,
                     "upload_worker": {"ok": registry.healthy},
+                    "alerts": alerts,
                 },
             },
         )
