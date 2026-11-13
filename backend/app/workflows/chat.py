@@ -34,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from app.config import get_settings
 from app.db import get_pool
 from app.engine.graph.model import asset_node
-from app.services.llm import get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
+from app.services.llm import answer_settings, get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
 from app.services.document_visuals import VisualEvidenceError, prepare_visual_pages, visual_content, visual_description
 from app.services.chat_budget import ChatBudgetExceeded, budgeted_workflow, budget_run_id, google_call_group, google_call_reservation, google_call_estimates, keep_coverage_call
 
@@ -675,7 +675,7 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
     if not isinstance(citations, dict) or not citations and not visuals:
         emit("answer_validation", "No source-text evidence supplied; model generation was not called")
         return ""
-    from app.services.evidence import evidence_spans
+    from app.services.evidence import evidence_spans, text_hash
     spans = evidence_spans(citations)
     if not spans and not visuals:
         emit("answer_validation", "No usable source spans; model generation was not called")
@@ -725,7 +725,11 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 'correction': feedback, 'answer': ''}
 
     async def generate(state):
-        emit('answer_stage', 'Generating a draft; evidence review is still required', node='generate', attempt=state['attempt'])
+        # Hashes and IDs only: the prompt, passages and images never enter the event stream.
+        prompt_text = messages[1].content if isinstance(messages[1].content, str) else messages[1].content[0]['text']
+        emit('answer_stage', 'Generating a draft; evidence review is still required', node='generate', attempt=state['attempt'],
+             lineage={**answer_settings(), 'schema': 'ClaimAnswer', 'prompt_sha256': text_hash(json.dumps([messages[0].content, prompt_text])),
+                      'offered_spans': list(spans), 'offered_visuals': list(visuals)})
         try:
             model = get_answer_model()
             started = time.perf_counter()

@@ -825,7 +825,7 @@ def review_environment(monkeypatch):
         values=dict(chat_provider='google_genai',chat_model=model,chat_fast_model=model,
             gemini_max_rpd=20,gemini_fast_max_rpd=500,chat_max_model_calls=24,
             chat_max_estimated_tokens=400000,gemini_max_estimated_tpm=200000,
-            gemini_max_rpm=120,gemini_fast_max_rpm=120,nvidia_max_rpm=35,chat_generation_timeout_seconds=90,chat_timeout_seconds=360)
+            gemini_max_rpm=120,gemini_fast_max_rpm=120,nvidia_max_rpm=35,chat_generation_timeout_seconds=90,chat_timeout_seconds=360,chat_thinking_level=None)
         config=SimpleNamespace(**(values|overrides))
         monkeypatch.setattr(budget,'get_pool',lambda:pool)
         for module in (budget,chat,llm):

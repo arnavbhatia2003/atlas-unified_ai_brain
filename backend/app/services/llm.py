@@ -197,8 +197,22 @@ def _build(model: str, temperature: float, max_tokens: int = 1024, *, thinking_l
         # This is a local budget, not a guarantee of NVIDIA's actual quota.
         rate_limiter=get_rate_limiter(),
         # Nemotron 3 uses a request parameter; the older textual prefix does not disable reasoning.
-        model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if model.startswith("nvidia/nemotron-3") else {},
+        model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if _thinking(model, None) == "disabled" else {},
     )
+
+
+def _thinking(model: str, level: str | None) -> str:
+    """Thinking setting sent by _build; provider_default means no explicit request parameter."""
+    if get_settings().chat_provider == "google_genai":
+        return level or "provider_default"
+    return "disabled" if model.startswith("nvidia/nemotron-3") else "provider_default"
+
+
+def answer_settings() -> dict:
+    """Safe identity of the get_answer_model configuration for run lineage."""
+    settings = get_settings()
+    return {"provider": settings.chat_provider, "model": settings.chat_model, "temperature": 0.0,
+            "max_output_tokens": 4096, "thinking": _thinking(settings.chat_model, settings.chat_thinking_level)}
 
 
 @lru_cache

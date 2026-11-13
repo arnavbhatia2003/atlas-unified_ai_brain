@@ -55,6 +55,27 @@ def test_provider_error_cannot_become_an_answer_correction(monkeypatch, code):
     assert 'sensitive' not in json.dumps(events)
 
 
+def test_failed_generation_retains_prompt_model_and_offered_evidence_lineage(monkeypatch):
+    error = ValueError('sensitive provider response')
+    error.code = 503
+    events = []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            raise error
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: Model())
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
+    assert asyncio.run(chat._stream_grounded_answer('System rule', 'Private question', {'PDF:1:p2:c0': 'Private source fact.'})) == ''
+    stage = next(e for e in events if e['step'] == 'answer_stage' and e['node'] == 'generate')
+    lineage = stage['lineage']
+    settings = chat.get_settings()
+    assert lineage['provider'] == settings.chat_provider and lineage['model'] == settings.chat_model
+    assert 'thinking' in lineage and lineage['schema'] == 'ClaimAnswer'
+    assert len(lineage['prompt_sha256']) == 64
+    assert len(lineage['offered_spans']) == 1 and lineage['offered_spans'][0].startswith('E')
+    assert lineage['offered_visuals'] == []
+    assert 'Private' not in json.dumps(events) and 'sensitive' not in json.dumps(events)
+
+
 def test_review_outage_does_not_regenerate_or_publish(monkeypatch):
     calls, events = [], []
     class Model:
