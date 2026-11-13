@@ -1,6 +1,7 @@
 """Literal identifiers must survive lexical retrieval and semantic reranking."""
 import asyncio
 import json
+import re
 from uuid import uuid4
 from types import SimpleNamespace
 
@@ -96,6 +97,42 @@ def test_literal_priority_survives_semantic_reranking(monkeypatch, kind):
                 result = await document_search(conn,"Find module ZX-0007",doc,k=1)
                 assert result[0].raw["page"] == 2
             assert calls and result[0].raw["matched_identifiers"] == ["ZX-0007"]
+        finally:
+            await tx.rollback()
+            await conn.close()
+    asyncio.run(scenario())
+
+
+def test_native_register_keeps_near_collision_rows_together():
+    from pathlib import Path
+    from app.services.documents import parse_pdf_fast
+    folder = Path(__file__).parent / "fixtures/manual_exam"
+    rows = {"HZ-00017": "F-A017 SIM-SENSOR HZ-00017 BENCH-WEST", "HZ-00117": "F-A117 SIM-SENSOR HZ-00117 BENCH-EAST",
+            "HZ-00017-A": "F-B017 SIM-SENSOR HZ-00017-A BENCH-NORTH", "hz-00017": "F-C017 SIM-SENSOR hz-00017 BENCH-SOUTH"}
+    cases = [c for c in json.loads((folder / "adversarial-cases.json").read_text(encoding="utf-8"))
+             if c["id"].startswith("serial-near-collision")]
+    assert len(cases) == 3
+
+    async def scenario():
+        data = (folder / "controlled/site-register.pdf").read_bytes()
+        parsed = await parse_pdf_fast(data, "site-register.pdf")
+        conn = await asyncpg.connect(get_settings().database_url, timeout=5)
+        tx = conn.transaction()
+        await tx.start()
+        try:
+            doc = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed) values('test','register.pdf',$1,'{}') returning id", uuid4().hex * 2)
+            await conn.executemany("insert into document_chunks(document_id,chunk_index,page,text) values($1,$2,$3,$4)",
+                                   [(doc, i, c.page, c.text) for i, c in enumerate(parsed.chunks)])
+            for case in cases:
+                result = await document_search(conn, case["question"], doc, k=12)
+                texts = [" ".join(r.text.split()) for r in result]
+                for group in case["literal_groups"]:
+                    assert any(value in text for value in group for text in texts), (case["id"], group)
+                asked = [serial for serial in rows if re.search(r"(?<![\w-])" + re.escape(serial) + r"(?![\w-])", case["question"])]
+                assert asked, case["id"]
+                for serial in asked:
+                    # The serial, asset tag and station must arrive in one passage, not as separate fragments.
+                    assert any(rows[serial] in text for text in texts), (case["id"], serial)
         finally:
             await tx.rollback()
             await conn.close()

@@ -10,6 +10,10 @@ Both retrieval versions used the same stored uploads for all 26 frozen cases. Th
 
 A second eight-manual rehearsal replaced a temporary test credential between two fresh backend processes. Both Gemini model factories received the replacement after restart. All eight document IDs and source hashes matched. Readiness took 4.969 seconds after restart. The client factory was controlled and the test made no hosted calls. See `evaluation-results/fullflow-20261101/offline-key-rotation-20261106-01.json`.
 
+## Native register identifiers — 13 November 2026
+
+The controlled register was parsed natively and searched offline for the three serial near-collision questions. Each result kept the asked serial with its asset tag and station in one passage. It matched only the question's exact literals: `HZ-00117` and `HZ-00017`, `hz-00017` and `HZ-00017`, and `HZ-00017-A` alone. No failure was found, so no code changed. A new regression keeps this check. All 589 offline backend tests passed in 47.42 seconds. See `evaluation-results/table-identifier-20261113/`. This is a one-page source. Scanned tables and independent label review remain open.
+
 ## Minimum review floor before a draft — 6 November 2026
 
 The draft check reserved room for the completeness call only. A claim answer also needs a claim check, and an overview needs a rewrite. Under the old code, seven offline regressions sent a draft that the review stage then rejected. The cases covered the turn cap, a separate review model's daily allowance, an overview and transport retry. Admission now forecasts one claim check, one completeness call and one rewrite for overviews. Rejected cases send no draft, and a three-call budget still publishes after draft, support and coverage. Existing tests rose by one call each to keep their scenarios, and the NVIDIA cap-two case now expects zero sent drafts. All 588 offline backend tests passed in 49.73 seconds. See `evaluation-results/review-floor-20261106/`. Live allowance acceptance remains open.
