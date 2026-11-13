@@ -23,6 +23,11 @@ ARTIFACT_LIMIT = 16 * 1024**2  # Same bound as the reviewed figure-hint import.
 JOB_SECONDS = 960  # docling_job.py stops itself after 900 s; leave room for the SSH session.
 
 
+def _ssh_flags() -> list[str]:
+    # gh creates this passphrase-free key on first use; BatchMode fails instead of waiting for a key prompt.
+    return ["-i", str(Path.home() / ".ssh" / "codespaces.auto"), "-o", "BatchMode=yes"]
+
+
 class RemoteParserUnavailable(ValueError):
     pass
 
@@ -88,7 +93,7 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
 
         async def gh(args, timeout, action):  # args[0] is the gh codespace subcommand
             try:
-                code, _, err = await runner(["codespace", *args[:1], "-c", name, *args[1:]], timeout, local)
+                code, _, err = await runner(["codespace", args[0], "-c", name, "--", *_ssh_flags(), *args[1:]], timeout, local)
             except TimeoutError:
                 raise RemoteParserUnavailable(f"Remote parser {action} exceeded {int(timeout)} seconds") from None
             if code:
@@ -97,7 +102,7 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
         Path(local, "source.pdf").write_bytes(pdf)
         result = {"chunks": [], "tables": [], "sections": [], "documents": [], "warnings": [], "jobs": []}
         try:
-            await gh(["ssh", "--", f"mkdir -p {shlex.quote(remote)}"], 120, "connection")
+            await gh(["ssh", f"mkdir -p {shlex.quote(remote)}"], 120, "connection")
             # Relative local paths: scp would read a Windows drive letter as a host name.
             await gh(["cp", "source.pdf", f"remote:{remote}/source.pdf"], 300, "upload")
             for start in range(0, len(pages), 10):
@@ -111,7 +116,7 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
                            f" --pages {','.join(map(str, batch))} --output {shlex.quote(output)}")
                 job_error = None
                 try:
-                    await gh(["ssh", "--", command], JOB_SECONDS, "job")
+                    await gh(["ssh", command], JOB_SECONDS, "job")
                 except RemoteParserUnavailable as exc:
                     job_error = exc  # A failed job usually still writes its manifest with the reason.
                 try:
@@ -148,6 +153,6 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
             raise ValueError(f"Remote parser result could not be read ({type(exc).__name__})") from None
         finally:
             with suppress(Exception):
-                await runner(["codespace", "ssh", "-c", name, "--", f"rm -rf -- {shlex.quote(remote)}"], 60, local)
+                await runner(["codespace", "ssh", "-c", name, "--", *_ssh_flags(), f"rm -rf -- {shlex.quote(remote)}"], 60, local)
     result["codespace"] = name
     return result

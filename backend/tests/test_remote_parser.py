@@ -42,7 +42,7 @@ class FakeGh:
         assert args[0] == "codespace" and "start" not in args
         if args[1] == "list":
             return 0, json.dumps([{"name": NAME, "state": self.state, "repository": "owner/atlas-repo"}]), ""
-        assert args[2:4] == ["-c", NAME]
+        assert args[2:9] == ["-c", NAME, "--", "-i", str(Path.home() / ".ssh" / "codespaces.auto"), "-o", "BatchMode=yes"]
         if args[1] == "ssh":
             command = args[-1]
             job = re.search(r"docling_job\.py (\S+) --pages (\S+) --output (\S+)$", command)
@@ -50,7 +50,7 @@ class FakeGh:
                 assert command.startswith("cd /workspaces/atlas-repo/backend && ")
                 self.job(job[1], [int(p) for p in job[2].split(",")], job[3])
             return 0, "", ""
-        *sources, dest = args[4:]
+        *sources, dest = args[9:]
         for source in sources:
             if source.startswith("remote:"):
                 path = source.removeprefix("remote:")
