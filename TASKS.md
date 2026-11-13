@@ -157,6 +157,7 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 - [ ] **T17 — Test conversation and source selection.** Preserve selected corpus/document scope and bounded history through follow-ups, new sessions, refresh and retry. Resolve references such as that table without treating previous model output as evidence. **Done when:** changing the selected document cannot reuse another source's facts or citations, and repeated questions do not depend on hidden provider-side conversation state.
 
   Controlled browser requests reproduced interrupted response text and fallback excerpts in assistant history. The repaired request keeps prior user questions and completed answer context within the existing six-message limit. It excludes interrupted and fallback assistant text. The next manual request carried no previous history. See `browser-history-baseline-20261106-01.txt` and `browser-history-candidate-20261106-01.txt` under `evaluation-results/fullflow-20261101/`. Live follow-up quality remains open. Refresh restores scope and starts a fresh conversation under the current browser contract.
+  Source switch, 13 November: commit c83ae0e. A follow-up with a newly selected manual sees the earlier answer only as history, is offered only the new manual's spans and cites its quote, hash and index version. Repeated follow-ups send identical prompts. 598 offline tests passed. See `evaluation-results/source-switch-history-20261113/`. T17 stays open: live follow-up quality needs a provider.
 
 ### E. Make failures understandable during the demo
 
