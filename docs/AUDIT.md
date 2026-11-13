@@ -12,7 +12,9 @@ A second eight-manual rehearsal replaced a temporary test credential between two
 
 ## Same-name revision uploads — 13 November 2026
 
-An HTTP regression uploaded the two fictional draft maintenance revisions under one filename, the later revision second. Both kept separate document IDs and source hashes, and neither replaced the other. Opening the earlier revision with the later hash returned 409. A search over both returned each revision's interval with its own hash. A search over the earlier revision returned only its passages. No failure reproduced, so no app code changed. All 590 offline tests passed. See `evaluation-results/revision-custody-20261113/`. A passage replaced by reprocessing while an answer is being generated was not tested. Conflicting-revision answers need a live model.
+An HTTP regression uploaded the two fictional draft maintenance revisions under one filename, the later revision second. Both kept separate document IDs and source hashes, and neither replaced the other. Opening the earlier revision with the later hash returned 409. A search over both returned each revision's interval with its own hash. A search over the earlier revision returned only its passages. No failure reproduced, so no app code changed. All 590 offline tests passed. See `evaluation-results/revision-custody-20261113/`. Conflicting-revision answers need a live model.
+
+A second regression replaced a passage while a controlled draft was generating. The answer kept the earlier quote, text hash and index version together, because the chat reads one repeatable-read snapshot. A follow-up after reprocessing was offered only the new spans. Its history held the earlier answer, but the old quote could not return as evidence. The earlier answer still cites the replaced index version, and its page link opens the unchanged original. Atlas does not mark that answer as superseded. No failure reproduced, so no app code changed. All 591 offline tests passed. See `evaluation-results/reprocess-during-answer-20261113/`.
 
 ## Retrieval recall by evidence kind — 13 November 2026
 

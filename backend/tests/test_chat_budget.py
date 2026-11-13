@@ -1532,3 +1532,75 @@ def test_future_review_text_bound_covers_json_escaping(monkeypatch,text):
     after=budget.google_call_estimates(chat._source_specs(filled))
     growth=6*chat._OverviewClaim.model_json_schema()['properties']['text']['maxLength']
     assert all(value<=bound+(growth*2 if i==2 else growth) for i,(bound,value) in enumerate(zip(before,after)))
+
+
+def test_reprocess_during_answer_keeps_snapshot_and_follow_up_cannot_reuse_old_span(review_environment, monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.services import persistence
+    from app.services.evidence import text_hash
+    old, new = 'Inspect the pump every 90 days.', 'Inspect the pump every 120 days.'
+
+    async def run():
+        async with review_environment() as (pool, config):
+            async with pool.acquire() as conn:
+                doc = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed,status) values('revision-race','manual.pdf',$1,'{\"raw\":{}}','done') returning id", uuid4().hex*2)
+                await conn.execute("insert into document_chunks(document_id,chunk_index,page,text,evidence) values($1,0,3,$2,$3::jsonb)", doc, old, json.dumps({'index_version':'rev-a'}))
+            offered, state = [], {'reprocess': True, 'claim': old}
+
+            async def replace():
+                async with pool.acquire() as other, other.transaction():
+                    await other.execute('delete from document_chunks where document_id=$1', doc)
+                    await other.execute("insert into document_chunks(document_id,chunk_index,page,text,evidence) values($1,0,3,$2,$3::jsonb)", doc, new, json.dumps({'index_version':'rev-b'}))
+
+            class Model:
+                max_output_tokens = 4096
+                def __init__(self, model):
+                    self.model = model
+                async def ainvoke(self, messages, **kwargs):
+                    id = await budget.admit_google_call(self.model, messages, {**kwargs, 'max_retries': 0}, 4096)
+                    schema = kwargs['response_json_schema']
+                    if 'claims' in schema['properties']:
+                        if state.pop('reprocess', False):
+                            await replace()  # Reprocessing commits while the draft is being generated.
+                        spans = schema['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum']
+                        offered.append(spans)
+                        data = {'answerable': True, 'claims': [{'text': state['claim'], 'evidence': [spans[0]]}]}
+                    elif 'verdicts' in schema['properties']:
+                        index = schema['$defs']['_ClaimVerdict']['properties']['index']['enum'][0]
+                        data = {'verdicts': [{'index': index, 'supported': True, 'reason': 'Controlled source'}]}
+                    else:
+                        span = schema['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
+                        data = {'requirements': [{'fact': state['claim'], 'evidence': [span], 'covered': True}]}
+                    await budget.finish_google_call(id, status='succeeded', usage={'total_tokens': 100})
+                    return SimpleNamespace(content=json.dumps(data))
+
+            async def triage(*args, **kwargs):
+                return {'scope': 'in_scope', 'intent': 'ask', 'clarify': ''}
+            monkeypatch.setattr(chat, 'get_pool', lambda: pool)
+            monkeypatch.setattr(chat, 'get_chat_graph', chat.build_chat_graph)
+            monkeypatch.setattr(chat, '_triage', triage)
+            monkeypatch.setattr(persistence, 'graph_is_current', AsyncMock(return_value=True))
+            monkeypatch.setattr(chat, 'get_answer_model', lambda: Model(config.chat_model))
+            monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model(config.chat_fast_model))
+
+            async def ask(history):
+                events = [json.loads(e.removeprefix('data: ')) async for e in chat.run_chat_events('How often is the pump inspected?', document_id=doc, history=history)]
+                assert not [e for e in events if e['step'] == 'error'], events
+                return next(e['result'] for e in events if e['step'] == 'complete')
+            try:
+                first = await ask([])
+                support = first['claims'][0]['support'][0]
+                # The answer reads one consistent snapshot: quote, hash and index version all belong to the earlier revision.
+                assert first['answer_mode'] == 'llm' and support['quote'] in old and support['text_sha256'] == text_hash(old)
+                assert [(c['index_version'], c['text_sha256']) for c in first['citations']] == [('rev-a', text_hash(old))]
+                state['claim'] = new
+                second = await ask([{'role': 'user', 'content': 'How often is the pump inspected?'}, {'role': 'assistant', 'content': first['answer']}])
+                support = second['claims'][0]['support'][0]
+                # A follow-up after reprocessing is offered only current spans; history cannot reintroduce the old quote.
+                assert not set(offered[0]) & set(offered[1])
+                assert support['quote'] in new and support['text_sha256'] == text_hash(new)
+                assert [(c['index_version'], c['text_sha256']) for c in second['citations']] == [('rev-b', text_hash(new))]
+            finally:
+                async with pool.acquire() as conn:
+                    await conn.execute('delete from document_parses where id=$1', doc)
+    asyncio.run(run())
