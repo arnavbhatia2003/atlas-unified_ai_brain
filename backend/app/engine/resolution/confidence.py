@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from .models import Evidence, EvidenceKind, ExplainableScore
-from .thresholds import EMBED_MIN
+from .thresholds import EMBED_MIN, UNIT_ID_MIN_WEIGHT
 
 
 class ConfidenceEngine(Protocol):
@@ -25,7 +25,8 @@ class WeightedConfidenceEngine:
 
     - base: the highest-weight single piece of match evidence.
     - redundancy: independent matching signals (distinct anchor concepts, plus
-      embedding as one signal) -> 1 field 1.0, 2 fields 1.05, 3+ fields 1.08;
+      embedding as one signal; descriptive values such as a shared model
+      number do not count) -> 1 field 1.0, 2 fields 1.05, 3+ fields 1.08;
       +0.03 when an exact anchor AND an embedding both agree.
     - conflict_penalty: supplied by the caller based on cluster contradictions.
     """
@@ -41,7 +42,8 @@ class WeightedConfidenceEngine:
 
         base = max(e.weight for e in evidence)
         anchor_concepts = {
-            e.concept for e in evidence if e.kind == EvidenceKind.EXACT_ANCHOR and e.concept
+            e.concept for e in evidence
+            if e.kind == EvidenceKind.EXACT_ANCHOR and e.concept and e.weight >= UNIT_ID_MIN_WEIGHT
         }
         has_embedding = any(
             e.kind == EvidenceKind.EMBEDDING and e.weight >= EMBED_MIN for e in evidence

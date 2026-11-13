@@ -157,6 +157,7 @@ Field classification uses value patterns, field-name similarity and fixed concep
 These are general heuristics, not an industry-trained accuracy model.
 Resolution compares candidate pairs, then forms clusters while checking contradictory identifiers and identity scope.
 Human merge and separation decisions persist across rebuilds.
+A shared descriptive value such as a model number adds no merge confidence. Similar text plus a shared model is suggested for review, never merged automatically.
 The current candidate comparison is quadratic. Measure it before using a large asset register.
 
 A manual model or component type does not establish an installed asset.

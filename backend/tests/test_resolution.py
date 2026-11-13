@@ -143,6 +143,28 @@ def test_embedding_only_conflict_is_not_flagged():
     assert not any(r.kind == "bridge_conflict" for r in res.review_items)
 
 
+# --- labelled shared-model pairs -------------------------------------------
+
+@pytest.mark.parametrize("label,a_ids,b_ids,cosine,expected", [
+    # Different units of one model: a shared model plus similar text is not proof.
+    ("unknown", {"model": ["CR10-10"], "serial_number": ["SN-1"]}, {"model": ["CR10-10"]}, 0.92, MergeDecision.SUGGESTED),
+    ("different", {"model": ["CR10-10"], "serial_number": ["SN-1"]}, {"model": ["CR10-10"], "serial_number": ["SN-2"]}, 0.92, None),
+    ("different", {"model": ["CR10-10"]}, {"model": ["CR10-10"]}, 0.0, None),
+    ("same", {"model": ["CR10-10"], "serial_number": ["SN-1"]}, {"serial_number": ["SN-1"]}, 0.0, MergeDecision.AUTO_MERGED),
+    ("same", {"model": ["CR10-10"], "asset_tag": ["AT-1"]}, {"model": ["CR10-10"], "asset_tag": ["AT-1"]}, 0.92, MergeDecision.AUTO_MERGED),
+    # Literal identifiers keep separators and leading zeros: a missed match, never a guess.
+    ("same", {"serial_number": ["SN-0012"]}, {"serial_number": ["SN12"]}, 0.0, None),
+])
+def test_shared_model_never_auto_merges_without_a_unit_identifier(label, a_ids, b_ids, cosine, expected):
+    a = SourceRecord(record_id="A", system="SAP", identifiers=a_ids, semantic_text="Grundfos CR10-10 pump")
+    b = SourceRecord(record_id="B", system="CMDB", identifiers=b_ids, semantic_text="Grundfos CR10-10 pump")
+    cluster = resolve([a, b], similarity=lambda *_: cosine).cluster_of("A")
+    if expected is None:
+        assert cluster.members == ["A"], label
+    else:
+        assert cluster.members == ["A", "B"] and cluster.decision == expected, label
+
+
 # --- human decisions survive resolution ------------------------------------
 
 def test_forced_separate_blocks_merge():
