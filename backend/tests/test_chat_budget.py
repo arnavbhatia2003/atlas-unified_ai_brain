@@ -1604,3 +1604,75 @@ def test_reprocess_during_answer_keeps_snapshot_and_follow_up_cannot_reuse_old_s
                 async with pool.acquire() as conn:
                     await conn.execute('delete from document_parses where id=$1', doc)
     asyncio.run(run())
+
+
+def test_switching_selected_document_cannot_reuse_previous_source_or_hidden_state(review_environment, monkeypatch):
+    from unittest.mock import AsyncMock
+    from app.services import persistence
+    from app.services.evidence import text_hash
+    texts = {'a': 'The feed pump requires 30 bar inlet pressure.', 'b': 'The feed pump requires 12 bar inlet pressure.'}
+
+    async def run():
+        async with review_environment() as (pool, config):
+            docs = {}
+            async with pool.acquire() as conn:
+                for key, text in texts.items():
+                    docs[key] = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed,status) values($1,$2,$3,'{\"raw\":{}}','done') returning id", f'switch-{key}', f'manual-{key}.pdf', uuid4().hex*2)
+                    await conn.execute("insert into document_chunks(document_id,chunk_index,page,text,evidence) values($1,0,2,$2,$3::jsonb)", docs[key], text, json.dumps({'index_version': f'idx-{key}'}))
+            offered, drafts, state = [], [], {}
+
+            class Model:
+                max_output_tokens = 4096
+                def __init__(self, model):
+                    self.model = model
+                async def ainvoke(self, messages, **kwargs):
+                    id = await budget.admit_google_call(self.model, messages, {**kwargs, 'max_retries': 0}, 4096)
+                    schema = kwargs['response_json_schema']
+                    if 'claims' in schema['properties']:
+                        spans = schema['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum']
+                        offered.append(spans)
+                        drafts.append((repr(messages), sorted(k for k in kwargs if k != 'response_json_schema')))
+                        data = {'answerable': True, 'claims': [{'text': state['claim'], 'evidence': [spans[0]]}]}
+                    elif 'verdicts' in schema['properties']:
+                        index = schema['$defs']['_ClaimVerdict']['properties']['index']['enum'][0]
+                        data = {'verdicts': [{'index': index, 'supported': True, 'reason': 'Controlled source'}]}
+                    else:
+                        span = schema['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
+                        data = {'requirements': [{'fact': state['claim'], 'evidence': [span], 'covered': True}]}
+                    await budget.finish_google_call(id, status='succeeded', usage={'total_tokens': 100})
+                    return SimpleNamespace(content=json.dumps(data))
+
+            async def triage(*args, **kwargs):
+                return {'scope': 'in_scope', 'intent': 'ask', 'clarify': ''}
+            monkeypatch.setattr(chat, 'get_pool', lambda: pool)
+            monkeypatch.setattr(chat, 'get_chat_graph', chat.build_chat_graph)
+            monkeypatch.setattr(chat, '_triage', triage)
+            monkeypatch.setattr(persistence, 'graph_is_current', AsyncMock(return_value=True))
+            monkeypatch.setattr(chat, 'get_answer_model', lambda: Model(config.chat_model))
+            monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model(config.chat_fast_model))
+
+            async def ask(message, doc, history):
+                events = [json.loads(e.removeprefix('data: ')) async for e in chat.run_chat_events(message, document_id=doc, history=history)]
+                assert not [e for e in events if e['step'] == 'error'], events
+                return next(e['result'] for e in events if e['step'] == 'complete')
+            try:
+                state['claim'] = texts['a']
+                first = await ask('What inlet pressure does the feed pump need?', docs['a'], [])
+                assert first['answer_mode'] == 'llm' and first['claims'][0]['support'][0]['text_sha256'] == text_hash(texts['a'])
+                # The user switches to manual B; a client still sends manual A's answer as history.
+                state['claim'] = texts['b']
+                history = [{'role': 'user', 'content': 'What inlet pressure does the feed pump need?'}, {'role': 'assistant', 'content': first['answer']}]
+                second = await ask('What about its inlet pressure?', docs['b'], history)
+                third = await ask('What about its inlet pressure?', docs['b'], history)
+                # Manual A's answer reaches the prompt only as history; its spans are not offered as evidence.
+                assert '30 bar' in drafts[1][0] and not set(offered[0]) & set(offered[1])
+                for result in (second, third):
+                    support = result['claims'][0]['support'][0]
+                    assert support['quote'] in texts['b'] and support['text_sha256'] == text_hash(texts['b'])
+                    assert [(c['index_version'], c['text_sha256']) for c in result['citations']] == [('idx-b', text_hash(texts['b']))]
+                # Repeating the question sends the same explicit inputs: no provider-side conversation state carries over.
+                assert offered[1] == offered[2] and drafts[1] == drafts[2]
+            finally:
+                async with pool.acquire() as conn:
+                    await conn.execute('delete from document_parses where id=any($1::bigint[])', list(docs.values()))
+    asyncio.run(run())
