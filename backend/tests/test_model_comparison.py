@@ -15,7 +15,7 @@ SUITE = Path(__file__).parent / "fixtures/model_comparison/cases.json"
 
 def args(tmp_path, **changes):
     return SimpleNamespace(**dict({"cases": SUITE, "output": tmp_path/"report.json", "model": ["test/model"],
-                                  "tokens": 512, "timeout": 2, "max_seconds": 10, "max_requests": 2, "interval": 0}, **changes))
+                                  "tokens": 512, "timeout": 2, "max_seconds": 10, "max_requests": 2, "interval": 0, "thinking_level": None}, **changes))
 
 
 def test_suite_is_varied_and_gold_labels_do_not_enter_model_prompts():
@@ -141,6 +141,42 @@ def test_shared_langchain_factory_uses_nvidia_options_without_importing_other_pr
     assert compare.make_model("nvidia/nemotron-3.5-lightning-30b-a3b",20,1024) == "client"
     assert seen["model_provider"] == "nvidia" and seen["max_completion_tokens"] == 1024
     assert seen["model_kwargs"]["chat_template_kwargs"]["enable_thinking"] is False
+
+
+def test_gemini_screen_reuses_the_app_client_and_limiter_without_transport_retry(monkeypatch):
+    import app.config
+    from pydantic import SecretStr
+    from app.services import llm, rate_limit
+    class AppClient:  # conftest blocks real client construction offline.
+        def __init__(self,**kw): self.kw=kw
+    monkeypatch.setattr(llm,"_GoogleChatModel",AppClient)
+    monkeypatch.setattr(rate_limit,"get_gemini_rate_limiter",lambda model:f"app-limiter:{model}")
+    monkeypatch.setattr(app.config,"get_settings",lambda:SimpleNamespace(gemini_api_key=SecretStr("unit-test-placeholder")))
+    model = compare.make_model("gemini-3.8-flash",20,1024,"low")
+    assert isinstance(model,AppClient) and model.kw["max_retries"] == 0 and model.kw["thinking_level"] == "low"
+    assert model.kw["rate_limiter"] == "app-limiter:gemini-3.8-flash" and model.kw["vertexai"] is False
+    assert asyncio.run(model._wait_to_retry(RuntimeError("503"),None)) is False
+    case = next(c for c in compare.load_suite(SUITE) if c.id == "procedure-conditions")
+    _, kwargs, _ = compare.prepare(case,SUITE.parent,"google_genai")
+    assert kwargs["response_mime_type"] == "application/json" and "maxItems" not in json.dumps(kwargs["response_json_schema"])
+
+
+def test_gemini_503_stops_the_provider_screen(monkeypatch, tmp_path):
+    import dotenv
+    monkeypatch.setattr(dotenv,"load_dotenv",lambda *a,**k:False)
+    monkeypatch.setenv("GEMINI_API_KEY","unit-test-placeholder")
+    class Unavailable(Exception):
+        code = 503
+    class Model:
+        async def astream(self,*a,**k):
+            raise Unavailable("SECRET_CANARY")
+            yield
+    monkeypatch.setattr(compare,"make_model",lambda *a:Model())
+    asyncio.run(compare.run(args(tmp_path,model=["gemini-a","gemini-b"]),compare.load_suite(SUITE)[:1]))
+    text=(tmp_path/"report.json").read_text()
+    report=json.loads(text)
+    assert report["requests"] == 1 and report["results"][0]["http_status"] == 503
+    assert report["results"][1]["reason"] == "provider_unavailable_503" and "SECRET_CANARY" not in text
 
 
 def test_failed_json_keeps_the_actual_model_output_and_usage(monkeypatch, tmp_path):
