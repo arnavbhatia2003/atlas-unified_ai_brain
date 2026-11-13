@@ -189,6 +189,37 @@ def test_visual_coverage_cannot_borrow_an_unreviewed_original(monkeypatch, cited
         assert 'data' not in issues[0]['source_fragments'][0]
 
 
+def test_rejected_visual_claim_fails_visibly_after_one_correction(monkeypatch):
+    # Controlled verdicts: this checks the pipeline, not whether a model detects a reversed arrow.
+    cited = visuals._packet(8, 'a'*64, 3, b'%PDF-cited', 'application/pdf')
+    other = visuals._packet(8, 'a'*64, 4, b'%PDF-other', 'application/pdf')
+    pages = {page['id']: page for page in (cited, other)}
+    names, events = [], []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            name = kwargs['response_format']['json_schema']['name']
+            names.append(name)
+            files = [base64.b64decode(b['base64']) for b in messages[-1].content if b['type'] == 'file']
+            if name == 'ClaimAnswer':
+                data = {'answerable':True,'claims':[{'text':'Flow runs from the tank to the pump.','evidence':[cited['id']]}]}
+            elif name == 'ClaimSupport':
+                assert files == [b'%PDF-cited']  # The reviewer sees only the cited original page.
+                data = {'verdicts':[{'index':0,'supported':False,'reason':'The arrow points from the pump to the tank.'}]}
+            else:
+                data = {'requirements':[{'fact':'Flow direction','evidence':[cited['id']],'covered':True}]}
+            return SimpleNamespace(content=json.dumps(data))
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: Model())
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step':step, 'message':message, **data}))
+    answer = asyncio.run(chat._stream_grounded_answer('', '', {}, question='Which way does the arrow show flow?', visuals=pages))
+    assert answer == ''
+    assert names.count('ClaimAnswer') == 2 and names.count('ClaimSupport') == 2
+    assert not [e for e in events if e['step'] in ('answer_evidence', 'token')]
+    final = [e for e in events if e['step'] == 'answer_validation'][-1]
+    assert final['message'].startswith('Answer unavailable')
+    assert final['validation_issues'] == [{'claim':0, 'error':'The arrow points from the pump to the tank.'}]
+    assert 'tank to the pump' not in json.dumps(events)
+
+
 def test_original_link_rejects_stale_source_revision(monkeypatch):
     class Pool:
         def acquire(self):

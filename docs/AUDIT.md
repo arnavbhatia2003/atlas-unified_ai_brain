@@ -10,6 +10,10 @@ Both retrieval versions used the same stored uploads for all 26 frozen cases. Th
 
 A second eight-manual rehearsal replaced a temporary test credential between two fresh backend processes. Both Gemini model factories received the replacement after restart. All eight document IDs and source hashes matched. Readiness took 4.969 seconds after restart. The client factory was controlled and the test made no hosted calls. See `evaluation-results/fullflow-20261101/offline-key-rotation-20261106-01.json`.
 
+## Rejected visual claim — 13 November 2026
+
+A controlled regression drafted a reversed flow direction that cited one of two original pages. The support check received only the cited page's bytes. Both rejections, before and after the one allowed correction, ended in a visible failure carrying the reviewer's reason. No claim text reached the stream. No failure reproduced, so no app code changed. All 602 offline tests passed. See `evaluation-results/visual-rejection-20261113/`. The verdicts were controlled, so this does not show that a model detects a reversed arrow. Region references and live diagram acceptance remain open.
+
 ## Same-name revision uploads — 13 November 2026
 
 An HTTP regression uploaded the two fictional draft maintenance revisions under one filename, the later revision second. Both kept separate document IDs and source hashes, and neither replaced the other. Opening the earlier revision with the later hash returned 409. A search over both returned each revision's interval with its own hash. A search over the earlier revision returned only its passages. No failure reproduced, so no app code changed. All 590 offline tests passed. See `evaluation-results/revision-custody-20261113/`. Conflicting-revision answers need a live model.
