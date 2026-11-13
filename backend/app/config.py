@@ -63,7 +63,6 @@ class Settings(BaseSettings):
     # Max burst allowed before the steady per-second refill throttles callers.
     nvidia_burst: int = Field(default=5, ge=1, alias="NVIDIA_BURST")
 
-    chat_provider: Literal["nvidia", "google_genai"] = Field(default="nvidia", alias="CHAT_PROVIDER")
     gemini_api_key: SecretStr = Field(default=SecretStr(""), alias="GEMINI_API_KEY")
     gemini_max_rpm: float = Field(default=4, gt=0, alias="GEMINI_MAX_RPM")
     gemini_fast_max_rpm: float = Field(default=12, gt=0, alias="GEMINI_FAST_MAX_RPM")
@@ -77,16 +76,39 @@ class Settings(BaseSettings):
     chat_thinking_level: Literal["minimal", "low", "medium", "high"] | None = Field(default=None, alias="CHAT_THINKING_LEVEL")
     chat_fast_thinking_level: Literal["minimal", "low", "medium", "high"] | None = Field(default=None, alias="CHAT_FAST_THINKING_LEVEL")
 
-    # Hosted chat model. Grounded JSON is streamed internally and validated
-    # before delivery; latency depends on retrieval, rate limiting and the provider.
-    chat_model: str = Field(
-        default="nvidia/nemotron-3.5-super-vl-120b-a12b", alias="CHAT_MODEL"
-    )
-    # Optional lightweight model for high-frequency, low-stakes tasks (query
-    # routing, quick classification) to conserve the shared rate budget.
-    chat_fast_model: str = Field(
-        default="nvidia/nemotron-3.5-super-vl-120b-a12b", alias="CHAT_FAST_MODEL"
-    )
+    # Ordered provider:model chains. The answer role writes grounded answers; the fast
+    # role routes and checks evidence. Later members run only after an availability failure.
+    chat_model_chain: str = Field(
+        default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:google/gemma-4-31b-it,google_genai:gemini-4-hydrogen",
+        alias="CHAT_MODEL_CHAIN")
+    chat_fast_model_chain: str = Field(
+        default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,google_genai:gemini-3.5-flash-lite",
+        alias="CHAT_FAST_MODEL_CHAIN")
+    # Models with a validated original-page (PDF/image) input route; others are skipped for visual evidence.
+    chat_visual_models: str = Field(default="gemini-3.6-flash,gemini-3.8-flash", alias="CHAT_VISUAL_MODELS")
+    # Time to a response (first chunk when streaming) before a non-final chain member is abandoned.
+    chat_fallback_timeout_seconds: float = Field(default=15, gt=0, le=120, alias="CHAT_FALLBACK_TIMEOUT_SECONDS")
+
+    @model_validator(mode="after")
+    def validate_chains(self):
+        for chain in (self.chat_model_chain, self.chat_fast_model_chain):
+            members = parse_chain(chain)
+            if not members or len(set(members)) != len(members):
+                raise ValueError("Model chains need at least one unique provider:model member")
+        return self
+
+    @property
+    def chat_provider(self) -> str:
+        return parse_chain(self.chat_model_chain)[0][0]
+
+    @property
+    def chat_model(self) -> str:
+        return parse_chain(self.chat_model_chain)[0][1]
+
+    @property
+    def chat_fast_model(self) -> str:
+        return parse_chain(self.chat_fast_model_chain)[0][1]
+
     chat_temperature: float = Field(default=0.2, alias="CHAT_TEMPERATURE")
 
     # Cross-encoder reranker (NVIDIA NIM) for the final precision pass in hybrid
@@ -94,6 +116,52 @@ class Settings(BaseSettings):
     rerank_model: str = Field(
         default="nvidia/llama-nemotron-rerank-vl-1b-v2", alias="RERANK_MODEL"
     )
+
+
+_PROVIDERS = ("nvidia", "google_genai")
+
+
+def parse_chain(value: str) -> list[tuple[str, str]]:
+    members = []
+    for item in value.split(","):
+        provider, _, model = item.strip().partition(":")
+        if provider not in _PROVIDERS or not model.strip():
+            raise ValueError("Model chain members must be nvidia:<model> or google_genai:<model>")
+        members.append((provider, model.strip()))
+    return members
+
+
+def chat_chain(settings, role: str) -> list[tuple[str, str]]:
+    """Ordered (provider, model) members for the answer or fast role."""
+    value = getattr(settings, "chat_model_chain" if role == "answer" else "chat_fast_model_chain", None)
+    if value:
+        return parse_chain(value)
+    # Test doubles may still describe one single-provider model per role.
+    return [(getattr(settings, "chat_provider", "nvidia"), settings.chat_model if role == "answer" else settings.chat_fast_model)]
+
+
+def model_provider(settings, model: str) -> str:
+    for role in ("answer", "fast"):
+        for provider, name in chat_chain(settings, role):
+            if name == model:
+                return provider
+    return getattr(settings, "chat_provider", "nvidia")
+
+
+def has_fallback(settings, model: str) -> bool:
+    """Whether a later chain member can take a call first planned for this model."""
+    return any(name == model for role in ("answer", "fast") for _, name in chat_chain(settings, role)[:-1])
+
+
+def visual_models(settings) -> set[str]:
+    return {m.strip() for m in getattr(settings, "chat_visual_models", "gemini-3.6-flash,gemini-3.8-flash").split(",") if m.strip()}
+
+
+def gemini_daily_limit(settings, model: str) -> int:
+    """Local rolling 24-hour cap per Google model; 0 when no role lists it."""
+    limits = [limit for role, limit in (("answer", settings.gemini_max_rpd), ("fast", settings.gemini_fast_max_rpd))
+              if any(name == model for _, name in chat_chain(settings, role))]
+    return min(limits, default=0)
 
 
 @lru_cache

@@ -157,7 +157,7 @@ export interface ChatResult {
   answerable?: boolean
   claims?: { text: string; support: { citation: string; quote?: string; kind?: 'visual'; source_sha256?: string; payload_sha256?: string; physical_page?: number }[] }[]
   run_id?: string
-  metrics?: {total_seconds: number; generations: {model_ttft_seconds: number | null; output_tokens: number | null; tokens_per_second: number | null}[]}
+  metrics?: {total_seconds: number; generations: {model_ttft_seconds: number | null; output_tokens: number | null; tokens_per_second: number | null; answer_model?: string | null; answer_provider?: string | null; fallbacks?: number}[]}
   intent: 'ask' | 'asset_lookup' | 'rca' | 'compliance' | 'overview' | 'conversation' | 'clarify' | 'off_topic' | 'injection'
   answer_mode?: 'llm' | 'source_excerpts' | 'no_sources' | 'incomplete_evidence' | 'conversation' | 'guard' | 'computed'
   answer?: string

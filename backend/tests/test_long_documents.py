@@ -281,7 +281,7 @@ def test_overview_generation_cannot_borrow_an_unselected_passage(monkeypatch):
             sources=json.loads(messages[1].content)['sources']
             assert all(s['citation']=='a' for s in sources.values())
             return SimpleNamespace(content=json.dumps({'text':'Inspect the filter every 17 days.','evidence':[selected]}))
-    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
     draft=chat._ReferencedAnswer(answerable=True,claims=[chat._ClaimReferences(text='A draft with extra unsupported facts.',evidence=[selected])])
     result=asyncio.run(chat._ground_overview_points(draft,spans,1))
     assert result.claims[0].text=='Inspect the filter every 17 days.'
@@ -294,7 +294,7 @@ def test_all_overview_source_references_validate_before_any_rewrite(monkeypatch)
     class Model:
         async def ainvoke(self,*args,**kwargs):
             pytest.fail('An invalid group must not start even its valid point')
-    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
     draft=chat._ReferencedAnswer(answerable=True,claims=[
         chat._ClaimReferences(text='Valid point.',evidence=[next(iter(spans))]),
         chat._ClaimReferences(text='Invalid point.',evidence=['unknown-source-span'])])
@@ -310,7 +310,7 @@ def test_truncated_overview_keeps_usage_metrics_without_accepting_the_point(monk
     class Model:
         async def ainvoke(self,*args,**kwargs):
             return SimpleNamespace(content='{"text":"partial',response_metadata={'finish_reason':'MAX_TOKENS'},usage_metadata={'total_tokens':100})
-    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
     monkeypatch.setattr(chat,'emit',lambda step,message,**data:events.append((step,data)))
     draft=chat._ReferencedAnswer(answerable=True,claims=[chat._ClaimReferences(text='A point.',evidence=[next(iter(spans))])])
     with pytest.raises(ValueError,match='Overview point exhausted'):

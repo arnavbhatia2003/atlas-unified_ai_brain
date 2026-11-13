@@ -31,7 +31,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from app.config import get_settings
+from app.config import chat_chain, get_settings, visual_models
 from app.db import get_pool
 from app.engine.graph.model import asset_node
 from app.services.llm import answer_settings, get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
@@ -580,7 +580,8 @@ def _prepare_overview(references,spans,visuals):
         )), HumanMessage(content=json.dumps({'proposed_point':claim.text,'sources':own},ensure_ascii=False))]
         if pages:
             messages[-1] = HumanMessage(content=[{'type':'text','text':messages[-1].content}, *visual_content(pages)])
-        requests.append((get_answer_model() if pages else get_fast_chat_model(),messages,structured_output_kwargs('SourceLocalOverview',schema),'SourceLocalOverview'))
+        # Rewritten points are answer text, so they use the answer chain; fast fallbacks only route and check.
+        requests.append((get_answer_model(),messages,structured_output_kwargs('SourceLocalOverview',schema),'SourceLocalOverview'))
         allowed.append(own)
     return requests,allowed
 
@@ -636,7 +637,7 @@ async def _verify_overview_plan(references,spans,citations,question,visuals,atte
                 choices[i].append(len(requests))
                 requests.append(extra[i])
     specs=_source_specs(requests)
-    estimates=google_call_estimates(specs,provider=get_settings().chat_provider)
+    estimates=google_call_estimates(specs,provider=None)
     # JSON escapes a text character into at most six bytes; source selections can only shrink.
     growth=6*_OverviewClaim.model_json_schema()['properties']['text']['maxLength']
     for i,request in enumerate(requests[len(rewrites):],len(rewrites)):
@@ -767,6 +768,10 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 "tokens_per_second": None,
                 "provider_content_chunks": content_chunks, "attempt": state['attempt'], "answer_delivery": "buffered_until_validated",
                 "transport_attempts": getattr(raw, 'response_metadata', {}).get('atlas_transport_attempts', 1),
+                # The member that produced this draft; earlier chain members failed availability checks.
+                "answer_provider": (getattr(raw, 'response_metadata', None) or {}).get('atlas_provider'),
+                "answer_model": (getattr(raw, 'response_metadata', None) or {}).get('atlas_model'),
+                "fallbacks": (getattr(raw, 'response_metadata', None) or {}).get('atlas_fallbacks', 0),
             })
             return {'raw': raw, 'failure': None, 'correction': None}
         except Exception as exc:
@@ -1344,7 +1349,8 @@ async def run_chat_events(
     tracing = (os.getenv("LANGSMITH_TRACING") or os.getenv("LANGCHAIN_TRACING_V2", "false")).lower() == "true"
     project = os.getenv("LANGSMITH_PROJECT") or os.getenv("LANGCHAIN_PROJECT", "default")
     settings = get_settings()
-    yield sse({"step": "start", "message": f"Received your message; answer model {settings.chat_model} ({settings.chat_provider})", "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project, 'provider':settings.chat_provider, 'answer_model':settings.chat_model, 'review_model':settings.chat_fast_model})
+    answer_chain, review_chain = ([f"{m} ({p})" for p, m in chat_chain(settings, role)] for role in ("answer", "fast"))
+    yield sse({"step": "start", "message": f"Received your message; answer models in order: {', '.join(answer_chain)}", "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project, 'provider':settings.chat_provider, 'answer_model':settings.chat_model, 'review_model':settings.chat_fast_model, 'answer_chain':answer_chain, 'review_chain':review_chain})
     try:
         pool = get_pool()
         async with asyncio.timeout(settings.chat_timeout_seconds), pool.acquire() as conn, conn.transaction(isolation="repeatable_read"):
@@ -1357,8 +1363,8 @@ async def run_chat_events(
                     return
                 yield sse({'step': 'source_scope', 'message': f'Using {len(found)} selected manual(s)', 'documents': [dict(row) for row in found], 'run_id': run_id})
             if visual_pages:
-                if settings.chat_provider != 'google_genai' or settings.chat_model not in ('gemini-3.6-flash','gemini-3.8-flash'):
-                    yield sse({'step':'error', 'message':'The configured answer model has no validated original-page input route. Use a supported Gemini profile or complete remote extraction; visual evidence was not discarded.', 'error_type':'visual_model_unavailable', 'run_id':str(run_id)})
+                if not any(model in visual_models(settings) for _, model in chat_chain(settings, 'answer')):
+                    yield sse({'step':'error', 'message':'No configured answer model has a validated original-page input route (CHAT_VISUAL_MODELS). Complete remote extraction or configure a verified model; visual evidence was not discarded.', 'error_type':'visual_model_unavailable', 'run_id':str(run_id)})
                     return
                 yield sse({'step':'prepare_visuals', 'message':'Preparing bounded original physical pages; no local OCR model is used', 'run_id':run_id})
                 state['visuals'] = await prepare_visual_pages(conn, visual_pages, selected)

@@ -1,0 +1,314 @@
+"""Ordered model-role fallback, without hosted calls or tracing."""
+import asyncio
+import json
+from types import SimpleNamespace
+from uuid import uuid4
+
+import asyncpg
+import pytest
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+
+from app.config import get_settings
+from app.services import chat_budget as budget
+from app.services import llm
+from app.services.llm import _GoogleChatModel
+from app.workflows import chat
+
+
+class Status(Exception):
+    def __init__(self, code):
+        super().__init__('PRIVATE_PROVIDER_BODY')
+        self.status_code = code
+
+
+def chain_config(**overrides):
+    values = dict(chat_model_chain='nvidia:first,nvidia:second,google_genai:third', chat_fast_model_chain='nvidia:first,google_genai:lite',
+                  chat_visual_models='third', chat_fallback_timeout_seconds=0.05, chat_temperature=0.0,
+                  chat_thinking_level=None, chat_fast_thinking_level=None, gemini_max_rpd=20, gemini_fast_max_rpd=500,
+                  gemini_max_rpm=120, gemini_fast_max_rpm=120, nvidia_max_rpm=35, gemini_max_estimated_tpm=200000,
+                  chat_max_model_calls=24, chat_max_estimated_tokens=400000, chat_timeout_seconds=360, chat_generation_timeout_seconds=90)
+    return SimpleNamespace(**(values | overrides))
+
+
+@pytest.fixture
+def members(monkeypatch):
+    """Patch client construction; each member follows a scripted outcome."""
+    def install(config, outcomes):
+        calls = []
+        class Client:
+            def __init__(self, model):
+                self.model = model
+            async def ainvoke(self, messages, **kwargs):
+                calls.append((self.model, kwargs))
+                outcome = outcomes[self.model]
+                if callable(outcome):
+                    return await outcome(messages, kwargs)
+                if outcome == 'slow':
+                    await asyncio.sleep(5)
+                if isinstance(outcome, BaseException):
+                    raise outcome
+                return AIMessage(content=outcome)
+            async def astream(self, messages, **kwargs):
+                calls.append((self.model, kwargs))
+                outcome = outcomes[self.model]
+                if isinstance(outcome, BaseException):
+                    raise outcome
+                if callable(outcome):
+                    yield AIMessageChunk(content=(await outcome(messages, kwargs)).content)
+                    return
+                for part in outcome:
+                    if isinstance(part, BaseException):
+                        raise part
+                    yield AIMessageChunk(content=part)
+        monkeypatch.setattr(llm, 'get_settings', lambda: config)
+        monkeypatch.setattr(llm, '_build', lambda model, *a, **k: Client(model))
+        return calls
+    return install
+
+
+def run_in_budget(coroutine_factory):
+    events = []
+    async def scenario():
+        with budget.chat_budget('chain-'+uuid4().hex, lambda step, message, **data: events.append({'step': step, 'message': message, **data})):
+            return await coroutine_factory()
+    return asyncio.run(scenario()), events
+
+
+@pytest.mark.parametrize('error,reason', [(Status(503), 'HTTP 503'), (Status(404), 'HTTP 404'), ('slow', 'timeout'),
+                                          (ConnectionError('refused'), 'connection error'), (Status(429), 'HTTP 429')])
+def test_availability_failure_moves_to_the_next_model_once(members, error, reason):
+    calls = members(chain_config(), {'first': error, 'second': 'answer', 'third': 'unused'})
+    result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert [model for model, _ in calls] == ['first', 'second']
+    assert result.content == 'answer' and result.response_metadata['atlas_model'] == 'second'
+    assert result.response_metadata['atlas_provider'] == 'nvidia' and result.response_metadata['atlas_fallbacks'] == 1
+    fallback = [e for e in events if e['step'] == 'model_fallback']
+    assert len(fallback) == 1 and fallback[0]['reason'] == reason and fallback[0]['next_model'] == 'second'
+    assert 'PRIVATE' not in json.dumps(events)
+
+
+@pytest.mark.parametrize('error', [Status(400), Status(500), ValueError('invalid JSON'), budget.ChatBudgetExceeded('turn budget')])
+def test_quality_request_and_budget_errors_never_select_another_model(members, error):
+    calls = members(chain_config(), {'first': error, 'second': 'answer', 'third': 'answer'})
+    with pytest.raises(type(error)):
+        run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert [model for model, _ in calls] == ['first']
+
+
+def test_last_member_failure_is_raised_with_its_status(members):
+    calls = members(chain_config(), {'first': Status(503), 'second': Status(503), 'third': Status(503)})
+    with pytest.raises(Status) as raised:
+        run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert raised.value.status_code == 503 and [m for m, _ in calls] == ['first', 'second', 'third']
+
+
+def test_google_member_gets_the_canonical_schema_in_native_form(members):
+    calls = members(chain_config(), {'first': Status(503), 'lite': 'ok'})
+    kwargs = llm.structured_output_kwargs('Intent', {'type': 'object', 'properties': {'a': {'type': 'array', 'maxItems': 2}}})
+    run_in_budget(lambda: llm.ModelChain('fast', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')], **kwargs))
+    assert 'response_format' in calls[0][1] and 'response_format' not in calls[1][1]
+    assert calls[1][1]['response_mime_type'] == 'application/json' and 'maxItems' not in json.dumps(calls[1][1]['response_json_schema'])
+
+
+def visual_messages():
+    return [HumanMessage(content=[{'type': 'text', 'text': 'q'}, {'type': 'file', 'base64': 'JVBERi0=', 'mime_type': 'application/pdf'}])]
+
+
+def test_visual_evidence_skips_unverified_models_instead_of_dropping_pages(members):
+    calls = members(chain_config(), {'first': 'unused', 'second': 'unused', 'third': 'visual answer'})
+    result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke(visual_messages()))
+    assert [m for m, _ in calls] == ['third'] and result.response_metadata['atlas_model'] == 'third'
+    assert [e['model'] for e in events if e['step'] == 'model_skipped'] == ['first', 'second']
+
+
+def test_visual_evidence_fails_visibly_when_no_member_is_verified(members):
+    calls = members(chain_config(chat_visual_models='none'), {'first': 'unused', 'lite': 'unused'})
+    with pytest.raises(llm.ModelUnavailableForInput, match='Visual evidence was not discarded'):
+        run_in_budget(lambda: llm.ModelChain('fast', 0.0, llm._LIMITS, None).ainvoke(visual_messages()))
+    assert calls == []
+
+
+def test_stream_falls_back_only_before_output_starts(members):
+    calls = members(chain_config(), {'first': Status(503), 'second': ['Part ', 'two'], 'third': ['unused']})
+    async def consume():
+        return [chunk async for chunk in llm.ModelChain('answer', 0.0, llm._LIMITS, None).astream([HumanMessage(content='q')])]
+    chunks, _ = run_in_budget(consume)
+    assert [m for m, _ in calls] == ['first', 'second'] and ''.join(c.content for c in chunks) == 'Part two'
+    assert sum(chunks[1:], chunks[0]).response_metadata['atlas_model'] == 'second'
+    calls = members(chain_config(), {'first': ['Started ', Status(503)], 'second': ['unused'], 'third': ['unused']})
+    with pytest.raises(Status):
+        run_in_budget(consume)
+    assert [m for m, _ in calls] == ['first']
+
+
+def test_cancellation_stops_the_chain(members):
+    started = asyncio.Event()
+    async def hang(messages, kwargs):
+        started.set()
+        await asyncio.Event().wait()
+    calls = members(chain_config(chat_fallback_timeout_seconds=30), {'first': hang, 'second': 'unused', 'third': 'unused'})
+    async def scenario():
+        with budget.chat_budget('cancel-'+uuid4().hex, lambda *a, **k: None):
+            task = asyncio.create_task(llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+            await asyncio.wait_for(started.wait(), 1)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    asyncio.run(scenario())
+    assert [m for m, _ in calls] == ['first']
+
+
+def test_google_member_makes_one_attempt_inside_a_chain(monkeypatch, members):
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    attempts = []
+    async def outage(*args, **kwargs):
+        attempts.append('google')
+        raise Status(503)
+    monkeypatch.setattr(ChatGoogleGenerativeAI, '_agenerate', outage)
+    google = _GoogleChatModel.model_construct(model='lite', max_output_tokens=64, rate_limiter=None)
+    async def via_google(messages, kwargs):
+        return await google.ainvoke(messages, **kwargs)
+    calls = members(chain_config(chat_fast_model_chain='google_genai:lite,nvidia:first'), {'lite': via_google, 'first': 'answer'})
+    result = asyncio.run(llm.ModelChain('fast', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert attempts == ['google'] and result.response_metadata['atlas_model'] == 'first'
+    assert [m for m, _ in calls] == ['lite', 'first']
+
+
+def test_nvidia_sdk_http_status_is_recovered_from_the_failed_response():
+    client = SimpleNamespace(_async_client=SimpleNamespace(last_response=SimpleNamespace(status=503)))
+    error = Exception('[503] Service Unavailable PRIVATE')
+    llm._nvidia_status(client, error)
+    assert llm.provider_error_metadata(error)['provider_status'] == 503 and llm.fallback_reason(error) == 'HTTP 503'
+    transport = ConnectionError('refused')
+    llm._nvidia_status(client, transport)
+    assert not hasattr(transport, 'status_code')
+
+
+@pytest.fixture
+def ledger(monkeypatch):
+    pools = []
+    async def open(config, *models):
+        pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=4)
+        pools.append((pool, models))
+        monkeypatch.setattr(budget, 'get_pool', lambda: pool)
+        monkeypatch.setattr(budget, 'get_settings', lambda: config)
+        monkeypatch.setattr(llm, 'get_settings', lambda: config)
+        return pool
+    async def close():
+        for pool, models in pools:
+            async with pool.acquire() as conn:
+                await conn.execute('delete from chat_model_attempts where model=any($1::text[])', list(models))
+            await pool.close()
+    yield open, close
+
+
+def scripted(model, provider, sent, error=None):
+    async def call(messages, kwargs):
+        if provider == 'nvidia':
+            async with budget.nvidia_request(model, messages, {}, kind='chat'):
+                sent.append(model)
+                if error:
+                    raise error
+            return AIMessage(content='nvidia answer')
+        id = await budget.admit_google_call(model, messages, {}, 64)
+        sent.append(model)
+        await budget.finish_google_call(id, status='succeeded', usage={'total_tokens': 5})
+        return AIMessage(content='google answer')
+    return call
+
+
+def test_429_cools_the_provider_and_later_turns_use_the_next_provider(monkeypatch, ledger):
+    open, close = ledger
+    nvidia, google = 'chain-nvidia-'+uuid4().hex, 'chain-google-'+uuid4().hex
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}')
+    sent, events = [], []
+    def install(error):
+        monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent, error if model == nvidia else None)(messages, kw)))
+    async def scenario():
+        pool = await open(config, nvidia, google)
+        try:
+            install(Status(429))
+            for turn in ('limited', 'cooling'):
+                with budget.chat_budget(f'{turn}-'+uuid4().hex, lambda step, message, **data: events.append(step)):
+                    result = await llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])
+                assert result.response_metadata['atlas_model'] == google
+            async with pool.acquire() as conn:
+                return [(r['provider'], r['status'], r['provider_status']) for r in await conn.fetch(
+                    'select provider,status,provider_status from chat_model_attempts where model=any($1::text[]) order by id', [nvidia, google])]
+        finally:
+            await close()
+    rows = asyncio.run(scenario())
+    assert sent == [nvidia, google, google], 'A cooling provider receives no request in the next turn'
+    assert rows == [('nvidia', 'failed', 429), ('google_genai', 'succeeded', None), ('google_genai', 'succeeded', None)]
+    assert 'model_unavailable' in events and 'model_fallback' in events
+
+
+def test_fallback_respects_each_daily_cap_and_fails_visibly_when_all_are_spent(monkeypatch, ledger):
+    open, close = ledger
+    first, second = 'chain-a-'+uuid4().hex, 'chain-b-'+uuid4().hex
+    config = chain_config(chat_model_chain=f'google_genai:{first},google_genai:{second}', gemini_max_rpd=1)
+    sent = []
+    monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, 'google_genai', sent)(messages, kw)))
+    async def scenario():
+        await open(config, first, second)
+        answered = []
+        try:
+            for _ in range(2):
+                with budget.chat_budget('cap-'+uuid4().hex, lambda *a, **k: None):
+                    answered.append((await llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])).response_metadata['atlas_model'])
+            with budget.chat_budget('spent-'+uuid4().hex, lambda *a, **k: None) as state:
+                with pytest.raises(budget.ChatBudgetExceeded, match='24-hour allowance'):
+                    await llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])
+                assert state['blocked']
+        finally:
+            await close()
+        return answered
+    assert asyncio.run(scenario()) == [first, second]
+    assert sent == [first, second]
+
+
+def test_local_minute_pacing_stops_instead_of_spending_a_fallback_allowance(monkeypatch, ledger):
+    open, close = ledger
+    nvidia, google = 'chain-pace-'+uuid4().hex, 'chain-spare-'+uuid4().hex
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', nvidia_max_rpm=1)
+    sent = []
+    monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent)(messages, kw)))
+    async def scenario():
+        await open(config, nvidia, google)
+        try:
+            with budget.chat_budget('pace-'+uuid4().hex, lambda *a, **k: None):
+                chain = llm.ModelChain('answer', 0.0, llm._LIMITS, None)
+                await chain.ainvoke([HumanMessage(content='q')])
+                with pytest.raises(budget.ChatBudgetExceeded, match='one-minute'):
+                    await chain.ainvoke([HumanMessage(content='q')])
+        finally:
+            await close()
+    asyncio.run(scenario())
+    assert sent == [nvidia]
+
+
+def test_verification_failure_corrects_on_the_same_model_and_never_falls_back(monkeypatch, members):
+    calls = members(chain_config(), {'first': '{"broken":true}', 'second': 'unused', 'third': 'unused'})
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None))
+    events = []
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
+    assert asyncio.run(chat._stream_grounded_answer('', '', {'p1': 'Inspection interval is 17 days.'})) == ''
+    assert [m for m, _ in calls] == ['first', 'first'], 'One correction on the same model; quality failures do not change models'
+    assert not any(e['step'] == 'token' for e in events)
+
+
+def test_answer_after_fallback_records_the_answering_model(monkeypatch, members):
+    async def valid(messages, kwargs):
+        schema = kwargs['response_format']['json_schema']['schema']
+        span = schema['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum'][0]
+        return AIMessage(content=json.dumps({'answerable': True, 'claims': [{'text': 'Inspect every 17 days.', 'evidence': [span]}]}))
+    members(chain_config(), {'first': Status(503), 'second': valid, 'third': 'unused'})
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None))
+    async def checked(*args, **kwargs):
+        return []
+    monkeypatch.setattr(chat, '_check_claim_support', checked)
+    events = []
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
+    assert '17 days' in asyncio.run(chat._stream_grounded_answer('', '', {'p1': 'Inspect every 17 days.'}))
+    metrics = next(e['metrics'] for e in events if e['step'] == 'generation_complete')
+    assert metrics['answer_model'] == 'second' and metrics['answer_provider'] == 'nvidia' and metrics['fallbacks'] == 1

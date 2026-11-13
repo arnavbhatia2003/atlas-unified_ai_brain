@@ -224,7 +224,7 @@ function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: n
         .map(t => ({ role: t.role, content: (t.role === 'user' ? t.text : t.answer).slice(0, 2000) }))
       for await (const ev of streamWorkflow('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages:visualPages, history }, controller.signal)) {
         if (ev.step === 'start') {
-          patchAssistant(aId, t => ({...t, runId: String(ev.run_id ?? ''), tracing: ev.tracing_enabled === true, model: `${ev.provider ?? 'unknown provider'} · answer ${ev.answer_model ?? 'unknown'} · text review ${ev.review_model ?? 'unknown'}`, activity:ev.message ? [...t.activity,ev.message] : t.activity}))
+          patchAssistant(aId, t => ({...t, runId: String(ev.run_id ?? ''), tracing: ev.tracing_enabled === true, model: Array.isArray(ev.answer_chain) ? `Answer models in order: ${ev.answer_chain.join(' → ')} · text review ${(Array.isArray(ev.review_chain) ? ev.review_chain : []).join(' → ')}` : `${ev.provider ?? 'unknown provider'} · answer ${ev.answer_model ?? 'unknown'} · text review ${ev.review_model ?? 'unknown'}`, activity:ev.message ? [...t.activity,ev.message] : t.activity}))
         } else if (ev.step === 'token') {
           patchAssistant(aId, t => ({...t, answer: t.answer + (ev.text ?? '')}))
         } else if (ev.step === 'error') {
@@ -447,7 +447,7 @@ function AssistantMessage({
               </p>
             )}
             {!turn.streaming && result?.metrics?.generations.map((m,i) => <p key={i} className="text-[10px] text-muted-foreground">
-              First output including wait: {m.model_ttft_seconds == null ? 'unavailable' : `${m.model_ttft_seconds}s`} · Output tokens: {m.output_tokens ?? 'provider did not report'} · {m.tokens_per_second == null ? 'Token rate unavailable' : `${m.tokens_per_second} tokens/s`} · Answer displayed after validation
+              {m.answer_model ? `Answered by ${m.answer_model} (${m.answer_provider ?? 'unknown provider'})${m.fallbacks ? ` after ${m.fallbacks} unavailable model(s)` : ''} · ` : ''}First output including wait: {m.model_ttft_seconds == null ? 'unavailable' : `${m.model_ttft_seconds}s`} · Output tokens: {m.output_tokens ?? 'provider did not report'} · {m.tokens_per_second == null ? 'Token rate unavailable' : `${m.tokens_per_second} tokens/s`} · Answer displayed after validation
             </p>)}
             {!turn.streaming && result && !turn.answer && <RoutedResult result={result} />}
           </>

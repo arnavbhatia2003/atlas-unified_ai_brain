@@ -2,6 +2,12 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Model-role fallback chains — 13 November 2026
+
+T05/T06 code change, offline only. Each role now has an ordered chain (SYSTEM.md, Model roles and fallback). New regressions cover fallback on 503, 404, timeout and connection errors; a 429 that cools NVIDIA so the next turn sends nothing there; per-model daily caps through fallback and a visible stop when all are spent; the visual skip and its visible failure; one attempt per Google model inside a chain; no fallback on 400, 500, invalid JSON or budget errors; a verification failure that corrects once on the same model; cancellation; streams that cannot switch after output starts; and local minute pacing that stops rather than spending a fallback. Overview rewrites moved from the fast to the answer chain, so Flash-Lite cannot write answer text. All 636 offline backend tests passed; frontend lint has 0 errors and 4 earlier warnings, and the build passed.
+
+Open: no live call has exercised a fallback. Retry-After is not parsed; a 429 pauses its scope for 24 hours, and an NVIDIA 429 therefore also skips Gemma. NVIDIA HTTP status now comes from the SDK's last response; it is set only when the SDK raised its bare HTTP error. No chain member is verified for original pages. The 15-second fallback timeout and the 20-second topic-check deadline leave Flash-Lite about 5 seconds after a Super VL timeout. backend/.env still names CHAT_MODEL and CHAT_FAST_MODEL; both are now ignored.
+
 ## Hosted gateway boundary — 13 November 2026
 
 A new offline regression reads the deployment files. Caddy asks for its login on every path and replaces any client-supplied gateway token before proxying `/api/*`. Only Caddy publishes ports, and the backend runs in gateway mode. Both image builds exclude `.env` files, and the browser code reads only `VITE_API_URL`. No defect was found, so no code changed. All 613 offline backend tests passed. See `evaluation-results/gateway-boundary-20261113/`. No hosted deployment was run. Per-user corpus and trace isolation is not designed; all signed-in users share one corpus.

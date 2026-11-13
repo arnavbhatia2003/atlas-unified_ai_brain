@@ -1051,11 +1051,11 @@ def test_public_source_calls_consume_reservations_once(monkeypatch,review_enviro
                     assert len(files)==1 and files[0]['base64']==page['data'] and files[0]['mime_type']==page['mime_type']
                 data=json.loads(content[0]['text'] if isinstance(content,list) else content)
                 if 'proposed_point' in data:
-                    span=kwargs['response_json_schema']['properties']['evidence']['items']['enum'][0]
+                    span=kwargs['response_format']['json_schema']['schema']['properties']['evidence']['items']['enum'][0]
                     output={'text':'The value is 17.','evidence':[span]}
                     seen.append('overview')
                 elif 'question' in data:
-                    span=kwargs['response_json_schema']['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
+                    span=kwargs['response_format']['json_schema']['schema']['$defs']['_RequiredFact']['properties']['evidence']['items']['enum'][0]
                     output={'requirements':[{'fact':'The value is 17.','evidence':[span],'covered':True}]}
                     seen.append('coverage')
                 else:
@@ -1220,7 +1220,7 @@ def test_overview_rewrites_cannot_spend_the_following_checks_allowance(monkeypat
                 max_output_tokens=4096
                 async def ainvoke(self,messages,**kwargs):
                     id=await budget._admit_call(self.model,messages,{**kwargs,'max_retries':0} if provider=='google_genai' else kwargs,4096,provider=provider)
-                    schema=kwargs['response_json_schema'] if provider=='google_genai' else kwargs['response_format']['json_schema']['schema']
+                    schema=kwargs['response_format']['json_schema']['schema']
                     if 'purpose' in schema['properties']:
                         calls.append('draft')
                         span=schema['$defs']['_OverviewClaim']['properties']['evidence']['items']['enum'][0]
@@ -1348,7 +1348,7 @@ def test_draft_reserves_room_for_minimum_answer_review(monkeypatch, review_envir
                     self.model = model
                 async def ainvoke(self, messages, **kwargs):
                     id = await budget.admit_google_call(self.model, messages, {**kwargs, 'max_retries': 0}, 4096)
-                    schema = kwargs['response_json_schema']
+                    schema = kwargs['response_format']['json_schema']['schema']
                     if 'claims' in schema['properties'] or 'purpose' in schema['properties']:
                         calls.append('draft')
                         span = schema['$defs']['_OverviewClaim' if case == 'overview' else '_ClaimReferences']['properties']['evidence']['items']['enum'][0]
@@ -1410,7 +1410,7 @@ def test_overview_correction_gets_a_new_plan_with_the_same_turn_cap(monkeypatch,
                 async def ainvoke(self,messages,**kwargs):
                     nonlocal drafts
                     id=await budget.admit_google_call(self.model,messages,{**kwargs,'max_retries':0},4096)
-                    schema=kwargs['response_json_schema']
+                    schema=kwargs['response_format']['json_schema']['schema']
                     if 'purpose' in schema['properties']:
                         drafts+=1
                         name='draft'
@@ -1465,7 +1465,7 @@ def test_combined_overview_preserves_visuals_and_releases_unused_model_role(monk
                 blocks=content if isinstance(content,list) else []
                 files=[b for b in blocks if isinstance(b,dict) and b.get('type')=='file']
                 data=json.loads(blocks[0]['text'] if blocks else content)
-                schema=kwargs['response_json_schema']
+                schema=kwargs['response_format']['json_schema']['schema']
                 if 'proposed_point' in data:
                     name='rewrite'
                     result={'text':'Inspect every 17 days.','evidence':[native] if drop_visual else [native,page['id']]}
@@ -1558,7 +1558,7 @@ def test_reprocess_during_answer_keeps_snapshot_and_follow_up_cannot_reuse_old_s
                     self.model = model
                 async def ainvoke(self, messages, **kwargs):
                     id = await budget.admit_google_call(self.model, messages, {**kwargs, 'max_retries': 0}, 4096)
-                    schema = kwargs['response_json_schema']
+                    schema = kwargs['response_format']['json_schema']['schema']
                     if 'claims' in schema['properties']:
                         if state.pop('reprocess', False):
                             await replace()  # Reprocessing commits while the draft is being generated.
@@ -1627,11 +1627,11 @@ def test_switching_selected_document_cannot_reuse_previous_source_or_hidden_stat
                     self.model = model
                 async def ainvoke(self, messages, **kwargs):
                     id = await budget.admit_google_call(self.model, messages, {**kwargs, 'max_retries': 0}, 4096)
-                    schema = kwargs['response_json_schema']
+                    schema = kwargs['response_format']['json_schema']['schema']
                     if 'claims' in schema['properties']:
                         spans = schema['$defs']['_ClaimReferences']['properties']['evidence']['items']['enum']
                         offered.append(spans)
-                        drafts.append((repr(messages), sorted(k for k in kwargs if k != 'response_json_schema')))
+                        drafts.append((repr(messages), sorted(k for k in kwargs if k != 'response_format')))
                         data = {'answerable': True, 'claims': [{'text': state['claim'], 'evidence': [spans[0]]}]}
                     elif 'verdicts' in schema['properties']:
                         index = schema['$defs']['_ClaimVerdict']['properties']['index']['enum'][0]

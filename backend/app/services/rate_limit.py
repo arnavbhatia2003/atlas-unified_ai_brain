@@ -19,7 +19,7 @@ from functools import lru_cache
 
 from langchain_core.rate_limiters import InMemoryRateLimiter
 
-from app.config import get_settings
+from app.config import chat_chain, get_settings
 
 
 @lru_cache
@@ -36,9 +36,12 @@ def get_rate_limiter() -> InMemoryRateLimiter:
 
 
 def gemini_requests_per_minute(settings, model: str) -> float:
-    if model != settings.chat_fast_model:
+    """Fast-role-only models use the fast pace; any answer-role listing applies the stricter pace."""
+    fast = any(name == model for _, name in chat_chain(settings, "fast"))
+    answer = any(name == model for _, name in chat_chain(settings, "answer"))
+    if not fast:
         return settings.gemini_max_rpm
-    if model == settings.chat_model:
+    if answer:
         return min(settings.gemini_max_rpm, settings.gemini_fast_max_rpm)
     return settings.gemini_fast_max_rpm
 

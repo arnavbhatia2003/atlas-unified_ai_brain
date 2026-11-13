@@ -117,7 +117,7 @@ def settings(**values):
 
 
 def test_google_factory_uses_developer_api_without_sampling_or_retries(monkeypatch):
-    config = settings(chat_provider="google_genai", gemini_api_key=SecretStr("test-only"))
+    config = settings(chat_model_chain="google_genai:gemini-candidate", gemini_api_key=SecretStr("test-only"))
     monkeypatch.setattr(llm, "get_settings", lambda: config)
     monkeypatch.setattr(llm, "_GoogleChatModel", lambda **kw: kw)
     monkeypatch.setattr(llm, "get_gemini_rate_limiter", lambda model: "local-budget")
@@ -134,7 +134,7 @@ def test_google_factory_uses_developer_api_without_sampling_or_retries(monkeypat
 @pytest.mark.parametrize("provider,temperature,thinking", [
     ("google_genai", "provider_default", "medium"), ("nvidia", 0.0, "provider_default")])
 def test_answer_lineage_records_only_the_sampling_settings_sent(monkeypatch, provider, temperature, thinking):
-    config = settings(chat_provider=provider, chat_model="candidate", chat_thinking_level="medium",
+    config = settings(chat_model_chain=f"{provider}:candidate", chat_thinking_level="medium",
                       gemini_api_key=SecretStr("test-only"))
     monkeypatch.setattr(llm, "get_settings", lambda: config)
     monkeypatch.setattr(llm, "_GoogleChatModel", lambda **kw: kw)
@@ -145,13 +145,12 @@ def test_answer_lineage_records_only_the_sampling_settings_sent(monkeypatch, pro
         assert "temperature" not in llm._build("candidate", 0.0, max_tokens=4096, thinking_level="medium")
 
 
-def test_gemini_grammar_preserves_named_fields_and_original_validation(monkeypatch):
-    monkeypatch.setattr(llm, "get_settings", lambda: settings(chat_provider="google_genai"))
+def test_gemini_grammar_preserves_named_fields_and_original_validation():
     schema = {"type":"object", "properties":{
         "maxItems":{"type":"string", "const":"maxItems"},
         "rows":{"type":"array", "maxItems":2, "items":{"type":"string", "enum":["maxItems"]}}}}
     original = json.dumps(schema)
-    native = llm.structured_output_kwargs("Rows", schema)
+    native = llm.provider_kwargs("google_genai", llm.structured_output_kwargs("Rows", schema))
     assert native["response_mime_type"] == "application/json"
     adapted = native["response_json_schema"]
     assert adapted["properties"]["maxItems"]["const"] == "maxItems"
@@ -161,7 +160,7 @@ def test_gemini_grammar_preserves_named_fields_and_original_validation(monkeypat
 
 
 def test_same_google_model_shares_stricter_budget_across_roles(monkeypatch):
-    config = settings(chat_model="shared", chat_fast_model="shared", gemini_max_rpm=4, gemini_fast_max_rpm=12)
+    config = settings(chat_model_chain="google_genai:shared", chat_fast_model_chain="google_genai:shared", gemini_max_rpm=4, gemini_fast_max_rpm=12)
     monkeypatch.setattr(rate_limit, "get_settings", lambda: config)
     rate_limit.get_gemini_rate_limiter.cache_clear()
     try:

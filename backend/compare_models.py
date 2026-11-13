@@ -116,7 +116,7 @@ def prepare(case, folder, provider="nvidia"):
         content = [{"type": "text", "text": case.question}, {"type": "image_url", "image_url": {"url": f"data:{mime};base64,"+base64.b64encode(path.read_bytes()).decode()}}]
     else:
         return [SystemMessage(content="Select the appropriate read-only tool for the request. Do not invent an asset record or answer without the lookup. Tool calls will be inspected, not executed."), HumanMessage(content=case.question)], {}, spans
-    # Same native JSON request shape as app.services.llm.structured_output_kwargs for each provider.
+    # Same native JSON request shape as app.services.llm.provider_kwargs for each provider.
     kwargs = ({"response_mime_type": "application/json", "response_json_schema": _gemini_schema(schema)} if provider == "google_genai"
               else {"response_format": json_response_format("ComparisonAnswer", schema)})
     return [SystemMessage(content=system), HumanMessage(content=content)], kwargs, spans

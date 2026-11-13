@@ -1,15 +1,18 @@
 """Configured chat clients; NVIDIA embeddings/reranking remain independent.
 
 NVIDIA chat and embeddings share a process-local budget. Google uses separate
-per-model buckets. Actual account quotas can be lower. Google async calls own
-one bounded server-error retry; wrappers must not multiply those attempts.
+per-model buckets. Actual account quotas can be lower. A direct Google async call
+owns one bounded server-error retry; inside a ModelChain each model gets one
+attempt and the next member replaces that retry.
 
-Model names come from Settings. Structured answers are validated before their
+Model chains come from Settings. Structured answers are validated before their
 text is emitted; SSE also carries retrieval and processing progress.
 """
 
 from __future__ import annotations
 
+from contextlib import aclosing
+from contextvars import ContextVar
 from functools import lru_cache
 from copy import deepcopy
 import asyncio
@@ -18,14 +21,17 @@ import random
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
+import aiohttp
+import httpx
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.runnables import Runnable
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_nvidia_ai_endpoints import ChatNVIDIA as _SDKChatNVIDIA, NVIDIARerank as _SDKReranker
 
-from app.config import get_settings
+from app.config import chat_chain, get_settings, model_provider, visual_models
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
-from app.services.chat_budget import admit_google_call, finish_google_call, nvidia_request, nvidia_request_in_thread
+from app.services.chat_budget import (ModelUnavailable, admit_google_call, fallback_pending, finish_google_call,
+                                      notify as budget_notify, nvidia_request, nvidia_request_in_thread)
 
 
 def provider_error_metadata(error: Exception) -> dict:
@@ -88,7 +94,8 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
 
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         kwargs['max_retries'] = 0
-        for attempt in (1, 2):
+        last = 1 if _single_attempt.get() else 2
+        for attempt in range(1, last + 1):
             ledger_id = await admit_google_call(self.model, messages, kwargs, self.max_output_tokens)
             try:
                 result = await super()._agenerate(messages, stop=stop, run_manager=run_manager, **kwargs)
@@ -101,13 +108,14 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
             except Exception as error:
                 error.atlas_transport_attempts = attempt
                 await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'])
-                if attempt == 2 or not await self._wait_to_retry(error, run_manager):
+                if attempt == last or not await self._wait_to_retry(error, run_manager):
                     _detach_async_error_response(error)
                     raise
 
     async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
         kwargs['max_retries'] = 0
-        for attempt in (1, 2):
+        last = 1 if _single_attempt.get() else 2
+        for attempt in range(1, last + 1):
             ledger_id = await admit_google_call(self.model, messages, kwargs, self.max_output_tokens)
             delivered = False
             accumulated = None
@@ -126,9 +134,18 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
             except Exception as error:
                 error.atlas_transport_attempts = attempt
                 await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'])
-                if delivered or attempt == 2 or not await self._wait_to_retry(error, run_manager):
+                if delivered or attempt == last or not await self._wait_to_retry(error, run_manager):
                     _detach_async_error_response(error)
                     raise
+
+
+def _nvidia_status(client, error):
+    """The SDK raises a bare Exception after an HTTP error; keep only that response's status."""
+    if type(error) is Exception and provider_error_metadata(error)['provider_status'] is None:
+        response = getattr(getattr(client, '_async_client', None), 'last_response', None)
+        status = getattr(response, 'status', None)
+        if type(status) is int and 400 <= status <= 599:
+            error.status_code = status
 
 
 class ChatNVIDIA(_SDKChatNVIDIA):
@@ -137,7 +154,11 @@ class ChatNVIDIA(_SDKChatNVIDIA):
     async def _agenerate(self,messages,stop=None,run_manager=None,**kwargs):
         limit=max(self.max_tokens or 1024,kwargs.get('max_tokens') or 0,kwargs.get('max_completion_tokens') or 0)
         async with nvidia_request(self.model,messages,kwargs,limit,kind='chat') as record:
-            result=await super()._agenerate(messages,stop=stop,run_manager=run_manager,**kwargs)
+            try:
+                result=await super()._agenerate(messages,stop=stop,run_manager=run_manager,**kwargs)
+            except Exception as error:
+                _nvidia_status(self,error)
+                raise
             record['usage']=result.generations[0].message.usage_metadata
             return result
 
@@ -145,9 +166,13 @@ class ChatNVIDIA(_SDKChatNVIDIA):
         limit=max(self.max_tokens or 1024,kwargs.get('max_tokens') or 0,kwargs.get('max_completion_tokens') or 0)
         async with nvidia_request(self.model,messages,kwargs,limit,kind='chat') as record:
             accumulated=None
-            async for chunk in super()._astream(messages,stop=stop,run_manager=run_manager,**kwargs):
-                accumulated=chunk.message if accumulated is None else accumulated+chunk.message
-                yield chunk
+            try:
+                async for chunk in super()._astream(messages,stop=stop,run_manager=run_manager,**kwargs):
+                    accumulated=chunk.message if accumulated is None else accumulated+chunk.message
+                    yield chunk
+            except Exception as error:
+                _nvidia_status(self,error)
+                raise
             record['usage']=getattr(accumulated,'usage_metadata',None)
 
 
@@ -179,9 +204,9 @@ def completion_exhausted(raw) -> bool:
     return reason in ('length', 'max_tokens')
 
 
-def _build(model: str, temperature: float, max_tokens: int = 1024, *, thinking_level: str | None = None) -> BaseChatModel:
+def _build(model: str, temperature: float, max_tokens: int = 1024, *, thinking_level: str | None = None, provider: str | None = None) -> BaseChatModel:
     settings = get_settings()
-    if settings.chat_provider == "google_genai":
+    if (provider or model_provider(settings, model)) == "google_genai":
         if not settings.gemini_api_key.get_secret_value():
             raise ValueError("GEMINI_API_KEY is required for the Gemini Developer API")
         return _GoogleChatModel(
@@ -197,53 +222,196 @@ def _build(model: str, temperature: float, max_tokens: int = 1024, *, thinking_l
         # This is a local budget, not a guarantee of NVIDIA's actual quota.
         rate_limiter=get_rate_limiter(),
         # Nemotron 3 uses a request parameter; the older textual prefix does not disable reasoning.
-        model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if _thinking(model, None) == "disabled" else {},
+        model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if _thinking(model, None, "nvidia") == "disabled" else {},
     )
 
 
-def _thinking(model: str, level: str | None) -> str:
+def _thinking(model: str, level: str | None, provider: str | None = None) -> str:
     """Thinking setting sent by _build; provider_default means no explicit request parameter."""
-    if get_settings().chat_provider == "google_genai":
+    if (provider or model_provider(get_settings(), model)) == "google_genai":
         return level or "provider_default"
     return "disabled" if model.startswith("nvidia/nemotron-3") else "provider_default"
 
 
 def answer_settings() -> dict:
-    """Safe identity of the get_answer_model configuration for run lineage."""
+    """Safe identity of the answer chain for run lineage; the answering member is recorded after generation."""
     settings = get_settings()
+    chain = chat_chain(settings, "answer")
+    provider, model = chain[0]
     # _build sends no temperature to Gemini, so the SDK/provider default applies.
-    temperature = "provider_default" if settings.chat_provider == "google_genai" else 0.0
-    return {"provider": settings.chat_provider, "model": settings.chat_model, "temperature": temperature,
-            "max_output_tokens": 4096, "thinking": _thinking(settings.chat_model, settings.chat_thinking_level)}
+    temperature = "provider_default" if provider == "google_genai" else 0.0
+    return {"provider": provider, "model": model, "temperature": temperature,
+            "max_output_tokens": 4096, "thinking": _thinking(model, settings.chat_thinking_level, provider),
+            "chain": [f"{p}:{m}" for p, m in chain]}
+
+
+# Fallback replaces the provider's own transport retry: at most one attempt per model per call.
+_single_attempt = ContextVar('single_provider_attempt', default=False)
+
+
+class ModelUnavailableForInput(RuntimeError):
+    """No chain member is verified for this input; visual evidence is never dropped to continue."""
+
+
+def _has_visual_input(messages) -> bool:
+    return any(isinstance(block, dict) and block.get('type') in ('file', 'image', 'image_url', 'media')
+               for message in messages if not isinstance(message.content, str) for block in message.content)
+
+
+def fallback_reason(error: Exception) -> str | None:
+    """Availability outcomes that allow the next chain member; quality and other errors return None."""
+    status = provider_error_metadata(error)['provider_status']
+    if status is not None:
+        return f'HTTP {status}' if status in (404, 429, 503) else None
+    cause = error
+    for _ in range(4):
+        if isinstance(cause, (TimeoutError, httpx.TimeoutException)):
+            return 'timeout'
+        if isinstance(cause, (ConnectionError, httpx.NetworkError, aiohttp.ClientConnectionError)):
+            return 'connection error'
+        cause = cause.__cause__ or cause.__context__
+        if cause is None:
+            break
+    return None
+
+
+def provider_kwargs(provider: str, kwargs: dict) -> dict:
+    """Translate the canonical JSON-schema request into the member provider's native form."""
+    if provider != 'google_genai' or 'response_format' not in kwargs:
+        return kwargs
+    kwargs = dict(kwargs)
+    schema = kwargs.pop('response_format')['json_schema']['schema']
+    return {**kwargs, 'response_mime_type': 'application/json', 'response_json_schema': _gemini_schema(schema)}
+
+
+class ModelChain:
+    """Ordered role members. A later member runs only after a 404, 429, 503, timeout or connection error.
+
+    Each attempt still passes its provider's limiter, ledger and turn/daily admission. Validation
+    and evidence failures are returned to the caller unchanged; they never select another model.
+    """
+
+    def __init__(self, role: str, temperature: float, max_tokens: dict, thinking_level: str | None):
+        self.role, self.temperature, self.limits, self.thinking_level = role, temperature, max_tokens, thinking_level
+        self.members = chat_chain(get_settings(), role)
+        # Group reservations plan for the first member; a fallback admits its own call.
+        self.model = self.members[0][1]
+        self.max_tokens = max_tokens[self.members[0][0]]
+        self._clients = {}
+
+    def _client(self, provider, model):
+        if (provider, model) not in self._clients:
+            self._clients[provider, model] = _build(model, self.temperature, self.limits[provider], thinking_level=self.thinking_level, provider=provider)
+        return self._clients[provider, model]
+
+    def _eligible(self, messages):
+        if not _has_visual_input(messages):
+            return self.members
+        allowed = visual_models(get_settings())
+        for provider, model in self.members:
+            if model not in allowed:
+                budget_notify('model_skipped', f'{model} ({provider}) skipped: not verified for original-page input',
+                              provider=provider, model=model, reason='visual_unverified')
+        members = [m for m in self.members if m[1] in allowed]
+        if not members:
+            raise ModelUnavailableForInput(f'No {self.role}-role model is verified for original-page input. Visual evidence was not discarded.')
+        return members
+
+    def _failed(self, provider, model, reason, members, index):
+        following = members[index + 1]
+        budget_notify('model_fallback', f'{model} ({provider}) unavailable ({reason}); trying {following[1]} ({following[0]})',
+                      provider=provider, model=model, reason=reason, next_provider=following[0], next_model=following[1])
+
+    @staticmethod
+    def _tag(message, provider, model, index):
+        message.response_metadata = {**(message.response_metadata or {}), 'atlas_provider': provider, 'atlas_model': model, 'atlas_fallbacks': index}
+        return message
+
+    async def ainvoke(self, messages, **kwargs):
+        members = self._eligible(messages)
+        timeout = get_settings().chat_fallback_timeout_seconds
+        for index, (provider, model) in enumerate(members):
+            last = index == len(members) - 1
+            token = _single_attempt.set(True)
+            try:
+                with fallback_pending(not last):
+                    async with asyncio.timeout(None if last else timeout):
+                        result = await self._client(provider, model).ainvoke(messages, **provider_kwargs(provider, kwargs))
+            except ModelUnavailable:
+                if last:
+                    raise
+                self._failed(provider, model, 'local admission', members, index)
+                continue
+            except Exception as error:
+                reason = fallback_reason(error)
+                if last or reason is None:
+                    raise
+                self._failed(provider, model, reason, members, index)
+                continue
+            finally:
+                _single_attempt.reset(token)
+            return self._tag(result, provider, model, index)
+
+    async def astream(self, messages, **kwargs):
+        members = self._eligible(messages)
+        timeout = get_settings().chat_fallback_timeout_seconds
+        for index, (provider, model) in enumerate(members):
+            last = index == len(members) - 1
+            async with aclosing(self._client(provider, model).astream(messages, **provider_kwargs(provider, kwargs))) as stream:
+                # Context variables are reset before each yield so they cannot leak into the consumer.
+                token = _single_attempt.set(True)
+                try:
+                    with fallback_pending(not last):
+                        async with asyncio.timeout(None if last else timeout):
+                            first = await anext(stream, None)
+                except ModelUnavailable:
+                    if last:
+                        raise
+                    self._failed(provider, model, 'local admission', members, index)
+                    continue
+                except Exception as error:
+                    reason = fallback_reason(error)
+                    if last or reason is None:
+                        raise
+                    self._failed(provider, model, reason, members, index)
+                    continue
+                finally:
+                    _single_attempt.reset(token)
+                if first is None:
+                    return
+                # Output has started: a later failure is raised, never mixed with another model's output.
+                yield self._tag(first, provider, model, index)
+                async for chunk in stream:
+                    yield chunk
+                return
+
+
+_LIMITS = {'nvidia': 4096, 'google_genai': 4096}
 
 
 @lru_cache
-def get_chat_model() -> BaseChatModel:
-    """Configured primary client; grounded chat uses a larger output budget."""
+def get_chat_model() -> ModelChain:
+    """Answer-role chain with the configured chat temperature."""
     settings = get_settings()
-    return _build(settings.chat_model, settings.chat_temperature, thinking_level=settings.chat_thinking_level)
+    return ModelChain('answer', settings.chat_temperature, {'nvidia': 1024, 'google_genai': 1024}, settings.chat_thinking_level)
 
 
 @lru_cache
-def get_answer_model() -> BaseChatModel:
-    """Final answers use the primary model; checks retain the fast model."""
-    settings = get_settings()
-    return _build(settings.chat_model, 0.0, max_tokens=4096, thinking_level=settings.chat_thinking_level)
+def get_answer_model() -> ModelChain:
+    """Final answers use the answer chain; checks retain the fast chain."""
+    return ModelChain('answer', 0.0, _LIMITS, get_settings().chat_thinking_level)
 
 
 @lru_cache
-def get_fast_chat_model() -> BaseChatModel:
-    """Configured low-temperature model for grounded JSON and intent routing."""
-    settings = get_settings()
-    return _build(settings.chat_fast_model, 0.0, max_tokens=4096, thinking_level=settings.chat_fast_thinking_level)
+def get_fast_chat_model() -> ModelChain:
+    """Low-temperature chain for grounded JSON checks and intent routing."""
+    return ModelChain('fast', 0.0, _LIMITS, get_settings().chat_fast_thinking_level)
 
 
 @lru_cache
-def get_extract_model() -> BaseChatModel:
-    """Bounded client for structured extraction."""
-    settings = get_settings()
-    limit = 4096 if settings.chat_provider == "google_genai" else 640
-    return _build(settings.chat_fast_model, 0.0, max_tokens=limit, thinking_level=settings.chat_fast_thinking_level)
+def get_extract_model() -> ModelChain:
+    """Bounded fast-chain client for structured extraction."""
+    return ModelChain('fast', 0.0, {'nvidia': 640, 'google_genai': 4096}, get_settings().chat_fast_thinking_level)
 
 
 def json_response_format(name: str, schema: dict) -> dict:
@@ -271,8 +439,7 @@ def _gemini_schema(schema):
 
 
 def structured_output_kwargs(name: str, schema: dict) -> dict:
-    if get_settings().chat_provider == "google_genai":
-        return {"response_mime_type": "application/json", "response_json_schema": _gemini_schema(schema)}
+    """Canonical request; ModelChain translates it for each member's provider."""
     return {"response_format": json_response_format(name, schema)}
 
 

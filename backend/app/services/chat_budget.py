@@ -11,17 +11,38 @@ from contextvars import ContextVar
 from functools import partial, wraps
 from uuid import uuid4
 
-from app.config import get_settings
+from app.config import gemini_daily_limit, get_settings, has_fallback, model_provider
 from app.db import get_pool
 from app.services.rate_limit import gemini_requests_per_minute
 
 _current = ContextVar('chat_budget', default=None)
 _planned = ContextVar('planned_google_call', default=None)
 _coverage_model = ContextVar('coverage_review_model', default=None)
+# Set by a model chain while a later member could still take the call.
+_fallback_pending = ContextVar('model_fallback_pending', default=False)
 
 
 class ChatBudgetExceeded(RuntimeError):
     pass
+
+
+class ModelUnavailable(ChatBudgetExceeded):
+    """A 429 cooldown or spent daily cap refused one model; a later chain member may run."""
+
+
+@contextmanager
+def fallback_pending(value):
+    token = _fallback_pending.set(value)
+    try:
+        yield
+    finally:
+        _fallback_pending.reset(token)
+
+
+def notify(step, message, **data):
+    state = _current.get()
+    if state is not None:
+        state['notify'](step, message, **data)
 
 
 def _budget_state(run_id, notify, persistent=False):
@@ -126,8 +147,12 @@ def _reject(state, reason):
 
 
 def google_call_estimates(requests, *, provider='google_genai'):
-    return [_estimate(messages,{**kwargs,'max_retries':0} if provider=='google_genai' else kwargs,
-        (limit or 4096) if provider=='google_genai' else limit or 0) for model,messages,kwargs,limit in requests]
+    """provider=None estimates each request for its model's configured provider."""
+    settings = get_settings() if provider is None else None
+    def one(model,messages,kwargs,limit):
+        google=(provider or model_provider(settings,model))=='google_genai'
+        return _estimate(messages,{**kwargs,'max_retries':0} if google else kwargs,(limit or 4096) if google else limit or 0)
+    return [one(*request) for request in requests]
 
 
 @asynccontextmanager
@@ -175,12 +200,14 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
             models = dict.fromkeys(p['model'] for p in planned)
             if provider == 'google_genai':
                 for model in floor:
-                    models.setdefault(model)
+                    if model_provider(settings, model) == 'google_genai':
+                        models.setdefault(model)
+            model_level = reason is None
             for model in models:
                 if reason:
                     break
                 own = [p for p in planned if p['model']==model]
-                daily = min([limit for name, limit in ((settings.chat_model,settings.gemini_max_rpd), (settings.chat_fast_model,settings.gemini_fast_max_rpd)) if name == model], default=0) if provider=='google_genai' else None
+                daily = gemini_daily_limit(settings, model) if provider=='google_genai' else None
                 usage = await conn.fetchrow("""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
                     bool_or(provider_status=429) as cooling
                     from chat_model_attempts where provider=$2 and (model=$1 or $2='nvidia') and started_at > now()-interval '24 hours'""", model,provider)
@@ -188,9 +215,10 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                 if daily is not None and (daily <= 0 or usage['daily']+len(own)+review_floor > daily):
                     reason = 'The local rolling 24-hour allowance cannot fit the required calls. No new request was sent. Provider/project usage elsewhere is not known.'
                 elif usage['cooling']:
-                    reason = 'This provider/model returned HTTP 429 within the last 24 hours. Local admission is paused for that window; check the provider quota/cooldown. No fallback or new key was used.'
+                    reason = 'This provider/model returned HTTP 429 within the last 24 hours. Local admission is paused for that window; check the provider quota/cooldown. No new key was used.'
                 elif provider=='google_genai' and any(p['estimated']>settings.gemini_max_estimated_tpm for p in own):
                     reason = 'A required call exceeds the local estimated token-per-minute allowance. Select fewer passages/pages; no request from this plan was sent.'
+                    model_level = False
                 if reason:
                     break
             if reason is None:
@@ -199,7 +227,17 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
         if reason is None:
             state['reservations'].update({p['id']:p['estimated'] for p in planned})
             return planned
+        if model_level and _fallback_pending.get():
+            state['calls'] -= len(planned)
+            state['tokens'] -= sum(p['estimated'] for p in planned)
+            _skip_model(state, reason, provider, planned[0]['model'])
     _reject(state, reason)
+
+
+def _skip_model(state, reason, provider, model):
+    """A model-scoped refusal while a later chain member remains; the operation stays open."""
+    state['notify']('model_unavailable', f'{model} ({provider}) skipped: {reason}', provider=provider, model=model)
+    raise ModelUnavailable(reason)
 
 
 @contextmanager
@@ -216,10 +254,10 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
     """Reserve all required source calls before starting any; never-started work costs zero."""
     state = _current.get()
     settings = get_settings()
-    provider=settings.chat_provider
+    providers=[model_provider(settings,r[0]) for r in requests]
     by_model = {model:sum(r[0]==model for r in requests) for model,*_ in requests}
-    paced_seconds = len(requests)*60/settings.nvidia_max_rpm if provider=='nvidia' else sum(count*60/gemini_requests_per_minute(settings, model)
-                        for model,count in by_model.items())
+    paced_seconds = (providers.count('nvidia')*60/settings.nvidia_max_rpm if 'nvidia' in providers else 0) + sum(count*60/gemini_requests_per_minute(settings, model)
+                        for model,count in by_model.items() if model_provider(settings,model)=='google_genai')
     remaining = state['deadline']-time.monotonic() if state is not None else settings.chat_timeout_seconds
     if paced_seconds >= remaining:
         reason = 'The remaining question deadline cannot fit rate admission for all required source calls. Narrow the question or retry later; no request from this group was sent.'
@@ -231,19 +269,40 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
         yield [None]*len(requests), seconds
         return
     if reserved is not None:
-        if state['blocked'] or len(reserved)!=len(requests) or len({p['id'] for p in reserved})!=len(reserved) or any(
-            p['used'] or p['provider']!=provider or p['kind']!='chat' or p['model']!=model or google_call_estimates([(model,messages,kwargs,limit)],provider=provider)[0]>p['estimated']
-            for p,(model,messages,kwargs,limit) in zip(reserved,requests)):
+        # None marks a call that admits itself through its fallback chain.
+        tickets=[p for p in reserved if p is not None]
+        if state['blocked'] or len(reserved)!=len(requests) or len({p['id'] for p in tickets})!=len(tickets) or any(
+            p is not None and (p['used'] or p['provider']!=provider or p['kind']!='chat' or p['model']!=model or google_call_estimates([(model,messages,kwargs,limit)],provider=provider)[0]>p['estimated'])
+            for p,provider,(model,messages,kwargs,limit) in zip(reserved,providers,requests)):
             _reject(state,'A source group no longer fits its reserved work plan. No call from this group was sent.')
         yield reserved,seconds
         return
-    planned = await _reserve_calls(requests,estimates,provider=provider)
-    state['notify']('model_group_admitted','All required source calls reserved before provider work',
-                    provider=provider,calls=len(planned),estimated_tokens=sum(p['estimated'] for p in planned),seconds=round(seconds,3))
+    planned=[None]*len(requests)
+    groups={}
+    for i,provider in enumerate(providers):
+        groups.setdefault(provider,[]).append(i)
+    done=[]
+    try:
+        with fallback_pending(all(has_fallback(settings,r[0]) for r in requests)):
+            for provider,indexes in groups.items():
+                got=await _reserve_calls([requests[i] for i in indexes],None if estimates is None else [estimates[i] for i in indexes],provider=provider)
+                done+=got
+                for i,p in zip(indexes,got):
+                    planned[i]=p
+    except ModelUnavailable:
+        await _release_unstarted(done)
+        done,planned=[],[None]*len(requests)
+        state['notify']('model_group_fallback','A first-choice model is locally unavailable; each source call admits through its fallback chain',calls=len(requests))
+    except BaseException:
+        await _release_unstarted(done)
+        raise
+    else:
+        state['notify']('model_group_admitted','All required source calls reserved before provider work',
+                        provider=providers[0] if len(groups)==1 else 'mixed',calls=len(done),estimated_tokens=sum(p['estimated'] for p in done),seconds=round(seconds,3))
     try:
         yield planned, seconds
     finally:
-        await _release_unstarted(planned)
+        await _release_unstarted(done)
 
 
 async def _release_unstarted(planned):
@@ -272,8 +331,8 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
     if state is None:
         return None  # Explicit standalone evaluations own a separate declared budget.
     p = _planned.get()
-    if p is not None and (p['provider']!=provider or p['kind']!=kind):
-        p=None
+    if p is not None and (p['provider']!=provider or p['kind']!=kind or p['model']!=model):
+        p=None  # A fallback model admits its own call; the unused ticket is released with its group.
     own=p is None or p['used']
     if own:
         p=(await _reserve_calls([(model,messages,kwargs,output_limit)],provider=provider,kind=kind))[0]
@@ -295,6 +354,9 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
                 where provider=$3 and (model=$1 or $3='nvidia') and started_at>statement_timestamp()-interval '24 hours'""",model,p['id'],provider)
             if time.monotonic()>=state['deadline']:
                 _reject(state,'The operation deadline has ended. No new provider request was sent.')
+            if usage['cooling'] and _fallback_pending.get():
+                _skip_model(state,'This provider/model returned HTTP 429 within the last 24 hours. No request was sent; no new key was used.',provider,model)
+            # Local pacing stays an operation stop: it must not spend a scarcer fallback allowance.
             if usage['cooling'] or (provider=='google_genai' and usage['minute_tokens']+estimated>settings.gemini_max_estimated_tpm):
                 _reject(state,'Reserved source call paused by local token admission or a provider 429. No request was sent; retry later without changing keys.')
             if usage['minute_calls'] >= max(1, math.floor(rpm)):
@@ -444,8 +506,8 @@ async def operational_alerts(conn):
             alerts.append({'kind':'provider_cooldown',**where})
         if r['failed']:
             alerts.append({'kind':'provider_failures',**where,'count':r['failed']})
-        limits = [limit for name,limit in ((settings.chat_model,settings.gemini_max_rpd),(settings.chat_fast_model,settings.gemini_fast_max_rpd)) if name==r['model']]
+        limit = gemini_daily_limit(settings, r['model'])
         # Warn at 80% of the local allowance, before admission starts rejecting turns.
-        if r['provider']=='google_genai' and limits and r['daily'] >= 0.8*min(limits):
-            alerts.append({'kind':'quota_pressure',**where,'daily_attempts':r['daily'],'daily_limit':min(limits)})
+        if r['provider']=='google_genai' and limit and r['daily'] >= 0.8*limit:
+            alerts.append({'kind':'quota_pressure',**where,'daily_attempts':r['daily'],'daily_limit':limit})
     return alerts
