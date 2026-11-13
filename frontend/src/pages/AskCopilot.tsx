@@ -446,16 +446,17 @@ function AssistantMessage({
                 {{llm: 'Model answer · retrieved sources', source_excerpts: 'Source excerpts · generated answer unavailable', no_sources: 'No matching passages · generation skipped', incomplete_evidence: 'Incomplete document evidence · generation skipped', conversation: 'Conversation reply', guard: 'Guarded response', computed: 'Computed from recorded graph data · model not called'}[result.answer_mode]}
               </p>
             )}
-            {!turn.streaming && turn.runId && <p className="break-all font-mono text-[10px] text-muted-foreground">
-              Run {turn.runId} · {turn.tracing ? 'LangSmith tracing enabled' : 'LangSmith tracing disabled'}
-              {result?.metrics && ` · ${result.metrics.total_seconds.toFixed(2)}s total`}
-            </p>}
             {!turn.streaming && result?.metrics?.generations.map((m,i) => <p key={i} className="text-[10px] text-muted-foreground">
               First output including wait: {m.model_ttft_seconds == null ? 'unavailable' : `${m.model_ttft_seconds}s`} · Output tokens: {m.output_tokens ?? 'provider did not report'} · {m.tokens_per_second == null ? 'Token rate unavailable' : `${m.tokens_per_second} tokens/s`} · Answer displayed after validation
             </p>)}
             {!turn.streaming && result && !turn.answer && <RoutedResult result={result} />}
           </>
         )}
+        {/* Failed runs keep their ID so the trace and ledger rows can be found. */}
+        {!turn.streaming && turn.runId && <p className="break-all font-mono text-[10px] text-muted-foreground">
+          Run {turn.runId} · {turn.tracing ? 'LangSmith tracing enabled' : 'LangSmith tracing disabled'}
+          {result?.metrics && ` · ${result.metrics.total_seconds.toFixed(2)}s total`}
+        </p>}
 
         {turn.streaming && (
           <Button variant="outline" size="sm" onClick={onInterrupt}>
