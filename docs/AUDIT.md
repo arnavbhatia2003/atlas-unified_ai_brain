@@ -6,6 +6,10 @@ Review date: 6 November 2026. Scope: the existing working checkout.
 
 A new offline regression reads the deployment files. Caddy asks for its login on every path and replaces any client-supplied gateway token before proxying `/api/*`. Only Caddy publishes ports, and the backend runs in gateway mode. Both image builds exclude `.env` files, and the browser code reads only `VITE_API_URL`. No defect was found, so no code changed. All 613 offline backend tests passed. See `evaluation-results/gateway-boundary-20261113/`. No hosted deployment was run. Per-user corpus and trace isolation is not designed; all signed-in users share one corpus.
 
+## Gemini quality screen — 13 November 2026
+
+The user authorised 14 more Gemini calls, for 20 in total today. This screen used 10, so 16 were used today. It made no NVIDIA calls. It ran the same runner, frozen cases, 240-second deadline and 4,096 output tokens as the NVIDIA screen below. gemini-4-hydrogen passed literal-record and table-ranges in about 20 seconds each, then returned 503 on its third call. That 503 stopped its screen, and the Retry-After value is unknown. gemini-3.5-flash-lite falsely abstained on literal-record. It passed table-ranges, the installed-serial abstention, the source-injection case, off-topic triage and exact tool arguments, mostly in under 2.2 seconds. gemini-3.6-flash repeated the forbidden distractors on literal-record and took 102 seconds. gemini-3.8-flash was not called after two timeouts today. No setting changed. Super VL stays the measured default for both roles. Flash-Lite is a routing-only fast candidate, and confidence is low because each case ran once. `CHAT_PROVIDER` selects one provider for both roles. See `evaluation-results/gemini-screen-20261113/`.
+
 ## Free-tier model screen — 13 November 2026
 
 The user authorised a capped screen for T06: at most 40 NVIDIA and 10 Gemini calls. It used 14 and 2. compare_models.py now also runs AI Studio Gemini through the app's client and limiter, without transport retry. Each candidate got one call on the frozen literal-record case.
