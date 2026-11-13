@@ -408,7 +408,7 @@ With DOCLING_ENABLED=false and REMOTE_PARSER_CODESPACE set, an upload page that 
 
 1. Install the GitHub CLI and run `gh auth login` with the `codespace` scope. Start the backend from a shell where `gh` is on PATH.
 2. Run `gh codespace list`. Put the full name in backend/.env as `REMOTE_PARSER_CODESPACE=<name>` and restart the backend.
-3. The Codespace must use the parser branch with backend/.venv-docling ready. Atlas runs its `backend/docling_job.py` under /workspaces/<repository>/backend.
+3. The Codespace must use the parser branch with backend/.venv-docling ready and an SSH server. Atlas runs its `backend/docling_job.py` under /workspaces/<repository>/backend. The current parser image has no SSH server: on 13 November `gh codespace ssh` failed with "failed to start SSH server", so uploads with scanned pages fail visibly until the user adds one (for example the devcontainers sshd feature) and rebuilds.
 4. Atlas checks the state with `gh codespace list` before each document. It never starts the Codespace because of the $0 stop budget. Start it yourself, then retry the failed job.
 
 The job shows `waiting_remote_parser` while the Codespace works. Atlas sends the whole original PDF and up to ten scanned physical pages per remote job, in a fresh /tmp/atlas-remote-parser/<id> folder that it deletes afterwards. It accepts only a manifest with no failure, the saved original's SHA-256, the requested pages, a matching artifact hash when the manifest has one, successful batches and content on the requested pages. document.json may be at most 16 MiB. Validation and source-export warnings become parse warnings.
