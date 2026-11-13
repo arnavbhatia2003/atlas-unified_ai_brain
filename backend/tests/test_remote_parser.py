@@ -50,7 +50,8 @@ class FakeGh:
                 assert command.startswith("cd /workspaces/atlas-repo/backend && ")
                 self.job(job[1], [int(p) for p in job[2].split(",")], job[3])
             return 0, "", ""
-        *sources, dest = args[9:]
+        assert args[9] == "-O"  # Legacy scp protocol: the remote shell removes gh's path quoting.
+        *sources, dest = args[10:]
         for source in sources:
             if source.startswith("remote:"):
                 path = source.removeprefix("remote:")
@@ -105,6 +106,10 @@ def test_missing_key_is_created_without_a_passphrase(monkeypatch, tmp_path):
     monkeypatch.setattr(remote_parser.asyncio, "create_subprocess_exec", exec_)
     asyncio.run(remote_parser.ensure_key())
     assert calls == [("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "atlas-codespace", "-f", str(tmp_path / ".ssh" / "codespaces.auto"))]
+    (tmp_path / ".ssh" / "codespaces.auto").write_text("key")
+    (tmp_path / ".ssh" / "codespaces.auto.pub").write_text("pub")
+    asyncio.run(remote_parser.ensure_key())  # An existing pair is reused, not regenerated.
+    assert len(calls) == 1
 
 
 def test_scanned_pages_use_codespace_and_keep_native_pages(monkeypatch):

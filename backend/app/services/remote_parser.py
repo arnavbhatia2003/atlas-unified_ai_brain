@@ -34,7 +34,7 @@ def _ssh_flags() -> list[str]:
 
 async def ensure_key() -> None:
     """Create gh's automatic key if missing; gh 2.104 on Windows does not create it when given -i."""
-    if _key().exists() and _key().with_suffix(".pub").exists():
+    if _key().exists() and Path(f"{_key()}.pub").exists():  # with_suffix would replace ".auto"
         return
     keygen = shutil.which("ssh-keygen")
     if not keygen:
@@ -114,7 +114,9 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
 
         async def gh(args, timeout, action):  # args[0] is the gh codespace subcommand
             try:
-                code, _, err = await runner(["codespace", args[0], "-c", name, "--", *_ssh_flags(), *args[1:]], timeout, local)
+                # gh quotes remote cp paths for a remote shell; OpenSSH 9 scp defaults to SFTP, which keeps the quotes literally.
+                legacy = ["-O"] if args[0] == "cp" else []
+                code, _, err = await runner(["codespace", args[0], "-c", name, "--", *_ssh_flags(), *legacy, *args[1:]], timeout, local)
             except TimeoutError:
                 raise RemoteParserUnavailable(f"Remote parser {action} exceeded {int(timeout)} seconds") from None
             if code:
