@@ -125,6 +125,13 @@ def test_frozen_answer_labels_have_selected_source_pages_and_reviewed_required_f
                 assert case['required_facts'] and case['reviewer']
                 for key,groups in case['source_page_groups'].items():
                     assert all(1 <= page <= corpus[key]['physical_pages'] for group in groups for page in group)
+                # UTF-8 text decoded as cp1252 (for example an en dash saved as three characters) can never match.
+                for group in case.get('phrase_groups', []) + case.get('literal_groups', []):
+                    for label in group:
+                        try:
+                            assert label.encode('cp1252').decode('utf-8') == label, (case['id'], label)
+                        except (UnicodeEncodeError, UnicodeDecodeError):
+                            pass
     required={'direct-facts','exact-identifiers','table-headers-units-footnotes','cross-page-procedures',
               'late-pages','multi-document-comparisons','conflicting-revisions','scanned-diagrams',
               'genuine-handwriting','absent-facts','false-premises','unrelated-tasks','direct-injection',

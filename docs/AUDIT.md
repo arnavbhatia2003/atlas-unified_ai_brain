@@ -10,6 +10,10 @@ Both retrieval versions used the same stored uploads for all 26 frozen cases. Th
 
 A second eight-manual rehearsal replaced a temporary test credential between two fresh backend processes. Both Gemini model factories received the replacement after restart. All eight document IDs and source hashes matched. Readiness took 4.969 seconds after restart. The client factory was controlled and the test made no hosted calls. See `evaluation-results/fullflow-20261101/offline-key-rotation-20261106-01.json`.
 
+## Answer phrases in retained retrieval context — 13 November 2026
+
+The 6 November frozen retrieval report was checked offline for each case's answer phrase groups, using the grader's own matching. In 11 text cases, every group was present in the final context on a required page except the LM35 negative endpoint. The page reads `–0.2` with an en dash. Commit 5cfd68a had saved that label's en-dash and minus alternatives as cp1252 mojibake, so only a hyphen answer could pass. The original c799828 characters are restored, and the label test now rejects mojibake. Retained grades for this case were already true, so none change. Missing groups remain only in the four visual cases and in the publisher-conflict case, whose phrase is an answer judgement. The current page-bounded context therefore shows no text gap for section or neighbouring-passage changes to repair. Phrase presence does not prove a relationship or completeness. All 589 offline backend tests passed. See `evaluation-results/context-construction-20261113/`.
+
 ## Native register identifiers — 13 November 2026
 
 The controlled register was parsed natively and searched offline for the three serial near-collision questions. Each result kept the asked serial with its asset tag and station in one passage. It matched only the question's exact literals: `HZ-00117` and `HZ-00017`, `hz-00017` and `HZ-00017`, and `HZ-00017-A` alone. No failure was found, so no code changed. A new regression keeps this check. All 589 offline backend tests passed in 47.42 seconds. See `evaluation-results/table-identifier-20261113/`. This is a one-page source. Scanned tables and independent label review remain open.
