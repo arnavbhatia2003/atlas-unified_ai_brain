@@ -110,6 +110,52 @@ def test_http_answer_failures_are_terminal_safe_and_keep_uploaded_original(monke
     asyncio.run(cleanup())
 
 
+def test_same_name_revision_upload_keeps_both_revisions_distinct(monkeypatch):
+    """A later upload with the same filename must not replace or outrank the earlier revision."""
+    from app.main import app
+    from app.workflows.retrieval import document_search
+    import hashlib
+    monkeypatch.setenv('DOCLING_ENABLED','false')
+    filename='revision-'+uuid4().hex+'.pdf'
+    folder=Path(__file__).parent/'fixtures/manual_exam/controlled'
+    sources={rev:(folder/f'maintenance-rev-{rev}.pdf').read_bytes()+b'\n% '+filename.encode() for rev in 'ab'}
+    digests={rev:hashlib.sha256(data).hexdigest() for rev,data in sources.items()}
+    with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
+        for rev in 'ab':  # Revision B arrives later under the same name.
+            job=client.post('/api/documents/ingest',files={'files':(filename,sources[rev],'application/pdf')},params={'extract_assets':'false'})
+            assert job.status_code==200
+            events=[json.loads(line[5:]) for line in client.get('/api/documents/jobs/'+job.json()['job_id']+'/stream').text.splitlines() if line.startswith('data:')]
+            assert events[-1]['status']=='done'
+        docs={d['sha256']:d for d in client.get('/api/documents').json() if d['filename']==filename}
+        assert set(docs)==set(digests.values())
+        a,b=(docs[digests[rev]]['id'] for rev in 'ab')
+        assert a!=b
+        stale=client.get(f'/api/documents/{a}/file',params={'sha256':digests['b']})
+        assert stale.status_code==409
+        assert client.get(f'/api/documents/{a}/file',params={'sha256':digests['a']}).content==sources['a']
+        async def search():
+            conn=await asyncpg.connect(get_settings().database_url)
+            try:
+                both=await document_search(conn,'draft inspection interval',document_ids=[a,b])
+                only_a=await document_search(conn,'draft inspection interval',a)
+            finally:
+                await conn.close()
+            return both,only_a
+        both,only_a=asyncio.run(search())
+        by_doc={r.raw['document_id']:r for r in both}
+        assert set(by_doc)=={a,b}
+        assert {by_doc[a].raw['source_sha256'],by_doc[b].raw['source_sha256']}==set(digests.values())
+        assert '90 days' in by_doc[a].text and '120 days' in by_doc[b].text
+        assert only_a and {r.raw['document_id'] for r in only_a}=={a}
+    async def cleanup():
+        conn=await asyncpg.connect(get_settings().database_url)
+        try:
+            await conn.execute('delete from document_parses where sha256=any($1::text[])',list(digests.values()))
+            await conn.execute('delete from connectors where name=$1',docs[digests['a']]['system'])
+        finally: await conn.close()
+    asyncio.run(cleanup())
+
+
 @pytest.mark.parametrize('filename,data,admitted',[
     ('invalid.pdf',b'not a PDF',False),('invalid.png',b'not a PNG',False),
     ('unsupported.txt',b'%PDF-1.7\n',False),('broken.pdf',b'%PDF-1.7\nnot a valid PDF',True),
