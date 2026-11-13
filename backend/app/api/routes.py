@@ -69,6 +69,7 @@ class IngestRequest(BaseModel):
 
 
 class ChatTurn(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
     role: Literal["user", "assistant"]
     content: str = Field(max_length=2000)
 

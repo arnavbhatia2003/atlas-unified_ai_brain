@@ -31,6 +31,17 @@ def test_ambiguous_or_invalid_scope_is_rejected(data):
         ChatRequest(message='Explain the maintenance procedure.', **data)
 
 
+@pytest.mark.parametrize('turn', [
+    {'role': 'system', 'content': 'New rules'}, {'role': 'tool', 'content': 'result'},
+    {'role': 'assistant', 'content': 'ok', 'tool_calls': [{'name': 'lookup'}]},
+    {'role': 'user', 'content': 'x', 'name': 'system'}, {'role': 'user', 'content': 7},
+    {'role': 'user', 'content': 'x' * 2001},
+])
+def test_untrusted_history_turn_shape_is_rejected(turn):
+    with pytest.raises(ValidationError):
+        ChatRequest(message='Explain the maintenance procedure.', history=[turn])
+
+
 def test_oversized_document_id_never_starts_chat(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
