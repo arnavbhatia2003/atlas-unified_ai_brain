@@ -143,6 +143,8 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 
   Same-name revisions, 13 November: commit daa15f6. Two draft revisions uploaded under one filename keep separate IDs, hashes, original bytes and passages. A mismatched revision hash returns 409, and a scoped search returns only the selected revision. No failure reproduced, so no app code changed; 590 offline tests passed. See `evaluation-results/revision-custody-20261113/`. T14 stays open: stale citations during reprocessing are unverified, and conflicting-revision answers need a live provider.
 
+  Reprocessing during an answer, 13 November: commit 1a4d94b. A replacement passage committed during the draft did not reach the answer; its quote, hash and index version came from one snapshot. A follow-up was offered only the new spans. No failure reproduced; 591 offline tests passed. See `evaluation-results/reprocess-during-answer-20261113/`. T14 stays open: no superseded marker exists, and conflicting-revision answers need a live provider.
+
 ### D. Produce useful, bounded and honest answers
 
 - [ ] **T15 — Pass the complete answer contract.** Test direct facts, comparisons, procedures, multi-source reasoning and summaries for correct model/value/unit, prerequisites, order, warnings and exceptions. Verify every cited text span or visual reference and each substantive claim. Keep unsupported, missing-evidence, unrelated, service-error and source-excerpt outcomes distinct. **Done when:** required facts are covered without unsupported additions and critical omissions fail the case; a fluent answer or valid quote alone cannot pass it.
