@@ -202,6 +202,11 @@ def ledger(monkeypatch):
     yield open, close
 
 
+# The 0.05 s default above is for scripted clients. Ledger admission waits on Postgres inside the fallback timeout,
+# so a short value turns slow admission into a 'timeout' fallback. Use the app default (15 s) here.
+LEDGER_TIMEOUT = {'chat_fallback_timeout_seconds': 15}
+
+
 def scripted(model, provider, sent, error=None):
     async def call(messages, kwargs):
         if provider == 'nvidia':
@@ -220,7 +225,7 @@ def scripted(model, provider, sent, error=None):
 def test_429_cools_the_provider_and_later_turns_use_the_next_provider(monkeypatch, ledger):
     open, close = ledger
     nvidia, google = 'chain-nvidia-'+uuid4().hex, 'chain-google-'+uuid4().hex
-    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}')
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', **LEDGER_TIMEOUT)
     sent, events = [], []
     def install(error):
         monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent, error if model == nvidia else None)(messages, kw)))
@@ -246,7 +251,7 @@ def test_429_cools_the_provider_and_later_turns_use_the_next_provider(monkeypatc
 def test_fallback_respects_each_daily_cap_and_fails_visibly_when_all_are_spent(monkeypatch, ledger):
     open, close = ledger
     first, second = 'chain-a-'+uuid4().hex, 'chain-b-'+uuid4().hex
-    config = chain_config(chat_model_chain=f'google_genai:{first},google_genai:{second}', gemini_max_rpd=1)
+    config = chain_config(chat_model_chain=f'google_genai:{first},google_genai:{second}', gemini_max_rpd=1, **LEDGER_TIMEOUT)
     sent = []
     monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, 'google_genai', sent)(messages, kw)))
     async def scenario():
@@ -270,7 +275,7 @@ def test_fallback_respects_each_daily_cap_and_fails_visibly_when_all_are_spent(m
 def test_local_minute_pacing_stops_instead_of_spending_a_fallback_allowance(monkeypatch, ledger):
     open, close = ledger
     nvidia, google = 'chain-pace-'+uuid4().hex, 'chain-spare-'+uuid4().hex
-    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', nvidia_max_rpm=1)
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', nvidia_max_rpm=1, **LEDGER_TIMEOUT)
     sent = []
     monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent)(messages, kw)))
     async def scenario():
