@@ -130,6 +130,32 @@ def test_visual_evidence_fails_visibly_when_no_member_is_verified(members):
     assert calls == []
 
 
+def test_nvidia_receives_original_pages_as_image_url_not_a_dropped_file_block():
+    from langchain_nvidia_ai_endpoints._utils import convert_message_to_dict
+    pdf = {'type': 'file', 'base64': 'JVBERi0=', 'mime_type': 'application/pdf', 'extras': {'atlas_estimated_tokens': 9, 'atlas_page_image': {'base64': 'UE5H', 'mime_type': 'image/png'}}}
+    jpeg = {'type': 'file', 'base64': '/9j/', 'mime_type': 'image/jpeg'}
+    messages = [HumanMessage(content=[{'type': 'text', 'text': 'q'}, pdf, jpeg])]
+    sent = convert_message_to_dict(llm.provider_messages('nvidia', messages)[0])['content']
+    assert [b['image_url']['url'] for b in sent[1:]] == ['data:image/png;base64,UE5H', 'data:image/jpeg;base64,/9j/']
+    assert messages[0].content[1] == pdf, 'Admission and custody keep the original block'
+    assert llm.provider_messages('google_genai', messages)[0].content == messages[0].content
+
+
+def test_visual_member_that_cannot_carry_the_page_fails_before_any_call(members, monkeypatch):
+    calls = members(chain_config(chat_visual_models='first,third'), {'first': 'unused', 'second': 'unused', 'third': 'unused'})
+    with pytest.raises(llm.ModelUnavailableForInput, match='nvidia route cannot carry.*Visual evidence was not discarded'):
+        run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke(visual_messages()))
+    assert calls == []
+    # The grounded-answer workflow shows the guard as a visible unavailable answer, never a text-only answer.
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None))
+    events = []
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, 'message': message}))
+    from app.services.document_visuals import _packet
+    page = _packet(1, 'a'*64, 1, b'%PDF-original', 'application/pdf')
+    assert asyncio.run(chat._stream_grounded_answer('', '', {}, visuals={page['id']: page})) == ''
+    assert calls == [] and any('ModelUnavailableForInput' in e['message'] for e in events if e['step'] == 'answer_validation')
+
+
 def test_stream_falls_back_only_before_output_starts(members):
     calls = members(chain_config(), {'first': Status(503), 'second': ['Part ', 'two'], 'third': ['unused']})
     async def consume():

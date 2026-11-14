@@ -155,7 +155,8 @@ class ChatNVIDIA(_SDKChatNVIDIA):
         limit=max(self.max_tokens or 1024,kwargs.get('max_tokens') or 0,kwargs.get('max_completion_tokens') or 0)
         async with nvidia_request(self.model,messages,kwargs,limit,kind='chat') as record:
             try:
-                result=await super()._agenerate(messages,stop=stop,run_manager=run_manager,**kwargs)
+                # Admission estimates the original blocks; only the dispatched copy carries image_url.
+                result=await super()._agenerate(provider_messages('nvidia',messages),stop=stop,run_manager=run_manager,**kwargs)
             except Exception as error:
                 _nvidia_status(self,error)
                 raise
@@ -167,7 +168,7 @@ class ChatNVIDIA(_SDKChatNVIDIA):
         async with nvidia_request(self.model,messages,kwargs,limit,kind='chat') as record:
             accumulated=None
             try:
-                async for chunk in super()._astream(messages,stop=stop,run_manager=run_manager,**kwargs):
+                async for chunk in super()._astream(provider_messages('nvidia',messages),stop=stop,run_manager=run_manager,**kwargs):
                     accumulated=chunk.message if accumulated is None else accumulated+chunk.message
                     yield chunk
             except Exception as error:
@@ -258,6 +259,35 @@ def _has_visual_input(messages) -> bool:
                for message in messages if not isinstance(message.content, str) for block in message.content)
 
 
+_CARRIED_BLOCKS = {'nvidia': ('text', 'image_url'), 'google_genai': ('text', 'file', 'image', 'image_url', 'media')}
+
+
+def provider_messages(provider: str, messages):
+    """Translate original-page blocks into a form the provider keeps; raise rather than send one it would drop.
+
+    ChatNVIDIA silently removes file blocks, so NVIDIA receives the page image (original PNG/JPEG or the
+    derived PDF-page PNG) as an image_url. Citations and custody still refer to the original page bytes.
+    """
+    if not _has_visual_input(messages):
+        return messages
+    translated = []
+    for message in messages:
+        if isinstance(message.content, str):
+            translated.append(message)
+            continue
+        blocks = []
+        for block in message.content:
+            if provider == 'nvidia' and isinstance(block, dict) and block.get('type') == 'file':
+                image = (block.get('extras') or {}).get('atlas_page_image') or (block if block.get('mime_type') in ('image/png', 'image/jpeg') else None)
+                if image:
+                    block = {'type': 'image_url', 'image_url': {'url': f"data:{image['mime_type']};base64,{image['base64']}"}}
+            if isinstance(block, dict) and block.get('type') not in _CARRIED_BLOCKS[provider]:
+                raise ModelUnavailableForInput(f"The {provider} route cannot carry this original-page input ({block.get('type')} {block.get('mime_type', '')}). Visual evidence was not discarded.")
+            blocks.append(block)
+        translated.append(message.model_copy(update={'content': blocks}))
+    return translated
+
+
 def fallback_reason(error: Exception) -> str | None:
     """Availability outcomes that allow the next chain member; quality and other errors return None."""
     status = provider_error_metadata(error)['provider_status']
@@ -315,6 +345,8 @@ class ModelChain:
         members = [m for m in self.members if m[1] in allowed]
         if not members:
             raise ModelUnavailableForInput(f'No {self.role}-role model is verified for original-page input. Visual evidence was not discarded.')
+        for provider, _ in members:
+            provider_messages(provider, messages)  # Fail before any call if a member would drop a page.
         return members
 
     def _failed(self, provider, model, reason, members, index):

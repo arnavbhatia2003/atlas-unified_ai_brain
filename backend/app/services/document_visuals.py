@@ -11,6 +11,9 @@ from pathlib import Path
 
 MAX_VISUAL_PAGES = 4
 MAX_VISUAL_BYTES = 8 * 1024**2
+# Derived PNG for providers that cannot read PDF pages; capped separately at MAX_VISUAL_BYTES.
+RENDER_DPI = 150
+MAX_RENDER_PIXELS = 4_000_000
 _FILE_BYTES = 50 * 1024**2
 
 
@@ -22,23 +25,29 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _packet(document_id, source_hash, page, data, mime, estimated_tokens=32768):
+def _packet(document_id, source_hash, page, data, mime, estimated_tokens=32768, page_image=None):
     digest = _digest(data)
-    return {'id': 'V'+_digest(f'{source_hash}:{page}:{digest}'.encode())[:16],
-            'citation': f'PDF:{document_id}:p{page}:visual', 'document_id': document_id,
-            'source_sha256': source_hash, 'physical_page': page, 'payload_sha256': digest,
-            'mime_type': mime, 'estimated_tokens':estimated_tokens, 'data': base64.b64encode(data).decode('ascii')}
+    packet = {'id': 'V'+_digest(f'{source_hash}:{page}:{digest}'.encode())[:16],
+              'citation': f'PDF:{document_id}:p{page}:visual', 'document_id': document_id,
+              'source_sha256': source_hash, 'physical_page': page, 'payload_sha256': digest,
+              'mime_type': mime, 'estimated_tokens':estimated_tokens, 'data': base64.b64encode(data).decode('ascii')}
+    if page_image is not None:
+        packet['page_image'] = page_image  # Derived PNG transport; custody and citation stay on the original page bytes.
+    return packet
 
 
 def visual_description(packet: dict) -> dict:
-    return {key: value for key, value in packet.items() if key != 'data'}
+    return {key: value for key, value in packet.items() if key not in ('data', 'page_image')}
 
 
 def visual_content(packets: list[dict]) -> list[dict]:
     blocks = []
     for packet in packets:
+        extras = {'atlas_estimated_tokens':packet['estimated_tokens']}
+        if 'page_image' in packet:
+            extras['atlas_page_image'] = {'base64': packet['page_image'], 'mime_type': 'image/png'}
         blocks.extend([{'type': 'text', 'text': 'Original visual evidence: '+json.dumps(visual_description(packet))},
-                       {'type': 'file', 'base64': packet['data'], 'mime_type': packet['mime_type'], 'extras':{'atlas_estimated_tokens':packet['estimated_tokens']}}])
+                       {'type': 'file', 'base64': packet['data'], 'mime_type': packet['mime_type'], 'extras':extras}])
     return blocks
 
 
@@ -64,7 +73,7 @@ async def _pdf_pages(data: bytes, pages: list[int]) -> list[dict]:
             if resident > 384*1024**2 or psutil.virtual_memory().available < 512*1024**2:
                 raise VisualEvidenceError('Page preparation reached its memory limit. Originals are retained.')
         output, _ = await transfer
-        if process.returncode != 0 or len(output) > MAX_VISUAL_BYTES*4//3+8192:
+        if process.returncode != 0 or len(output) > 2*MAX_VISUAL_BYTES*4//3+8192:
             raise VisualEvidenceError('Original pages could not be prepared within the size limit. Select fewer pages.')
         result = json.loads(output)
         if [item['physical_page'] for item in result] != pages:
@@ -87,7 +96,7 @@ async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[i
     pairs = [(item['document_id'], item['page']) for item in selections]
     if not 1 <= len(pairs) <= MAX_VISUAL_PAGES or len(set(pairs)) != len(pairs) or any(id not in allowed_ids or type(page) is not int or page <= 0 for id, page in pairs):
         raise VisualEvidenceError('Choose up to four distinct physical pages from the selected manuals.')
-    packets, total = {}, 0
+    packets, total, rendered = {}, 0, 0
     for id in dict.fromkeys(pair[0] for pair in pairs):
         pages = sorted(page for selected_id, page in pairs if selected_id == id)
         row = await conn.fetchrow("""
@@ -123,9 +132,10 @@ async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[i
         for item in items:
             content = base64.b64decode(item['data'], validate=True)
             total += len(content)
-            if total > MAX_VISUAL_BYTES:
+            rendered += len(base64.b64decode(item.get('image', ''), validate=True))
+            if total > MAX_VISUAL_BYTES or rendered > MAX_VISUAL_BYTES:
                 raise VisualEvidenceError('Selected original pages exceed 8 MiB. Choose fewer pages.')
-            packet = _packet(id, row['sha256'], item['physical_page'], content, item['mime_type'], item['estimated_tokens'])
+            packet = _packet(id, row['sha256'], item['physical_page'], content, item['mime_type'], item['estimated_tokens'], item.get('image'))
             packets[packet['id']] = packet
     return packets
 
@@ -140,7 +150,7 @@ def _subset_main():
     if len(data) > _FILE_BYTES:
         raise ValueError('Source size limit')
     original = pdfium.PdfDocument(data)
-    results, total = [], 0
+    results, total, rendered_total = [], 0, 0
     try:
         if max(pages) > len(original):
             raise ValueError('Page unavailable')
@@ -149,6 +159,14 @@ def _subset_main():
             text_page = original_page.get_textpage()
             try:
                 native_bytes = len(text_page.get_text_range().encode())
+                # Derived transport for providers without PDF input; never a source or citation target.
+                width, height = original_page.get_size()
+                scale = min(RENDER_DPI/72, (MAX_RENDER_PIXELS/max(1, width*height))**.5)
+                image = original_page.render(scale=scale).to_pil()
+                rendered = io.BytesIO()
+                image.save(rendered, format='PNG')
+                image.close()
+                rendered = rendered.getvalue()
             finally:
                 text_page.close()
                 original_page.close()
@@ -161,10 +179,12 @@ def _subset_main():
             finally:
                 subset.close()
             total += len(output)
-            if total > MAX_VISUAL_BYTES:
+            rendered_total += len(rendered)
+            if total > MAX_VISUAL_BYTES or rendered_total > MAX_VISUAL_BYTES:
                 raise ValueError('Prepared page size limit')
             # Visual tokenization depends on model/resolution, not PDF container byte size.
-            results.append({'physical_page': page, 'mime_type':'application/pdf', 'estimated_tokens':32768+native_bytes, 'data':base64.b64encode(output).decode('ascii')})
+            results.append({'physical_page': page, 'mime_type':'application/pdf', 'estimated_tokens':32768+native_bytes, 'data':base64.b64encode(output).decode('ascii'),
+                            'image': base64.b64encode(rendered).decode('ascii')})
     finally:
         original.close()
     sys.stdout.write(json.dumps(results))

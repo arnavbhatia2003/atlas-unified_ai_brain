@@ -94,6 +94,23 @@ def test_original_pdf_pages_are_subset_in_isolated_process():
         page = subset[0]
         assert page.get_width() == 456
         page.close()
+    # The derived PNG is transport only: custody, citation and the model-visible description stay on the PDF page.
+    from PIL import Image
+    with Image.open(io.BytesIO(base64.b64decode(packet['page_image']))) as image:
+        assert image.format == 'PNG' and abs(image.width - 456*visuals.RENDER_DPI/72) <= 1
+    assert packet['payload_sha256'] == hashlib.sha256(base64.b64decode(packet['data'])).hexdigest()
+    assert 'page_image' not in visuals.visual_description(packet) and packet['page_image'] not in json.dumps(visuals.visual_description(packet))
+    block = visuals.visual_content([packet])[1]
+    assert block['mime_type'] == 'application/pdf' and block['extras']['atlas_page_image']['mime_type'] == 'image/png'
+
+
+def test_rendered_page_images_share_the_size_cap(monkeypatch):
+    big = base64.b64encode(b'p'*(visuals.MAX_VISUAL_BYTES+1)).decode()
+    async def pages(data, selected):
+        return [{'physical_page': 1, 'data': base64.b64encode(b'%PDF-small').decode(), 'mime_type': 'application/pdf', 'estimated_tokens': 32768, 'image': big}]
+    monkeypatch.setattr(visuals, '_pdf_pages', pages)
+    with pytest.raises(visuals.VisualEvidenceError, match='exceed 8 MiB'):
+        asyncio.run(visuals.prepare_visual_pages(Source(b'%PDF-original'), [{'document_id':1,'page':1}], [1]))
 
 
 def test_cancel_page_preparation_kills_and_reaps_child(monkeypatch):

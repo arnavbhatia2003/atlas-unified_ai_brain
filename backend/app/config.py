@@ -9,6 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+VISUAL_MODELS = "nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-3.6-flash,gemini-3.8-flash"
 
 
 class Settings(BaseSettings):
@@ -85,7 +86,8 @@ class Settings(BaseSettings):
         default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,google_genai:gemini-3.5-flash-lite",
         alias="CHAT_FAST_MODEL_CHAIN")
     # Models with a validated original-page (PDF/image) input route; others are skipped for visual evidence.
-    chat_visual_models: str = Field(default="gemini-3.6-flash,gemini-3.8-flash", alias="CHAT_VISUAL_MODELS")
+    # Super VL: diagram-direction probe passed 14 Nov 2026, evaluation-results/workflow-20261114-fixes/vision-probe/super-vl-01.json.
+    chat_visual_models: str = Field(default=VISUAL_MODELS, alias="CHAT_VISUAL_MODELS")
     # Time to a response (first chunk when streaming) before a non-final chain member is abandoned.
     chat_fallback_timeout_seconds: float = Field(default=15, gt=0, le=120, alias="CHAT_FALLBACK_TIMEOUT_SECONDS")
 
@@ -154,7 +156,7 @@ def has_fallback(settings, model: str) -> bool:
 
 
 def visual_models(settings) -> set[str]:
-    return {m.strip() for m in getattr(settings, "chat_visual_models", "gemini-3.6-flash,gemini-3.8-flash").split(",") if m.strip()}
+    return {m.strip() for m in getattr(settings, "chat_visual_models", VISUAL_MODELS).split(",") if m.strip()}
 
 
 def gemini_daily_limit(settings, model: str) -> int:

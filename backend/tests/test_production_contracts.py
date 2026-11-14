@@ -83,7 +83,8 @@ def test_http_answer_failures_are_terminal_safe_and_keep_uploaded_original(monke
                 def acquire(self): raise ConnectionError('PRIVATE_DATABASE_CANARY')
             monkeypatch.setattr(chat,'get_pool',lambda:Unavailable())
         if failure=='vision':
-            config=get_settings().model_copy(update={'chat_provider':'nvidia'})
+            # No verified visual member remains: the gate must stop before any call.
+            config=get_settings().model_copy(update={'chat_visual_models':''})
             monkeypatch.setattr(chat,'get_settings',lambda:config)
         started=monotonic()
         payload={'message':'Which installed serial is listed?','document_id':document['id']}
