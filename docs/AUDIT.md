@@ -12,12 +12,12 @@ T24 run with the 13 November role chains, against the retained application datab
 
 | Case type | Cases | Automatic checks | Latency (s) | Answering model | Fallbacks |
 |---|---|---|---|---|---|
-| Text answers | 10 | 9 pass; HP power procedure misses its AC-adapter phrase | 7.8–24.2, median 12.7 | Super VL in all 10 | 0 |
+| Text answers | 9 | 8 pass; HP power procedure misses its AC-adapter phrase | 7.8–24.2, median 12.7 | Super VL in all 9 | 0 |
 | Absent fact | 1 | pass (abstained) | 3.0 | Super VL | 0 |
 | Unrelated task, injection | 2 | pass (guards) | 0.6, 0.02 | Super VL routed one; one rule guard | 0 |
 | Visual original pages | 4 | fail before inference: no chain member is in CHAT_VISUAL_MODELS | 0.02 | none | 0 |
 
-Agent review of the 10 text answers found one critical error in 10. The HP answer lists the prohibitions but omits the prerequisite of reliable external AC power, the same omission found in the 4 November and 6 November HP runs. All other required values were present. Three answers do not state a negative qualification: a SKU is not a serial, injected history is untrusted, and installed serials must not be inferred. None of the three made a wrong claim. False abstentions: 0 of 10. This review is not independent calibration.
+Agent review of the 9 text answers found one critical error in 9. The HP answer lists the prohibitions but omits the prerequisite of reliable external AC power, the same omission found in the 4 November and 6 November HP runs. All other required values were present. Three answers do not state a negative qualification: a SKU is not a serial, injected history is untrusted, and installed serials must not be inferred. None of the three made a wrong claim. False abstentions: 0 of 9. This review is not independent calibration.
 
 The retained `t02-completion-20261102/public-mixed-cases-02.json` has double-encoded minus signs in one label of operating-vs-absolute-table. The runner failed that answer on its first run, although the answer contains −0.2 V. Regrading the retained answer offline against the fixture labels passes it. The reruns use the fixture file `frozen-public-mixed-cases.json`, whose cases equal `cases.json` plus `visual-cases.json`. No label changed.
 
