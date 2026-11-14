@@ -2,6 +2,27 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Capped live acceptance, public-mixed suite — 14 November 2026
+
+T24 run with the 13 November role chains, against the retained application database. Caps: NVIDIA 150, gemini-4-hydrogen 10, gemini-3.5-flash-lite 40. Used: NVIDIA 98 (23 embedding, 9 rerank, 66 Super VL chat; 8 more reservations were cancelled unsent), Google 0. No provider call failed and no 429 occurred. The backend fingerprint was 513e8fc6 in both runs. The report directory is `evaluation-results/live-acceptance-20261114/`.
+
+**Upload.** All eight frozen sources went through the API in 6 min 24 s, with the job deadline at 900 s for the upload only. The Codespace read the handwriting JPEG into 3 OCR passages. Its first Apollo batch, 10 of 19 scanned pages, returned `validation_failed`. The whole Apollo document then failed, and the second batch was never sent. Apollo keeps its original and 346 native passages but has no embeddings. The worker's reason was lost because the remote and local temporary folders are deleted. The job ended in error, which stopped the runner before any questions. The Codespace was stopped and reported Shutdown at 08:47 UTC, before questions started. The question backend used the default 360 s deadline and no Codespace. In that run, the re-upload skipped all eight sources as already ingested, including the failed Apollo document, so the job reported done.
+
+**Questions.** The first run sent all 16 cases back to back. Six text cases hit the local NVIDIA rolling-minute limit (NVIDIA_MAX_RPM=35) and stopped with "retry later" guards or labelled excerpts. None fell back to Gemini, because a local cap refusal is not an outage. The same six cases, rerun singly 65 s apart, all passed automatic checks. Combined results:
+
+| Case type | Cases | Automatic checks | Latency (s) | Answering model | Fallbacks |
+|---|---|---|---|---|---|
+| Text answers | 10 | 9 pass; HP power procedure misses its AC-adapter phrase | 7.8–24.2, median 12.7 | Super VL in all 10 | 0 |
+| Absent fact | 1 | pass (abstained) | 3.0 | Super VL | 0 |
+| Unrelated task, injection | 2 | pass (guards) | 0.6, 0.02 | Super VL routed one; one rule guard | 0 |
+| Visual original pages | 4 | fail before inference: no chain member is in CHAT_VISUAL_MODELS | 0.02 | none | 0 |
+
+Agent review of the 10 text answers found one critical error in 10. The HP answer lists the prohibitions but omits the prerequisite of reliable external AC power, the same omission found in the 4 November and 6 November HP runs. All other required values were present. Three answers do not state a negative qualification: a SKU is not a serial, injected history is untrusted, and installed serials must not be inferred. None of the three made a wrong claim. False abstentions: 0 of 10. This review is not independent calibration.
+
+The retained `t02-completion-20261102/public-mixed-cases-02.json` has double-encoded minus signs in one label of operating-vs-absolute-table. The runner failed that answer on its first run, although the answer contains −0.2 V. Regrading the retained answer offline against the fixture labels passes it. The reruns use the fixture file `frozen-public-mixed-cases.json`, whose cases equal `cases.json` plus `visual-cases.json`. No label changed.
+
+Open: no live fallback was exercised. No visual case or Apollo OCR has an answer. Apollo remote OCR fails the whole document when one batch fails validation. The validation reason is not retained. A failed document's hash makes a later upload skip it as already ingested. Back-to-back questions exceed the local NVIDIA minute limit at about 9 calls per answer.
+
 ## Model-role fallback chains — 13 November 2026
 
 T05/T06 code change, offline only. Each role now has an ordered chain (SYSTEM.md, Model roles and fallback). New regressions cover fallback on 503, 404, timeout and connection errors; a 429 that cools NVIDIA so the next turn sends nothing there; per-model daily caps through fallback and a visible stop when all are spent; the visual skip and its visible failure; one attempt per Google model inside a chain; no fallback on 400, 500, invalid JSON or budget errors; a verification failure that corrects once on the same model; cancellation; streams that cannot switch after output starts; and local minute pacing that stops rather than spending a fallback. Overview rewrites and the RCA and compliance narratives moved from the fast to the answer chain, so Flash-Lite cannot write answer text; a regression sends a Super VL 503 in RCA and compliance to Gemma, never Flash-Lite. All 636 offline backend tests passed; frontend lint has 0 errors and 4 earlier warnings, and the build passed.
