@@ -30,7 +30,7 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA as _SDKChatNVIDIA, NVIDIARe
 
 from app.config import chat_chain, get_settings, model_provider, visual_models
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
-from app.services.chat_budget import (ModelUnavailable, admit_google_call, fallback_pending, finish_google_call,
+from app.services.chat_budget import (ModelUnavailable, admit_google_call, dispatch_timeout, fallback_pending, finish_google_call,
                                       notify as budget_notify, nvidia_request, nvidia_request_in_thread)
 
 
@@ -335,7 +335,7 @@ class ModelChain:
             token = _single_attempt.set(True)
             try:
                 with fallback_pending(not last):
-                    async with asyncio.timeout(None if last else timeout):
+                    async with dispatch_timeout(None if last else timeout):
                         result = await self._client(provider, model).ainvoke(messages, **provider_kwargs(provider, kwargs))
             except ModelUnavailable:
                 if last:
@@ -362,7 +362,7 @@ class ModelChain:
                 token = _single_attempt.set(True)
                 try:
                     with fallback_pending(not last):
-                        async with asyncio.timeout(None if last else timeout):
+                        async with dispatch_timeout(None if last else timeout):
                             first = await anext(stream, None)
                 except ModelUnavailable:
                     if last:

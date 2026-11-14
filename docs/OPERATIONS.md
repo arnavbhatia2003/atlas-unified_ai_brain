@@ -28,7 +28,7 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | INCEPTION_API_KEY | Opt-in Mercury direct-API evaluation only. | Confirm remaining free allowance; keep the key in backend/.env. This does not enable an application provider. |
 | CHAT_MODEL_CHAIN / CHAT_FAST_MODEL_CHAIN | Ordered `provider:model` lists for answers and for routing/checks. | Defaults are in app/config.py (SYSTEM.md, Model roles). Providers are `nvidia` or `google_genai`. They replace CHAT_PROVIDER, CHAT_MODEL and CHAT_FAST_MODEL, which are now ignored. |
 | CHAT_VISUAL_MODELS | Models verified for original-page input. | Default gemini-3.6-flash,gemini-3.8-flash. Add a model only after a visual case passes. |
-| CHAT_FALLBACK_TIMEOUT_SECONDS | Wait for a response before a non-final chain member is abandoned. | Default 15. The last member is bounded only by the caller's deadline. |
+| CHAT_FALLBACK_TIMEOUT_SECONDS | Wait for a response before a non-final chain member is abandoned. | Default 15. It counts only the dispatched provider call, not local admission. The last member is bounded only by the caller's deadline. |
 | EMBEDDING_MODEL / EMBEDDING_DIM | Vector model and stored vector size. | Keep 2048 dimensions. Do not change models without reindexing. |
 | EMBEDDINGS_ENABLED | Optional semantic indexing and matching. | Set false to use keyword retrieval and identifier matching. Chat still needs a model key. |
 | DOCLING_ENABLED | Local OCR/layout worker. | Keep false in the local app. Docling runs only in the student Codespace. Gemini original-page input is a separate path. |

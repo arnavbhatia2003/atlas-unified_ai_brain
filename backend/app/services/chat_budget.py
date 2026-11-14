@@ -39,6 +39,34 @@ def fallback_pending(value):
         _fallback_pending.reset(token)
 
 
+# A non-final chain member's fallback clock. It covers only the dispatched provider call: local limiter and ledger
+# admission wait under the operation deadline instead, so slow admission can never select another provider.
+_dispatch = ContextVar('provider_dispatch_timeout', default=None)
+
+
+@asynccontextmanager
+async def dispatch_timeout(seconds):
+    async with asyncio.timeout(None) as timer:
+        token = _dispatch.set((timer, seconds) if seconds else None)
+        try:
+            yield
+        finally:
+            _dispatch.reset(token)
+
+
+def dispatch_started():
+    """Start the fallback clock once admission has succeeded and the provider request is about to be sent."""
+    pending = _dispatch.get()
+    if pending and pending[0].when() is None:
+        pending[0].reschedule(asyncio.get_running_loop().time() + pending[1])
+
+
+def _dispatch_finished():
+    pending = _dispatch.get()
+    if pending:
+        pending[0].reschedule(None)  # Post-response ledger bookkeeping is not provider time.
+
+
 def notify(step, message, **data):
     state = _current.get()
     if state is not None:
@@ -329,6 +357,7 @@ async def admit_google_call(model, messages, kwargs, output_limit):
 async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_genai',kind='chat'):
     state = _current.get()
     if state is None:
+        dispatch_started()
         return None  # Explicit standalone evaluations own a separate declared budget.
     p = _planned.get()
     if p is not None and (p['provider']!=provider or p['kind']!=kind or p['model']!=model):
@@ -376,6 +405,7 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
         raise
     span_id=_start_attempt_trace(state,p['id'],model,provider,kind)
     state['notify']('model_attempt',f'{model}: starting admitted application attempt',provider=provider,kind=kind,model=model,attempt_id=p['id'],estimated_tokens=p['estimated'],trace_span_id=span_id)
+    dispatch_started()
     return p['id']
 
 
@@ -419,6 +449,7 @@ def _finish_attempt_trace(state,id,status,usage=None,provider_status=None):
 
 async def finish_google_call(id, *, status, usage=None, provider_status=None):
     """Record either provider's outcome; retain unknown or failed usage."""
+    _dispatch_finished()
     if id is None:
         return
     state = _current.get()

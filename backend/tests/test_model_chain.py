@@ -39,6 +39,7 @@ def members(monkeypatch):
             def __init__(self, model):
                 self.model = model
             async def ainvoke(self, messages, **kwargs):
+                budget.dispatch_started()  # A real client starts the clock after its local admission.
                 calls.append((self.model, kwargs))
                 outcome = outcomes[self.model]
                 if callable(outcome):
@@ -49,6 +50,7 @@ def members(monkeypatch):
                     raise outcome
                 return AIMessage(content=outcome)
             async def astream(self, messages, **kwargs):
+                budget.dispatch_started()
                 calls.append((self.model, kwargs))
                 outcome = outcomes[self.model]
                 if isinstance(outcome, BaseException):
@@ -202,11 +204,6 @@ def ledger(monkeypatch):
     yield open, close
 
 
-# The 0.05 s default above is for scripted clients. Ledger admission waits on Postgres inside the fallback timeout,
-# so a short value turns slow admission into a 'timeout' fallback. Use the app default (15 s) here.
-LEDGER_TIMEOUT = {'chat_fallback_timeout_seconds': 15}
-
-
 def scripted(model, provider, sent, error=None):
     async def call(messages, kwargs):
         if provider == 'nvidia':
@@ -225,7 +222,7 @@ def scripted(model, provider, sent, error=None):
 def test_429_cools_the_provider_and_later_turns_use_the_next_provider(monkeypatch, ledger):
     open, close = ledger
     nvidia, google = 'chain-nvidia-'+uuid4().hex, 'chain-google-'+uuid4().hex
-    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', **LEDGER_TIMEOUT)
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}')
     sent, events = [], []
     def install(error):
         monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent, error if model == nvidia else None)(messages, kw)))
@@ -251,7 +248,7 @@ def test_429_cools_the_provider_and_later_turns_use_the_next_provider(monkeypatc
 def test_fallback_respects_each_daily_cap_and_fails_visibly_when_all_are_spent(monkeypatch, ledger):
     open, close = ledger
     first, second = 'chain-a-'+uuid4().hex, 'chain-b-'+uuid4().hex
-    config = chain_config(chat_model_chain=f'google_genai:{first},google_genai:{second}', gemini_max_rpd=1, **LEDGER_TIMEOUT)
+    config = chain_config(chat_model_chain=f'google_genai:{first},google_genai:{second}', gemini_max_rpd=1)
     sent = []
     monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, 'google_genai', sent)(messages, kw)))
     async def scenario():
@@ -275,7 +272,7 @@ def test_fallback_respects_each_daily_cap_and_fails_visibly_when_all_are_spent(m
 def test_local_minute_pacing_stops_instead_of_spending_a_fallback_allowance(monkeypatch, ledger):
     open, close = ledger
     nvidia, google = 'chain-pace-'+uuid4().hex, 'chain-spare-'+uuid4().hex
-    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', nvidia_max_rpm=1, **LEDGER_TIMEOUT)
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', nvidia_max_rpm=1)
     sent = []
     monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent)(messages, kw)))
     async def scenario():
@@ -290,6 +287,30 @@ def test_local_minute_pacing_stops_instead_of_spending_a_fallback_allowance(monk
             await close()
     asyncio.run(scenario())
     assert sent == [nvidia]
+
+
+def test_slow_local_admission_never_falls_back(monkeypatch, ledger):
+    """The fallback clock covers the provider call only; admission waits under the operation deadline."""
+    open, close = ledger
+    nvidia, google = 'chain-slow-'+uuid4().hex, 'chain-unused-'+uuid4().hex
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}')  # 0.05 s fallback timeout
+    sent, events = [], []
+    monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent)(messages, kw)))
+    reserve = budget._reserve_calls
+    async def slow_reserve(*args, **kwargs):
+        await asyncio.sleep(0.3)  # Six times the fallback timeout, spent before any request is sent.
+        return await reserve(*args, **kwargs)
+    monkeypatch.setattr(budget, '_reserve_calls', slow_reserve)
+    async def scenario():
+        await open(config, nvidia, google)
+        try:
+            with budget.chat_budget('slow-'+uuid4().hex, lambda step, message, **data: events.append(step)):
+                return await llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])
+        finally:
+            await close()
+    result = asyncio.run(scenario())
+    assert result.response_metadata['atlas_model'] == nvidia and sent == [nvidia]
+    assert 'model_fallback' not in events
 
 
 def test_verification_failure_corrects_on_the_same_model_and_never_falls_back(monkeypatch, members):
