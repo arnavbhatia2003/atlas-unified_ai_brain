@@ -114,9 +114,12 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
 
         async def gh(args, timeout, action):  # args[0] is the gh codespace subcommand
             try:
-                # gh quotes remote cp paths for a remote shell; OpenSSH 9 scp defaults to SFTP, which keeps the quotes literally.
-                legacy = ["-O"] if args[0] == "cp" else []
-                code, _, err = await runner(["codespace", args[0], "-c", name, "--", *_ssh_flags(), *legacy, *args[1:]], timeout, local)
+                # Without -e gh quotes remote cp paths. OpenSSH 9 scp defaults to SFTP, which keeps those quotes, and legacy
+                # scp rejects a download whose quoted name does not match the received file. Remote paths here are only
+                # /tmp/atlas-remote-parser/<hex>/..., so they need no quoting; -O makes the remote shell read them.
+                cp = args[0] == "cp"
+                code, _, err = await runner(["codespace", args[0], *(["-e"] if cp else []), "-c", name, "--", *_ssh_flags(),
+                                             *(["-O"] if cp else []), *args[1:]], timeout, local)
             except TimeoutError:
                 raise RemoteParserUnavailable(f"Remote parser {action} exceeded {int(timeout)} seconds") from None
             if code:
@@ -144,8 +147,8 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
                     job_error = exc  # A failed job usually still writes its manifest with the reason.
                 try:
                     await gh(["cp", f"remote:{output}/manifest.json", f"job-{start // 10 + 1}/"], 120, "result download")
-                except RemoteParserUnavailable:
-                    raise job_error or RemoteParserUnavailable("Remote parser result download failed") from None
+                except RemoteParserUnavailable as exc:
+                    raise job_error or exc from None
                 _, manifest = _read(folder / "manifest.json", 1024**2)
                 if manifest.get("source_sha256") != digest:
                     raise ValueError("Remote parser source hash does not match the saved original")

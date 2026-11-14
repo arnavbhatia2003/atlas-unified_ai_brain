@@ -42,6 +42,9 @@ class FakeGh:
         assert args[0] == "codespace" and "start" not in args
         if args[1] == "list":
             return 0, json.dumps([{"name": NAME, "state": self.state, "repository": "owner/atlas-repo"}]), ""
+        if args[1] == "cp":
+            assert args[2] == "-e"  # gh must not quote remote paths: legacy scp checks the downloaded file name.
+            args = [*args[:2], *args[3:]]
         assert args[2:9] == ["-c", NAME, "--", "-i", str(Path.home() / ".ssh" / "codespaces.auto"), "-o", "BatchMode=yes"]
         if args[1] == "ssh":
             command = args[-1]
