@@ -570,6 +570,18 @@ def test_span_catalogue_keeps_short_values_and_trailing_qualifiers(source):
     assert all(i in covered for i, character in enumerate(source) if not character.isspace())
 
 
+def test_span_catalogue_does_not_glue_a_condition_tail_onto_the_next_sentence():
+    # Regression (14 Nov live run): a wrapped prerequisite's tail opened the next prohibition's span, and the answer dropped it.
+    from app.services.evidence import evidence_spans
+    source = ('Read the steps below before servicing the unit.\r\nWARNING: To avoid damage, start the service only when the unit is '
+              'fed from the\r\nisolated mains supply.\r\nDo not start the service while the unit runs on its spare cell, a portable '
+              'generator or any\r\nother source.\r\n2. Open the cover.')
+    quotes = [s['quote'] for s in evidence_spans({'p': source}).values()]
+    assert any(q.endswith('isolated mains supply.') for q in quotes)
+    assert any(q.startswith('Do not start the service') for q in quotes)
+    assert not any(q.endswith('2.') for q in quotes)
+
+
 def test_short_source_value_resolves_through_the_answer_contract():
     from app.services.evidence import evidence_spans
     from app.workflows.chat import _ReferencedAnswer, _resolve_answer_references

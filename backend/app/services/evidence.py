@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import unicodedata
 from dataclasses import asdict
 
 from .documents import PARSER_VERSION, ParsedDocument
+
+_SENTENCE_END = re.compile(r"(?<=[^\s\d][.!?])(?=\s)")
 
 
 def text_hash(text: str) -> str:
@@ -45,7 +48,9 @@ def evidence_spans(passages: dict[str, str]) -> dict[str, dict]:
         while position < len(text):
             end = min(position+160, len(text))
             if end < len(text):
-                boundary = max(text.rfind("\n", position+12, end), text.rfind(" | ", position+12, end), text.rfind(" ", position+12, end))
+                # Prefer a sentence end so a condition is not severed from its label or object; list numbers ("2.") are not ends.
+                sentence = [m.end() for m in _SENTENCE_END.finditer(text, position+12, end+1)]
+                boundary = sentence[-1] if sentence else max(text.rfind("\n", position+12, end), text.rfind(" | ", position+12, end), text.rfind(" ", position+12, end))
                 if boundary > position:
                     end = boundary
             piece = text[position:end]

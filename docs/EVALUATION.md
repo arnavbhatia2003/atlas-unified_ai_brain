@@ -127,6 +127,8 @@ This run covers 16 cases with Super VL answering and checking. It made 98 NVIDIA
 
 The visual rerun on 22 November, after Super VL was marked visual-verified, answered 3 of the 4 visual cases. One passed automatic checks (handwriting). Agent review found 1 critical error in 4: the false-premise case accepted the premise. The pinout answer omitted direction, a non-critical omission. There was 1 false abstention in 4: the claim check rejected the Apollo arrow answer twice. Each case ran once. See AUDIT.md.
 
+The HP AC-power omission was traced offline to the span catalogue, after retrieval passed. Commit-level evidence is in `evaluation-results/workflow-20261114-fixes/partB/`. The fix has no live answer yet: 1 of the 30 authorised NVIDIA calls remained, and one answer needs about 9. The 14 November text results therefore stand unchanged: 8 of 9 pass automatic checks, 6 of them from paced reruns.
+
 ## Generic evaluation runner
 
 Upload manuals through the UI. Read their IDs from GET /api/documents.
