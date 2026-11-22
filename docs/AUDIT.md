@@ -2,6 +2,21 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Visual answers on Super VL — 22 November 2026
+
+T09 follow-up to the 14 November run. ChatNVIDIA silently drops LangChain `file` blocks, so marking Super VL alone would have sent the visual cases without their pages. Commit 2234b6d sends NVIDIA members each page as an `image_url`. Uploaded PNG/JPEG pages are sent unchanged. PDF pages get a derived 150 DPI PNG, capped at 4 MP and 8 MiB in total. Citations, hashes and admission still use the original page bytes. The chain fails before any call if an eligible member cannot carry a visual block. Super VL passed the frozen diagram-direction probe in 1 call (PUMP-13; the image was sent as `image_url`, and the text alone does not contain the answer). It is now in CHAT_VISUAL_MODELS. Gemma 4 31B and Hydrogen stay unverified and are skipped. 653 offline backend tests passed.
+
+The 4 visual cases were rerun one at a time against the retained database. The source fingerprint was c727364d, and the backend ran on port 8500 because Windows reserved 8001 after a restart. They used 28 NVIDIA calls and no Gemini calls. Reports are in `evaluation-results/workflow-20261114-fixes/`.
+
+| Case | 14 Nov | 22 Nov | Calls | Seconds |
+|---|---|---|---|---|
+| pinout-original-page | capability error | fail: pins 20/19/18 correct, but "above" is never stated | 7 | 21.3 |
+| false-premise-below-gp15 | capability error | fail, critical: accepts the false premise ("pin 18 is below GP15") | 5 | 30.1 |
+| genuine-handwriting-colours-and-uncertainty | capability error | pass | 5 | 7.4 |
+| scanned-arrow-directions | capability error | fail, false abstention: the claim check rejected both claims twice and source excerpts were shown | 11 | 18.3 |
+
+The Apollo reranker call failed without an HTTP status, and retrieval kept the fused ranking. There was no 429 or 503. On the arrow case, the isolated checker read both frequencies from the image. Its second rejection contradicts itself, which points to a checker error. Open: the visual pinout and false-premise errors, the over-strict visual claim check, no region references, and no human calibration.
+
 ## Capped live acceptance, public-mixed suite — 14 November 2026
 
 T24 run with the 13 November role chains, against the retained application database. Caps: NVIDIA 150, gemini-4-hydrogen 10, gemini-3.5-flash-lite 40. Used: NVIDIA 98 (23 embedding, 9 rerank, 66 Super VL chat; 8 more reservations were cancelled unsent), Google 0. No provider call failed and no 429 occurred. The backend fingerprint was 513e8fc6 in both runs. The report directory is `evaluation-results/live-acceptance-20261114/`.

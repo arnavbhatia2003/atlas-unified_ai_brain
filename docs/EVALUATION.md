@@ -125,6 +125,8 @@ Use the fixture case files for live runs. The retained copy `t02-completion-2026
 
 This run covers 16 cases with Super VL answering and checking. It made 98 NVIDIA calls and no Gemini calls. Text answers: 9 cases. Eight passed automatic checks. Agent review found 1 critical error of 9, the HP AC-power prerequisite omission. False abstentions were 0 of 9. Three answers left out a negative qualification without making a wrong claim. The absent-fact case abstained correctly, 1 of 1. Both guard cases were guarded, 2 of 2. All 4 visual cases stopped before inference with a capability error, so 0 of 4 have a visual answer. Text-answer latency was 7.8 to 24.2 s, median 12.7 s. Answers took about 9 calls each, so cases must be paced to stay under NVIDIA_MAX_RPM=35. Six of the nine text results come from paced single-case reruns after a back-to-back run hit that limit. Both runs are retained. No fallback model answered. This is development evidence, not teacher acceptance, and the review is not independent. See AUDIT.md and `evaluation-results/live-acceptance-20261114/`.
 
+The visual rerun on 22 November, after Super VL was marked visual-verified, answered 3 of the 4 visual cases. One passed automatic checks (handwriting). There were 2 critical errors in 4: the false-premise case accepted the premise, and the pinout answer omitted direction. There was 1 false abstention in 4: the claim check rejected the Apollo arrow answer twice. Each case ran once. See AUDIT.md.
+
 ## Generic evaluation runner
 
 Upload manuals through the UI. Read their IDs from GET /api/documents.
