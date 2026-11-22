@@ -155,7 +155,15 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
                 if manifest.get("physical_pages") != batch:
                     raise ValueError("Remote parser pages do not match the requested physical pages")
                 if manifest.get("failure") or manifest.get("exit_code"):
-                    raise ValueError(f"Remote parser reported {manifest.get('failure') or 'worker_failed'} for page(s) {batch}")
+                    detail = ""
+                    if manifest.get("failure") == "validation_failed":  # The manifest has only an error count; the reasons are here.
+                        try:
+                            await gh(["cp", f"remote:{output}/validation.json", f"job-{start // 10 + 1}/"], 120, "validation download")
+                            _, report = _read(folder / "validation.json", 1024**2)
+                            detail = ". Validation errors: " + _tail("; ".join(map(str, report["errors"][:10])))
+                        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                            detail = ". The validation report could not be downloaded"
+                    raise ValueError(f"Remote parser reported {manifest.get('failure') or 'worker_failed'} for page(s) {batch}{detail}")
                 await gh(["cp", f"remote:{output}/document.json", f"remote:{output}/validation.json", f"job-{start // 10 + 1}/"], 300, "result download")
                 payload, data = _read(folder / "document.json", ARTIFACT_LIMIT)
                 artifact = hashlib.sha256(payload).hexdigest()

@@ -164,6 +164,23 @@ def test_invalid_remote_results_are_rejected_and_cleaned_up(monkeypatch, tamper,
     assert fake.calls[-1][-1].startswith("rm -rf -- /tmp/atlas-remote-parser/")
 
 
+def test_validation_failure_reports_the_workers_reasons(monkeypatch):
+    def failed(manifest):
+        manifest.update(failure="validation_failed", validation={"status": "failed", "errors": 1, "warnings": 1})
+    fake = FakeGh(tamper=failed)
+    configure(monkeypatch, fake)
+    real_job = fake.job
+
+    def job(source, pages, output):
+        real_job(source, pages, output)
+        fake.files[f"{output}/validation.json"] = json.dumps({"errors": ["Page 2: no extracted text; original requires review"]}).encode()
+    fake.job = job
+    with pytest.raises(ValueError, match="validation_failed for page\\(s\\) \\[2\\]. Validation errors: Page 2: no extracted text"):
+        asyncio.run(documents.parse_pdf(mixed_pdf(), "mixed.pdf"))
+    assert not any(call[1] == "cp" and any("document.json" in arg for arg in call) for call in fake.calls)  # Never imported.
+    assert fake.calls[-1][-1].startswith("rm -rf -- /tmp/atlas-remote-parser/")
+
+
 @pytest.mark.parametrize("state", ["Available", "Shutdown"])
 def test_upload_job_shows_remote_wait_and_keeps_native_text(monkeypatch, state):
     from app import db
