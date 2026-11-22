@@ -10,7 +10,7 @@ The 4 visual cases were rerun one at a time against the retained database. The s
 
 | Case | 14 Nov | 22 Nov | Calls | Seconds |
 |---|---|---|---|---|
-| pinout-original-page | capability error | fail: pins 20/19/18 correct, but "above" is never stated | 7 | 21.3 |
+| pinout-original-page | capability error | fail, non-critical omission (agent review): pins 20/19/18 correct, but "above" is never stated | 7 | 21.3 |
 | false-premise-below-gp15 | capability error | fail, critical: accepts the false premise ("pin 18 is below GP15") | 5 | 30.1 |
 | genuine-handwriting-colours-and-uncertainty | capability error | pass | 5 | 7.4 |
 | scanned-arrow-directions | capability error | fail, false abstention: the claim check rejected both claims twice and source excerpts were shown | 11 | 18.3 |
