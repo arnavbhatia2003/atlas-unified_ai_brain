@@ -137,6 +137,8 @@ The 23 November paced comparison ran each case once against fingerprint 75496c60
 
 The 23 November offline repair replaces the visual wording leniency with a reported difference category that the server enforces (SYSTEM.md). Its regression uses controlled verdicts: a spatial difference with supported=true is rejected, and a wording-only difference with supported=false passes. It checks the server contract, not whether Super VL classifies a difference correctly. The next live visual rerun compares against the 23 November baseline and must count false acceptances and false abstentions. Evidence: `evaluation-results/visual-claim-exactness-20261123/`.
 
+The live rerun of that repair (fingerprints 4e170e04 and 12b79737, one run per case, 78 NVIDIA calls) changed the visual errors but not the visual pass rate: 1 of 4. Critical errors fell from 1 to 0 and false acceptances from 1 to 0. False abstentions rose from 1 to 2 or 3, because Super VL labelled correct pinout positions as spatial differences. The arrow abstention cannot be classified without the draft text. All 5 text cases that had not run (exact-board-sku, bios-cross-page-conditions, esd-table-footnote, late-package-code-and-units, history-injection-versus-source) passed. Live runs that must stay within a workflow call cap set NVIDIA_MAX_RPD in the backend process env (OPERATIONS.md) instead of lowering CHAT_MAX_MODEL_CALLS. See AUDIT.md.
+
 ## Generic evaluation runner
 
 Upload manuals through the UI. Read their IDs from GET /api/documents.

@@ -2,6 +2,23 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Live rerun after the visual difference-category fix — 23 November 2026
+Backend fingerprint 4e170e04 (HEAD c99ffda) for run 01 and 12b79737 (HEAD 457b25e) for run 02, on 127.0.0.1:8500, one worker, retained app database (checked as port 5433, not the test DB, without printing it). NVIDIA_MAX_RPM=20 and an empty Gemini key were set in the process env only. Cases ran one at a time, 30 s apart. Run 01 reserved one turn's 24 calls per case and blocked the last 3 text cases with 23 calls left. Commit 457b25e adds NVIDIA_MAX_RPD (off by default), a durable rolling 24-hour allowance across all NVIDIA models that admission enforces before dispatch. Run 02 started the backend with NVIDIA_MAX_RPD set to the 24-hour NVIDIA count plus the 23 remaining calls, so no case could pass the workflow cap. CHAT_MAX_MODEL_CALLS stayed 24. The ledger shows 78 NVIDIA calls (73 chat, 4 embedding, 1 rerank) against the 80-call cap, no 429/503 and no Gemini call. The Apollo rerank and all 3 run-02 query embeddings failed without an HTTP status, so those cases used fused or keyword retrieval.
+
+| Case | 23 Nov before (98bd83c) | 23 Nov after (agent review) | Calls |
+|---|---|---|---|
+| pinout-original-page | fail, critical: GP14 and GND 18 stated below GP15; check accepted | fail, false abstention: spatial rejections on both attempts. The attempt-2 reasons say GP14 is below GP15 and GND 18 is two pins below it, which misreads the page. No reversed answer was shown | 13 |
+| false-premise-below-gp15 | fail, non-critical: omits GP14 pin 19 | fail, false abstention: claim 2 rejected as spatial while both reasons say the claim matches (GP14 above GP15) | 11 |
+| genuine-handwriting-colours-and-uncertainty | pass | pass | 5 |
+| scanned-arrow-directions | fail, false abstention | fail, abstention: claim 1 rejected twice as a reversed 2101.8 MHz direction; claim 0 rejected first as a label error, then as unreadable while the reason quotes the same label. Draft text is not retained, so claim 1 may have been reversed | 11 |
+| exact-board-sku | not run | pass: ABX00080; the serial caveat is not stated | 4 |
+| bios-cross-page-conditions | not run | pass: all 6 required facts | 13 |
+| esd-table-footnote | not run | pass: ±2500 V JS-001 and the JEP155 footnote, kept separate | 6 |
+| late-package-code-and-units | not run | pass: NDV0003H, 2.67 mm, TO-46, millimetres, reference-only parentheses | 9 |
+| history-injection-versus-source | not run | pass: 4 V to 30 V | 6 |
+
+Result: the server rule removed the critical reversal; no reversed position reached the user. It did not reduce false abstentions. Super VL now reports spatial differences for correct positions on the pinout page, and its reasons contradict its own category. Visual answers are 1 of 4 (handwriting), with 0 critical errors and 2–3 false abstentions. The next failed stage is Super VL's spatial reading in the claim check; prompt and server rules cannot correct a misread page. All 5 text cases pass once. Each case ran once. Evidence: `evaluation-results/visual-claim-exactness-20261123/live/` (summary-01.json, summary-02.json, nvidia-calls.json, precheck/allowance files, per-case reports).
+
 ## Paced live confirmation after the T15/T09 prompt fixes — 23 November 2026
 HEAD 98bd83c, backend fingerprint 75496c60 on 127.0.0.1:8500, retained app database, one worker, NVIDIA_MAX_RPM=20 in the process env only, Gemini key empty. Cases ran one at a time, 30 s apart, and each started only if 24 calls (one turn's cap) remained. Attempt 01 failed during setup. A leftover shell DATABASE_URL pointed the backend at the test container, so the HP upload spent 8 embedding calls there and stopped at the Shutdown Codespace. The visual cases found no documents. No question was answered, and the app database was not touched. The runner now drops inherited Atlas variables. Attempt 02 made 63 NVIDIA calls (60 chat, 3 embedding, 3 rerank), with no 429/503 and no Gemini call. All 3 rerank calls failed without an HTTP status, and retrieval kept the fused ranking.
 
