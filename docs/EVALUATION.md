@@ -131,6 +131,8 @@ The HP AC-power omission was traced offline to the span catalogue, after retriev
 
 The paced 22 November rerun still failed HP. The fact was in the offered spans, so the first failed stage is the answer model; the completeness check also missed it. The 23 November repair changes only the answer instructions (limited permissions in prohibition questions). Its offline regression checks the prompt contract, not model behaviour; the HP live rerun is the comparison against the 22 November baseline. Evidence: `evaluation-results/workflow-next-fixes-after-20261114/part2/`.
 
+The 3 failed visual cases were diagnosed offline on 23 November. The answer stage failed first for pinout and false-premise; the claim check failed first for the arrow case, and it also accepted the false-premise position. The repair changes two prompts: the answer instructions (premise correction, explicit directions) and the visual claim check (positions, facts over wording). The second change also loosens a check, so the rerun must count false acceptances as well as false abstentions. Its regression checks the prompt contract, not model behaviour; the 4 live visual reruns are the comparison against the 22 November baseline. Evidence: `evaluation-results/workflow-next-fixes-after-20261114/part3/`.
+
 ## Generic evaluation runner
 
 Upload manuals through the UI. Read their IDs from GET /api/documents.

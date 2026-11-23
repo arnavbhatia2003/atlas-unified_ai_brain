@@ -176,6 +176,28 @@ def test_visual_draft_and_isolated_reviewer_receive_original_bytes(monkeypatch):
     assert 'data' not in json.dumps([e for e in events if e['step']=='answer_evidence'])
 
 
+def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wording(monkeypatch):
+    # Regression (T09, 22 Nov live run): the draft accepted a false "below" premise and answered "adjacent" for a requested
+    # direction; the claim check rejected correct arrow claims over label wording and the word "reverse". Prompt contract only.
+    packet = visuals._packet(8,'a'*64,3,b'%PDF-original','application/pdf')
+    prompts = {}
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            name = kwargs['response_format']['json_schema']['name']
+            prompts[name] = messages[0].content
+            if name == 'ClaimAnswer':
+                return SimpleNamespace(content=json.dumps({'answerable':True,'claims':[{'text':'A relation.','evidence':[packet['id']]}]}))
+            if name == 'ClaimSupport':
+                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':True,'reason':'controlled'}]}))
+            return SimpleNamespace(content=json.dumps({'requirements':[{'fact':'A relation.','evidence':[packet['id']],'covered':True}]}))
+    monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
+    monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)
+    asyncio.run(chat._stream_grounded_answer('','',{}, question='What is below the item?',visuals={packet['id']:packet}))
+    assert 'assumes a position, value or item that the sources contradict' in prompts['ClaimAnswer']
+    assert '"adjacent" or "near" does not answer it' in prompts['ClaimAnswer']
+    assert 'printed numbering order' in prompts['ClaimSupport'] and 'not exact wording' in prompts['ClaimSupport']
+
+
 @pytest.mark.parametrize('cited', ['text', 'other_page', 'required_page'])
 def test_visual_coverage_cannot_borrow_an_unreviewed_original(monkeypatch, cited):
     required = visuals._packet(8, 'a'*64, 3, b'%PDF-required', 'application/pdf')

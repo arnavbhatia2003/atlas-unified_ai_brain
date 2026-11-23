@@ -251,7 +251,11 @@ def _prepare_claim_checks(claims, passages, question, visuals):
             "Reject a condition made unconditional, an omitted critical qualification, an unsupported identity "
             "or author, a list whose members lack support, or an ambiguous/unreadable source. "
             "For original visual pages, inspect the actual labels, numbers, arrow directions, axes, legends and relationships. "
-            "A page reference or isolated matching label is not proof. Reject unreadable/ambiguous visual claims; never invent a text quote. "
+            "Check a stated position (above, below, left, right, next to) against the drawn layout and the printed numbering order. "
+            "A page reference or isolated matching label is not proof. Judge the stated facts, not exact wording: a paraphrased or "
+            "partly quoted label, or a relative word such as 'reverse' whose direction the claim states, is supported when its value, "
+            "unit, direction and relation match the page. If your reason confirms them, return supported=true. "
+            "Reject unreadable/ambiguous visual claims; never invent a text quote. "
             "Return exactly one verdict with the supplied index, supported=true or false, and a brief reason."
         )), HumanMessage(content=json.dumps({"claims":[{"index":index,"text":claim["text"]}], "passages":own}, ensure_ascii=False))]
         return prepare(messages, 'ClaimSupport', schema, own_visuals)
@@ -689,7 +693,9 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
         "prohibited, allowed or required, retain every necessary step, prerequisite, warning and exception, even when this "
         "needs more words. State a permission limited by 'only when', 'only if' or 'unless' as its own point with its "
         "condition, because it also prohibits every other case. For selection questions include the "
-        "source's acceptance or eligibility criterion, not only preparation. Answer every requested clause and "
+        "source's acceptance or eligibility criterion, not only preparation. If the question assumes a position, value "
+        "or item that the sources contradict, state the correction as its own point instead of answering within the "
+        "assumption. Answer every requested clause and "
         "comparison explicitly. For an overview, cover the document's "
         "purpose, main sections and requirements in 5-8 concise points. Do not exhaustively enumerate every item "
         "unless asked. Select the evidence span IDs that establish EVERY fact in each claim. A claim spanning pages "
@@ -706,7 +712,7 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
         instructions += " Return answerable and claims; use claims=[] for an abstention."
     catalogue = "\n\nEvidence catalogue (source data):\n" + json.dumps({key: {"citation": span["citation"], "text": span["quote"]} for key, span in spans.items()}, ensure_ascii=False)
     if visuals:
-        instructions += ' Original visual pages are attached. For visual claims select their V-prefixed IDs. Inspect labels, units, arrow direction and relationships directly. Do not invent a text quote, repair an unreadable value or substitute a page label for visual support. State missing or ambiguous evidence.'
+        instructions += ' Original visual pages are attached. For visual claims select their V-prefixed IDs. Inspect labels, units, arrow direction and relationships directly. For a requested position, state the direction read from the drawn layout and printed numbering order (above, below, left, right, from, toward); "adjacent" or "near" does not answer it. Do not invent a text quote, repair an unreadable value or substitute a page label for visual support. State missing or ambiguous evidence.'
         catalogue += '\nOriginal-page catalogue:\n'+json.dumps({id:visual_description(page) for id,page in visuals.items()})
     messages = [SystemMessage(content=system + "\n" + instructions), HumanMessage(content=human + catalogue)]
     if visuals:
