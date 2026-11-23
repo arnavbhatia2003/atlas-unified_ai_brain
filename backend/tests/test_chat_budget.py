@@ -1060,7 +1060,7 @@ def test_public_source_calls_consume_reservations_once(monkeypatch,review_enviro
                     seen.append('coverage')
                 else:
                     index=data['claims'][0]['index']
-                    output={'verdicts':[{'index':index,'supported':True,'reason':'Source agrees'}]}
+                    output={'verdicts':[{'index':index,'supported':True,'reason':'Source agrees',**({'difference':'none'} if 'difference' in kwargs['response_format']['json_schema']['schema']['$defs']['_ClaimVerdict']['properties'] else {})}]}
                     seen.append(index)
                 return ChatResult(generations=[ChatGeneration(message=AIMessage(content=json.dumps(output),usage_metadata={'input_tokens':80,'output_tokens':20,'total_tokens':100}))])
             monkeypatch.setattr(ChatGoogleGenerativeAI,'_agenerate',generate)
@@ -1474,7 +1474,7 @@ def test_combined_overview_preserves_visuals_and_releases_unused_model_role(monk
                     result={'requirements':[{'fact':'Inspect every 17 days.','evidence':[native],'covered':True}]}
                 else:
                     name='support'
-                    result={'verdicts':[{'index':0,'supported':True,'reason':'Controlled evidence'}]}
+                    result={'verdicts':[{'index':0,'supported':True,'reason':'Controlled evidence',**({'difference':'none'} if 'difference' in schema['$defs']['_ClaimVerdict']['properties'] else {})}]}
                 expected_visual=name!='support' or not drop_visual
                 assert bool(files)==expected_visual
                 if files:

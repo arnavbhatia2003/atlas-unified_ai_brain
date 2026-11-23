@@ -162,7 +162,7 @@ def test_visual_draft_and_isolated_reviewer_receive_original_bytes(monkeypatch):
             if schema['name'] == 'ClaimAnswer':
                 data = {'answerable':True,'claims':[{'text':'A diagram relation.','evidence':[packet['id']]}]}
             elif schema['name'] == 'ClaimSupport':
-                data = {'verdicts':[{'index':0,'supported':True,'reason':'controlled test'}]}
+                data = {'verdicts':[{'index':0,'difference':'none','supported':True,'reason':'controlled test'}]}
             else:
                 data = {'requirements':[{'fact':'A diagram relation.','evidence':[packet['id']],'covered':True}]}
             return SimpleNamespace(content=json.dumps(data))
@@ -188,21 +188,49 @@ def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wo
             if name == 'ClaimAnswer':
                 return SimpleNamespace(content=json.dumps({'answerable':True,'claims':[{'text':'A relation.','evidence':[packet['id']]}]}))
             if name == 'ClaimSupport':
-                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':True,'reason':'controlled'}]}))
+                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'difference':'none','supported':True,'reason':'controlled'}]}))
             return SimpleNamespace(content=json.dumps({'requirements':[{'fact':'A relation.','evidence':[packet['id']],'covered':True}]}))
     monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
     monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)
     asyncio.run(chat._stream_grounded_answer('','',{}, question='What is below the item?',visuals={packet['id']:packet}))
     assert 'assumes a position, value or item that the sources contradict' in prompts['ClaimAnswer']
     assert '"adjacent" or "near" does not answer it' in prompts['ClaimAnswer']
-    assert 'printed numbering order' in prompts['ClaimSupport'] and 'not exact wording' in prompts['ClaimSupport']
-    assert 'any conditions, scope and qualifications' in prompts['ClaimSupport']
+    assert 'printed numbering order' in prompts['ClaimSupport'] and 'a reversal is never a wording difference' in prompts['ClaimSupport']
+    assert "'reverse', is not itself a direction" in prompts['ClaimSupport']
     # Text-only claim checks keep the strict prompt: no visual position or wording leniency.
     monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
     requests,_ = chat._prepare_claim_checks([{'text':'A rule.','support':[{'citation':'1','kind':'text'}]}],{'1':'A rule.'},'',{})
     text_prompt = requests[0][1][0].content
-    assert 'not exact wording' not in text_prompt and 'printed numbering order' not in text_prompt
+    assert 'wording_only' not in text_prompt and 'printed numbering order' not in text_prompt
     assert 'Reject a condition made unconditional' in text_prompt
+
+
+@pytest.mark.parametrize('difference, supported, passes', [
+    ('spatial_or_direction', True, False),  # 23 Nov live run: a reversed pin direction was accepted.
+    ('wording_only', False, True),  # 23 Nov live run: correct arrow claims were rejected over label spacing.
+    ('value_unit_or_condition', True, False),
+    ('none', False, False),
+])
+def test_visual_claim_check_server_decides_from_reported_difference(monkeypatch, difference, supported, passes):
+    page = visuals._packet(8, 'a'*64, 3, b'%PDF-original', 'application/pdf')
+    support = {'kind': 'visual', **{key: page[key] for key in ('citation', 'source_sha256', 'payload_sha256', 'physical_page')}}
+    claims = [{'text': 'Pin 2 is below pin 1.', 'support': [support]}]
+
+    async def review(requests, **kwargs):
+        verdict = requests[0][2]['response_format']['json_schema']['schema']['$defs']['_ClaimVerdict']
+        assert verdict['required'] == ['index', 'difference', 'supported', 'reason']
+        assert 'spatial_or_direction' in verdict['properties']['difference']['enum']
+        return [{'verdicts': [{'index': 0, 'difference': difference, 'supported': supported, 'reason': 'Controlled'}]}]
+
+    monkeypatch.setattr(chat, 'get_answer_model', object)
+    monkeypatch.setattr(chat, 'get_fast_chat_model', object)
+    monkeypatch.setattr(chat, '_run_source_requests', review)
+    monkeypatch.setattr(chat, 'emit', lambda *args, **kwargs: None)
+    issues = asyncio.run(chat._check_claim_support(claims, {}, visuals={page['id']: page}))
+    assert (issues == []) is passes
+    # Text-only claims keep the model's boolean and have no difference field or wording leniency.
+    requests, _ = chat._prepare_claim_checks([{'text': 'A rule.', 'support': [{'citation': '1'}]}], {'1': 'A rule.'}, '', {})
+    assert 'difference' not in requests[0][2]['response_format']['json_schema']['schema']['$defs']['_ClaimVerdict']['properties']
 
 
 @pytest.mark.parametrize('cited', ['text', 'other_page', 'required_page'])
@@ -218,7 +246,7 @@ def test_visual_coverage_cannot_borrow_an_unreviewed_original(monkeypatch, cited
     async def review(requests, **kwargs):
         assert [request[3] for request in requests] == ['ClaimSupport', 'AnswerCoverage']
         return [
-            {'verdicts': [{'index': 0, 'supported': True, 'reason': 'Controlled verdict'}]},
+            {'verdicts': [{'index': 0, 'supported': True, 'reason': 'Controlled verdict', **({'difference': 'none'} if cited != 'text' else {})}]},
             {'requirements': [{'fact': 'Connection direction', 'evidence': [required['id']], 'covered': True}]},
         ]
 
@@ -250,7 +278,7 @@ def test_rejected_visual_claim_fails_visibly_after_one_correction(monkeypatch):
                 data = {'answerable':True,'claims':[{'text':'Flow runs from the tank to the pump.','evidence':[cited['id']]}]}
             elif name == 'ClaimSupport':
                 assert files == [b'%PDF-cited']  # The reviewer sees only the cited original page.
-                data = {'verdicts':[{'index':0,'supported':False,'reason':'The arrow points from the pump to the tank.'}]}
+                data = {'verdicts':[{'index':0,'difference':'spatial_or_direction','supported':False,'reason':'The arrow points from the pump to the tank.'}]}
             else:
                 data = {'requirements':[{'fact':'Flow direction','evidence':[cited['id']],'covered':True}]}
             return SimpleNamespace(content=json.dumps(data))
@@ -262,7 +290,7 @@ def test_rejected_visual_claim_fails_visibly_after_one_correction(monkeypatch):
     assert not [e for e in events if e['step'] in ('answer_evidence', 'token')]
     final = [e for e in events if e['step'] == 'answer_validation'][-1]
     assert final['message'].startswith('Answer unavailable')
-    assert final['validation_issues'] == [{'claim':0, 'error':'The arrow points from the pump to the tank.'}]
+    assert final['validation_issues'] == [{'claim':0, 'error':'Original-page difference spatial_or_direction: The arrow points from the pump to the tank.'}]
     assert 'tank to the pump' not in json.dumps(events)
 
 

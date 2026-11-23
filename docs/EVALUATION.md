@@ -135,6 +135,8 @@ The 3 failed visual cases were diagnosed offline on 23 November. The answer stag
 
 The 23 November paced comparison ran each case once against fingerprint 75496c60. HP now passes. The text cases that ran (operating-vs-absolute-table, multi-document-model-separation, pico-direct-memory) still pass, and the other 5 text cases were not run within the call cap. Visual: 1 of 4 passes (handwriting). Critical errors are still 1 in 4, but in another case. False-premise now corrects the premise and omits GP14 pin 19 (non-critical). Pinout states the reversed direction, which is critical, and the visual claim check accepted it (1 false acceptance). False abstentions are still 1 in 4 (arrow). The visual claim-check change did not reduce false abstentions and missed a false position. See AUDIT.md.
 
+The 23 November offline repair replaces the visual wording leniency with a reported difference category that the server enforces (SYSTEM.md). Its regression uses controlled verdicts: a spatial difference with supported=true is rejected, and a wording-only difference with supported=false passes. It checks the server contract, not whether Super VL classifies a difference correctly. The next live visual rerun compares against the 23 November baseline and must count false acceptances and false abstentions. Evidence: `evaluation-results/visual-claim-exactness-20261123/`.
+
 ## Generic evaluation runner
 
 Upload manuals through the UI. Read their IDs from GET /api/documents.
