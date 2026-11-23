@@ -48,6 +48,24 @@ def test_docling_blank_items_and_page_changes_keep_provenance():
     assert [(c.page,c.text) for c in chunks] == [(1,"First page fact."),(2,"Second page fact.")]
 
 
+def test_split_section_keeps_each_chunks_physical_page_after_batch_mapping(monkeypatch,tmp_path):
+    # 22 Nov Apollo re-check: windows of one long section shared provenance dicts, so batch mapping ran twice on them.
+    from app.services import document_worker as worker
+    from app.services.documents import _CHUNK_CHARS
+    from test_document_qa import pdf_bytes
+    source=tmp_path/'unfamiliar.pdf';source.write_bytes(pdf_bytes(['One.','Two.','Three.']))
+    output=tmp_path/'parsed.json'
+    item=SimpleNamespace(text='word '*_CHUNK_CHARS,label='text',prov=[SimpleNamespace(page_no=1)])
+    document=SimpleNamespace(texts=[item],export_to_dict=lambda:{})
+    converter=SimpleNamespace(convert=lambda path:SimpleNamespace(status=SimpleNamespace(value='success'),document=document))
+    monkeypatch.setattr(worker,'_get_converter',lambda *args,**kwargs:converter)
+    monkeypatch.setattr(worker,'_extract_tables',lambda doc:[])
+    worker.convert_pages(str(source),str(output),[2,3])
+    chunks=json.loads(output.read_text(encoding='utf-8'))['chunks']
+    assert len(chunks)>1
+    assert [(c['page'],[p['page_no'] for p in c['provenance']]) for c in chunks]==[(2,[2])]*len(chunks)
+
+
 @pytest.mark.parametrize("response", ['not json', '{"mentions": null}', '{"mentions":["bad"]}'])
 def test_invalid_extraction_is_an_error_not_a_cached_zero(response):
     class Model:

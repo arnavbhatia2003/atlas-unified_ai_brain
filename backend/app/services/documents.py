@@ -242,7 +242,7 @@ def _extract_chunks_and_outline(doc: Any) -> tuple[list[DocChunk], list[str]]:
             piece = text[start : start + _CHUNK_CHARS]
             chunks.append(
                 DocChunk(index=idx, text=piece.strip(), page=buf_page,
-                         section="" if kind=="document_metadata" else section_path(), kind=kind, provenance=list(buf_prov))
+                         section="" if kind=="document_metadata" else section_path(), kind=kind, provenance=[dict(p) for p in buf_prov])  # Own copies: batch page mapping edits them in place.
             )
             idx += 1
             if start + _CHUNK_CHARS >= len(text):
