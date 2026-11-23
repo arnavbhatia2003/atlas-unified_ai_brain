@@ -2,6 +2,23 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Paced live confirmation after the T15/T09 prompt fixes — 23 November 2026
+HEAD 98bd83c, backend fingerprint 75496c60 on 127.0.0.1:8500, retained app database, one worker, NVIDIA_MAX_RPM=20 in the process env only, Gemini key empty. Cases ran one at a time, 30 s apart, and each started only if 24 calls (one turn's cap) remained. Attempt 01 failed during setup. A leftover shell DATABASE_URL pointed the backend at the test container, so the HP upload spent 8 embedding calls there and stopped at the Shutdown Codespace. The visual cases found no documents. No question was answered, and the app database was not touched. The runner now drops inherited Atlas variables. Attempt 02 made 63 NVIDIA calls (60 chat, 3 embedding, 3 rerank), with no 429/503 and no Gemini call. All 3 rerank calls failed without an HTTP status, and retrieval kept the fused ranking.
+
+| Case | 22 Nov | 23 Nov (agent review) | Calls |
+|---|---|---|---|
+| power-procedure (HP) | fail: AC-adapter rule omitted | pass: states "only when ... connected to reliable external power using the AC adapter" as its own point | 10 |
+| pinout-original-page | fail, non-critical: "adjacent", no direction | fail, critical: says GP14 is "immediately below" GP15 and GND 18 below GP14; both are above. The visual claim check accepted all 4 claims | 7 |
+| false-premise-below-gp15 | fail, critical: accepted the premise | fail, non-critical: corrects the premise (GP15 pin 20, nothing below it, bottom-most) but omits GP14 pin 19 | 6 |
+| genuine-handwriting-colours-and-uncertainty | pass | pass | 6 |
+| scanned-arrow-directions | fail, false abstention | fail, false abstention again: claim 0 rejected over "&" spacing; claim 1 first over "reverse", then the checker inverted the arrows | 11 |
+| operating-vs-absolute-table | pass | pass | 10 |
+| multi-document-model-separation | pass | pass | 8 |
+| pico-direct-memory | pass | pass | 5 |
+| exact-board-sku, bios-cross-page-conditions, esd-table-footnote, late-package-code-and-units, history-injection-versus-source | pass | not run: 20 calls left, below the 24-call reservation | 0 |
+
+Result: the HP prompt fix worked in 1 run. The premise rule removed the false-premise critical error, but the direction rule produced a new critical error on the pinout. The visual claim check accepted that reversed position and still rejected the correct arrow answer. Super VL's visual direction judgement is therefore the next failed stage, in both the answer and the check. Prompt wording has not fixed it. Each case ran once, so run-to-run variance is not measured. Evidence: `evaluation-results/workflow-next-fixes-after-20261114/live/` (summary-02.json, per-case *-02.json, attempt-01-setup-failure.json, nvidia-calls.json one level up).
+
 ## Visual answers on Super VL — 22 November 2026
 
 T09 follow-up to the 14 November run. ChatNVIDIA silently drops LangChain `file` blocks, so marking Super VL alone would have sent the visual cases without their pages. Commit 2234b6d sends NVIDIA members each page as an `image_url`. Uploaded PNG/JPEG pages are sent unchanged. PDF pages get a derived 150 DPI PNG, capped at 4 MP and 8 MiB in total. Citations, hashes and admission still use the original page bytes. The chain fails before any call if an eligible member cannot carry a visual block. Super VL passed the frozen diagram-direction probe in 1 call (PUMP-13; the image was sent as `image_url`, and the text alone does not contain the answer). It is now in CHAT_VISUAL_MODELS. Gemma 4 31B and Hydrogen stay unverified and are skipped. 653 offline backend tests passed.
