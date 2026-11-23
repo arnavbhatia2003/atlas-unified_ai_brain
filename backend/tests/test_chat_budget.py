@@ -1120,6 +1120,25 @@ def test_unused_review_reservations_release_but_started_cancelled_usage_stays(re
     asyncio.run(run())
 
 
+def test_nvidia_rolling_allowance_counts_every_nvidia_model(review_environment):
+    async def run():
+        async with review_environment(chat_provider='nvidia',chat_fast_model='fast-'+uuid4().hex) as (pool,config):
+            async with pool.acquire() as conn:
+                used=await conn.fetchval("""select count(*) from chat_model_attempts where provider='nvidia'
+                    and started_at>now()-interval '24 hours' and (status!='cancelled' or actual_tokens is distinct from 0)""")
+            config.nvidia_max_rpd=used+1
+            with budget.chat_budget('nvidia-allowance',lambda *a,**k:None):
+                async with budget.nvidia_request(config.chat_model,[],{},kind='embedding'):
+                    pass
+                with pytest.raises(budget.ChatBudgetExceeded,match='rolling 24-hour'):
+                    async with budget.nvidia_request(config.chat_fast_model,[],{},kind='rerank'):
+                        pass
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select count(*) from chat_model_attempts where model=any($1::text[])',
+                                           [config.chat_model,config.chat_fast_model])==1
+    asyncio.run(run())
+
+
 def test_retry_cannot_spend_another_mandatory_reviews_reserved_allowance(review_environment):
     async def run():
         async with review_environment(gemini_max_rpd=2) as (pool,config):

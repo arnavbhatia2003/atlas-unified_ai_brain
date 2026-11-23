@@ -235,11 +235,17 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                 if reason:
                     break
                 own = [p for p in planned if p['model']==model]
-                daily = gemini_daily_limit(settings, model) if provider=='google_genai' else None
+                review_floor = floor.count(model)
+                if provider=='google_genai':
+                    daily = gemini_daily_limit(settings, model)
+                else:
+                    # Optional local allowance across all NVIDIA models; 0 leaves it off.
+                    daily = getattr(settings, 'nvidia_max_rpd', 0) or None
+                    if daily:
+                        own, review_floor = planned, sum(model_provider(settings, m)=='nvidia' for m in floor)
                 usage = await conn.fetchrow("""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
                     bool_or(provider_status=429) as cooling
                     from chat_model_attempts where provider=$2 and (model=$1 or $2='nvidia') and started_at > now()-interval '24 hours'""", model,provider)
-                review_floor = floor.count(model)
                 if daily is not None and (daily <= 0 or usage['daily']+len(own)+review_floor > daily):
                     reason = 'The local rolling 24-hour allowance cannot fit the required calls. No new request was sent. Provider/project usage elsewhere is not known.'
                 elif usage['cooling']:

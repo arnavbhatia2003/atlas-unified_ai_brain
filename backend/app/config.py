@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     nvidia_max_rpm: int = Field(default=35, ge=1, alias="NVIDIA_MAX_RPM")
     # Max burst allowed before the steady per-second refill throttles callers.
     nvidia_burst: int = Field(default=5, ge=1, alias="NVIDIA_BURST")
+    # Optional local rolling 24-hour call allowance across all NVIDIA models; 0 disables it.
+    nvidia_max_rpd: int = Field(default=0, ge=0, alias="NVIDIA_MAX_RPD")
 
     gemini_api_key: SecretStr = Field(default=SecretStr(""), alias="GEMINI_API_KEY")
     gemini_max_rpm: float = Field(default=4, gt=0, alias="GEMINI_MAX_RPM")
