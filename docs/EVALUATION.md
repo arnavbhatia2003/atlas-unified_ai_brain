@@ -129,6 +129,8 @@ The visual rerun on 22 November, after Super VL was marked visual-verified, answ
 
 The HP AC-power omission was traced offline to the span catalogue, after retrieval passed. Commit-level evidence is in `evaluation-results/workflow-20261114-fixes/partB/`. The fix has no live answer yet: 1 of the 30 authorised NVIDIA calls remained, and one answer needs about 9. The 14 November text results therefore stand unchanged: 8 of 9 pass automatic checks, 6 of them from paced reruns.
 
+The paced 22 November rerun still failed HP. The fact was in the offered spans, so the first failed stage is the answer model; the completeness check also missed it. The 23 November repair changes only the answer instructions (limited permissions in prohibition questions). Its offline regression checks the prompt contract, not model behaviour; the HP live rerun is the comparison against the 22 November baseline. Evidence: `evaluation-results/workflow-next-fixes-after-20261114/part2/`.
+
 ## Generic evaluation runner
 
 Upload manuals through the UI. Read their IDs from GET /api/documents.

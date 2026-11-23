@@ -685,8 +685,10 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
     schema["$defs"]["_OverviewClaim" if overview else "_ClaimReferences"]["properties"]["evidence"]["items"]["enum"] = [*spans,*visuals]
     instructions = (
         "Return the JSON required by the schema. Each answer point has text and evidence: [exact span IDs]. "
-        "Split the answer into concise factual points in a useful order. For a procedure, retain every necessary step, "
-        "prerequisite, warning and exception, even when this needs more words. For selection questions include the "
+        "Split the answer into concise factual points in a useful order. For a procedure, or a question about what is "
+        "prohibited, allowed or required, retain every necessary step, prerequisite, warning and exception, even when this "
+        "needs more words. State a permission limited by 'only when', 'only if' or 'unless' as its own point with its "
+        "condition, because it also prohibits every other case. For selection questions include the "
         "source's acceptance or eligibility criterion, not only preparation. Answer every requested clause and "
         "comparison explicitly. For an overview, cover the document's "
         "purpose, main sections and requirements in 5-8 concise points. Do not exhaustively enumerate every item "

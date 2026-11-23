@@ -76,6 +76,20 @@ def test_failed_generation_retains_prompt_model_and_offered_evidence_lineage(mon
     assert 'Private' not in json.dumps(events) and 'sensitive' not in json.dumps(events)
 
 
+def test_prohibition_questions_keep_only_when_permissions(monkeypatch):
+    # Regression (T15, 14 and 22 Nov live runs): a "what is prohibited" answer listed the bans and dropped the source's "only when" rule.
+    prompts = []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            prompts.append(messages[0].content)
+            raise ValueError('stop after the prompt')
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: Model())
+    monkeypatch.setattr(chat, 'emit', lambda *args, **kwargs: None)
+    chat_answer = chat._stream_grounded_answer('', 'Question: What is prohibited?', {'p1': 'Start only when the supply is on.'}, retry_support=False)
+    assert asyncio.run(chat_answer) == ''
+    assert 'prohibited, allowed or required' in prompts[0] and "'only when'" in prompts[0]
+
+
 def test_review_outage_does_not_regenerate_or_publish(monkeypatch):
     calls, events = [], []
     class Model:
