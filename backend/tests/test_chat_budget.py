@@ -676,6 +676,37 @@ def test_nvidia_429_survives_turns_without_blocking_google(review_environment):
     asyncio.run(run())
 
 
+@pytest.mark.parametrize('method',['embed_query','embed'])
+def test_retired_embedding_model_410_is_recorded_and_visible(monkeypatch,review_environment,caplog,method):
+    from requests import Response
+    from app.services.embeddings import EmbeddingClient
+    from app.services import rate_limit
+    async def run():
+        async with review_environment(chat_provider='nvidia') as (pool,config):
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:SimpleNamespace(acquire=lambda **k:True))
+            response=Response()
+            response.status_code=410
+            response.headers['Retry-After']='120'
+            def gone(payload):
+                # The pinned SDK raises a bare Exception and keeps the HTTP response on its client.
+                raise Exception('[410] Gone PRIVATE_PROVIDER_BODY_CANARY')
+            client=EmbeddingClient(config.chat_model)
+            client._embedder=SimpleNamespace(_client=SimpleNamespace(last_response=response),embed_query=gone,embed_documents=gone,max_batch_size=50)
+            events=[]
+            with budget.chat_budget('retired-'+uuid4().hex,lambda *a,**k:events.append((a,k))):
+                result=await asyncio.to_thread(getattr(client,method),'Controlled source' if method=='embed_query' else ['Controlled source'])
+            assert result is None and not client.available
+            async with pool.acquire() as conn:
+                row=await conn.fetchrow('select provider,kind,status,provider_status,provider_retry_after from chat_model_attempts where model=$1',config.chat_model)
+            assert tuple(row)==('nvidia','embedding','failed',410,120.0)
+            finished=[k for a,k in events if a[0]=='model_attempt_finished']
+            assert [(k['provider_status'],k['retry_after_seconds']) for k in finished]==[(410,120.0)]
+            assert any('provider HTTP 410' in a[1] for a,k in events if a[0]=='model_attempt_finished')
+    with caplog.at_level('WARNING',logger='app.services.embeddings'):
+        asyncio.run(run())
+    assert 'provider HTTP 410' in caplog.text and 'PRIVATE_PROVIDER_BODY_CANARY' not in caplog.text
+
+
 def test_embedding_thread_cannot_start_another_batch_after_turn_exit(monkeypatch,review_environment):
     import threading
     from app.services.embeddings import EmbeddingClient

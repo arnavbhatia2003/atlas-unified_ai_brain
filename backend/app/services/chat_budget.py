@@ -437,13 +437,13 @@ def _start_attempt_trace(state,id,model,provider,kind):
         return None
 
 
-def _finish_attempt_trace(state,id,status,usage=None,provider_status=None):
+def _finish_attempt_trace(state,id,status,usage=None,provider_status=None,retry_after=None):
     entry=state.get('attempt_traces',{}).pop(id,None) if state else None
     if entry is None:
         return
     span,export=entry
     counts={key:value for key,value in (usage or {}).items() if key in ('input_tokens','output_tokens','total_tokens') and type(value) is int and value>=0}
-    outputs={'status':status,'provider_status':provider_status,'usage':counts or None}
+    outputs={'status':status,'provider_status':provider_status,'retry_after_seconds':retry_after,'usage':counts or None}
     try:
         span.end(outputs=outputs,error=None if status=='succeeded' else f'Provider attempt {status}; HTTP status {provider_status or "unknown"}')
         if export:
@@ -453,13 +453,13 @@ def _finish_attempt_trace(state,id,status,usage=None,provider_status=None):
         logging.getLogger(__name__).warning('Attempt trace completion unavailable (%s)',type(error).__name__)
 
 
-async def finish_google_call(id, *, status, usage=None, provider_status=None):
+async def finish_google_call(id, *, status, usage=None, provider_status=None, retry_after=None):
     """Record either provider's outcome; retain unknown or failed usage."""
     _dispatch_finished()
     if id is None:
         return
     state = _current.get()
-    _finish_attempt_trace(state,id,status,usage,provider_status)
+    _finish_attempt_trace(state,id,status,usage,provider_status,retry_after)
     tokens = (usage or {}).get('total_tokens')
     if status != 'succeeded' or type(tokens) is not int or tokens < 0:
         tokens = None
@@ -469,13 +469,14 @@ async def finish_google_call(id, *, status, usage=None, provider_status=None):
             state['tokens'] += tokens-reserved
     try:
         async with get_pool().acquire() as conn:
-            await conn.execute("update chat_model_attempts set status=$2,actual_tokens=$3,provider_status=$4,finished_at=now() where id=$1",id,status,tokens,provider_status)
+            await conn.execute("update chat_model_attempts set status=$2,actual_tokens=$3,provider_status=$4,provider_retry_after=$5,finished_at=now() where id=$1",id,status,tokens,provider_status,retry_after)
     except Exception:
         # Keep the durable reservation when usage recording fails; never free unknown spend.
         return
     if state:
         http_status = f' (provider HTTP {provider_status})' if provider_status is not None else ''
-        state['notify']('model_attempt_finished', f'Model attempt {id}: {status}{http_status}', attempt_id=id, status=status, provider_status=provider_status, usage=usage if status=='succeeded' else None)
+        wait = f'; Retry-After {retry_after:g}s' if retry_after is not None else ''
+        state['notify']('model_attempt_finished', f'Model attempt {id}: {status}{http_status}{wait}', attempt_id=id, status=status, provider_status=provider_status, retry_after_seconds=retry_after, usage=usage if status=='succeeded' else None)
 
 
 @asynccontextmanager
@@ -486,8 +487,9 @@ async def nvidia_request(model,messages,kwargs,output_limit=0,*,kind):
     try:
         yield record
     except BaseException as error:
-        from app.services.llm import provider_error_metadata
-        await finish_google_call(id,status='cancelled' if isinstance(error,asyncio.CancelledError) else 'failed',provider_status=provider_error_metadata(error)['provider_status'])
+        from app.services.llm import provider_error_metadata, retry_after_seconds
+        await finish_google_call(id,status='cancelled' if isinstance(error,asyncio.CancelledError) else 'failed',provider_status=provider_error_metadata(error)['provider_status'],
+                                 retry_after=retry_after_seconds(getattr(getattr(error,'response',None),'headers',None)))
         raise
     else:
         await finish_google_call(id,status='succeeded',usage=record.get('usage'))

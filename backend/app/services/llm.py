@@ -17,6 +17,7 @@ from functools import lru_cache
 from copy import deepcopy
 import asyncio
 import inspect
+import math
 import random
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -48,6 +49,21 @@ def provider_error_metadata(error: Exception) -> dict:
             break
     return {'provider_status': status if type(status) is int else None,
             'transport_attempts': getattr(error, 'atlas_transport_attempts', None)}
+
+
+def retry_after_seconds(headers) -> float | None:
+    """Parsed Retry-After delay in seconds (delta or HTTP date); None when absent or malformed."""
+    value = (headers or {}).get('Retry-After')
+    if not isinstance(value, str) or len(value) > 128:
+        return None
+    try:
+        seconds = float(value)
+    except ValueError:
+        try:
+            seconds = (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds()
+        except (ValueError, TypeError, OverflowError):
+            return None
+    return max(0.0, seconds) if math.isfinite(seconds) else None
 
 
 def _retry_delay(error: Exception) -> float | None:

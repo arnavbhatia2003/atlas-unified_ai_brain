@@ -121,7 +121,7 @@ The selected Gemini profiles are still opt-in. Do not replace credentials or cha
 
 ### Application inference budget
 
-Other existing installations need the additive ledger upgrade before running this version. chat_model_attempts retains attempt/usage metadata, not prompts or keys. It needs pending:boolean, provider:text and kind:text. Stop the backend, apply schema with the owner/administrator credential in that process only, then check with the normal application login before restarting the one-worker backend:
+Other existing installations need the additive ledger upgrade before running this version. chat_model_attempts retains attempt/usage metadata, not prompts or keys. It needs pending:boolean, provider:text, kind:text and provider_retry_after:double precision (added 23 November 2026). Stop the backend, apply schema with the owner/administrator credential in that process only, then check with the normal application login before restarting the one-worker backend:
 
 ```powershell
 backend/.venv/Scripts/python.exe backend/manage.py init-db

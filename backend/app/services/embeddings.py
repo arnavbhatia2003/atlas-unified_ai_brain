@@ -8,6 +8,7 @@ to exact-identifier (anchor) matching only.
 
 from __future__ import annotations
 
+import logging
 import math
 import time
 import warnings
@@ -17,6 +18,8 @@ from app.config import get_settings
 from app.services.chat_budget import ChatBudgetExceeded, nvidia_request_in_thread
 from app.engine.resolution.extractors import SimilarityFn
 from app.engine.resolution.models import SourceRecord
+
+logger = logging.getLogger(__name__)
 
 # Benign: the installed client's static model catalog predates this (new) model,
 # so it warns "type unknown". Inference works correctly; silence the noise.
@@ -72,12 +75,12 @@ class EmbeddingClient:
                 get_rate_limiter().acquire(blocking=True)
                 batch=texts[start:start+batch_size]
                 with nvidia_request_in_thread(self.model,[],{'passages':batch},kind='embedding'):
-                    vectors.extend(embedder.embed_documents(batch))
+                    vectors.extend(_with_http_status(embedder, embedder.embed_documents, batch))
             return vectors
         except ChatBudgetExceeded:
             raise
-        except Exception:
-            self._retry_at = time.monotonic() + 10
+        except Exception as error:
+            self._failed(error)
             return None
 
     @traceable(run_type="embedding", name="nvidia-embed-query")
@@ -94,12 +97,32 @@ class EmbeddingClient:
 
             get_rate_limiter().acquire(blocking=True)
             with nvidia_request_in_thread(self.model,[],{'query':text},kind='embedding'):
-                return self._embedder_or_load().embed_query(text)
+                embedder = self._embedder_or_load()
+                return _with_http_status(embedder, embedder.embed_query, text)
         except ChatBudgetExceeded:
             raise
-        except Exception:
-            self._retry_at = time.monotonic() + 10
+        except Exception as error:
+            self._failed(error)
             return None
+
+    def _failed(self, error: Exception) -> None:
+        # Callers degrade to keyword/anchor matching; keep the cause visible without provider text.
+        self._retry_at = time.monotonic() + 10
+        from app.services.llm import provider_error_metadata
+        logger.warning("Embedding request failed for %s (%s; provider HTTP %s)", self.model,
+                       type(error).__name__, provider_error_metadata(error)['provider_status'] or 'unknown')
+
+
+def _with_http_status(embedder, call, payload):
+    """The sync SDK raises a bare Exception after an HTTP error; attach that response for status/Retry-After."""
+    try:
+        return call(payload)
+    except Exception as error:
+        response = getattr(getattr(embedder, '_client', None), 'last_response', None)
+        status = getattr(response, 'status_code', None)
+        if type(error) is Exception and getattr(error, 'response', None) is None and type(status) is int and 400 <= status <= 599:
+            error.response = response
+        raise
 
 
 @lru_cache

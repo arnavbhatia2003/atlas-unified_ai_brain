@@ -292,11 +292,13 @@ create table if not exists chat_model_attempts (
     status text not null default 'reserved' check(status in ('reserved','succeeded','failed','cancelled')),
     reserved_tokens bigint not null check(reserved_tokens>=0), actual_tokens bigint check(actual_tokens>=0),
     provider_status integer, pending boolean not null default false,
-    provider text not null default 'google_genai', kind text not null default 'chat'
+    provider text not null default 'google_genai', kind text not null default 'chat',
+    provider_retry_after double precision
 );
 -- Old reservations may already have been sent; keep their conservative accounting.
 alter table chat_model_attempts add column if not exists pending boolean not null default false;
 alter table chat_model_attempts add column if not exists provider text not null default 'google_genai';
 alter table chat_model_attempts add column if not exists kind text not null default 'chat';
+alter table chat_model_attempts add column if not exists provider_retry_after double precision;
 create index if not exists chat_model_attempts_model_time on chat_model_attempts(model,started_at);
 create index if not exists chat_model_attempts_provider_time on chat_model_attempts(provider,started_at);
