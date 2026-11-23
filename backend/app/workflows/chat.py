@@ -251,10 +251,13 @@ def _prepare_claim_checks(claims, passages, question, visuals):
             "Reject a condition made unconditional, an omitted critical qualification, an unsupported identity "
             "or author, a list whose members lack support, or an ambiguous/unreadable source. "
             "For original visual pages, inspect the actual labels, numbers, arrow directions, axes, legends and relationships. "
-            "Check a stated position (above, below, left, right, next to) against the drawn layout and the printed numbering order. "
-            "A page reference or isolated matching label is not proof. Judge the stated facts, not exact wording: a paraphrased or "
-            "partly quoted label, or a relative word such as 'reverse' whose direction the claim states, is supported when its value, "
-            "unit, direction and relation match the page. If your reason confirms them, return supported=true. "
+            + ("Check a stated position (above, below, left, right, next to) against the drawn layout and the printed numbering order. "
+               if own_visuals else "") +
+            "A page reference or isolated matching label is not proof. "
+            + ("Judge the stated facts, not exact wording: a paraphrased or partly quoted label, or a relative word such as 'reverse' "
+               "whose direction the claim states, is supported when its value, unit, direction, relation and any conditions, scope "
+               "and qualifications match the page. If your reason confirms all of them, return supported=true. "
+               if own_visuals else "") +
             "Reject unreadable/ambiguous visual claims; never invent a text quote. "
             "Return exactly one verdict with the supplied index, supported=true or false, and a brief reason."
         )), HumanMessage(content=json.dumps({"claims":[{"index":index,"text":claim["text"]}], "passages":own}, ensure_ascii=False))]

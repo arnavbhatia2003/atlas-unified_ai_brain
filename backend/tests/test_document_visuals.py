@@ -196,6 +196,13 @@ def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wo
     assert 'assumes a position, value or item that the sources contradict' in prompts['ClaimAnswer']
     assert '"adjacent" or "near" does not answer it' in prompts['ClaimAnswer']
     assert 'printed numbering order' in prompts['ClaimSupport'] and 'not exact wording' in prompts['ClaimSupport']
+    assert 'any conditions, scope and qualifications' in prompts['ClaimSupport']
+    # Text-only claim checks keep the strict prompt: no visual position or wording leniency.
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
+    requests,_ = chat._prepare_claim_checks([{'text':'A rule.','support':[{'citation':'1','kind':'text'}]}],{'1':'A rule.'},'',{})
+    text_prompt = requests[0][1][0].content
+    assert 'not exact wording' not in text_prompt and 'printed numbering order' not in text_prompt
+    assert 'Reject a condition made unconditional' in text_prompt
 
 
 @pytest.mark.parametrize('cited', ['text', 'other_page', 'required_page'])
