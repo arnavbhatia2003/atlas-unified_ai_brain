@@ -62,7 +62,7 @@ Practice holdout, 23 November 2026. The implementation agent authored these case
 
 | File | SHA-256 |
 |---|---|
-| cases.json | b019cec25a1761080f2c666f8d7e3e4afb5444ee7d3ff288751655d15beb0639 |
+| cases.json | 3b428ce2c3bc60eb40bde4b4846e2e459c79772b7bb7893962323379d194d531 |
 | smoke-cases.json | f471407ebf79ab5be950629445aaf83d1f718d8b803561596e451dc0fa3da1a6 |
 | sources.json | 734724725b36222c4b3c4da509b9bd9d47e720714de376eebc9d19037ca15932 |
 
