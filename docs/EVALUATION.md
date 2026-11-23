@@ -58,6 +58,14 @@ Keep these roles explicit in each report. A holdout case used to choose a change
 If testing variability, choose the repeated subset and number of repetitions before the run.
 Keep the first response and every repeat; do not retry until a case passes.
 
+Practice holdout, 23 November 2026. The implementation agent authored these cases from eight new official public documents. They are not teacher gold and do not complete T26. The files are in evaluation-results/practice-holdout-20261123/, which is gitignored, so their SHA-256 hashes are sealed here before any chatbot call. Changing a case after the run starts is forbidden. The 26 holdout cases run in the declared run_order: six composites first, then the single-category cases. The 8 smoke cases are reported separately.
+
+| File | SHA-256 |
+|---|---|
+| cases.json | b019cec25a1761080f2c666f8d7e3e4afb5444ee7d3ff288751655d15beb0639 |
+| smoke-cases.json | f471407ebf79ab5be950629445aaf83d1f718d8b803561596e451dc0fa3da1a6 |
+| sources.json | 734724725b36222c4b3c4da509b9bd9d47e720714de376eebc9d19037ca15932 |
+
 No HP or IFF model is assumed by the application. Confirm the actual manual's product and revision before creating expected answers.
 Public manuals can be present in a hosted model's training data. They are new to this app's corpus, not provably unseen by the model.
 Use teacher-authored or controlled changed-value cases to test whether the answer follows the supplied source instead of memory.
