@@ -13,7 +13,7 @@ The run went once, with no tuning, at HEAD 2f6f679 using the designed chains and
 NVIDIA retired three configured models in one week: nemotron-3-embed-1b, llama-nemotron-rerank-vl-1b-v2 and google/gemma-4-31b-it. Offline change; no hosted call, no tracing.
 - Fixed: a chain member's HTTP 404 or 410 now moves to the next member and retires that member until restart (SYSTEM.md, Model roles and fallback). Regressions: test_503_then_retired_410_reaches_hydrogen_and_later_turns_skip_the_retired_model and test_every_retired_member_gives_the_guarded_unavailable_answer.
 - Gemma 4 31B is removed from the answer chain default. backend/.env had no CHAT_MODEL_CHAIN line, so it needed no edit.
-- Startup model preflight: checks.models in /api/health lists unlisted models (regressions in test_setup.py use mocked lists). It has not yet run against the live provider lists, so whether the hosted reranker appears in NVIDIA's list is unknown.
+- Startup model preflight: checks.models in /api/health lists unlisted models (regressions in test_setup.py use mocked lists). An unauthenticated NVIDIA list omitted every ranking model, so an unlisted reranker is a warning and never blocks startup (test_model_preflight_unlisted_reranker_warns_without_blocking_startup). It has not yet run against the authenticated provider lists.
 
 ## Cross-provider fallback, offline — 25 November 2026
 Offline change for the next sealed run; no hosted call, no tracing. Evidence: `evaluation-results/holdout-final-20261125/`.

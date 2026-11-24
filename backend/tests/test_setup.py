@@ -113,6 +113,13 @@ def test_model_preflight_warns_about_missing_and_unlisted_models_without_blockin
     assert result['ok'] is False and result['missing'] == [] and result['unchecked'] == {'nvidia': 'ConnectionError'}
 
 
+def test_model_preflight_unlisted_reranker_warns_without_blocking_startup(monkeypatch):
+    preflight, _ = mocked_lists(monkeypatch, {'nvidia': {'super', 'embed'}, 'google_genai': {'hydrogen', 'lite'}})
+    result = asyncio.run(preflight.check_models(preflight_settings()))
+    assert result['blocked_roles'] == [] and result['ok'] is False
+    assert result['missing'] == [{'role': 'rerank', 'provider': 'nvidia', 'model': 'rerank'}]
+
+
 @pytest.mark.parametrize('nvidia,google,role', [({'embed', 'rerank'}, {'lite'}, 'answer'), ({'super', 'rerank'}, {'hydrogen', 'lite'}, 'embedding')])
 def test_model_preflight_stops_startup_only_when_a_whole_role_is_missing(monkeypatch, nvidia, google, role):
     preflight, _ = mocked_lists(monkeypatch, {'nvidia': nvidia, 'google_genai': google})

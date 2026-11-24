@@ -1,7 +1,7 @@
 """Startup check of configured models against provider model lists; free GET requests, no inference.
 
 Catalogue presence is not proof that inference works, and an absent list entry is a warning only.
-Startup stops only when every member of one role is absent from a list that was read.
+Startup stops only when every member of one role is absent from a list that covers its route.
 """
 
 import logging
@@ -57,7 +57,8 @@ async def check_models(settings=None) -> dict:
                 unchecked[provider] = type(exc).__name__ + (f" HTTP {status}" if status else "")
     missing = [{"role": role, "provider": p, "model": m} for role, members in roles.items()
                for p, m in members if p in catalogues and m not in catalogues[p]]
-    blocked = [role for role, members in roles.items() if all(p in catalogues and m not in catalogues[p] for p, m in members)]
+    # The reranker is served from ai.api.nvidia.com/v1/retrieval, which /v1/models does not cover: warn, never block.
+    blocked = [role for role, members in roles.items() if role != "rerank" and all(p in catalogues and m not in catalogues[p] for p, m in members)]
     last_result = {"ok": not missing and not unchecked, "checked": True, "missing": missing,
                    "unchecked": unchecked, "blocked_roles": blocked}
     for item in missing:
