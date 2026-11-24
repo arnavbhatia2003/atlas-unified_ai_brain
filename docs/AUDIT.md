@@ -2,6 +2,16 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Practice holdout run — 24 November 2026
+This run used HEAD f6cc0ed, retained app database, one worker, NVIDIA_MAX_RPM=20 and a 30 s pause between cases. It made 178 of 200 NVIDIA calls, no Gemini call and no 429/503. The Codespace was used for about 8 minutes, for coop pages 1–4 only, and Shutdown was confirmed. The cases are agent-authored practice cases; this is not T26. Of 12 holdout cases that ran (of 26), 5 passed. Critical errors: 1 of 12. False abstentions: 6 of 12. Smoke: 1 of 1 completed passed. The per-case first failed stages are in `evaluation-results/practice-holdout-20261123/report.md`. Findings only; no code changed:
+- Handwriting: Codespace Docling OCR of the rotated 1977 E-15 sample (coop p2) kept none of the handwritten values and lost the dates of the X marks. Super VL then misread the original page in 3 of 3 composites: 3 wrong drafts, all blocked by the claim check. In composite 3 the answer and both checks let a false handwritten premise (−30 °F; the form shows −15 °F) pass uncorrected. Dosing values were right by coincidence.
+- Local admission: in 2 composites the correction's claim checks were refused by the rolling one-minute allowance (ChatBudgetExceeded) and the turn ended with excerpts. Admission rejects inside an active turn instead of waiting within its deadline.
+- Claim check: it rejected a correct derived total (1.5 + 4 × 1.5 = 7.5 qt ≤ 8 qt), and rejected an edition attribution ("1989 Handbook") that the passage cannot contain.
+- Retrieval: a rule split across handbook pp. 48–49 returned only the second chunk.
+- Service: Super VL timed out and the Gemma fallback failed with SocketTimeoutError, with no HTTP status (table-fpr-calibration-10in).
+- `GET /api/documents` returned HTTP 500 three times after the 33 MB upload, caused by a database TimeoutError. A repeat took 9.2 s.
+- The stored `semantic_index` label stays "incomplete" after a complete re-embed, so answers show "PDF processing is incomplete".
+
 ## Embedding and reranker migration — 24 November 2026
 Runtime now uses nvidia/nemotron-3.5-embed-1b (2048 native) and nvidia/nemotron-3.5-rerank-8b (SYSTEM.md decision). Reranker screen: rerank-8b returned HTTP 200 with the correct order after endpoint registration (the pinned SDK first posted it to /v1/ranking, HTTP 404); llama-nemotron-rerank-1b-v2 returned HTTP 410 (end of life 2026-08-25). The live results from 16 to 23 November ran without reranking: every retained hybrid-path case in that window shows `pdf_hybrid_rrf` with a reranking-unavailable warning, or keyword retrieval; whole-document cases do not rerank. Reranker failures now record HTTP status and Retry-After in the ledger and log class and status (regression: test_retired_reranker_410_is_recorded_and_visible); this closes the open item below.
 

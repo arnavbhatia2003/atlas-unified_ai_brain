@@ -66,6 +66,8 @@ Practice holdout, 23 November 2026. The implementation agent authored these case
 | smoke-cases.json | f471407ebf79ab5be950629445aaf83d1f718d8b803561596e451dc0fa3da1a6 |
 | sources.json | 734724725b36222c4b3c4da509b9bd9d47e720714de376eebc9d19037ca15932 |
 
+The run on 24 November (one run, no tuning, hashes unchanged, 178 of 200 NVIDIA calls and no Gemini call) stopped at the call cap after 12 of 26 holdout cases. The implementation agent graded it against the frozen gold; the review is not independent. 5 of 12 passed: cross-document 4/4, table 1/2 and composite 0/6. Critical errors: 1 of 12 (composite 3 did not correct a false premise taken from handwriting). False abstentions: 6 of 12, 3 of them blocking wrong handwriting or figure drafts. Diagram, procedure, identifier, abstention, false-premise and handwriting-only cases did not run. Smoke: 1 of 8 completed and it passed; 1 was interrupted by the agent's tool timeout. Failed cases and labels stay as regression evidence. Label notes for reuse: composite 4's handbook rule spans pp. 48–49, and composite 6's "Formerly WS Form E-15" is on handbook p35, not p34. See AUDIT.md and `evaluation-results/practice-holdout-20261123/report.md`.
+
 No HP or IFF model is assumed by the application. Confirm the actual manual's product and revision before creating expected answers.
 Public manuals can be present in a hosted model's training data. They are new to this app's corpus, not provably unseen by the model.
 Use teacher-authored or controlled changed-value cases to test whether the answer follows the supplied source instead of memory.
