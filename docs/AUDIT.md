@@ -2,6 +2,13 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Holdout-last sealed run — 24 November 2026
+The run went once, with no tuning, at HEAD feda597, with the designed chains (answer Super VL, then gemini-4-hydrogen) and the retained app database. Model preflight blocked no role, and the only unlisted model was the reranker (warning only). The 3-call Super VL stability gate passed in 27.7–29.1 s, and the sealed hashes were unchanged. The run stopped after 3 consecutive service failures, after 7 of the 7 holdout cases and 2 of the 6 smoke cases. Result: 2 of 9 passed (mercury labels through the Hydrogen fallback, and the abstention), 0 critical errors, 7 false abstentions. Calls: NVIDIA 64 of 200, Flash-Lite 10 of 40, Hydrogen 5 of 15. There were 9 HTTP 503s (Super VL 4, Hydrogen 4, Flash-Lite 1), no 429 and no 410. Evidence: `evaluation-results/holdout-last-20261124/grading.md` and `report.md`.
+- Availability: Hydrogen returned HTTP 503 on 4 of its 5 calls, so the retired-model fix reached Hydrogen and then failed on availability. 13 Super VL attempts timed out on the client and stay `reserved`/`cancelled`. The stability gate did not predict the run.
+- Parsing: FMH-1 p54's repository OCR layer reads "112K" where the page prints "112KT". The claim check rejected a correct draft against that text.
+- Visual check: the Super VL claim check could not read the handwritten E-15 page, so it blocked both drafts of handwriting-remarks-and-highest-max.
+- Retrieval: every failed case retrieved its gold pages.
+
 ## Holdout-final sealed run — 24 November 2026
 The run went once, with no tuning, at HEAD 2f6f679 using the designed chains and the retained app database. Both health probes passed and the sealed hashes were unchanged. The run stopped after 3 consecutive service failures: 3 of the 10 holdout cases and none of the 6 smoke cases ran. Result: 0 of 3 passed, 0 critical errors, 3 false abstentions, 0 fallback-written answers. Calls: NVIDIA 14 of 200, Flash-Lite 2 of 40, Hydrogen 0 of 10. There were 3 HTTP 503s (Super VL) and no 429. Evidence: `evaluation-results/holdout-final-20261124/grading.md` and `report.md`.
 - Answer chain: Gemma 4 31B returned HTTP 410 on 2 of 2 calls. The chain moves on only after 404, 429, 503, a timeout or a connection error (llm.py), so the 410 ended the chain and gemini-4-hydrogen was never tried. Both procedure cases retrieved their gold pages and then got no answer. The response body was not retained, so the cause of the 410 is unconfirmed.
