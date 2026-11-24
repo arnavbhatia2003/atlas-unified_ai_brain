@@ -1,0 +1,5 @@
+INFO:     127.0.0.1:6211 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1700 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1700 - "POST /api/chat HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1997 - "POST /api/chat HTTP/1.1" 200 OK
+INFO:     127.0.0.1:2158 - "POST /api/chat HTTP/1.1" 200 OK

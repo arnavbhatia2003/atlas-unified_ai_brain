@@ -1,0 +1,35 @@
+{
+  "checked_utc": "2026-11-24T20:14:01.357423+00:00",
+  "attempts_sent": 2,
+  "results": [
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "started_utc": "2026-11-24T20:13:28.828766+00:00",
+      "ok": true,
+      "reply": "OK",
+      "usage": {
+        "input_tokens": 23,
+        "output_tokens": 2,
+        "total_tokens": 25
+      },
+      "seconds": 22.931
+    },
+    {
+      "provider": "google_genai",
+      "model": "gemini-3.5-flash-lite",
+      "started_utc": "2026-11-24T20:13:52.431286+00:00",
+      "ok": true,
+      "reply": "OK",
+      "usage": {
+        "input_tokens": 8,
+        "output_tokens": 1,
+        "total_tokens": 9,
+        "input_token_details": {
+          "cache_read": 0
+        }
+      },
+      "seconds": 7.004
+    }
+  ]
+}
