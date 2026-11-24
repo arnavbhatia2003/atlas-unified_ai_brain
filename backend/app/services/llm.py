@@ -397,7 +397,8 @@ class ModelChain:
         message.response_metadata = {**(message.response_metadata or {}), 'atlas_provider': provider, 'atlas_model': model, 'atlas_fallbacks': index}
         return message
 
-    async def ainvoke(self, messages, **kwargs):
+    async def ainvoke(self, messages, *, bound_last=False, **kwargs):
+        """bound_last also gives the final member the availability timeout (short routing checks)."""
         members = self._eligible(messages)
         timeout = get_settings().chat_fallback_timeout_seconds
         for index, (provider, model) in enumerate(members):
@@ -405,7 +406,7 @@ class ModelChain:
             token = _single_attempt.set(True)
             try:
                 with fallback_pending(not last):
-                    async with dispatch_timeout(None if last else timeout):
+                    async with dispatch_timeout(None if last and not bound_last else timeout):
                         result = await self._client(provider, model).ainvoke(messages, **provider_kwargs(provider, kwargs))
             except ModelUnavailable:
                 if last:

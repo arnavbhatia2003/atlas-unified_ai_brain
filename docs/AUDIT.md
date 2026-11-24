@@ -2,6 +2,12 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Cross-provider fallback, offline — 25 November 2026
+Offline change for the next sealed run; no hosted call, no tracing. Evidence: `evaluation-results/holdout-final-20261125/`.
+- Topic check: the fixed 20 s deadline is replaced (SYSTEM.md, Model roles and fallback). Each text attempt, including Flash-Lite, has CHAT_FALLBACK_TIMEOUT_SECONDS from dispatch; the overall deadline is 2 × that timeout + 20 s (50 s at the default). Regressions: test_slow_topic_check_falls_back_to_the_next_fast_member, test_topic_check_fails_guarded_when_every_fast_member_is_slow and test_slow_topic_check_admission_never_falls_back.
+- Visual skip, confirmed unchanged: CHAT_VISUAL_MODELS lists Super VL, gemini-3.6-flash and gemini-3.8-flash. Gemma, gemini-4-hydrogen and Flash-Lite are skipped for page images. A visual turn with Super VL down therefore fails visibly. That is intended.
+- Fallback labels: overview rewrites now record their model and provider, as drafts already did. Evaluation reports now list fallback-written cases. No live call has exercised a cross-provider fallback yet.
+
 ## Practice-holdout fixes, offline — 24 November 2026
 Offline repairs for the run below; no hosted call, no tracing. Diagnosis used only the 12 holdout and 2 smoke cases that ran. The sealed 20 unrun cases were not opened. Evidence: `evaluation-results/holdout-fixes-20261124/part1/`.
 - Local admission (composites 2 and 5): a full rolling minute now waits for its next slot within the operation deadline and fails visibly only when the slot falls after it. Waits never start the fallback clock (417fb07). Regressions: test_local_minute_pacing_waits_for_the_next_slot_without_fallback and the deadline-bound rejections.

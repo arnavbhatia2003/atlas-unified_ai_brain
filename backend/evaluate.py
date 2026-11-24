@@ -271,6 +271,10 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
                             events.append(json.loads(line[5:]))
                 result = next((e["result"] for e in reversed(events) if e.get("step") == "complete"), {})
                 item.update({"result": result, **grade(case, result)})
+                # Fallback-written answers are graded separately from first-member answers.
+                generations = (result.get("metrics") or {}).get("generations") or []
+                item["answer_models"] = sorted({f"{g['answer_model']} ({g.get('answer_provider')})" for g in generations if g.get("answer_model")})
+                item["fallback_answer"] = any(g.get("fallbacks") for g in generations)
             except Exception as exc:
                 item.update({"automatic_checks_pass": False, "error_type": type(exc).__name__, "human_review_required": True})
             item.update({"seconds": round(time.perf_counter() - started, 3), "events": events})
@@ -278,6 +282,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
             save()
             print(f"{case['id']}: automatic checks {'PASS' if item['automatic_checks_pass'] else 'FAIL'}", flush=True)
     report["automatic_checks_passed"] = sum(c["automatic_checks_pass"] for c in report["cases"])
+    report["fallback_answer_cases"] = [c["case"]["id"] for c in report["cases"] if c.get("fallback_answer")]
     report["total"] = len(cases)
     report["human_review_complete"] = False
     save()

@@ -215,6 +215,32 @@ def test_evaluation_does_not_turn_startup_failure_into_model_case_results(monkey
     assert result["setup_error"] == "ConnectError" and result["cases"] == []
 
 
+def test_fallback_answers_are_labelled_and_listed_separately(monkeypatch, tmp_path):
+    import hashlib
+    import httpx
+    import evaluate
+    def complete(fallbacks):
+        generation = {'answer_model': 'google/gemma-4-31b-it' if fallbacks else 'super-vl', 'answer_provider': 'nvidia', 'fallbacks': fallbacks}
+        return {'step': 'complete', 'result': {'answer': 'Stated.', 'answer_mode': 'llm', 'metrics': {'generations': [generation]}}}
+    def handle(request):
+        if request.url.path == '/api/health':
+            hashes = {p.relative_to(evaluate.ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((evaluate.ROOT/'backend/app').rglob('*.py'))}
+            return httpx.Response(200, json={'checks': {'api': {'source_sha256': hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()}}})
+        fallbacks = int('fallback' in json.loads(request.read())['message'])
+        return httpx.Response(200, text=f'data: {json.dumps(complete(fallbacks))}\n\n')
+    client = httpx.Client
+    monkeypatch.setattr(evaluate.httpx, 'Client', lambda **kwargs: client(transport=httpx.MockTransport(handle), **kwargs))
+    cases = tmp_path / 'cases.json'
+    cases.write_text(json.dumps([{'id': 'first', 'question': 'Primary?', 'expected': 'answer'},
+                                 {'id': 'second', 'question': 'Use fallback?', 'expected': 'answer'}]))
+    output = tmp_path / 'report.json'
+    evaluate.run(cases, output, 'http://localhost')
+    report = json.loads(output.read_text(encoding='utf-8'))
+    assert [(c['answer_models'], c['fallback_answer']) for c in report['cases']] == [
+        (['super-vl (nvidia)'], False), (['google/gemma-4-31b-it (nvidia)'], True)]
+    assert report['fallback_answer_cases'] == ['second']
+
+
 @pytest.mark.parametrize('terminal', ['done', 'error', None])
 @pytest.mark.parametrize('source_format', ['pdf','png','jpg'])
 def test_corpus_upload_is_frozen_and_questions_do_not_start_before_terminal_success(monkeypatch, tmp_path, terminal, source_format):

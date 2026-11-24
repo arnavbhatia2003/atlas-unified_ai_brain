@@ -369,6 +369,57 @@ def test_slow_local_admission_never_falls_back(monkeypatch, ledger):
     assert 'model_fallback' not in events
 
 
+IN_SCOPE = '{"scope":"in_scope","intent":"ask","clarify":""}'
+
+
+async def hang(messages, kwargs):
+    await asyncio.Event().wait()
+
+
+def test_slow_topic_check_falls_back_to_the_next_fast_member(monkeypatch, members):
+    calls = members(chain_config(), {'first': hang, 'lite': IN_SCOPE})
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: llm.ModelChain('fast', 0.0, llm._LIMITS, None))
+    result, events = run_in_budget(lambda: chat._triage('How is firmware recovered?'))
+    assert result['scope'] == 'in_scope' and [m for m, _ in calls] == ['first', 'lite']
+    assert [(e['model'], e['reason']) for e in events if e['step'] == 'model_fallback'] == [('first', 'timeout')]
+
+
+def test_topic_check_fails_guarded_when_every_fast_member_is_slow(monkeypatch, members):
+    calls = members(chain_config(), {'first': hang, 'lite': hang})
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: llm.ModelChain('fast', 0.0, llm._LIMITS, None))
+    started = time.monotonic()
+    result, _ = run_in_budget(lambda: chat._triage('How is firmware recovered?'))
+    assert result['scope'] == 'unavailable' and result['error_type'] == 'TimeoutError'
+    assert [m for m, _ in calls] == ['first', 'lite'] and time.monotonic() - started < 2, 'The last member is bounded too'
+
+
+def test_slow_topic_check_admission_never_falls_back(monkeypatch, ledger):
+    open, close = ledger
+    nvidia, google = 'topic-slow-'+uuid4().hex, 'topic-unused-'+uuid4().hex
+    config = chain_config(chat_fast_model_chain=f'nvidia:{nvidia},google_genai:{google}')  # 0.05 s fallback timeout
+    sent, events = [], []
+    async def classify(messages, kwargs):
+        async with budget.nvidia_request(nvidia, messages, {}, kind='chat'):
+            sent.append(nvidia)
+        return AIMessage(content=IN_SCOPE)
+    monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: classify(messages, kw)))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: llm.ModelChain('fast', 0.0, llm._LIMITS, None))
+    reserve = budget._reserve_calls
+    async def slow_reserve(*args, **kwargs):
+        await asyncio.sleep(0.3)  # Six times the fallback timeout, spent before any request is sent.
+        return await reserve(*args, **kwargs)
+    monkeypatch.setattr(budget, '_reserve_calls', slow_reserve)
+    async def scenario():
+        await open(config, nvidia, google)
+        try:
+            with budget.chat_budget('topic-'+uuid4().hex, lambda step, message, **data: events.append(step)):
+                return await chat._triage('How is firmware recovered?')
+        finally:
+            await close()
+    assert asyncio.run(scenario())['scope'] == 'in_scope' and sent == [nvidia]
+    assert 'model_fallback' not in events
+
+
 def test_verification_failure_corrects_on_the_same_model_and_never_falls_back(monkeypatch, members):
     calls = members(chain_config(), {'first': '{"broken":true}', 'second': 'unused', 'third': 'unused'})
     monkeypatch.setattr(chat, 'get_answer_model', lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None))
