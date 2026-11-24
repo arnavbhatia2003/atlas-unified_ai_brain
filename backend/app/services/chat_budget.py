@@ -298,7 +298,8 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
         if state is not None:
             _reject(state,reason)
         raise ChatBudgetExceeded(reason)
-    seconds = min(remaining, max(60,paced_seconds+math.ceil(len(requests)/concurrency)*settings.chat_generation_timeout_seconds))
+    # One extra rolling minute lets admission wait for a window that earlier turn calls filled.
+    seconds = min(remaining, 60+paced_seconds+math.ceil(len(requests)/concurrency)*settings.chat_generation_timeout_seconds)
     if state is None:
         yield [None]*len(requests), seconds
         return
@@ -378,25 +379,36 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
         if (state['blocked'] and not own) or model!=p['model'] or estimated>p['estimated']:
             _reject(state,'The source request no longer fits its reserved model/input budget. No request was sent.')
         p['used'] = True
-        async with get_pool().acquire() as conn, conn.transaction():
-            await conn.execute('select pg_advisory_xact_lock(71920462)')
-            usage = await conn.fetchrow("""select
-                count(*) filter(where not pending and started_at>statement_timestamp()-interval '1 minute'
-                    and id!=$2 and (status!='cancelled' or actual_tokens is distinct from 0)) as minute_calls,
-                coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where not pending
-                    and started_at>statement_timestamp()-interval '1 minute' and id!=$2),0) as minute_tokens,
-                bool_or(provider_status=429) as cooling from chat_model_attempts
-                where provider=$3 and (model=$1 or $3='nvidia') and started_at>statement_timestamp()-interval '24 hours'""",model,p['id'],provider)
-            if time.monotonic()>=state['deadline']:
-                _reject(state,'The operation deadline has ended. No new provider request was sent.')
-            if usage['cooling'] and _fallback_pending.get():
-                _skip_model(state,'This provider/model returned HTTP 429 within the last 24 hours. No request was sent; no new key was used.',provider,model)
-            # Local pacing stays an operation stop: it must not spend a scarcer fallback allowance.
-            if usage['cooling'] or (provider=='google_genai' and usage['minute_tokens']+estimated>settings.gemini_max_estimated_tpm):
-                _reject(state,'Reserved source call paused by local token admission or a provider 429. No request was sent; retry later without changing keys.')
-            if usage['minute_calls'] >= max(1, math.floor(rpm)):
-                _reject(state,'The local rolling one-minute request allowance is full. No request was sent; retry later.')
-            await conn.execute('update chat_model_attempts set pending=false,started_at=statement_timestamp(),reserved_tokens=$2 where id=$1',p['id'],estimated)
+        while True:
+            async with get_pool().acquire() as conn, conn.transaction():
+                await conn.execute('select pg_advisory_xact_lock(71920462)')
+                usage = await conn.fetchrow("""select
+                    count(*) filter(where not pending and started_at>statement_timestamp()-interval '1 minute'
+                        and id!=$2 and (status!='cancelled' or actual_tokens is distinct from 0)) as minute_calls,
+                    coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where not pending
+                        and started_at>statement_timestamp()-interval '1 minute' and id!=$2),0) as minute_tokens,
+                    extract(epoch from min(started_at) filter(where not pending and started_at>statement_timestamp()-interval '1 minute' and id!=$2)
+                        + interval '1 minute' - statement_timestamp()) as next_slot,
+                    bool_or(provider_status=429) as cooling from chat_model_attempts
+                    where provider=$3 and (model=$1 or $3='nvidia') and started_at>statement_timestamp()-interval '24 hours'""",model,p['id'],provider)
+                if time.monotonic()>=state['deadline']:
+                    _reject(state,'The operation deadline has ended. No new provider request was sent.')
+                if usage['cooling'] and _fallback_pending.get():
+                    _skip_model(state,'This provider/model returned HTTP 429 within the last 24 hours. No request was sent; no new key was used.',provider,model)
+                if usage['cooling']:
+                    _reject(state,'Reserved source call paused by a provider 429. No request was sent; retry later without changing keys.')
+                full = usage['minute_calls'] >= max(1, math.floor(rpm)) or (
+                    provider=='google_genai' and usage['minute_tokens']+estimated>settings.gemini_max_estimated_tpm)
+                if not full:
+                    await conn.execute('update chat_model_attempts set pending=false,started_at=statement_timestamp(),reserved_tokens=$2 where id=$1',p['id'],estimated)
+                    break
+            # Local pacing waits for the oldest call to leave the rolling minute, under the operation deadline only:
+            # the fallback clock has not started, so a wait never becomes a provider timeout or selects another model.
+            wait = max(0.05, float(usage['next_slot'] or 0) + 0.05)
+            if time.monotonic()+wait >= state['deadline']:
+                _reject(state,'The local rolling one-minute request allowance is full and its next slot falls after the operation deadline. No request was sent; retry later.')
+            state['notify']('admission_wait',f'{model}: waiting {wait:.1f} s for the local one-minute request allowance',provider=provider,kind=kind,model=model,seconds=round(wait,3))
+            await asyncio.sleep(wait)
         if time.monotonic()>=state['deadline']:
             _reject(state,'The operation deadline has ended. No new provider request was sent.')
         if state['tokens']-p['estimated']+estimated>settings.chat_max_estimated_tokens:
@@ -507,19 +519,20 @@ def nvidia_request_in_thread(model,messages,kwargs,output_limit=0,*,kind):
         loop=None
     if loop is state['loop']:
         _reject(state,'Synchronous NVIDIA work must run in a worker thread so its budget can be admitted safely.')
-    def on_loop(coroutine):
+    def on_loop(coroutine,timeout=10):
         try:
             future=asyncio.run_coroutine_threadsafe(coroutine,state['loop'])
         except BaseException:
             coroutine.close()
             raise
         try:
-            return future.result(timeout=10)
+            return future.result(timeout=timeout)
         except BaseException:
             future.cancel()
             raise
     request=nvidia_request(model,messages,kwargs,output_limit,kind=kind)
-    record=on_loop(request.__aenter__())
+    # Admission may wait for the local one-minute allowance until the operation deadline.
+    record=on_loop(request.__aenter__(),max(10,state['deadline']-time.monotonic()+1))
     try:
         yield record
     except BaseException as error:

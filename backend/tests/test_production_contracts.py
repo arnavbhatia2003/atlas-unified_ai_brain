@@ -213,6 +213,8 @@ def test_health_alerts_on_failed_jobs_provider_cooldown_and_quota_pressure(monke
         finally: await conn.close()
     with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
         assert not any(a.get('model')==model for a in client.get('/api/health').json()['checks']['alerts'].get('items',[]))
+        from app.main import settings as running
+        assert client.get('/api/health').json()['checks']['api']['turn_limits']=={'max_model_calls':running.chat_max_model_calls,'timeout_seconds':running.chat_timeout_seconds}
         try:
             asyncio.run(database("insert into document_jobs(id,kind,label,status,inputs,finished_at) values($1,'upload','Alert case','error','[]',now())",job))
             asyncio.run(database("""insert into chat_model_attempts(run_id,model,status,reserved_tokens,provider_status,provider)

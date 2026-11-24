@@ -286,7 +286,8 @@ def test_rejected_visual_claim_fails_visibly_after_one_correction(monkeypatch):
     monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step':step, 'message':message, **data}))
     answer = asyncio.run(chat._stream_grounded_answer('', '', {}, question='Which way does the arrow show flow?', visuals=pages))
     assert answer == ''
-    assert names.count('ClaimAnswer') == 2 and names.count('ClaimSupport') == 2
+    # The unchanged second draft keeps its isolated rejection without a second check; coverage reruns.
+    assert names.count('ClaimAnswer') == 2 and names.count('ClaimSupport') == 1 and names.count('AnswerCoverage') == 2
     assert not [e for e in events if e['step'] in ('answer_evidence', 'token')]
     final = [e for e in events if e['step'] == 'answer_validation'][-1]
     assert final['message'].startswith('Answer unavailable')

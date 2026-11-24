@@ -2,6 +2,15 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Practice-holdout fixes, offline — 24 November 2026
+Offline repairs for the run below; no hosted call, no tracing. Diagnosis used only the 12 holdout and 2 smoke cases that ran. The sealed 20 unrun cases were not opened. Evidence: `evaluation-results/holdout-fixes-20261124/part1/`.
+- Local admission (composites 2 and 5): a full rolling minute now waits for its next slot within the operation deadline and fails visibly only when the slot falls after it. Waits never start the fallback clock (417fb07). Regressions: test_local_minute_pacing_waits_for_the_next_slot_without_fallback and the deadline-bound rejections.
+- Claim check (composites 4 and 5): the server recomputes explicit arithmetic and comparisons and requires their operands in the cited spans; the model check may accept a correct derivation. Recorded upload metadata can support a document name, not an unstated edition. Regressions: derived-claim, wrong-derivation and metadata tests in test_answer_flow.py. Whether Super VL now accepts composite 5's claim is unmeasured until the live re-test.
+- Retrieval (composite 4): a page-boundary split now returns both halves (replay: handbook p48 restored, no case lost a page group). The list can grow from 12 to 15 passages.
+- Calls: one rerank request per query instead of two, and a correction rechecks only changed claims. The hosted endpoint has not yet received a 36-passage rerank request. If it rejects one, retrieval keeps the fused ranking and shows a warning.
+- Diagnosis corrected: the TI answer's "PDF processing is incomplete" note came from unreadable pages 85-86, not from `semantic_index`. Answers now name such pages. Separately, `manage.py reembed` left `semantic_index` "incomplete" after full coverage; the indexer now stores the current label.
+- Runner: evaluation runners now reserve per case the backend's reported CHAT_MAX_MODEL_CALLS. The 40 and 24 came from the two runner shells' environments.
+
 ## Practice holdout run — 24 November 2026
 This run used HEAD f6cc0ed, retained app database, one worker, NVIDIA_MAX_RPM=20 and a 30 s pause between cases. It made 178 of 200 counted NVIDIA calls, at most 182 because 4 Super VL attempts started and were cancelled, no Gemini call and no 429/503. The runner's count omits started-then-cancelled attempts. The Codespace was used for 8–13 minutes, for coop pages 1–4 only, and Shutdown was confirmed. The cases are agent-authored practice cases; this is not T26. Of 12 holdout cases that ran (of 26), 4 passed. Critical errors: 1 of 12. False abstentions: 6 of 12. Smoke: 1 of 1 completed passed. The per-case first failed stages are in `evaluation-results/practice-holdout-20261123/report.md`. Findings only; no code changed:
 - Handwriting: Codespace Docling OCR of the rotated 1977 E-15 sample (coop p2) kept none of the handwritten values and lost the dates of the X marks. Super VL then misread the original page in 3 of 3 composites: 3 wrong drafts, all blocked by the claim check. In composite 3 the answer and both checks let a false handwritten premise (−30 °F; the form shows −15 °F) pass uncorrected. Dosing values were right by coincidence.
@@ -10,7 +19,7 @@ This run used HEAD f6cc0ed, retained app database, one worker, NVIDIA_MAX_RPM=20
 - Retrieval: a rule split across handbook pp. 48–49 returned only the second chunk.
 - Service: Super VL timed out and the Gemma fallback failed with SocketTimeoutError, with no HTTP status (table-fpr-calibration-10in).
 - `GET /api/documents` returned HTTP 500 three times after the 33 MB upload, caused by a database TimeoutError. A repeat took 9.2 s.
-- The stored `semantic_index` label stays "incomplete" after a complete re-embed, so answers show "PDF processing is incomplete".
+- The stored `semantic_index` label stays "incomplete" after a complete re-embed. (Corrected above: the answer note came from unreadable pages.)
 
 ## Embedding and reranker migration — 24 November 2026
 Runtime now uses nvidia/nemotron-3.5-embed-1b (2048 native) and nvidia/nemotron-3.5-rerank-8b (SYSTEM.md decision). Reranker screen: rerank-8b returned HTTP 200 with the correct order after endpoint registration (the pinned SDK first posted it to /v1/ranking, HTTP 404); llama-nemotron-rerank-1b-v2 returned HTTP 410 (end of life 2026-08-25). The live results from 16 to 23 November ran without reranking: every retained hybrid-path case in that window shows `pdf_hybrid_rrf` with a reranking-unavailable warning, or keyword retrieval; whole-document cases do not rerank. Reranker failures now record HTTP status and Retry-After in the ledger and log class and status (regression: test_retired_reranker_410_is_recorded_and_visible); this closes the open item below.

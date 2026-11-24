@@ -14,7 +14,7 @@ from app.services.documents import DocChunk, DocTable, ParsedDocument, _extract_
 def isolate_source_span_unit_checks(monkeypatch):
     # Literal-source tests isolate the separate, fallible semantic checker.
     from app.workflows import chat
-    async def checked(*args): return []
+    async def checked(*args, **kwargs): return []
     monkeypatch.setattr(chat, "_check_claim_support", checked)
 
 
@@ -277,6 +277,7 @@ def test_rejected_embedding_input_is_isolated_recorded_and_not_resent(monkeypatc
                 assert calls == [8, 4, 2]
                 async with pool.acquire() as conn:
                     assert await conn.fetchval("select count(*) from document_chunks where document_id=$1 and embedding is not null", doc) == 4
+                    assert await conn.fetchval("select parsed->'raw'->>'semantic_index' from document_parses where id=$1", doc) == 'incomplete'
                 outage.clear()
                 calls.clear()
                 assert await document_index.index_document_embeddings(pool, doc) == 'ready_except_rejected'
@@ -292,6 +293,8 @@ def test_rejected_embedding_input_is_isolated_recorded_and_not_resent(monkeypatc
                 assert await document_index.index_document_embeddings(pool, doc) == 'ready_except_rejected' and calls == []
                 async with pool.acquire() as conn:
                     assert len(json.loads(await conn.fetchval("select parsed->'raw'->'parse_warnings' from document_parses where id=$1", doc))) == 2
+                    # A re-embed outside upload replaces the stale stored label.
+                    assert await conn.fetchval("select parsed->'raw'->>'semantic_index' from document_parses where id=$1", doc) == 'ready_except_rejected'
             finally:
                 async with pool.acquire() as conn:
                     await conn.execute('delete from document_parses where id=$1', doc)

@@ -16,7 +16,7 @@ def response(kwargs, text='Inspection interval is 17 days.'):
 
 
 def test_answer_subgraph_forwards_progress_and_publishes_only_after_review(monkeypatch):
-    async def checked(*args):
+    async def checked(*args, **kwargs):
         return []
     class Model:
         async def ainvoke(self, messages, **kwargs):
@@ -96,7 +96,7 @@ def test_review_outage_does_not_regenerate_or_publish(monkeypatch):
         async def ainvoke(self, messages, **kwargs):
             calls.append(messages)
             return response(kwargs)
-    async def unavailable(*args):
+    async def unavailable(*args, **kwargs):
         error = ValueError('quota body must not become correction feedback')
         error.status_code = 429
         raise error
@@ -130,7 +130,7 @@ def test_stream_usage_totals_include_all_chunks(monkeypatch):
             text = response(kwargs).content
             yield AIMessageChunk(content=text[:10], usage_metadata={'input_tokens': 30, 'output_tokens': 2, 'total_tokens': 32})
             yield AIMessageChunk(content=text[10:], usage_metadata={'input_tokens': 0, 'output_tokens': 5, 'total_tokens': 5})
-    async def checked(*args):
+    async def checked(*args, **kwargs):
         return []
     monkeypatch.setattr(chat, 'get_answer_model', lambda: Model())
     monkeypatch.setattr(chat, '_check_claim_support', checked)
@@ -138,3 +138,85 @@ def test_stream_usage_totals_include_all_chunks(monkeypatch):
     asyncio.run(chat._stream_grounded_answer('', '', {'p1': 'Inspection interval is 17 days.'}))
     usage = next(e['metrics'] for e in events if e['step'] == 'generation_complete')
     assert (usage['input_tokens'], usage['output_tokens'], usage['total_tokens']) == (30, 7, 37)
+
+
+def _span(kwargs, definition):
+    schema = kwargs['response_format']['json_schema']['schema']
+    return schema['$defs'][definition]['properties']['evidence']['items']['enum'][0]
+
+
+def test_correction_rechecks_only_changed_claims_and_always_reruns_coverage(monkeypatch):
+    """Identical claim text and evidence reuse the isolated verdict, including a rejection; coverage reruns."""
+    drafts = [['Charge 1.5 quarts.', 'Use 9 containers.'], ['Charge 1.5 quarts.', 'Use four containers.']]
+    checked, events = [], []
+    class Answer:
+        async def ainvoke(self, messages, **kwargs):
+            texts = drafts[len([e for e in events if e['step'] == 'generation_complete'])]
+            span = _span(kwargs, '_ClaimReferences')
+            return SimpleNamespace(content=json.dumps({'answerable': True, 'claims': [{'text': t, 'evidence': [span]} for t in texts]}))
+    class Checks:
+        async def ainvoke(self, messages, **kwargs):
+            name = kwargs['response_format']['json_schema']['name']
+            if name == 'AnswerCoverage':
+                checked.append('coverage')
+                return SimpleNamespace(content=json.dumps({'requirements': [{'fact': 'Charge', 'evidence': [_span(kwargs, '_RequiredFact')], 'covered': True}]}))
+            claim = json.loads(messages[1].content)['claims'][0]
+            checked.append(claim['text'])
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': '9' not in claim['text'], 'reason': 'checked'}]}))
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: Answer())
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
+    answer = asyncio.run(chat._stream_grounded_answer('', 'How much?', {'p1': 'Charge 1.5 quarts. Use four containers.'}, question='How much?'))
+    assert 'four containers' in answer
+    assert checked == ['Charge 1.5 quarts.', 'Use 9 containers.', 'coverage', 'Use four containers.', 'coverage']
+    assert next(e for e in events if e['step'] == 'claim_check_reused')['claims'] == [0]
+
+
+def test_unchanged_rejected_claim_stays_rejected_without_a_new_check(monkeypatch):
+    calls = []
+    async def run():
+        claim = {'text': 'Use 9 containers.', 'support': [{'citation': 'p1', 'quote': 'Use four containers.'}]}
+        verdicts = {chat._claim_key(claim): (False, 'Value differs')}
+        monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: pytest.fail('A known verdict must not be resent'))
+        return await chat._check_claim_support([claim], {'p1': 'Use four containers.'}, verdicts=verdicts)
+    monkeypatch.setattr(chat, 'emit', lambda *a, **k: calls.append(a))
+    assert asyncio.run(run()) == [{'claim': 0, 'error': 'Value differs'}]
+
+
+@pytest.mark.parametrize('text,problem', [
+    ('The charge plus four additions is 1.5 + 4 × 1.5 = 7.5 qt, which is less than 8 qt.', None),
+    ('1.5 qt + 4 x 1.5 qt = 7.5 qt ≤ 8 qt', None),
+    ('1.5 + 4 × 1.5 = 9 qt', 'does not recompute'),
+    ('1.5 + 4 × 1.5 = 7.5 qt, which is more than 8 qt', 'is false'),
+    ('2.5 + 4 × 1.5 = 8.5 qt', 'operand 2.5 is not stated'),
+    ('8 qt ≥ 7.5 qt', 'operand 7.5 is not stated'),
+    ('Four 2-quart containers hold 8 quarts.', None),
+])
+def test_derived_claim_operands_are_checked_against_spans_and_recomputed(text, problem):
+    quote = 'Initial charge 1.5 quarts; add 1.5 quarts at each level. Four 2-quart containers, 8 quarts in total.'
+    issue = chat._arithmetic_issue({'text': text, 'support': [{'citation': 'p1', 'quote': quote}]})
+    assert issue is None if problem is None else problem in issue
+
+
+def test_wrong_derivation_is_rejected_even_when_the_model_check_accepts_it(monkeypatch):
+    class Checks:
+        async def ainvoke(self, messages, **kwargs):
+            claim = json.loads(messages[1].content)['claims'][0]
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': True, 'reason': 'accepted'}]}))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
+    monkeypatch.setattr(chat, 'emit', lambda *a, **k: None)
+    claim = {'text': '1.5 + 4 × 1.5 = 9 qt', 'support': [{'citation': 'p1', 'quote': 'Add 1.5 quarts four times.'}]}
+    issues = asyncio.run(chat._check_claim_support([claim], {'p1': 'Add 1.5 quarts four times.'}))
+    assert len(issues) == 1 and 'does not recompute' in issues[0]['error']
+
+
+def test_claim_check_offers_recorded_metadata_and_derivation_rule_not_headers(monkeypatch):
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: SimpleNamespace())
+    claim = {'text': 'Observing Handbook No. 2 gives the rule.', 'support': [{'citation': 'PDF:1:p49:c84', 'quote': 'raise today’s MAXIMUM'}]}
+    documents = {'PDF:1:p49:c84': {'document': 'observing-handbook-2.pdf', 'physical_page': 49}, 'PDF:2:p1:c0': {'document': 'other.pdf', 'physical_page': 1}}
+    requests, _ = chat._prepare_claim_checks([claim], {'PDF:1:p49:c84': 'raise today’s MAXIMUM'}, '', {}, documents=documents)
+    system, human = requests[0][1][0].content, json.loads(requests[0][1][1].content)
+    assert human['recorded_document_metadata'] == {'PDF:1:p49:c84': {'document': 'observing-handbook-2.pdf', 'physical_page': 49}}
+    assert 'DERIVED by explicit arithmetic' in system and 'recompute' in system
+    assert 'edition, year or author that neither that record nor the cited evidence states is unsupported' in system
+    assert 'Section headers are search aids, not metadata' in system

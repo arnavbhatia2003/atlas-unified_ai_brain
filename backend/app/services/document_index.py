@@ -117,10 +117,16 @@ async def index_document_embeddings(pool, document_id):
                   and evidence->>'index_version' is not distinct from $6
             """, [(document_id,r['chunk_index'],model,r['text'],r['section'],r['index_version']) for r,v in results if v is None])
 
+    async def record(conn, status):
+        # Keep the stored label current after `manage.py reembed`, not only after an upload.
+        await conn.execute("""update document_parses set parsed=jsonb_set(parsed,'{raw,semantic_index}',to_jsonb($2::text))
+            where id=$1 and parsed ? 'raw' and parsed->'raw'->>'semantic_index' is distinct from $2""", document_id, status, timeout=60)
+        return status
     # Bound each batch; the shared provider limiter also applies to these calls.
     for start in range(0, len(rows), 50):
         if not await embed(rows[start:start+50]):
-            return "incomplete"
+            async with pool.acquire() as conn:
+                return await record(conn, "incomplete")
     async with pool.acquire() as conn:
         async with conn.transaction():
             missing = await conn.fetchval(f"select exists(select 1 from document_chunks where document_id=$1 and {STALE_EMBEDDING})", document_id, model)
@@ -136,4 +142,4 @@ async def index_document_embeddings(pool, document_id):
                 where id=$1 and parsed ? 'raw' and ($2::text is not null or exists(
                     select 1 from jsonb_array_elements(coalesce(parsed->'raw'->'parse_warnings','[]')) w where left(w#>>'{}',length($3))=$3))
             """, document_id, warning, REJECTION_WARNING, timeout=60)  # Large parse records exceed the pool's 10 s default.
-    return "incomplete" if missing else "ready_except_rejected" if pages else "ready"
+            return await record(conn, "incomplete" if missing else "ready_except_rejected" if pages else "ready")

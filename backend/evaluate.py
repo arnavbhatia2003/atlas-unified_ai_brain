@@ -64,6 +64,14 @@ def grade(case, result):
     return {"automatic_checks_pass": all(checks.values()), "checks": checks, "used_citations": used, "human_review_required": True}
 
 
+def turn_call_reservation(health):
+    """Calls to reserve per case: the running backend's CHAT_MAX_MODEL_CALLS, never the runner's own environment."""
+    value = ((health.get('checks') or {}).get('api') or {}).get('turn_limits', {}).get('max_model_calls')
+    if type(value) is not int or value < 1:
+        raise ValueError('Backend health does not report its per-turn model-call cap; restart Atlas from this checkout')
+    return value
+
+
 def request_for_case(case, binding=None):
     from app.api.routes import ChatRequest
     selected_keys = [key for key in ('document_id','document_ids','document_key','document_keys') if case.get(key) is not None]
@@ -190,6 +198,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
             runtime_hash = health.json().get('checks', {}).get('api', {}).get('source_sha256')
             source_hash = hashlib.sha256(json.dumps(report['code_sha256'], sort_keys=True).encode()).hexdigest()
             report['runtime_source_sha256'] = runtime_hash
+            report['runtime_turn_limits'] = health.json().get('checks', {}).get('api', {}).get('turn_limits')
             if runtime_hash != source_hash:
                 report.update({'setup_error':'stale_or_unidentified_backend', 'total':0, 'human_review_complete':False})
                 save()

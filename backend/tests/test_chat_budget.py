@@ -1,6 +1,7 @@
 """Quota admission uses the disposable database and no hosted services."""
 import asyncio
 import json
+import time
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from uuid import uuid4
@@ -1019,7 +1020,8 @@ def test_rolling_request_limit_survives_operation_boundary(review_environment, p
                 first = await admit(config.chat_model, 'chat')
                 await budget.finish_google_call(first, status='cancelled')
             kind = 'embedding' if provider == 'nvidia' else 'chat'
-            with budget.chat_budget('minute-blocked', lambda *args, **kwargs: None):
+            with budget.chat_budget('minute-blocked', lambda *args, **kwargs: None) as state:
+                state['deadline'] = time.monotonic() + 2  # Admission waits only while the next slot fits the deadline.
                 with pytest.raises(budget.ChatBudgetExceeded, match='one-minute request'):
                     await admit(config.chat_fast_model, kind)
 

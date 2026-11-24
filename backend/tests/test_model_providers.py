@@ -27,6 +27,8 @@ def test_reranker_factory_keeps_the_sdk_client_identity(monkeypatch):
     ranker=llm.get_reranker(7)
     assert len(seen)==1 and seen[0]['cls']=='NVIDIARerank'
     assert ranker.top_n==7 and ranker.model==llm.get_settings().rerank_model
+    # One request scores the whole 36-candidate PDF pool (two SDK-default batches before).
+    assert ranker.max_batch_size>=36
 
 
 @pytest.mark.parametrize('async_call',[False,True])
@@ -191,7 +193,7 @@ def test_final_answer_uses_primary_and_ignores_reasoning_blocks(monkeypatch):
             answer = {"answerable":True,"claims":[{"text":"Inspect every 17 days.","evidence":[span]}]}
             return SimpleNamespace(content=[{"type":"reasoning","reasoning":"not answer JSON"},
                 {"type":"text","text":json.dumps(answer)}])
-    async def checked(*args):
+    async def checked(*args, **kwargs):
         calls.append("check")
         return []
     monkeypatch.setattr(chat, "get_answer_model", lambda: Primary())

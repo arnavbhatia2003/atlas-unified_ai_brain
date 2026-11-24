@@ -412,3 +412,41 @@ def test_upload_size_boundary_rejects_before_job_creation(monkeypatch,total_limi
     with pytest.raises(HTTPException) as error:
         asyncio.run(routes.documents_ingest([File(),File()] if total_limit else [File()]))
     assert error.value.status_code == 413
+
+
+def test_rule_split_across_a_page_keeps_both_halves_within_the_passage_budget():
+    """A rule that starts at a page end is returned with its continuation; lower-ranked passages yield the slot."""
+    from app.workflows.retrieval import _with_continuations
+    def row(index, page, text):
+        return {'id': 7, 'chunk_index': index, 'page': page, 'text': text, 'filename': 'manual.pdf', 'status': 'processed',
+                'sha256': 'a'*64, 'evidence': '{}', 'section': '', 'rank': 0.0}
+    stored = {
+        3: row(3, 48, 'HEADER\r\nToday\'s maximum must be at least as high as the higher of today\'s or yesterday\'s\r\n37'),
+        4: row(4, 49, 'HEADER\r\nmaximum temperature is displayed as 62, raise it to 64.'),
+        9: row(9, 60, 'An unrelated complete sentence.'),
+        12: row(12, 70, 'Another complete sentence.'),
+    }
+    requested = []
+    class Conn:
+        async def fetch(self, query, ids, indexes):
+            requested.append(list(zip(ids, indexes)))
+            return [stored[i] for d, i in zip(ids, indexes) if d == 7 and i in stored]
+    ranked = [stored[4], stored[9], stored[12]]
+    result = asyncio.run(_with_continuations(Conn(), ranked, 12))
+    # The missing first half is placed before its continuation; no ranked passage is displaced.
+    assert [r['chunk_index'] for r in result] == [3, 4, 9, 12]
+    assert requested == [[(7, 3)]]
+    # Complete passages need no extra lookup.
+    assert asyncio.run(_with_continuations(Conn(), [stored[9], stored[12]], 12)) == [stored[9], stored[12]]
+    # A passage ending without a sentence end pulls the next stored chunk after it.
+    assert [r['chunk_index'] for r in asyncio.run(_with_continuations(Conn(), [stored[3], stored[9]], 12))] == [3, 4, 9]
+    # Same-page windows already overlap, so a same-page neighbour is not added.
+    stored[2] = row(2, 48, 'Earlier text on the same page.')
+    stored[3] = {**stored[3], 'text': 'continues on this page.'}
+    assert [r['chunk_index'] for r in asyncio.run(_with_continuations(Conn(), [stored[3]], 12))] == [3]
+    # At most k//4 neighbours are added.
+    many = {i: row(i, i, f'part {i} continues') for i in range(20)}
+    class Many:
+        async def fetch(self, query, ids, indexes):
+            return [many[i] for i in indexes if i in many]
+    assert len(asyncio.run(_with_continuations(Many(), [many[i] for i in range(1, 20, 3)][:4], 4))) == 5

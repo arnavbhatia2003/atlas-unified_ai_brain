@@ -1,6 +1,7 @@
 """Ordered model-role fallback, without hosted calls or tracing."""
 import asyncio
 import json
+import time
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -304,15 +305,44 @@ def test_local_minute_pacing_stops_instead_of_spending_a_fallback_allowance(monk
     async def scenario():
         await open(config, nvidia, google)
         try:
-            with budget.chat_budget('pace-'+uuid4().hex, lambda *a, **k: None):
+            with budget.chat_budget('pace-'+uuid4().hex, lambda *a, **k: None) as state:
                 chain = llm.ModelChain('answer', 0.0, llm._LIMITS, None)
                 await chain.ainvoke([HumanMessage(content='q')])
-                with pytest.raises(budget.ChatBudgetExceeded, match='one-minute'):
+                state['deadline'] = time.monotonic() + 2  # The next slot (~60 s) cannot fit the remaining deadline.
+                with pytest.raises(budget.ChatBudgetExceeded, match='one-minute.*after the operation deadline'):
                     await chain.ainvoke([HumanMessage(content='q')])
         finally:
             await close()
     asyncio.run(scenario())
     assert sent == [nvidia]
+
+
+def test_local_minute_pacing_waits_for_the_next_slot_without_fallback(monkeypatch, ledger):
+    """A full rolling minute delays admission within the deadline; the wait is not provider time."""
+    open, close = ledger
+    nvidia, google = 'chain-wait-'+uuid4().hex, 'chain-spare-'+uuid4().hex
+    config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}', nvidia_max_rpm=1)  # 0.05 s fallback timeout
+    sent, events = [], []
+    monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: scripted(model, k['provider'], sent)(messages, kw)))
+    async def scenario():
+        await open(config, nvidia, google)
+        try:
+            with budget.chat_budget('wait-'+uuid4().hex, lambda step, message, **data: events.append((step, data))):
+                chain = llm.ModelChain('answer', 0.0, llm._LIMITS, None)
+                await chain.ainvoke([HumanMessage(content='q')])
+                async with budget.get_pool().acquire() as conn:
+                    # The earlier call leaves the rolling minute in ~0.4 s, eight times the fallback timeout.
+                    await conn.execute("update chat_model_attempts set started_at=now()-interval '59.6 seconds' where model=$1", nvidia)
+                started = time.monotonic()
+                result = await chain.ainvoke([HumanMessage(content='q')])
+                return result, time.monotonic() - started
+        finally:
+            await close()
+    result, waited = asyncio.run(scenario())
+    assert result.response_metadata['atlas_model'] == nvidia and sent == [nvidia, nvidia]
+    assert waited >= 0.3
+    steps = [step for step, _ in events]
+    assert 'admission_wait' in steps and 'model_fallback' not in steps and 'budget_rejected' not in steps
 
 
 def test_slow_local_admission_never_falls_back(monkeypatch, ledger):

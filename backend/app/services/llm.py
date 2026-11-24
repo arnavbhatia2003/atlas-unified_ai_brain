@@ -522,7 +522,9 @@ def get_reranker(top_n: int = 8) -> NVIDIARerank:
         # The installed SDK predates this model and would post to {base_url}/ranking (HTTP 404); use NVIDIA's hosted retrieval path.
         register_model(Model(id=settings.rerank_model, model_type='ranking', client='NVIDIARerank',
                              endpoint=f'https://ai.api.nvidia.com/v1/retrieval/{settings.rerank_model}/reranking'))
-    return NVIDIARerank(model=settings.rerank_model, top_n=top_n)
+    # The SDK default of 32 split every 36-candidate PDF pool into two calls; NVIDIA documents 1-512 passages per
+    # Nemotron 3.5 Rerank request, so one call now ranks the whole pool in a single comparable batch.
+    return NVIDIARerank(model=settings.rerank_model, top_n=top_n, max_batch_size=64)
 
 
 def resilient(runnable: Runnable) -> Runnable:

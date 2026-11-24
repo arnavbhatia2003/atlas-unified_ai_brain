@@ -115,6 +115,23 @@ def test_pdf_chat_distinguishes_model_answer_and_fallback(monkeypatch, mode):
         assert "processing is incomplete" not in state["result"]["answer"]
 
 
+def test_processed_pdf_with_unreadable_pages_names_them_instead_of_incomplete_processing(monkeypatch):
+    from app.workflows import chat
+    from app.workflows.retrieval import RetrievedRecord
+    class Connection:
+        async def fetch(self, *args): return []
+    async def search(conn, message, document_id):
+        return [RetrievedRecord(citation="PDF:22:p3:c6", system="test.pdf", text="Interval: 3 days.", raw={"document_status":"processed","unreadable_pages":[85,86],"filename":"test.pdf","page":3})]
+    async def answer(system, human, citations, **kwargs):
+        assert kwargs['documents'] == {"PDF:22:p3:c6": {"document": "test.pdf", "physical_page": 3}}
+        return "3 days [PDF:22:p3:c6]"
+    monkeypatch.setattr(chat, "document_search", search)
+    monkeypatch.setattr(chat, "_stream_grounded_answer", answer)
+    state = asyncio.run(build_chat_graph().ainvoke({"conn": Connection(), "message": "What is the interval?", "document_id": 22, "stages": []}))
+    result = state["result"]["answer"]
+    assert "processing is incomplete" not in result and "test.pdf (pages 85, 86)" in result and state["result"]["coverage_warning"]
+
+
 def test_chat_asset_lookup_path_is_grounded_without_llm(monkeypatch):
     from app.workflows import chat
     monkeypatch.setattr(chat,'get_fast_chat_model',lambda: (_ for _ in ()).throw(AssertionError('A source-less lookup must not call a model')))

@@ -140,7 +140,10 @@ async def health() -> JSONResponse:
             content={
                 "status": "healthy" if registry.healthy else "unhealthy",
                 "checks": {
-                    "api": {"ok": True, "source_sha256": RUNTIME_SOURCE_SHA256},
+                    "api": {"ok": True, "source_sha256": RUNTIME_SOURCE_SHA256,
+                            # Per-turn caps the running process enforces, so evaluation runners reserve from the real config.
+                            "turn_limits": {"max_model_calls": settings.chat_max_model_calls,
+                                            "timeout_seconds": settings.chat_timeout_seconds}},
                     "database": {"ok": True, **db},
                     "docling": ocr,
                     "upload_worker": {"ok": registry.healthy},

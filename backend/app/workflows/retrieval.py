@@ -791,6 +791,68 @@ def document_overview_request(message: str) -> bool:
     return bool(re.fullmatch(r"\s*(?:please\s+)?(?:(?:explain|summari[sz]e|give (?:me )?an? overview of)\s+" + reference + r"|what is\s+" + reference + r"(?:\s+about)?|what are (?:the )?main (?:topics|sections) (?:of|in)\s+" + reference + r")(?:\s+and cite (?:the )?relevant pages)?[.!?]*\s*", message, re.I))
 
 
+_NO_LOWERCASE = re.compile(r"[^a-z]*")  # Running headers and page numbers carry no lowercase text.
+
+
+def _text_lines(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def _opens_mid_sentence(text: str) -> bool:
+    lines = _text_lines(text)
+    while lines and _NO_LOWERCASE.fullmatch(lines[0]):
+        lines.pop(0)
+    return bool(lines) and lines[0][:1].islower()
+
+
+def _ends_mid_sentence(text: str) -> bool:
+    lines = _text_lines(text)
+    while lines and _NO_LOWERCASE.fullmatch(lines[-1]):
+        lines.pop()
+    return bool(lines) and not re.search(r"[.!?:;)\]\"'”’]$", lines[-1])
+
+
+async def _with_continuations(conn: Any, rows: list, k: int) -> list:
+    """Add the other half of a sentence or rule split across a page boundary.
+
+    Only a passage that starts (or ends) mid-sentence at a page boundary gets its neighbour; same-page windows
+    already overlap. Missing beginnings come first, then missing tails, each in rank order. At most k//4 neighbours
+    are added and no ranked passage is displaced (displacing them lost gold pages in the development replay), so the
+    list stays within k + k//4 passages; per-turn token admission still bounds the prompt. Neighbours are stored
+    chunks with their own citations, so quote custody is unchanged.
+    """
+    key = lambda r: (r['id'], r['chunk_index'])
+    present = {key(r) for r in rows}
+    wanted = []
+    for r in rows:
+        if r['chunk_index'] > 0 and _opens_mid_sentence(r['text']):
+            wanted.append((key(r), (r['id'], r['chunk_index']-1)))
+        if _ends_mid_sentence(r['text']):
+            wanted.append((key(r), (r['id'], r['chunk_index']+1)))
+    # A missing beginning (the rule's subject or condition) outranks a missing tail.
+    wanted = sorted(((anchor, n) for anchor, n in wanted if n not in present), key=lambda item: item[1][1] > item[0][1])
+    if not wanted or k < 4:
+        return rows
+    found = {key(r): r for r in await conn.fetch("""
+        select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,0::real as rank
+        from unnest($1::bigint[],$2::int[]) as w(document_id,chunk_index)
+        join document_chunks c on c.document_id=w.document_id and c.chunk_index=w.chunk_index
+        join document_parses d on d.id=c.document_id
+    """, [n[0] for _, n in wanted], [n[1] for _, n in wanted])}
+    by_key = {key(r): r for r in rows}
+    attached = {}
+    for anchor, n in wanted:
+        if anchor not in attached and n in found and found[n]['page'] != by_key[anchor]['page'] and n not in attached.values() and len(attached) < k//4:
+            attached[anchor] = n
+    if not attached:
+        return rows
+    ordered = []
+    for r in rows:
+        n = found[attached[key(r)]] if key(r) in attached else None
+        ordered += ([n] if n and n['chunk_index'] < r['chunk_index'] else []) + [r] + ([n] if n and n['chunk_index'] > r['chunk_index'] else [])
+    return ordered
+
+
 async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12, *, document_ids: list[int] | None = None) -> list[RetrievedRecord]:
     """Whole short documents, diverse overview passages, or hybrid passage search."""
     import re
@@ -918,7 +980,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 heads.setdefault(candidate[0], candidate)
             if len(heads) > len({candidate[0] for candidate in ordered}):
                 ordered = list(dict.fromkeys([*heads.values(), *ordered]))[:k]
-        rows = [by_id[rid] for rid in ordered]
+        rows = await _with_continuations(conn, [by_id[rid] for rid in ordered], k)
     if method == 'document_overview':
         # Bound overview context while preserving the original citation handles.
         bounded = []

@@ -351,3 +351,11 @@ def test_model_check_uses_the_live_contract_without_needing_a_database(monkeypat
     monkeypatch.setattr(chat,"_triage",classified)
     monkeypatch.setattr(manage,"get_settings",lambda: SimpleNamespace(chat_fast_model="configured"))
     assert asyncio.run(manage.run("check-model")) == code
+
+
+def test_runner_reserves_the_backend_turn_cap_not_its_own_environment():
+    from evaluate import turn_call_reservation
+    assert turn_call_reservation({'checks': {'api': {'turn_limits': {'max_model_calls': 24}}}}) == 24
+    for health in ({}, {'checks': {'api': {}}}, {'checks': {'api': {'turn_limits': {'max_model_calls': '40'}}}}):
+        with pytest.raises(ValueError, match='per-turn model-call cap'):
+            turn_call_reservation(health)
