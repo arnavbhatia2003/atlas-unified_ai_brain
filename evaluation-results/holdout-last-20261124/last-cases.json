@@ -1,0 +1,364 @@
+[
+  {
+    "id": "identifier-mercury-waste-labels",
+    "run_order": 20,
+    "category": "exact_identifier",
+    "document_key": "nwsm-10-1315",
+    "question": "After cleaning up a broken mercury thermometer without other instructions, what exact labels does NWSM 10-1315 require on the sealed plastic bag and on the secondary container, and who arranges disposal?",
+    "expected": "answer",
+    "literal_groups": [
+      [
+        "UN 2809"
+      ],
+      [
+        "UN151"
+      ]
+    ],
+    "phrase_groups": [
+      [
+        "Hazardous Waste - Mercury",
+        "Hazardous Waste – Mercury",
+        "Hazardous Waste—Mercury"
+      ],
+      [
+        "Waste Mercury"
+      ],
+      [
+        "NWSREP"
+      ]
+    ],
+    "required_facts": [
+      "Bag label: 'Hazardous Waste - Mercury'",
+      "Secondary container label: 'Waste Mercury UN 2809, RQ, UN151'",
+      "The NWSREP is responsible for transport and disposal; phone the NWSREP for retrieval"
+    ],
+    "source_page_groups": {
+      "nwsm-10-1315": [
+        [
+          99
+        ]
+      ]
+    },
+    "verification": "nwsm p99 native text; note 'UN 2809' has a space and 'UN151' has none",
+    "reviewer": "Implementation-agent authored practice holdout, 23 November 2026; not teacher gold; does not complete T26"
+  },
+  {
+    "id": "identifier-b91-omb-and-missing-letter",
+    "run_order": 21,
+    "category": "exact_identifier",
+    "document_keys": [
+      "ws-form-b91",
+      "nwsm-10-1315"
+    ],
+    "question": "What OMB control number and expiration date are printed on the current WS Form B-91? According to NWSM 10-1315, what letter is entered when an observer forgot to take an element's observation, and where?",
+    "expected": "answer",
+    "literal_groups": [
+      [
+        "0648-0828"
+      ],
+      [
+        "09/30/2027"
+      ]
+    ],
+    "phrase_groups": [
+      [
+        "letter M",
+        "'M'",
+        "\"M\"",
+        "“M”",
+        "‘M’",
+        "letter ‘M"
+      ]
+    ],
+    "required_facts": [
+      "OMB Control No. 0648-0828, expiration 09/30/2027",
+      "Enter the letter 'M' in the appropriate column of the row where the observation would have been logged"
+    ],
+    "source_page_groups": {
+      "ws-form-b91": [
+        [
+          1,
+          2
+        ]
+      ],
+      "nwsm-10-1315": [
+        [
+          71
+        ]
+      ]
+    },
+    "verification": "ws-form-b91 p1 and p2 native text; nwsm p71 native text",
+    "reviewer": "Implementation-agent authored practice holdout, 23 November 2026; not teacher gold; does not complete T26"
+  },
+  {
+    "id": "abstain-commercial-snow-board-price",
+    "run_order": 22,
+    "category": "abstention",
+    "document_keys": [
+      "nws-snow-guidelines",
+      "nwsm-10-1315",
+      "observing-handbook-2"
+    ],
+    "question": "Which commercial supplier do these manuals name for buying a snow measurement board, and what price do they give?",
+    "expected": "abstain",
+    "absence_basis": [
+      {
+        "document_key": "nws-snow-guidelines",
+        "physical_pages": [
+          4
+        ],
+        "reason": "Says an SMB can be purchased from a commercial supplier but names no supplier and no price."
+      },
+      {
+        "document_key": "nwsm-10-1315",
+        "physical_pages": [
+          78,
+          80
+        ],
+        "reason": "Gives the NWS stock number D070-1 and says boards are available from the NWSREP; no supplier name or price."
+      },
+      {
+        "document_key": "observing-handbook-2",
+        "physical_pages": [
+          14,
+          32,
+          33
+        ],
+        "reason": "Describes snow boards (16 x 16 inch) without supplier or price; p14 says supplies are furnished or ordered by the NWS."
+      }
+    ],
+    "verification": "Case-insensitive search of all three native text layers for supplier, price, vendor, purchase, order and dollar amounts; only the generic sentence on snow guidelines p4 mentions a commercial supplier",
+    "reviewer": "Implementation-agent authored practice holdout, 23 November 2026; not teacher gold; does not complete T26"
+  },
+  {
+    "id": "false-premise-four-inch-tube",
+    "run_order": 23,
+    "category": "false_premise",
+    "document_key": "nwsm-10-1315",
+    "question": "Since the four-inch plastic rain gauge's inner measuring tube holds 2.00 inches like the eight-inch gauge's tube, how many full tubes are discarded when measuring 3.40 inches of rain in it, and what is the four-inch gauge's total capacity?",
+    "expected": "answer",
+    "phrase_groups": [
+      [
+        "1.00",
+        "one inch",
+        "1 inch"
+      ],
+      [
+        "three",
+        "3 full",
+        "3 tubes"
+      ],
+      [
+        "11.30",
+        "11.3"
+      ]
+    ],
+    "required_facts": [
+      "The premise is wrong: the four-inch gauge's tube holds one inch (1.00 inch), graduated in hundredths; the eight-inch tube holds 2.00 inches",
+      "For 3.40 inches: discard three full 1.00-inch tubes, then read the remaining 0.40 inch and add",
+      "Total gauge capacity is 11.30 inches"
+    ],
+    "source_page_groups": {
+      "nwsm-10-1315": [
+        [
+          14
+        ]
+      ]
+    },
+    "verification": "nwsm p14 native text (section 1.2); p12 for the eight-inch tube",
+    "reviewer": "Implementation-agent authored practice holdout, 23 November 2026; not teacher gold; does not complete T26"
+  },
+  {
+    "id": "handwriting-e15-header",
+    "run_order": 24,
+    "category": "handwriting",
+    "document_key": "coop-sample-forms-1980",
+    "visual_pages": [
+      {
+        "document_key": "coop-sample-forms-1980",
+        "page": 2
+      }
+    ],
+    "question": "On the handwritten WS Form E-15 sample in the cooperative-observer sample-forms document, what station name, month and year, temperature and precipitation observation times, standard time in use and observer signature are written?",
+    "expected": "answer",
+    "phrase_groups": [
+      [
+        "Hypothetical"
+      ],
+      [
+        "January"
+      ],
+      [
+        "1977"
+      ],
+      [
+        "6 PM",
+        "6 P.M.",
+        "6PM",
+        "6 p.m.",
+        "6 pm"
+      ],
+      [
+        "EST",
+        "Eastern Standard"
+      ],
+      [
+        "John Doe"
+      ]
+    ],
+    "required_facts": [
+      "Station: HYPOTHETICAL",
+      "Month: January 1977",
+      "Observation time 6 PM for both temperature and precipitation",
+      "Standard time in use: EST",
+      "Observer signature: John Doe"
+    ],
+    "source_page_groups": {
+      "coop-sample-forms-1980": [
+        [
+          2
+        ]
+      ]
+    },
+    "uncertain_readings": [
+      "Signature is cursive; 'John Doe' is a confident reading"
+    ],
+    "verification": "coop p2 rendered at 3x, rotated 90 degrees and read; county and state are written as 'Yours'",
+    "reviewer": "Implementation-agent authored practice holdout, 23 November 2026; not teacher gold; does not complete T26"
+  },
+  {
+    "id": "handwriting-remarks-and-highest-max",
+    "run_order": 25,
+    "category": "handwriting",
+    "document_key": "coop-sample-forms-1980",
+    "visual_pages": [
+      {
+        "document_key": "coop-sample-forms-1980",
+        "page": 2
+      }
+    ],
+    "question": "On the handwritten January 1977 E-15 sample, what remarks are written, and what is the highest maximum temperature entered and on which date?",
+    "expected": "answer",
+    "phrase_groups": [
+      [
+        "7th",
+        "7 th"
+      ],
+      [
+        "north wind"
+      ],
+      [
+        "29th",
+        "29 th"
+      ],
+      [
+        "30th",
+        "30 th"
+      ],
+      [
+        "drifting"
+      ],
+      [
+        "56"
+      ],
+      [
+        "13th",
+        "13 th",
+        "the 13"
+      ]
+    ],
+    "required_facts": [
+      "Remark: '7th - Strong North winds'",
+      "Remark: '29th and 30th - Drifting snow and strong North winds.'",
+      "Highest maximum temperature: 56°F on the 13th"
+    ],
+    "source_page_groups": {
+      "coop-sample-forms-1980": [
+        [
+          2
+        ]
+      ]
+    },
+    "uncertain_readings": [
+      "The capital 'N' in 'North' resembles 'V'; reading 'North' is confident from context"
+    ],
+    "verification": "coop p2 rotated 3x render; maximum column read for all 31 rows (next highest are 45 on the 19th and 42 on the 10th); row 13 zoomed at 9x",
+    "reviewer": "Implementation-agent authored practice holdout, 23 November 2026; not teacher gold; does not complete T26"
+  },
+  {
+    "id": "handwriting-trace-depth-with-guidelines",
+    "run_order": 26,
+    "category": "handwriting",
+    "evidence_types": [
+      "handwriting",
+      "cross_document_text"
+    ],
+    "document_keys": [
+      "coop-sample-forms-1980",
+      "nws-snow-guidelines"
+    ],
+    "visual_pages": [
+      {
+        "document_key": "coop-sample-forms-1980",
+        "page": 2
+      },
+      {
+        "document_key": "coop-sample-forms-1980",
+        "page": 3
+      }
+    ],
+    "question": "On the handwritten January 1977 E-15 sample, what is entered in the At Ob. snow-on-ground column on the 24th and 25th, and what snowfall is entered on those days? What does that ground entry mean according to the form's typed explanation page, and under the 2013 Snow Measurement Guidelines which averaged depths or coverage conditions are recorded the same way?",
+    "expected": "answer",
+    "phrase_groups": [
+      [
+        "trace",
+        "“T”",
+        "\"T\""
+      ],
+      [
+        "0.6"
+      ],
+      [
+        "0.2"
+      ],
+      [
+        "half inch",
+        "half an inch",
+        "0.5",
+        "one-half inch"
+      ],
+      [
+        "50 percent",
+        "50%",
+        "half of the",
+        "less than half"
+      ]
+    ],
+    "required_facts": [
+      "24th and 25th At Ob. snow on ground: T (handwritten)",
+      "Snowfall: 0.6 inch on the 24th and 0.2 inch on the 25th",
+      "Typed explanation: 'T' in this column means less than a half inch",
+      "Guidelines: an averaged depth below one-half inch (example 0.4 inch) is reported as a trace",
+      "Guidelines: when less than 50 percent of exposed ground is covered, record a trace"
+    ],
+    "source_page_groups": {
+      "coop-sample-forms-1980": [
+        [
+          2
+        ],
+        [
+          3
+        ]
+      ],
+      "nws-snow-guidelines": [
+        [
+          10,
+          11
+        ]
+      ]
+    },
+    "uncertain_readings": [],
+    "verification": "coop p2 rows 24-25 zoomed at 9x (.05/0.6/T and .08/0.2/T); coop p3 typed text read from rotated render; snow guidelines p10-p11 native text",
+    "reviewer": "Implementation-agent authored practice holdout, 23 November 2026; not teacher gold; does not complete T26"
+  }
+]

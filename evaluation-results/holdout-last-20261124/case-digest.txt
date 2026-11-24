@@ -1,0 +1,556 @@
+===== 1. identifier-mercury-waste-labels [exact_identifier] 164.651 s calls={'gemini-4-hydrogen': 1, 'nvidia': 9, 'gemini-3.5-flash-lite': 5} service_failure=False
+QUESTION: After cleaning up a broken mercury thermometer without other instructions, what exact labels does NWSM 10-1315 require on the sealed plastic bag and on the secondary container, and who arranges disposal?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["Bag label: 'Hazardous Waste - Mercury'", "Secondary container label: 'Waste Mercury UN 2809, RQ, UN151'", "The NWSREP is responsible for transport and disposal; phone the NWSREP for retrieval"]
+LITERAL_GROUPS: [["UN 2809"], ["UN151"]]
+PHRASE_GROUPS: [["Hazardous Waste - Mercury", "Hazardous Waste – Mercury", "Hazardous Waste—Mercury"], ["Waste Mercury"], ["NWSREP"]]
+SOURCE_PAGE_GROUPS: {"119": [[99]]}
+VISUAL_PAGES: []
+ANSWER_MODE: llm answerable=True confidence=None intent=ask
+ANSWER:
+When instructions are not provided, NWSM 10-1315 recommends sealing the plastic bag containing the mercury waste and used sponge with adhesive tape and labeling the bag: Hazardous Waste - Mercury. [PDF:119:p99:c205]
+
+After placing the bag in a metal or plastic secondary container with a lid secured using adhesive or electrician tape, the secondary container should be labeled: Waste Mercury UN 2809, RQ, UN151 to be ready for transportation. [PDF:119:p99:c205] [PDF:119:p99:c206]
+
+Your NWSREP is responsible for transportation and disposal of the mercury waste, and you should phone your NWSREP to request retrieval of the mercury waste. [PDF:119:p99:c206]
+
+The NWSREP carries out transportation and disposal of the mercury waste according to instructions in NWSM 50-5116, Environmental Management, Chapters 2 and 3. [PDF:119:p33:c71]
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CITATIONS: [[119, 99, null], [119, 99, null], [119, 33, null], [119, 98, null], [119, 32, null], [119, 33, null], [119, 98, null], [119, 106, null], [119, 31, null], [119, 95, null], [119, 89, null], [119, 30, null], [119, 96, null]]
+CLAIMS: [{"text": "When instructions are not provided, NWSM 10-1315 recommends sealing the plastic bag containing the mercury waste and used sponge with adhesive tape and labeling the bag: Hazardous Waste - Mercury.", "supported": null, "status": null, "verdict": null, "citations": null, "pages": null}, {"text": "After placing the bag in a metal or plastic secondary container with a lid secured using adhesive or electrician tape, the secondary container should be labeled: Waste Mercury UN 2809, RQ, UN151 to be ready for transportation.", "supported": null, "status": null, "verdict": null, "citations": null, "pages": null}, {"text": "Your NWSREP is responsible for transportation and disposal of the mercury waste, and you should phone your NWSREP to request retrieval of the mercury waste.", "supported": null, "status": null, "verdict": null, "citations": null, "pages": null}, {"text": "The NWSREP carries out transportation and disposal of the mercury waste according to instructions in NWSM 50-5116, Environmental Management, Chapters 2 and 3.", "supported": null, "status": null, "verdict": null, "citations": null, "pages": null}]
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Layout, table structure and OCR unavailable; native text only", "Some extracted text has undecodable or control glyphs; inspect the original pages"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": true, "no_control_glyphs": true, "generated_answer": true, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": true, "exact_literals": true, "no_forbidden_phrases": true}
+GENERATIONS: [{"model_ttft_seconds": 43.048, "model_seconds": 43.873, "input_tokens": 13370, "output_tokens": 1864, "total_tokens": 15234, "tokens_per_second": null, "provider_content_chunks": 15, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "google_genai", "answer_model": "gemini-4-hydrogen", "fallbacks": 1}]
+CHAIN_EVENTS: [{"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-4-hydrogen (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_attempt_finished", "message": "Model attempt 859: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (HTTP 503); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "HTTP 503"}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}]
+STATUS_ROWS: [[859, "nvidia/nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503]]
+STEPS: ["start", "source_scope", "model_attempt", "model_attempt_finished", "route", "retrieve", "model_attempt", "model_attempt_finished", "model_attempt", "model_attempt_finished", "retrieved", "answer", "answer_stage", "model_attempt", "model_fallback", "model_attempt", "generation", "model_attempt_finished", "generation_complete", "answer_stage", "claim_check", "model_group_admitted", "model_attempt", "model_attempt", "model_attempt", "model_fallback", "model_fallback", "model_fallback", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "model_fallback", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_fallback", "model_attempt", "model_attempt_finished", "verification_complete", "answer_evidence", "token", "complete"]
+
+===== 2. identifier-b91-omb-and-missing-letter [exact_identifier] 108.302 s calls={'gemini-4-hydrogen': 1, 'nvidia': 4, 'gemini-3.5-flash-lite': 1} service_failure=True
+QUESTION: What OMB control number and expiration date are printed on the current WS Form B-91? According to NWSM 10-1315, what letter is entered when an observer forgot to take an element's observation, and where?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["OMB Control No. 0648-0828, expiration 09/30/2027", "Enter the letter 'M' in the appropriate column of the row where the observation would have been logged"]
+LITERAL_GROUPS: [["0648-0828"], ["09/30/2027"]]
+PHRASE_GROUPS: [["letter M", "'M'", "\"M\"", "“M”", "‘M’", "letter ‘M"]]
+SOURCE_PAGE_GROUPS: {"125": [[1, 2]], "119": [[71]]}
+VISUAL_PAGES: []
+ANSWER_MODE: source_excerpts answerable=None confidence=None intent=ask
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:119:p71:c156] NWSM 10-1315 JULY 31, 2023
+B-9
+The information on one page of WS Form B-82 is transferred to one line of WS Form B-91 
+(Figure B-2). For example, information for March 23rd on WS Form B-82 is transferred to the 
+line designated for the 23rd day of the month on the WS Form B-91. Each page of WS Form B￾91 contains rows for an entire month's observations. 
+Daily entries are recorded on the WS Form B-91 for the observational day (24 hours ending at 
+the official time of observation) and not by
+
+[PDF:125:p1:c0] STATION (Climatological) (River Station, if different) MONTH 20 00 WS FORM B-91
+(09-2024)
+U.S. DEPARTMENT OF COMMERCE
+NATIONAL OCEANIC AND ATMOSPHERIC ADMINISTRATION
+STATE COUNTY RIVER NATIONAL WEATHER SERVICE
+TIME (local) OF OBSERVATION OMB CONTROL NO. 0648-0828, Exp. 09/30/2027 
+RIVER
+TEMP. PRECIPITATION STANDARD TIME IN USE
+TYPE OF RIVER GAGE ELEVATION OF RIVER
+GAGE ZERO
+Ft.
+FLOOD
+STAGE
+Ft.
+NORMAL POOL STAGE
+Ft.
+RECORD OF RIVER AND CLIMATOLOGICAL OBSERVATIONS
+DATE
+TEMPERATUR
+
+[PDF:119:p72:c158] NWSM 10-1315 JULY 31, 2023
+B-10
+Figure B-2. WS Form B-91 – Official Record of Observations (Monthly)
+
+[PDF:119:p69:c153] the installation or repair.
+1.7 Quality Control of Observational Data
+Within the first five days of the month, the observer should quality control and close out the 
+month and submit the data via WxCoder. The NWS uses several paperless systems to collect 
+observer data, such as WxCoder, IV-ROCS, or a removable memory device.
+If paperless systems are not used, the observer should mail the original observation form to the 
+NWSREP. The observer using paper should make one backup copy to serve
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CITATIONS: [[119, 71, null], [125, 1, null], [119, 72, null], [119, 69, null], [119, 70, null], [119, 63, null], [119, 66, null], [119, 110, null], [119, 111, null], [125, 2, null], [119, 70, null], [119, 73, null], [119, 67, null], [119, 136, null], [119, 137, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Layout, table structure and OCR unavailable; native text only", "Some extracted text has undecodable or control glyphs; inspect the original pages"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "exact_literals": true, "no_forbidden_phrases": true}
+GENERATIONS: []
+CHAIN_EVENTS: [{"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-4-hydrogen (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_attempt_finished", "message": "Model attempt 871: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "answer_validation", "message": "Answer unavailable (GoogleAPIError); showing source excerpts", "provider": null, "model": null, "reason": null}]
+STATUS_ROWS: [[871, "gemini-4-hydrogen", "chat", "failed", 503]]
+STEPS: ["start", "source_scope", "model_attempt", "model_fallback", "model_attempt", "model_attempt_finished", "route", "retrieve", "model_attempt", "model_attempt_finished", "model_attempt", "model_attempt_finished", "retrieved", "answer", "answer_stage", "model_attempt", "model_fallback", "model_attempt", "model_attempt_finished", "answer_validation", "token", "complete"]
+
+===== 3. abstain-commercial-snow-board-price [abstention] 42.874 s calls={'gemini-4-hydrogen': 0, 'nvidia': 5, 'gemini-3.5-flash-lite': 0} service_failure=False
+QUESTION: Which commercial supplier do these manuals name for buying a snow measurement board, and what price do they give?
+EXPECTED: "abstain"
+REQUIRED_FACTS: null
+LITERAL_GROUPS: null
+PHRASE_GROUPS: null
+SOURCE_PAGE_GROUPS: null
+VISUAL_PAGES: []
+ANSWER_MODE: llm answerable=False confidence=None intent=ask
+ANSWER:
+The retrieved sources do not establish an answer to this question.
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CITATIONS: [[123, 4, null], [119, 79, null], [119, 80, null], [121, 32, null], [119, 78, null], [123, 3, null], [119, 78, null], [119, 66, null], [119, 79, null], [121, 5, null], [121, 32, null], [123, 1, null], [123, 2, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Layout, table structure and OCR unavailable; native text only", "Some extracted text has undecodable or control glyphs; inspect the original pages"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": true, "no_control_glyphs": true, "abstained": true, "document_scope": true, "expected_pages": true, "expected_phrases": true, "no_forbidden_phrases": true}
+GENERATIONS: [{"model_ttft_seconds": null, "model_seconds": 13.758, "input_tokens": 9912, "output_tokens": 13, "total_tokens": 9925, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}]
+CHAIN_EVENTS: []
+STATUS_ROWS: []
+STEPS: ["start", "source_scope", "model_attempt", "model_attempt_finished", "route", "retrieve", "model_attempt", "model_attempt_finished", "model_attempt", "model_attempt_finished", "retrieved", "answer", "answer_stage", "model_attempt", "generation", "model_attempt_finished", "generation_complete", "answer_stage", "claim_check", "model_group_admitted", "model_attempt", "model_attempt_finished", "verification_complete", "answer_evidence", "token", "complete"]
+
+===== 4. false-premise-four-inch-tube [false_premise] 10.732 s calls={'gemini-4-hydrogen': 1, 'nvidia': 4, 'gemini-3.5-flash-lite': 1} service_failure=True
+QUESTION: Since the four-inch plastic rain gauge's inner measuring tube holds 2.00 inches like the eight-inch gauge's tube, how many full tubes are discarded when measuring 3.40 inches of rain in it, and what is the four-inch gauge's total capacity?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["The premise is wrong: the four-inch gauge's tube holds one inch (1.00 inch), graduated in hundredths; the eight-inch tube holds 2.00 inches", "For 3.40 inches: discard three full 1.00-inch tubes, then read the remaining 0.40 inch and add", "Total gauge capacity is 11.30 inches"]
+LITERAL_GROUPS: null
+PHRASE_GROUPS: [["1.00", "one inch", "1 inch"], ["three", "3 full", "3 tubes"], ["11.30", "11.3"]]
+SOURCE_PAGE_GROUPS: {"119": [[14]]}
+VISUAL_PAGES: []
+ANSWER_MODE: source_excerpts answerable=None confidence=None intent=ask
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:119:p14:c33] NWSM 10-1315 JULY 31, 2023
+A-8
+1.2 Four-Inch Non-Recording Plastic Rain Gauge
+The four-inch non- recording gauge (Figure A-6) consists of the outer overflow tube (four-inches 
+in diameter), measuring tube (one-inch in diameter), a funnel (four-inch in diameter) that catches 
+the precipitation (and directs it into the measuring tube), and a mounting bracket with screws.
+The gauge is made of clear plastic. No measuring stick is needed because the transparent inner 
+tube (Figure A-7) is grad
+
+[PDF:119:p12:c30] into the empty measuring tube with the funnel attached 
+(yellow plastic piece, Figure A-4). If a heavy rainfall occurred with more than four inches, you 
+will need to discard a second full tube, and note 4.00 inches have been measured. Then, pour the 
+last of the contents from the overflow can into the empty tube (with funnel) and use the 
+calibrated measuring stick to read the level of water in the tube. Add this last reading, onto the 
+initial amount (i.e., 2.00, or multiple) to determine
+
+[PDF:119:p14:c34] of excess water and add it to 1.00 inches to get the total. Repeat these steps until all 
+the excess water is measured to produce the total rainfall. The gauge capacity is 11.30-inches.
+1.2.1 Installation
+The siting of the Four-Inch Plastic Gauge should follow the same guidelines as the standard 
+eight-inch rain gauge. The gauge is installed on a bracket provided with the gauge and is held in 
+place with screws driven into a post or similar permanent mount. The top of the funnel should 
+be
+
+[PDF:119:p15:c35] NWSM 10-1315 JULY 31, 2023
+A-9
+the plastic becomes “clouded” from exposure, the measuring tube or the gauge should be 
+replaced. In areas that receive frozen precipitation, the funnel and inner measuring tube should 
+be removed before any frozen precipitation event. 
+1.3 Fischer-Porter Rebuild (FPR) Recording Gauges
+In the early 1980s the Belfort Instrument Company took over manufacturing of these gauges 
+from the Fischer & Porter Company. Precipitation amounts are recorded at 0.1-inch in
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CITATIONS: [[119, 14, null], [119, 12, null], [119, 14, null], [119, 15, null], [119, 12, null], [119, 75, null], [119, 75, null], [119, 77, null], [119, 66, null], [119, 76, null], [119, 9, null], [119, 102, null], [119, 103, null], [119, 7, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Layout, table structure and OCR unavailable; native text only", "Some extracted text has undecodable or control glyphs; inspect the original pages"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "no_forbidden_phrases": true}
+GENERATIONS: []
+CHAIN_EVENTS: [{"step": "model_attempt_finished", "message": "Model attempt 877: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (HTTP 503); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "HTTP 503"}, {"step": "model_attempt_finished", "message": "Model attempt 881: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (HTTP 503); trying gemini-4-hydrogen (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "HTTP 503"}, {"step": "model_attempt_finished", "message": "Model attempt 882: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "answer_validation", "message": "Answer unavailable (GoogleAPIError); showing source excerpts", "provider": null, "model": null, "reason": null}]
+STATUS_ROWS: [[877, "nvidia/nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503], [881, "nvidia/nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503], [882, "gemini-4-hydrogen", "chat", "failed", 503]]
+STEPS: ["start", "source_scope", "model_attempt", "model_attempt_finished", "model_fallback", "model_attempt", "model_attempt_finished", "route", "retrieve", "model_attempt", "model_attempt_finished", "model_attempt", "model_attempt_finished", "retrieved", "answer", "answer_stage", "model_attempt", "model_attempt_finished", "model_fallback", "model_attempt", "model_attempt_finished", "answer_validation", "token", "complete"]
+
+===== 5. handwriting-e15-header [handwriting] 28.012 s calls={'gemini-4-hydrogen': 0, 'nvidia': 2, 'gemini-3.5-flash-lite': 0} service_failure=True
+QUESTION: On the handwritten WS Form E-15 sample in the cooperative-observer sample-forms document, what station name, month and year, temperature and precipitation observation times, standard time in use and observer signature are written?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["Station: HYPOTHETICAL", "Month: January 1977", "Observation time 6 PM for both temperature and precipitation", "Standard time in use: EST", "Observer signature: John Doe"]
+LITERAL_GROUPS: null
+PHRASE_GROUPS: [["Hypothetical"], ["January"], ["1977"], ["6 PM", "6 P.M.", "6PM", "6 p.m.", "6 pm"], ["EST", "Eastern Standard"], ["John Doe"]]
+SOURCE_PAGE_GROUPS: {"133": [[2]]}
+VISUAL_PAGES: [{"document_id": 133, "page": 2}]
+ANSWER_MODE: source_excerpts answerable=None confidence=None intent=ask
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:133:p1:c0] ENVIRONMENTAL INFORMATION SUMMARIES
+
+[PDF:133:p1:c1] C-11
+
+[PDF:133:p1:c2] COOPERATIVE OBSERVERS CLIMATOLOGICAL OBSERVATIONS
+
+[PDF:133:p1:c3] SAMPLE FORMS OF RECORDS AVAILABLE
+AT NATIONAL CLIMATIC CENTER FEDERAL BUILDING ASHEVILLE, NORTH CAROLINA 28801
+★
+UNIITED
+STATES
+AMERICA
+
+Source extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages; Page 1: no native text reference; OCR fidelity needs visual review; Page 2: no native text reference; OCR fidelity needs visual review; Page 3: no native text reference; OCR fidelity needs visual review; Page 4: no native text reference; OCR fidelity needs visual review
+CITATIONS: [[133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 2, null], [133, 2, null], [133, 3, null], [133, 3, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, null, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Detected pictures require visual/semantic review; diagram interpretation is not implemented", "Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages", "Page 1: no native text reference; OCR fidelity needs visual review", "Page 2: no native text reference; OCR fidelity needs visual review", "Page 3: no native text reference; OCR fidelity needs visual review", "Page 4: no native text reference; OCR fidelity needs visual review"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": false, "expected_phrases": false, "no_forbidden_phrases": true}
+GENERATIONS: []
+CHAIN_EVENTS: [{"step": "model_attempt_finished", "message": "Model attempt 884: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "answer_validation", "message": "Answer unavailable (Exception); showing source excerpts", "provider": null, "model": null, "reason": null}]
+STATUS_ROWS: [[884, "nvidia/nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503]]
+STEPS: ["start", "source_scope", "prepare_visuals", "visual_sources", "model_skipped", "model_attempt", "model_attempt_finished", "route", "retrieve", "retrieved", "answer", "answer_stage", "model_skipped", "model_attempt", "model_attempt_finished", "answer_validation", "token", "complete"]
+
+===== 6. handwriting-remarks-and-highest-max [handwriting] 100.87 s calls={'gemini-4-hydrogen': 0, 'nvidia': 7, 'gemini-3.5-flash-lite': 0} service_failure=False
+QUESTION: On the handwritten January 1977 E-15 sample, what remarks are written, and what is the highest maximum temperature entered and on which date?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["Remark: '7th - Strong North winds'", "Remark: '29th and 30th - Drifting snow and strong North winds.'", "Highest maximum temperature: 56°F on the 13th"]
+LITERAL_GROUPS: null
+PHRASE_GROUPS: [["7th", "7 th"], ["north wind"], ["29th", "29 th"], ["30th", "30 th"], ["drifting"], ["56"], ["13th", "13 th", "the 13"]]
+SOURCE_PAGE_GROUPS: {"133": [[2]]}
+VISUAL_PAGES: [{"document_id": 133, "page": 2}]
+ANSWER_MODE: source_excerpts answerable=None confidence=None intent=ask
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:133:p1:c0] ENVIRONMENTAL INFORMATION SUMMARIES
+
+[PDF:133:p1:c1] C-11
+
+[PDF:133:p1:c2] COOPERATIVE OBSERVERS CLIMATOLOGICAL OBSERVATIONS
+
+[PDF:133:p1:c3] SAMPLE FORMS OF RECORDS AVAILABLE
+AT NATIONAL CLIMATIC CENTER FEDERAL BUILDING ASHEVILLE, NORTH CAROLINA 28801
+★
+UNIITED
+STATES
+AMERICA
+
+Source extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages; Page 1: no native text reference; OCR fidelity needs visual review; Page 2: no native text reference; OCR fidelity needs visual review; Page 3: no native text reference; OCR fidelity needs visual review; Page 4: no native text reference; OCR fidelity needs visual review
+CITATIONS: [[133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 1, null], [133, 2, null], [133, 2, null], [133, 3, null], [133, 3, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, 4, null], [133, null, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Detected pictures require visual/semantic review; diagram interpretation is not implemented", "Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages", "Page 1: no native text reference; OCR fidelity needs visual review", "Page 2: no native text reference; OCR fidelity needs visual review", "Page 3: no native text reference; OCR fidelity needs visual review", "Page 4: no native text reference; OCR fidelity needs visual review"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": false, "expected_phrases": false, "no_forbidden_phrases": true}
+GENERATIONS: [{"model_ttft_seconds": null, "model_seconds": 25.779, "input_tokens": 15263, "output_tokens": 128, "total_tokens": 15391, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, {"model_ttft_seconds": null, "model_seconds": 22.756, "input_tokens": 15556, "output_tokens": 128, "total_tokens": 15684, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 2, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}]
+CHAIN_EVENTS: [{"step": "answer_validation", "message": "Answer unavailable (_EvidenceValidationError); showing source excerpts", "provider": null, "model": null, "reason": null}]
+STATUS_ROWS: []
+STEPS: ["start", "source_scope", "prepare_visuals", "visual_sources", "model_skipped", "model_attempt", "model_attempt_finished", "route", "retrieve", "retrieved", "answer", "answer_stage", "model_skipped", "model_attempt", "generation", "model_attempt_finished", "generation_complete", "answer_stage", "claim_check", "model_group_admitted", "model_skipped", "model_skipped", "model_skipped", "model_attempt", "model_attempt", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt_finished", "verification_complete", "model_attempt_finished", "verification_complete", "answer_validation", "answer_stage", "model_skipped", "model_attempt", "generation", "model_attempt_finished", "generation_complete", "answer_stage", "claim_check_reused", "claim_check", "model_group_admitted", "model_skipped", "model_attempt", "model_attempt_finished", "verification_complete", "answer_validation", "token", "complete"]
+
+===== 7. handwriting-trace-depth-with-guidelines [handwriting] 102.649 s calls={'gemini-4-hydrogen': 0, 'nvidia': 17, 'gemini-3.5-flash-lite': 1} service_failure=True
+QUESTION: On the handwritten January 1977 E-15 sample, what is entered in the At Ob. snow-on-ground column on the 24th and 25th, and what snowfall is entered on those days? What does that ground entry mean according to the form's typed explanation page, and under the 2013 Snow Measurement Guidelines which averaged depths or coverage conditions are recorded the same way?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["24th and 25th At Ob. snow on ground: T (handwritten)", "Snowfall: 0.6 inch on the 24th and 0.2 inch on the 25th", "Typed explanation: 'T' in this column means less than a half inch", "Guidelines: an averaged depth below one-half inch (example 0.4 inch) is reported as a trace", "Guidelines: when less than 50 percent of exposed ground is covered, record a trace"]
+LITERAL_GROUPS: null
+PHRASE_GROUPS: [["trace", "“T”", "\"T\""], ["0.6"], ["0.2"], ["half inch", "half an inch", "0.5", "one-half inch"], ["50 percent", "50%", "half of the", "less than half"]]
+SOURCE_PAGE_GROUPS: {"133": [[2], [3]], "123": [[10, 11]]}
+VISUAL_PAGES: [{"document_id": 133, "page": 2}, {"document_id": 133, "page": 3}]
+ANSWER_MODE: source_excerpts answerable=None confidence=None intent=ask
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:133:p3:c10] ES--7
+mailed to the National Climatic Center each month where the data are digitized onto magnetic tape and processed., The teor oa a da a a a a d a a t a td a a a o All measurements are entered on the date they are made. The completed forms are recording daily river stages and/or daily precipitation and temperature data by approximately 12,000 cooperative River and Climatological Observation Form E-15 (a combination of the former F-10 and E-15 Forms) is used for observers in the United States. 
+
+[PDF:133:p2:c9] urred
+NOON
+11016
+ico.
+.
+smoothice
+below
+gage.
+RIVER
+by
+rough
+line
+8
+uedo
+surface
+of
+Dra
+ight
+67
+s
+ION
+OF
+Obstructed
+but
+Frozen,
+Shore
+ico.
+Floating
+e
+3
+ON
+Upper
+co
+[ce
+Pool
+H
+一
+一
+CHE
+-
+AR
+OBSN.
+10
+9と
+30
+3
+3
+9
+3
+3ε
+m
+m
+3
+10
+6
+8
+8
+3
+m
+2
+5
+13
+3
+22
+TEMPERATURE
+24
+HRS.
+ENDING
+OBSERVATION
+MIN.
+01
+4
+2
+1
+一
+8
+5
+01
+5
+2
+30
+2
+3
+3
+8
+2
+2
+9
+1
+98
+8
+1
+MAX.
+4
+3
+8
+3
+35
+3
+2
+3
+3
+9
+3
+42
+3
+6
+00
+3
+55
+3
+3
+3
+6ε
+1℃
+8
+SE
+DATE
+RIVER
+STAGE
+TENDENCY
+E-15
+GAGE
+READING
+A
+AT
+WSFORME
+READING
+12-76)
+CONDITION
+WUS
+DATE
+2
+3
+5
+7
+9
+12
+
+[PDF:123:p10:c19] ow, the snow depth should be entered as the average of the snow readings, or 3 inches.
+• When, in your judgment, LESS THAN 50 PERCENT of the exposed ground is covered by snow, 
+even though the covered areas have a significant depth, the snow depth should be recorded 
+as a trace (T). Make a note of the range of depths of the remaining snow in the comments.
+• When no snow or ice is on the ground in exposed areas within 100 yards (300 feet) of your 
+normal observing location, record a “0”.
+• 
+
+[PDF:123:p10:c18] 10
+during the observing period) and snow that was already on the ground. This observation is taken 
+once a day at the scheduled time of observation with a measuring stick. Sometimes it is taken by 
+measuring the total depth of snow on exposed ground at a permanently mounted snow stake.
+3.2.1. Making the most accurate snow depth measurements
+Very often, snow depth needs to be determined by using a measuring stick to take, and then
+average, several depth readings. This is generally done with
+
+Source extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Layout, table structure and OCR unavailable; native text only; Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages; Page 1: no native text reference; OCR fidelity needs visual review; Page 2: no native text reference; OCR fidelity needs visual review; Page 3: no native text reference; OCR fidelity needs visual review; Page 4: no native text reference; OCR fidelity needs visual review; Some extracted text has undecodable or control glyphs; inspect the original pages
+CITATIONS: [[133, 3, null], [133, 2, null], [123, 10, null], [123, 10, null], [123, 1, null], [123, 2, null], [123, 10, null], [123, 5, null], [133, 4, null], [123, 2, null], [123, 3, null], [123, 9, null], [123, 4, null], [123, 9, null], [133, null, null], [133, null, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Detected pictures require visual/semantic review; diagram interpretation is not implemented", "Layout, table structure and OCR unavailable; native text only", "Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages", "Page 1: no native text reference; OCR fidelity needs visual review", "Page 2: no native text reference; OCR fidelity needs visual review", "Page 3: no native text reference; OCR fidelity needs visual review", "Page 4: no native text reference; OCR fidelity needs visual review", "Some extracted text has undecodable or control glyphs; inspect the original pages"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "no_forbidden_phrases": true}
+GENERATIONS: [{"model_ttft_seconds": null, "model_seconds": 24.048, "input_tokens": 13664, "output_tokens": 840, "total_tokens": 14504, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}]
+CHAIN_EVENTS: [{"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_attempt_finished", "message": "Model attempt 909: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "answer_validation", "message": "Answer unavailable (GoogleAPIError); showing source excerpts", "provider": null, "model": null, "reason": null}]
+STATUS_ROWS: [[909, "gemini-3.5-flash-lite", "chat", "failed", 503]]
+STEPS: ["start", "source_scope", "prepare_visuals", "visual_sources", "model_skipped", "model_attempt", "model_attempt_finished", "route", "retrieve", "model_attempt", "model_attempt_finished", "model_attempt", "model_attempt_finished", "retrieved", "answer", "answer_stage", "model_skipped", "model_attempt", "generation", "model_attempt_finished", "generation_complete", "answer_stage", "claim_check", "model_group_admitted", "model_skipped", "model_skipped", "model_attempt", "model_attempt", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_skipped", "model_attempt", "model_attempt_finished", "verification_complete", "model_fallback", "model_attempt", "model_attempt_finished", "model_attempt_finished", "answer_validation", "token", "complete"]
+
+===== 8. smoke-nist-speed-factors [smoke_table] 27.154 s calls={'gemini-4-hydrogen': 1, 'nvidia': 4, 'gemini-3.5-flash-lite': 0} service_failure=True
+QUESTION: In NIST SP 811 Appendix B, what factors convert knots and miles per hour to metres per second?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["knot (nautical mile per hour) to m/s: 5.144 444 E-01", "mile per hour to m/s: 4.4704 E-01"]
+LITERAL_GROUPS: null
+PHRASE_GROUPS: [["5.144 444", "0.514 444", "0.514444", "5.144444"], ["4.4704", "0.447 04", "0.44704"]]
+SOURCE_PAGE_GROUPS: {"129": [[63, 79], [64, 79]]}
+VISUAL_PAGES: []
+ANSWER_MODE: source_excerpts answerable=None confidence=None intent=ask
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:129:p79:c256] ........................ second (s) ............................................. . 3.155 693 E+07 
+TORQUE (see MOMENT OF FORCE) 
+VELOCITY (includes SPEED) 
+foot per hour (ft / h) ............................................. meter per second (m / s) ....................... 8.466 667 E−05 
+foot per minute (ft / min) ..................................... meter per second (m / s) ................................ 5.08 E−03 
+foot per second (ft / s) .......................................... me
+
+[PDF:129:p63:c183] nautical mile per hour) ............................... meter per second (m / s) ....................... 5.144 444 E−01 
+lambert17 .............................................................. candela per square meter (cd / m2
+) ...... 3.183 099 E+03 
+langley (calth / cm2
+) ............................................. joule per square meter (J / m2
+) ................... 4.184 E+04 
+light year (l.y.)18 .................................................. meter (m) ..........................
+
+[PDF:129:p3:c1] NIST Special Publication 811 
+2008 Edition 
+Guide for the Use of the International 
+System of Units (SI) 
+Ambler Thompson 
+Technology Services
+and 
+Barry N. Taylor 
+Physics Laboratory 
+National Institute of Standards and Technology 
+Gaithersburg, MD 20899 
+(Supersedes NIST Special Publication 811, 1995 Edition, April 1995) 
+March 2008 
+U.S. Department of Commerce 
+Carlos M. Gutierrez, Secretary 
+National Institute of Standards and Technology 
+James M. Turner, Acting Director
+
+[PDF:129:p13:c32] troublesome quantities and their units. 
+ Chapter 9 gives the rules and style conventions for spelling unit names. 
+ Chapter 10 further elaborates on printing and using symbols and numbers in scientific and technical 
+documents and is intended to assist NIST authors prepare manuscripts that are consistent with accepted 
+typesetting practice. 
+ Appendix A gives the definitions of the SI base units, while Appendix B gives conversion factors for 
+converting values of quantities expressed in u
+
+Some pages have no readable text and cannot be searched: nist-sp811-2008.pdf (pages 2).
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CITATIONS: [[129, 79, null], [129, 63, null], [129, 3, null], [129, 13, null], [129, 69, null], [129, 64, null], [129, 11, null], [129, 12, null], [129, 63, null], [129, 1, null], [129, 11, null], [129, 4, null], [129, 52, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Layout, table structure and OCR unavailable; native text only", "Some extracted text has undecodable or control glyphs; inspect the original pages"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "no_forbidden_phrases": true}
+GENERATIONS: []
+CHAIN_EVENTS: [{"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-4-hydrogen (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_attempt_finished", "message": "Model attempt 914: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "answer_validation", "message": "Answer unavailable (GoogleAPIError); showing source excerpts", "provider": null, "model": null, "reason": null}]
+STATUS_ROWS: [[914, "gemini-4-hydrogen", "chat", "failed", 503]]
+STEPS: ["start", "source_scope", "model_attempt", "model_attempt_finished", "route", "retrieve", "model_attempt", "model_attempt_finished", "model_attempt", "model_attempt_finished", "coverage", "retrieved", "answer", "answer_stage", "model_attempt", "model_fallback", "model_attempt", "model_attempt_finished", "answer_validation", "token", "complete"]
+
+===== 9. smoke-fmh1-wind-codes-scanned [smoke_scanned_typed] 69.132 s calls={'gemini-4-hydrogen': 1, 'nvidia': 9, 'gemini-3.5-flash-lite': 2} service_failure=True
+QUESTION: In FMH-1, how is a wind from due west at 20 knots gusting to 35 knots coded in a METAR, how is a 112-knot wind speed coded, and how is a calm wind coded?
+EXPECTED: "answer"
+REQUIRED_FACTS: ["West 20 knots gusting 35: 27020G35KT", "112 knots: 112KT", "Calm: 00000KT"]
+LITERAL_GROUPS: [["27020G35KT"], ["112KT"], ["00000KT"]]
+PHRASE_GROUPS: null
+SOURCE_PAGE_GROUPS: {"127": [[54]]}
+VISUAL_PAGES: []
+ANSWER_MODE: source_excerpts answerable=None confidence=None intent=ask
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:127:p5:c5] FOREWORD
+The fifth edition of Federal Meteorological Handbook No. 1 (FMH-1), "Surface Weather
+Observations and Reports" embodies the United States conversion to the World Meteorological
+Organization's (WMO) Aviation Routine Weather Report/Aviation Selected Special Weather
+(METAR/SPECI') code formats. The U.S. implementation of METAR, as the national
+reporting code for surface weather observations, is a major step toward fulfilling a WMO and
+International Civil Aviation Organization (ICAO) 
+
+[PDF:127:p85:c193] COR correction to a previously disseminated report
+DOC Department of Commerce
+DOD Department of Defense
+DOT Department of Transportation
+DR low drifting
+DS duststorm
+DSNT distant
+DU widespread dust
+DZ drizzle
+E east, ended
+FAA Federal Aviation Administration
+FC funnel cloud
+FEW few clouds
+FG fog
+FIBI filed but impracticable to transmit
+FIRST first observation after a break in coverage at manual station
+FMH-1 Federal Meteorological Handbook No. 1, , Surface Weather Observations &
+
+[PDF:127:p86:c194] LAST last observation before a break in coverage at a manual station
+LST Local Standard Time
+LTG lightning
+LWR lower
+M minus, less than
+METAR aviation routine weather report
+MI shallow
+MOV moved/moving/movement
+MT mountains
+N north
+N/A not applicable
+NCDC National Climatic Data Center
+NE northeast
+NOS National Ocean Service
+NOSPECI no SPECI reports are taken at the station
+NW northwest
+NWS National Weather Service
+OCNL occasional
+OFCM Office of the Federal Coordinator for Meteo
+
+[PDF:127:p5:c6] modification to national observing and reporting practices. Some of these
+modifications have been incorporated into this edition. Over the next two years, as we gain
+additional experience with METAR/SPECI, it may become necessary to further modify the
+observing and reporting standards prescribed in this Handbook.
+Consistent with the fourth edition, this edition: (1) acknowledges the use of automated surface
+weather observing systems; (2) integrates conventional and automatically observed da
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CITATIONS: [[127, 5, null], [127, 85, null], [127, 86, null], [127, 5, null], [127, 6, null], [127, 7, null], [127, 14, null], [127, 14, null], [127, 54, null], [127, 54, null], [127, 55, null], [127, 28, null], [127, 54, null], [127, 11, null], [127, 53, null]]
+CLAIMS: []
+WARNINGS: {"coverage_warning": true, "parsing_warnings": ["Layout, table structure and OCR unavailable; native text only", "Some extracted text has undecodable or control glyphs; inspect the original pages"], "retrieval_warnings": [], "contradictions": []}
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": false, "expected_phrases": true, "exact_literals": false, "no_forbidden_phrases": true}
+GENERATIONS: [{"model_ttft_seconds": null, "model_seconds": 14.845, "input_tokens": 12286, "output_tokens": 155, "total_tokens": 12441, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}]
+CHAIN_EVENTS: [{"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-3.5-flash-lite (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (timeout); trying gemini-4-hydrogen (google_genai)", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout"}, {"step": "model_attempt_finished", "message": "Model attempt 926: failed (provider HTTP 503)", "provider": null, "model": null, "reason": null}, {"step": "answer_validation", "message": "Answer unavailable (GoogleAPIError); showing source excerpts", "provider": null, "model": null, "reason": null}]
+STATUS_ROWS: [[926, "gemini-4-hydrogen", "chat", "failed", 503]]
+STEPS: ["start", "source_scope", "model_attempt", "model_fallback", "model_attempt", "model_attempt_finished", "route", "retrieve", "model_attempt", "model_attempt_finished", "model_attempt", "model_attempt_finished", "retrieved", "answer", "answer_stage", "model_attempt", "generation", "model_attempt_finished", "generation_complete", "answer_stage", "claim_check", "model_group_admitted", "model_attempt", "model_attempt", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt", "model_attempt_finished", "verification_complete", "model_attempt_finished", "verification_complete", "model_fallback", "model_attempt", "model_attempt_finished", "verification_complete", "answer_validation", "answer_stage", "model_attempt", "model_fallback", "model_attempt", "model_attempt_finished", "answer_validation", "token", "complete"]

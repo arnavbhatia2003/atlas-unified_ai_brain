@@ -1,0 +1,35 @@
+{
+  "checked_utc": "2026-11-24T21:20:43.086063+00:00",
+  "rule": "3 calls, 60 s apart, each ok within 30 s",
+  "attempts_sent": 3,
+  "passed": true,
+  "results": [
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "started_utc": "2026-11-24T21:17:15.581826+00:00",
+      "ok": true,
+      "reply": "OK",
+      "seconds": 29.116,
+      "within_limit": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "started_utc": "2026-11-24T21:18:45.729084+00:00",
+      "ok": true,
+      "reply": "OK",
+      "seconds": 27.732,
+      "within_limit": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "started_utc": "2026-11-24T21:20:14.250524+00:00",
+      "ok": true,
+      "reply": "OK",
+      "seconds": 27.863,
+      "within_limit": true
+    }
+  ]
+}

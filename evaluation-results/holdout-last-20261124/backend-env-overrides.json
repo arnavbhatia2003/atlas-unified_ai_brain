@@ -1,0 +1,9 @@
+{
+    "NVIDIA_MAX_RPM":  30,
+    "CHAT_FAST_MODEL_CHAIN":  "not set (config default)",
+    "LANGCHAIN_TRACING_V2":  "false",
+    "REMOTE_PARSER_CODESPACE":  "\" \" (blank, disabled)",
+    "CHAT_MODEL_CHAIN":  "not set (config default)",
+    "DOCLING_ENABLED":  "false",
+    "LANGSMITH_TRACING":  "false"
+}
