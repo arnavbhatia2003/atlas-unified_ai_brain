@@ -82,7 +82,8 @@ async def index_document_embeddings(pool, document_id):
         """, document_id, model)
 
     async def embed(batch, known_rejected=False):
-        """[(row, vector or None if rejected)], or None after a service failure. Halve rejected batches to isolate the input."""
+        """Save each embedded or rejected sub-batch at once, so a rerun resumes inside a batch.
+        Returns False after a service failure, else whether any passage was rejected. Halve rejected batches to isolate the input."""
         if not known_rejected:
             try:
                 vectors = await asyncio.to_thread(get_embedding_client().embed, [retrieval_text(r['text'], r['section']) for r in batch])
@@ -90,22 +91,19 @@ async def index_document_embeddings(pool, document_id):
                 known_rejected = True
             else:
                 if vectors is None or len(vectors) != len(batch) or any(len(v) != 2048 or _vector_literal(v) is None for v in vectors):
-                    return None
-                return list(zip(batch, vectors))
+                    return False
+                await save(list(zip(batch, vectors)))
+                return "embedded"
         if len(batch) == 1:
-            return [(batch[0], None)]
+            await save([(batch[0], None)])
+            return "rejected"
         left = await embed(batch[:len(batch)//2])
-        if left is None:
-            return None
+        if not left:
+            return False
         # When the left half embedded fully, the rejected input is in the right half: split it without resending it whole.
-        right = await embed(batch[len(batch)//2:], known_rejected=all(v is not None for _, v in left))
-        return None if right is None else left + right
+        return await embed(batch[len(batch)//2:], known_rejected=left == "embedded") and "rejected"
 
-    # Bound each batch; the shared provider limiter also applies to these calls.
-    for start in range(0, len(rows), 50):
-        results = await embed(rows[start:start+50])
-        if results is None:
-            return "incomplete"
+    async def save(results):
         async with pool.acquire() as conn:
             await conn.executemany("""
                 update document_chunks set embedding=$3::vector,embedding_model=$4
@@ -118,6 +116,11 @@ async def index_document_embeddings(pool, document_id):
                 where document_id=$1 and chunk_index=$2 and text=$4 and section=$5
                   and evidence->>'index_version' is not distinct from $6
             """, [(document_id,r['chunk_index'],model,r['text'],r['section'],r['index_version']) for r,v in results if v is None])
+
+    # Bound each batch; the shared provider limiter also applies to these calls.
+    for start in range(0, len(rows), 50):
+        if not await embed(rows[start:start+50]):
+            return "incomplete"
     async with pool.acquire() as conn:
         async with conn.transaction():
             missing = await conn.fetchval(f"select exists(select 1 from document_chunks where document_id=$1 and {STALE_EMBEDDING})", document_id, model)

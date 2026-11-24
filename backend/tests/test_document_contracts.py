@@ -251,9 +251,12 @@ def test_rejected_embedding_input_is_isolated_recorded_and_not_resent(monkeypatc
     db_url = config.get_settings().database_url
     monkeypatch.setattr(config, 'get_settings', lambda: SimpleNamespace(embeddings_enabled=True, embedding_model='fixture'))
     calls = []
+    outage = []
 
     def embed(inputs):
         calls.append(len(inputs))
+        if outage and len(inputs) == 2:
+            return None
         if any('screened' in text for text in inputs):
             raise embeddings.EmbeddingRejected('rejected')
         return [[0.5] * 2048 for _ in inputs]
@@ -268,9 +271,17 @@ def test_rejected_embedding_input_is_isolated_recorded_and_not_resent(monkeypatc
                 await conn.executemany("insert into document_chunks(document_id,chunk_index,page,text) values($1,$2,$3,$4)",
                     [(doc, i, 1 + i // 2, 'screened text' if i == 5 else f'Passage {i}') for i in range(8)])
             try:
+                # A service failure inside the isolation keeps the half that already embedded.
+                outage.append(True)
+                assert await document_index.index_document_embeddings(pool, doc) == 'incomplete'
+                assert calls == [8, 4, 2]
+                async with pool.acquire() as conn:
+                    assert await conn.fetchval("select count(*) from document_chunks where document_id=$1 and embedding is not null", doc) == 4
+                outage.clear()
+                calls.clear()
                 assert await document_index.index_document_embeddings(pool, doc) == 'ready_except_rejected'
-                # Halves 0-3 succeed, so 4-7 is split without a resend; passage 4 succeeds, so 5 is inferred rejected without a call.
-                assert calls == [8, 4, 2, 1, 2]
+                # The rerun sends only 4-7; passage 4 succeeds, so 5 is inferred rejected without a call.
+                assert calls == [4, 2, 1, 2]
                 async with pool.acquire() as conn:
                     rows = await conn.fetch("select chunk_index, embedding is not null as v, evidence->>'embedding_rejected' as r from document_chunks where document_id=$1 order by 1", doc)
                     warnings = json.loads(await conn.fetchval("select parsed->'raw'->'parse_warnings' from document_parses where id=$1", doc))
