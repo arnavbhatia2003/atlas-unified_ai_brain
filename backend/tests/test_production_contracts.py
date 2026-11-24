@@ -215,6 +215,9 @@ def test_health_alerts_on_failed_jobs_provider_cooldown_and_quota_pressure(monke
         assert not any(a.get('model')==model for a in client.get('/api/health').json()['checks']['alerts'].get('items',[]))
         from app.main import settings as running
         assert client.get('/api/health').json()['checks']['api']['turn_limits']=={'max_model_calls':running.chat_max_model_calls,'timeout_seconds':running.chat_timeout_seconds}
+        # Unreadable model lists are a visible readiness warning, not a startup failure.
+        models=client.get('/api/health').json()['checks']['models']
+        assert models['checked'] and not models['ok'] and set(models['unchecked'])=={'nvidia','google_genai'}
         try:
             asyncio.run(database("insert into document_jobs(id,kind,label,status,inputs,finished_at) values($1,'upload','Alert case','error','[]',now())",job))
             asyncio.run(database("""insert into chat_model_attempts(run_id,model,status,reserved_tokens,provider_status,provider)

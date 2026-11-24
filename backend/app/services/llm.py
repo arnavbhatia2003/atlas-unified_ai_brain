@@ -326,11 +326,28 @@ def provider_messages(provider: str, messages):
     return translated
 
 
+class ModelsRetired(RuntimeError):
+    """Every member of a role was reported gone (HTTP 404/410) earlier in this process; nothing was sent."""
+
+
+# (provider, model) -> HTTP status of a 404/410 answer; skipped for the process lifetime, never a quality outcome.
+_retired: dict[tuple[str, str], int] = {}
+
+
+def _retire_if_gone(provider, model, error):
+    status = provider_error_metadata(error)['provider_status']
+    if status in (404, 410):
+        _retired[provider, model] = status
+        logger.warning('Model %s (%s) returned HTTP %s; skipped until restart', model, provider, status)
+        budget_notify('model_retired', f'{model} ({provider}) permanently unavailable (HTTP {status}); skipped until restart',
+                      provider=provider, model=model, status=status)
+
+
 def fallback_reason(error: Exception) -> str | None:
     """Availability outcomes that allow the next chain member; quality and other errors return None."""
     status = provider_error_metadata(error)['provider_status']
     if status is not None:
-        return f'HTTP {status}' if status in (404, 429, 503) else None
+        return f'HTTP {status}' if status in (404, 410, 429, 503) else None
     cause = error
     for _ in range(4):
         if isinstance(cause, (TimeoutError, httpx.TimeoutException)):
@@ -353,7 +370,8 @@ def provider_kwargs(provider: str, kwargs: dict) -> dict:
 
 
 class ModelChain:
-    """Ordered role members. A later member runs only after a 404, 429, 503, timeout or connection error.
+    """Ordered role members. A later member runs only after a 404, 410, 429, 503, timeout or connection error.
+    A 404/410 member is skipped for the rest of the process.
 
     Each attempt still passes its provider's limiter, ledger and turn/daily admission. Validation
     and evidence failures are returned to the caller unchanged; they never select another model.
@@ -373,14 +391,21 @@ class ModelChain:
         return self._clients[provider, model]
 
     def _eligible(self, messages):
-        if not _has_visual_input(messages):
-            return self.members
-        allowed = visual_models(get_settings())
         for provider, model in self.members:
+            if (provider, model) in _retired:
+                budget_notify('model_skipped', f'{model} ({provider}) skipped: retired (HTTP {_retired[provider, model]})',
+                              provider=provider, model=model, reason='retired', status=_retired[provider, model])
+        live = [m for m in self.members if m not in _retired]
+        if not live:
+            raise ModelsRetired(f'Every {self.role}-role model was reported permanently unavailable. Update the model chain and restart Atlas.')
+        if not _has_visual_input(messages):
+            return live
+        allowed = visual_models(get_settings())
+        for provider, model in live:
             if model not in allowed:
                 budget_notify('model_skipped', f'{model} ({provider}) skipped: not verified for original-page input',
                               provider=provider, model=model, reason='visual_unverified')
-        members = [m for m in self.members if m[1] in allowed]
+        members = [m for m in live if m[1] in allowed]
         if not members:
             raise ModelUnavailableForInput(f'No {self.role}-role model is verified for original-page input. Visual evidence was not discarded.')
         for provider, _ in members:
@@ -415,6 +440,7 @@ class ModelChain:
                 continue
             except Exception as error:
                 reason = fallback_reason(error)
+                _retire_if_gone(provider, model, error)
                 if last or reason is None:
                     raise
                 self._failed(provider, model, reason, members, index)
@@ -442,6 +468,7 @@ class ModelChain:
                     continue
                 except Exception as error:
                     reason = fallback_reason(error)
+                    _retire_if_gone(provider, model, error)
                     if last or reason is None:
                         raise
                     self._failed(provider, model, reason, members, index)

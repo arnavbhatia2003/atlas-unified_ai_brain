@@ -35,3 +35,8 @@ def no_hosted_models(monkeypatch):
     monkeypatch.setattr(llm, "NVIDIARerank", disabled)
     monkeypatch.setattr(NVIDIARerank, "__init__", disabled)
     monkeypatch.setattr(embeddings, "NVIDIAEmbeddings", disabled)
+    from app.services import model_preflight
+    async def no_catalogue(*args, **kwargs):
+        raise ConnectionError("Provider model lists disabled in unit tests")
+    monkeypatch.setattr(model_preflight, "fetch_catalogue", no_catalogue)
+    monkeypatch.setattr(llm, "_retired", {})  # Retirement is process-wide; each test starts clean.

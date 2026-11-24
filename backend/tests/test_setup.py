@@ -81,3 +81,41 @@ def test_lifespan_failure_still_closes_database_and_parser(monkeypatch,failure):
     asyncio.run(scenario())
     close_pool.assert_awaited_once()
     close_parser.assert_awaited_once()
+
+
+def preflight_settings(**overrides):
+    return Settings(DATABASE_URL='postgresql://local', _env_file=None, CHAT_MODEL_CHAIN='nvidia:super,google_genai:hydrogen',
+                    CHAT_FAST_MODEL_CHAIN='nvidia:super,google_genai:lite', EMBEDDINGS_ENABLED='true',
+                    EMBEDDING_MODEL='embed', RERANK_MODEL='rerank', **overrides)
+
+
+def mocked_lists(monkeypatch, lists):
+    from app.services import model_preflight
+    calls = []
+    async def listed(client, provider, settings):
+        calls.append(provider)
+        if isinstance(lists[provider], BaseException):
+            raise lists[provider]
+        return lists[provider]
+    monkeypatch.setattr(model_preflight, 'fetch_catalogue', listed)
+    return model_preflight, calls
+
+
+def test_model_preflight_warns_about_missing_and_unlisted_models_without_blocking(monkeypatch):
+    preflight, calls = mocked_lists(monkeypatch, {'nvidia': {'embed', 'rerank'}, 'google_genai': {'hydrogen', 'lite'}})
+    result = asyncio.run(preflight.check_models(preflight_settings()))
+    assert sorted(calls) == ['google_genai', 'nvidia'], 'One free list request per provider'
+    assert result['ok'] is False and result['blocked_roles'] == [] and result['unchecked'] == {}
+    assert sorted((m['role'], m['model']) for m in result['missing']) == [('answer', 'super'), ('fast', 'super')]
+    assert preflight.last_result is result
+    preflight, _ = mocked_lists(monkeypatch, {'nvidia': ConnectionError('offline'), 'google_genai': {'hydrogen', 'lite'}})
+    result = asyncio.run(preflight.check_models(preflight_settings()))
+    assert result['ok'] is False and result['missing'] == [] and result['unchecked'] == {'nvidia': 'ConnectionError'}
+
+
+@pytest.mark.parametrize('nvidia,google,role', [({'embed', 'rerank'}, {'lite'}, 'answer'), ({'super', 'rerank'}, {'hydrogen', 'lite'}, 'embedding')])
+def test_model_preflight_stops_startup_only_when_a_whole_role_is_missing(monkeypatch, nvidia, google, role):
+    preflight, _ = mocked_lists(monkeypatch, {'nvidia': nvidia, 'google_genai': google})
+    with pytest.raises(preflight.ModelRoleMissing, match=role):
+        asyncio.run(preflight.check_models(preflight_settings()))
+    assert preflight.last_result['blocked_roles'] == [role]

@@ -82,7 +82,7 @@ class Settings(BaseSettings):
     # Ordered provider:model chains. The answer role writes grounded answers; the fast
     # role routes and checks evidence. Later members run only after an availability failure.
     chat_model_chain: str = Field(
-        default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia:google/gemma-4-31b-it,google_genai:gemini-4-hydrogen",
+        default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,google_genai:gemini-4-hydrogen",
         alias="CHAT_MODEL_CHAIN")
     chat_fast_model_chain: str = Field(
         default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,google_genai:gemini-3.5-flash-lite",

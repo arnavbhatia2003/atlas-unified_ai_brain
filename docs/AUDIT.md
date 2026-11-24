@@ -9,6 +9,12 @@ The run went once, with no tuning, at HEAD 2f6f679 using the designed chains and
 - Topic fallback, first live use: Super VL timed out on a text topic check and Flash-Lite returned in scope. Flash-Lite wrote no answer text.
 - Retrieval: diagram-a5-stick-graduations missed NWSM p12, the only page with the one-to-ten explanation. Its draft was never checked because the claim-check calls returned 503.
 
+## Retired models, offline — 25 November 2026
+NVIDIA retired three configured models in one week: nemotron-3-embed-1b, llama-nemotron-rerank-vl-1b-v2 and google/gemma-4-31b-it. Offline change; no hosted call, no tracing.
+- Fixed: a chain member's HTTP 404 or 410 now moves to the next member and retires that member until restart (SYSTEM.md, Model roles and fallback). Regressions: test_503_then_retired_410_reaches_hydrogen_and_later_turns_skip_the_retired_model and test_every_retired_member_gives_the_guarded_unavailable_answer.
+- Gemma 4 31B is removed from the answer chain default. backend/.env had no CHAT_MODEL_CHAIN line, so it needed no edit.
+- Startup model preflight: checks.models in /api/health lists unlisted models (regressions in test_setup.py use mocked lists). It has not yet run against the live provider lists, so whether the hosted reranker appears in NVIDIA's list is unknown.
+
 ## Cross-provider fallback, offline — 25 November 2026
 Offline change for the next sealed run; no hosted call, no tracing. Evidence: `evaluation-results/holdout-final-20261125/`.
 - Topic check: the fixed 20 s deadline is replaced (SYSTEM.md, Model roles and fallback). Each text attempt, including Flash-Lite, has CHAT_FALLBACK_TIMEOUT_SECONDS from dispatch; the overall deadline is 2 × that timeout + 20 s (50 s at the default). Regressions: test_slow_topic_check_falls_back_to_the_next_fast_member, test_topic_check_fails_guarded_when_every_fast_member_is_slow and test_slow_topic_check_admission_never_falls_back.

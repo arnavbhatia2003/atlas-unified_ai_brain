@@ -77,7 +77,7 @@ def run_in_budget(coroutine_factory):
     return asyncio.run(scenario()), events
 
 
-@pytest.mark.parametrize('error,reason', [(Status(503), 'HTTP 503'), (Status(404), 'HTTP 404'), ('slow', 'timeout'),
+@pytest.mark.parametrize('error,reason', [(Status(503), 'HTTP 503'), (Status(404), 'HTTP 404'), (Status(410), 'HTTP 410'), ('slow', 'timeout'),
                                           (ConnectionError('refused'), 'connection error'), (Status(429), 'HTTP 429')])
 def test_availability_failure_moves_to_the_next_model_once(members, error, reason):
     calls = members(chain_config(), {'first': error, 'second': 'answer', 'third': 'unused'})
@@ -96,6 +96,36 @@ def test_quality_request_and_budget_errors_never_select_another_model(members, e
     with pytest.raises(type(error)):
         run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
     assert [model for model, _ in calls] == ['first']
+
+
+def test_503_then_retired_410_reaches_hydrogen_and_later_turns_skip_the_retired_model(members):
+    config = chain_config(chat_model_chain='nvidia:super-vl,nvidia:gemma,google_genai:gemini-4-hydrogen')
+    calls = members(config, {'super-vl': Status(503), 'gemma': Status(410), 'gemini-4-hydrogen': 'hydrogen answer'})
+    chain = lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])
+    result, events = run_in_budget(chain)
+    assert [m for m, _ in calls] == ['super-vl', 'gemma', 'gemini-4-hydrogen']
+    assert result.content == 'hydrogen answer' and result.response_metadata['atlas_model'] == 'gemini-4-hydrogen'
+    retired = [e for e in events if e['step'] == 'model_retired']
+    assert [(e['model'], e['provider'], e['status']) for e in retired] == [('gemma', 'nvidia', 410)]
+    assert 'PRIVATE' not in json.dumps(events)
+    calls.clear()
+    result, events = run_in_budget(chain)
+    assert [m for m, _ in calls] == ['super-vl', 'gemini-4-hydrogen'], 'A retired model gets no call in later turns'
+    assert [(e['model'], e['reason']) for e in events if e['step'] == 'model_skipped'] == [('gemma', 'retired')]
+
+
+def test_every_retired_member_gives_the_guarded_unavailable_answer(monkeypatch, members):
+    calls = members(chain_config(), {'first': Status(410), 'second': Status(404), 'third': Status(410)})
+    with pytest.raises(Status):
+        run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert llm._retired == {('nvidia', 'first'): 410, ('nvidia', 'second'): 404, ('google_genai', 'third'): 410}
+    calls.clear()
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None))
+    events = []
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, 'message': message}))
+    assert asyncio.run(chat._stream_grounded_answer('', '', {'p1': 'Inspect every 17 days.'})) == ''
+    assert calls == [] and any('ModelsRetired' in e['message'] for e in events if e['step'] == 'answer_validation')
+    assert not any(e['step'] == 'token' for e in events)
 
 
 def test_last_member_failure_is_raised_with_its_status(members):

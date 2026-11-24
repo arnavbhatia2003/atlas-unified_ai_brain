@@ -52,6 +52,8 @@ async def lifespan(app: FastAPI):
     from .services.document_jobs import registry
     from .services.documents import close_docling_worker
     try:
+        from .services.model_preflight import check_models
+        await check_models()
         from .services.document_index import initialize_document_index
         await initialize_document_index(get_pool())
         from .services.pipeline import initialize_source_revisions
@@ -126,6 +128,7 @@ async def health() -> JSONResponse:
     from .services.documents import docling_status
     ocr = docling_status()
     from .services.document_jobs import registry
+    from .services import model_preflight
     try:
         db = await check_database()
         try:
@@ -148,6 +151,8 @@ async def health() -> JSONResponse:
                     "docling": ocr,
                     "upload_worker": {"ok": registry.healthy},
                     "alerts": alerts,
+                    # Readiness warning only: a listed model can still fail inference.
+                    "models": model_preflight.last_result,
                 },
             },
         )

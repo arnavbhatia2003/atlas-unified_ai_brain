@@ -199,6 +199,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
             source_hash = hashlib.sha256(json.dumps(report['code_sha256'], sort_keys=True).encode()).hexdigest()
             report['runtime_source_sha256'] = runtime_hash
             report['runtime_turn_limits'] = health.json().get('checks', {}).get('api', {}).get('turn_limits')
+            report['runtime_model_preflight'] = health.json().get('checks', {}).get('models')
             if runtime_hash != source_hash:
                 report.update({'setup_error':'stale_or_unidentified_backend', 'total':0, 'human_review_complete':False})
                 save()
