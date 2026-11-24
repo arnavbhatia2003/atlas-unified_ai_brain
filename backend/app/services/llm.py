@@ -17,6 +17,7 @@ from functools import lru_cache
 from copy import deepcopy
 import asyncio
 import inspect
+import logging
 import math
 import random
 from datetime import datetime, timezone
@@ -33,6 +34,8 @@ from app.config import chat_chain, get_settings, model_provider, visual_models
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
 from app.services.chat_budget import (ModelUnavailable, admit_google_call, dispatch_timeout, fallback_pending, finish_google_call,
                                       notify as budget_notify, nvidia_request, nvidia_request_in_thread)
+
+logger = logging.getLogger(__name__)
 
 
 def provider_error_metadata(error: Exception) -> dict:
@@ -199,12 +202,31 @@ class NVIDIARerank(_SDKReranker):
     def _rank(self, documents, query):
         get_rate_limiter().acquire(blocking=True)
         with nvidia_request_in_thread(self.model,[],{'query':query,'documents':[(d.page_content,d.metadata) for d in documents]},kind='rerank'):
-            return super()._rank(documents,query)
+            try:
+                return super()._rank(documents,query)
+            except Exception as error:
+                _rerank_failed(self,error,'_client')
+                raise
 
     async def _arank(self, documents, query):
         await get_rate_limiter().aacquire(blocking=True)
         async with nvidia_request(self.model,[],{'query':query,'documents':[(d.page_content,d.metadata) for d in documents]},kind='rerank'):
-            return await super()._arank(documents,query)
+            try:
+                return await super()._arank(documents,query)
+            except Exception as error:
+                _rerank_failed(self,error,'_async_client')
+                raise
+
+
+def _rerank_failed(ranker, error, client):
+    """Attach the SDK's last HTTP response so the ledger keeps status and Retry-After; log class and status only."""
+    response = getattr(getattr(ranker, client, None), 'last_response', None)
+    status = getattr(response, 'status_code', None) or getattr(response, 'status', None)
+    if type(error) is Exception and provider_error_metadata(error)['provider_status'] is None and type(status) is int and 400 <= status <= 599:
+        error.status_code = status
+        error.response = response
+    logger.warning("Rerank request failed for %s (%s; provider HTTP %s)", ranker.model, type(error).__name__,
+                   provider_error_metadata(error)['provider_status'] or 'unknown')
 
 
 def response_text(raw) -> str:
@@ -494,6 +516,12 @@ def structured_output_kwargs(name: str, schema: dict) -> dict:
 def get_reranker(top_n: int = 8) -> NVIDIARerank:
     """NIM reranker with one shared limiter admission per SDK request batch."""
     settings = get_settings()
+    from langchain_nvidia_ai_endpoints import Model, register_model
+    from langchain_nvidia_ai_endpoints._statics import MODEL_TABLE
+    if settings.rerank_model not in MODEL_TABLE:
+        # The installed SDK predates this model and would post to {base_url}/ranking (HTTP 404); use NVIDIA's hosted retrieval path.
+        register_model(Model(id=settings.rerank_model, model_type='ranking', client='NVIDIARerank',
+                             endpoint=f'https://ai.api.nvidia.com/v1/retrieval/{settings.rerank_model}/reranking'))
     return NVIDIARerank(model=settings.rerank_model, top_n=top_n)
 
 

@@ -310,6 +310,38 @@ def test_readiness_requires_the_retained_data_budget_upgrade(monkeypatch,capsys,
     assert 'controlled-test-value' not in output
 
 
+def test_reembed_stops_at_the_first_incomplete_document_and_reports_coverage(monkeypatch,capsys):
+    import asyncio
+    import manage
+    from app import db
+    from app.services import document_index
+    stale={1:2,2:3}
+    rejected=[]
+    class Pool:
+        async def fetch(self,sql,unused,model): return [{'document_id':id} for id in sorted(stale)]
+        async def fetchrow(self,sql,unused,model): return (5,sum(stale.values()),len(rejected))
+    async def pool(): return Pool()
+    async def closed(): pass
+    async def index(pool,id):
+        if id==1 and outcome=='incomplete':
+            return 'incomplete'
+        if id==2:
+            rejected.append(id)  # One rejected passage stays keyword-only and does not stop the run.
+        stale.pop(id)
+        return 'ready_except_rejected' if id==2 else 'ready'
+    monkeypatch.setattr(db,'init_pool',pool)
+    monkeypatch.setattr(db,'close_pool',closed)
+    monkeypatch.setattr(document_index,'index_document_embeddings',index)
+    settings=SimpleNamespace(embeddings_enabled=True,embedding_model='controlled-embedding')
+    outcome='incomplete'
+    assert asyncio.run(manage.reembed(settings))==1
+    output=capsys.readouterr().out
+    assert 'Document 1: incomplete' in output and 'Document 2' not in output and 'Coverage: 0/5' in output and 'rerun' in output
+    outcome='ready'
+    assert asyncio.run(manage.reembed(settings))==0
+    assert 'Coverage: 4/5 passages have controlled-embedding vectors; 1 rejected' in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("scope,code", [("in_scope",0),("unavailable",1)])
 def test_model_check_uses_the_live_contract_without_needing_a_database(monkeypatch, scope, code):
     import asyncio

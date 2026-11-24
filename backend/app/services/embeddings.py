@@ -1,6 +1,6 @@
 """NVIDIA NIM embeddings for Phase-2 semantic matching.
 
-Model: nvidia/nemotron-3-embed-1b (2048-dim, free hosted endpoint). Records are
+Model: EMBEDDING_MODEL, default nvidia/nemotron-3.5-embed-1b (2048-dim, free hosted endpoint). Records are
 embedded as passages (symmetric record-to-record comparison), and similarity is
 cosine. If the embedding service is unavailable, resolution degrades gracefully
 to exact-identifier (anchor) matching only.
@@ -35,6 +35,10 @@ except Exception:  # pragma: no cover - langsmith optional at runtime
         def _wrap(fn):
             return fn
         return _wrap
+
+
+class EmbeddingRejected(ValueError):
+    """The provider rejected a passage batch's content (HTTP 422); other batches may still succeed."""
 
 
 class EmbeddingClient:
@@ -80,6 +84,11 @@ class EmbeddingClient:
         except ChatBudgetExceeded:
             raise
         except Exception as error:
+            from app.services.llm import provider_error_metadata
+            if provider_error_metadata(error)['provider_status'] == 422:
+                # Input-specific rejection (e.g. content screening), not an outage: no back-off.
+                logger.warning("Embedding input rejected for %s (provider HTTP 422)", self.model)
+                raise EmbeddingRejected('The embedding provider rejected this input (HTTP 422)') from None
             self._failed(error)
             return None
 

@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     # Embeddings (NVIDIA NIM) for Phase-2 semantic matching.
     embeddings_enabled: bool = Field(default=True, alias="EMBEDDINGS_ENABLED")
     embedding_model: str = Field(
-        default="nvidia/nemotron-3-embed-1b", alias="EMBEDDING_MODEL"
+        default="nvidia/nemotron-3.5-embed-1b", alias="EMBEDDING_MODEL"
     )
     embedding_dim: int = Field(default=2048, ge=2048, le=2048, alias="EMBEDDING_DIM")
 
@@ -118,7 +118,7 @@ class Settings(BaseSettings):
     # Cross-encoder reranker (NVIDIA NIM) for the final precision pass in hybrid
     # retrieval. One call per query; reorders the fused candidate pool.
     rerank_model: str = Field(
-        default="nvidia/llama-nemotron-rerank-vl-1b-v2", alias="RERANK_MODEL"
+        default="nvidia/nemotron-3.5-rerank-8b", alias="RERANK_MODEL"
     )
 
 

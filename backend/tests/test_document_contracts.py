@@ -243,6 +243,51 @@ def test_document_embeddings_do_not_write_into_a_reindexed_passage(monkeypatch):
     asyncio.run(scenario())
 
 
+def test_rejected_embedding_input_is_isolated_recorded_and_not_resent(monkeypatch):
+    import asyncpg
+    from app import config
+    from app.services import document_index, embeddings
+
+    db_url = config.get_settings().database_url
+    monkeypatch.setattr(config, 'get_settings', lambda: SimpleNamespace(embeddings_enabled=True, embedding_model='fixture'))
+    calls = []
+
+    def embed(inputs):
+        calls.append(len(inputs))
+        if any('screened' in text for text in inputs):
+            raise embeddings.EmbeddingRejected('rejected')
+        return [[0.5] * 2048 for _ in inputs]
+
+    monkeypatch.setattr(embeddings, 'get_embedding_client', lambda: SimpleNamespace(embed=embed))
+
+    async def scenario():
+        async with asyncpg.create_pool(db_url, min_size=1, max_size=2) as pool:
+            async with pool.acquire() as conn:
+                doc = await conn.fetchval("""insert into document_parses(system,filename,sha256,parsed)
+                    values('fixture','screened.pdf',$1,'{"raw":{"parse_warnings":["Native text only"]}}') returning id""", '6' * 64)
+                await conn.executemany("insert into document_chunks(document_id,chunk_index,page,text) values($1,$2,$3,$4)",
+                    [(doc, i, 1 + i // 2, 'screened text' if i == 5 else f'Passage {i}') for i in range(8)])
+            try:
+                assert await document_index.index_document_embeddings(pool, doc) == 'ready_except_rejected'
+                # Halves 0-3 succeed, so 4-7 is split without a resend; passage 4 succeeds, so 5 is inferred rejected without a call.
+                assert calls == [8, 4, 2, 1, 2]
+                async with pool.acquire() as conn:
+                    rows = await conn.fetch("select chunk_index, embedding is not null as v, evidence->>'embedding_rejected' as r from document_chunks where document_id=$1 order by 1", doc)
+                    warnings = json.loads(await conn.fetchval("select parsed->'raw'->'parse_warnings' from document_parses where id=$1", doc))
+                assert [(r['v'], r['r']) for r in rows] == [(i != 5, 'fixture' if i == 5 else None) for i in range(8)]
+                assert warnings == ['Native text only', 'Semantic index: 1 passage(s) on page(s) 3 were rejected by the embedding provider (HTTP 422, fixture); they are searchable by keyword only']
+                # A rerun neither resends the rejected passage nor duplicates the warning.
+                calls.clear()
+                assert await document_index.index_document_embeddings(pool, doc) == 'ready_except_rejected' and calls == []
+                async with pool.acquire() as conn:
+                    assert len(json.loads(await conn.fetchval("select parsed->'raw'->'parse_warnings' from document_parses where id=$1", doc))) == 2
+            finally:
+                async with pool.acquire() as conn:
+                    await conn.execute('delete from document_parses where id=$1', doc)
+
+    asyncio.run(scenario())
+
+
 def test_partial_sync_reports_retained_records_it_did_not_receive():
     from app.config import get_settings
     from app.services.pipeline import store_source_delta

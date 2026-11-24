@@ -20,7 +20,7 @@ create table if not exists source_records (
     record_id      text not null,                 -- native id within the system
     raw_json       jsonb not null,                -- untouched source payload
     semantic_text  text,                          -- text used for embedding match
-    embedding      vector(2048),                  -- pgvector; nvidia/nemotron-3-embed-1b
+    embedding      vector(2048),                  -- pgvector; EMBEDDING_MODEL (2048-dim)
     ingest_ts      timestamptz not null default now(),
     unique (system, record_id)
 );

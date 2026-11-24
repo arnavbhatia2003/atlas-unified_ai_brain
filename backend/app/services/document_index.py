@@ -55,39 +55,82 @@ async def replace_document_chunks(conn, document_id, parsed):
     )
 
 
+# Passages still needing a vector from $2; a passage the provider rejected for $2 stays keyword-only.
+STALE_EMBEDDING = "(embedding is null or embedding_model is distinct from $2) and evidence->>'embedding_rejected' is distinct from $2"
+REJECTION_WARNING = "Semantic index: "
+
+
 async def index_document_embeddings(pool, document_id):
-    """Index current passages after the native text has become searchable."""
+    """Index current passages after the native text has become searchable.
+
+    Returns ready, ready_except_rejected (some passages rejected by the provider, recorded
+    in evidence and parse_warnings) or incomplete (a service failure; rerun to resume).
+    """
     import asyncio
     from app.config import get_settings
-    from app.services.embeddings import get_embedding_client
+    from app.services.embeddings import EmbeddingRejected, get_embedding_client
     from app.services.persistence import _vector_literal
     settings = get_settings()
     if not settings.embeddings_enabled:
         return "disabled"
+    model = settings.embedding_model
     async with pool.acquire() as conn:
-        rows = await conn.fetch("""
+        rows = await conn.fetch(f"""
             select chunk_index,text,section,evidence->>'index_version' as index_version
-            from document_chunks where document_id=$1 and (embedding is null or embedding_model is distinct from $2)
+            from document_chunks where document_id=$1 and {STALE_EMBEDDING}
             order by chunk_index
-        """, document_id, settings.embedding_model)
+        """, document_id, model)
+
+    async def embed(batch, known_rejected=False):
+        """[(row, vector or None if rejected)], or None after a service failure. Halve rejected batches to isolate the input."""
+        if not known_rejected:
+            try:
+                vectors = await asyncio.to_thread(get_embedding_client().embed, [retrieval_text(r['text'], r['section']) for r in batch])
+            except EmbeddingRejected:
+                known_rejected = True
+            else:
+                if vectors is None or len(vectors) != len(batch) or any(len(v) != 2048 or _vector_literal(v) is None for v in vectors):
+                    return None
+                return list(zip(batch, vectors))
+        if len(batch) == 1:
+            return [(batch[0], None)]
+        left = await embed(batch[:len(batch)//2])
+        if left is None:
+            return None
+        # When the left half embedded fully, the rejected input is in the right half: split it without resending it whole.
+        right = await embed(batch[len(batch)//2:], known_rejected=all(v is not None for _, v in left))
+        return None if right is None else left + right
+
     # Bound each batch; the shared provider limiter also applies to these calls.
     for start in range(0, len(rows), 50):
-        batch = rows[start:start+50]
-        vectors = await asyncio.to_thread(get_embedding_client().embed, [retrieval_text(r['text'], r['section']) for r in batch])
-        if vectors is None or len(vectors) != len(batch):
-            return "incomplete"
-        if any(len(v) != 2048 or _vector_literal(v) is None for v in vectors):
+        results = await embed(rows[start:start+50])
+        if results is None:
             return "incomplete"
         async with pool.acquire() as conn:
             await conn.executemany("""
                 update document_chunks set embedding=$3::vector,embedding_model=$4
                 where document_id=$1 and chunk_index=$2 and text=$5 and section=$6
                   and evidence->>'index_version' is not distinct from $7
-            """, [(document_id,r['chunk_index'],_vector_literal(v),settings.embedding_model,r['text'],r['section'],r['index_version'])
-                   for r,v in zip(batch,vectors)])
+            """, [(document_id,r['chunk_index'],_vector_literal(v),model,r['text'],r['section'],r['index_version'])
+                   for r,v in results if v is not None])
+            await conn.executemany("""
+                update document_chunks set evidence=evidence||jsonb_build_object('embedding_rejected',$3::text)
+                where document_id=$1 and chunk_index=$2 and text=$4 and section=$5
+                  and evidence->>'index_version' is not distinct from $6
+            """, [(document_id,r['chunk_index'],model,r['text'],r['section'],r['index_version']) for r,v in results if v is None])
     async with pool.acquire() as conn:
-        missing = await conn.fetchval("""
-            select exists(select 1 from document_chunks
-                          where document_id=$1 and (embedding is null or embedding_model is distinct from $2))
-        """, document_id, settings.embedding_model)
-    return "incomplete" if missing else "ready"
+        async with conn.transaction():
+            missing = await conn.fetchval(f"select exists(select 1 from document_chunks where document_id=$1 and {STALE_EMBEDDING})", document_id, model)
+            pages = await conn.fetch("""select page, count(*) as n from document_chunks
+                where document_id=$1 and evidence->>'embedding_rejected'=$2 group by page order by page""", document_id, model)
+            warning = (f"{REJECTION_WARNING}{sum(p['n'] for p in pages)} passage(s) on page(s) {', '.join(str(p['page']) for p in pages)} "
+                       f"were rejected by the embedding provider (HTTP 422, {model}); they are searchable by keyword only") if pages else None
+            # Replace any earlier rejection warning so reruns do not accumulate duplicates.
+            await conn.execute("""
+                update document_parses set parsed=jsonb_set(parsed,'{raw,parse_warnings}',
+                    coalesce((select jsonb_agg(w) from jsonb_array_elements(coalesce(parsed->'raw'->'parse_warnings','[]')) w
+                              where left(w#>>'{}',length($3))<>$3),'[]'::jsonb) || coalesce(to_jsonb($2::text),'[]'::jsonb))
+                where id=$1 and parsed ? 'raw' and ($2::text is not null or exists(
+                    select 1 from jsonb_array_elements(coalesce(parsed->'raw'->'parse_warnings','[]')) w where left(w#>>'{}',length($3))=$3))
+            """, document_id, warning, REJECTION_WARNING, timeout=60)  # Large parse records exceed the pool's 10 s default.
+    return "incomplete" if missing else "ready_except_rejected" if pages else "ready"

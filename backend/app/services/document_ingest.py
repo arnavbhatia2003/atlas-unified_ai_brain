@@ -421,6 +421,11 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 raise ValueError("No readable text found; blank pages or unreadable scans need manual transcription")
             from .document_index import index_document_embeddings
             parsed.raw['semantic_index'] = await index_document_embeddings(pool, parse_id)
+            async with pool.acquire() as conn:
+                # Keep the indexer's rejected-passage warning when this parse is saved again below.
+                stored_warnings = await conn.fetchval("select parsed->'raw'->'parse_warnings' from document_parses where id=$1", parse_id)
+            if stored_warnings is not None:
+                parsed.raw['parse_warnings'] = json.loads(stored_warnings) if isinstance(stored_warnings, str) else stored_warnings
             if parsed.raw['semantic_index'] != 'ready':
                 progress.put_nowait({'step':'retrieval_warning', 'message':f"{filename}: semantic index {parsed.raw['semantic_index']}; keyword passages remain available"})
             if not extract_assets:

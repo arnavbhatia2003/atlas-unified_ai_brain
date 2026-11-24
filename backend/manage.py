@@ -41,6 +41,8 @@ async def run(action, document_id=None, job_output=None):
                 return 1
             print(f"Model topic check succeeded: {settings.chat_fast_model}. This does not measure answer quality.")
             return 0
+        if action == 'reembed':
+            return await reembed(settings)
         conn = await asyncpg.connect(settings.database_url, timeout=10)
         try:
             if action == "init-db":
@@ -69,9 +71,46 @@ async def run(action, document_id=None, job_output=None):
         return 1
 
 
+async def reembed(settings):
+    """Embed every stored passage whose vector is missing or from another EMBEDDING_MODEL. Rerun to resume."""
+    from uuid import uuid4
+    from app.db import close_pool, init_pool
+    from app.services.chat_budget import ChatBudgetExceeded, chat_budget
+    from app.services.document_index import STALE_EMBEDDING, index_document_embeddings
+    if not settings.embeddings_enabled:
+        print('Embeddings are disabled; nothing was re-embedded.')
+        return 1
+    pool = await init_pool()
+    model = settings.embedding_model
+    try:
+        # STALE_EMBEDDING binds the model as $2; $1 is an unused placeholder here.
+        # Documents with rejected passages are revisited (no provider call) so their parse warning stays current.
+        ids = [r['document_id'] for r in await pool.fetch(f"""select distinct document_id from document_chunks
+            where $1::bigint is null and ({STALE_EMBEDDING} or evidence->>'embedding_rejected'=$2) order by 1""", None, model)]
+        print(f'{len(ids)} document(s) need {model} vectors.')
+        for document_id in ids:
+            # One standalone budget per document, so each provider attempt is in the ledger.
+            try:
+                with chat_budget(f'reembed-{document_id}-{uuid4()}', lambda *args, **kwargs: None):
+                    status = await index_document_embeddings(pool, document_id)
+            except ChatBudgetExceeded as error:
+                status = f'budget rejected ({error})'
+            print(f'Document {document_id}: {status}', flush=True)
+            if status not in ('ready', 'ready_except_rejected'):
+                break  # Stop at the first failure; finished documents keep their vectors.
+        total, missing, rejected = await pool.fetchrow(f"""select count(*), count(*) filter (where {STALE_EMBEDDING}),
+            count(*) filter (where evidence->>'embedding_rejected'=$2) from document_chunks where $1::bigint is null""", None, model)
+        print(f'Coverage: {total-missing-rejected}/{total} passages have {model} vectors; {rejected} rejected by the provider (keyword only, recorded as parse warnings); {missing} missing.')
+        if missing:
+            print('Re-embedding is incomplete. Search uses keywords for the remaining passages; rerun this command to resume.')
+        return 1 if missing else 0
+    finally:
+        await close_pool()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "check-model", "init-db", "import-figure-hints"))
+    parser.add_argument("action", choices=("check", "check-model", "init-db", "import-figure-hints", "reembed"))
     parser.add_argument('--document-id', type=int)
     parser.add_argument('--job-output', type=Path)
     args = parser.parse_args()

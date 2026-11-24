@@ -707,6 +707,67 @@ def test_retired_embedding_model_410_is_recorded_and_visible(monkeypatch,review_
     assert 'provider HTTP 410' in caplog.text and 'PRIVATE_PROVIDER_BODY_CANARY' not in caplog.text
 
 
+def test_rejected_embedding_input_raises_without_service_back_off(monkeypatch,review_environment):
+    from requests import Response
+    from app.services.embeddings import EmbeddingClient, EmbeddingRejected
+    from app.services import rate_limit
+    async def run():
+        async with review_environment(chat_provider='nvidia') as (pool,config):
+            monkeypatch.setattr(rate_limit,'get_rate_limiter',lambda:SimpleNamespace(acquire=lambda **k:True))
+            response=Response()
+            response.status_code=422
+            def rejected(payload): raise Exception('input rejected by content safety screening')
+            client=EmbeddingClient(config.chat_model)
+            client._embedder=SimpleNamespace(_client=SimpleNamespace(last_response=response),embed_documents=rejected,max_batch_size=50)
+            with budget.chat_budget('rejected-'+uuid4().hex,lambda *a,**k:None):
+                with pytest.raises(EmbeddingRejected):
+                    await asyncio.to_thread(client.embed,['Controlled source'])
+            assert client.available
+            async with pool.acquire() as conn:
+                assert await conn.fetchval('select provider_status from chat_model_attempts where model=$1',config.chat_model)==422
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('path',['sync','async'])
+def test_retired_reranker_410_is_recorded_and_visible(monkeypatch,review_environment,caplog,path):
+    from langchain_core.documents import Document
+    from requests import Response
+    from app.services import llm, rate_limit
+    async def run():
+        async with review_environment(chat_provider='nvidia') as (pool,config):
+            limiter=SimpleNamespace(acquire=lambda **k:True)
+            async def aacquire(**k): return True
+            limiter.aacquire=aacquire
+            monkeypatch.setattr(llm,'get_rate_limiter',lambda:limiter)
+            response=Response()
+            response.status_code=410
+            response.headers['Retry-After']='60'
+            from pydantic import BaseModel
+            from langchain_nvidia_ai_endpoints import NVIDIARerank
+            # Keep the SDK's rank path; replace only network construction/I/O.
+            monkeypatch.setattr(NVIDIARerank,'__init__',BaseModel.__init__)
+            ranker=_NVIDIA_RERANK(model=config.chat_model,top_n=2)  # The fixture deletes this model's ledger rows.
+            def gone(*a,**k): raise Exception('[410] Gone PRIVATE_PROVIDER_BODY_CANARY')
+            async def agone(*a,**k): gone()
+            # The pinned SDK raises a bare Exception and keeps the HTTP response on its client.
+            fake=SimpleNamespace(last_response=response,get_req=gone,aget_req=agone)
+            ranker._client=fake
+            ranker._async_client=fake
+            docs=[Document(page_content='a'),Document(page_content='b')]
+            with budget.chat_budget('rerank-'+uuid4().hex,lambda *a,**k:None):
+                with pytest.raises(Exception):
+                    if path=='sync':
+                        await asyncio.to_thread(ranker.compress_documents,documents=docs,query='q')
+                    else:
+                        await ranker.acompress_documents(documents=docs,query='q')
+            async with pool.acquire() as conn:
+                row=await conn.fetchrow("select kind,status,provider_status,provider_retry_after from chat_model_attempts where model=$1 and kind='rerank' order by id desc limit 1",ranker.model)
+            assert tuple(row)==('rerank','failed',410,60.0)
+    with caplog.at_level('WARNING',logger='app.services.llm'):
+        asyncio.run(run())
+    assert 'provider HTTP 410' in caplog.text and 'PRIVATE_PROVIDER_BODY_CANARY' not in caplog.text
+
+
 def test_embedding_thread_cannot_start_another_batch_after_turn_exit(monkeypatch,review_environment):
     import threading
     from app.services.embeddings import EmbeddingClient

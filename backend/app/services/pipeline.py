@@ -317,10 +317,14 @@ async def _ingest_records(
         ]
         similarity: SimilarityFn | None = None
         if settings.embeddings_enabled and to_embed:
+            from app.services.embeddings import EmbeddingRejected
             client = get_embedding_client()
-            vectors = await asyncio.to_thread(
-                client.embed, [r.semantic_text for r in to_embed]
-            )
+            try:
+                vectors = await asyncio.to_thread(
+                    client.embed, [r.semantic_text for r in to_embed]
+                )
+            except EmbeddingRejected:
+                vectors = None  # Degrade to exact-identifier matching, as for an outage.
             if vectors:
                 await conn.executemany(
                     "update source_records set embedding=$3::vector "
