@@ -2,6 +2,13 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Holdout-final sealed run — 24 November 2026
+The run went once, with no tuning, at HEAD 2f6f679 using the designed chains and the retained app database. Both health probes passed and the sealed hashes were unchanged. The run stopped after 3 consecutive service failures: 3 of the 10 holdout cases and none of the 6 smoke cases ran. Result: 0 of 3 passed, 0 critical errors, 3 false abstentions, 0 fallback-written answers. Calls: NVIDIA 14 of 200, Flash-Lite 2 of 40, Hydrogen 0 of 10. There were 3 HTTP 503s (Super VL) and no 429. Evidence: `evaluation-results/holdout-final-20261124/grading.md` and `report.md`.
+- Answer chain: Gemma 4 31B returned HTTP 410 on 2 of 2 calls. The chain moves on only after 404, 429, 503, a timeout or a connection error (llm.py), so the 410 ended the chain and gemini-4-hydrogen was never tried. Both procedure cases retrieved their gold pages and then got no answer. The response body was not retained, so the cause of the 410 is unconfirmed.
+- Super VL: 3 HTTP 503s (a diagram claim check and a procedure draft) and 2 timeouts. The 2 timed-out attempts (844, 849) stay `reserved` in the ledger.
+- Topic fallback, first live use: Super VL timed out on a text topic check and Flash-Lite returned in scope. Flash-Lite wrote no answer text.
+- Retrieval: diagram-a5-stick-graduations missed NWSM p12, the only page with the one-to-ten explanation. Its draft was never checked because the claim-check calls returned 503.
+
 ## Cross-provider fallback, offline — 25 November 2026
 Offline change for the next sealed run; no hosted call, no tracing. Evidence: `evaluation-results/holdout-final-20261125/`.
 - Topic check: the fixed 20 s deadline is replaced (SYSTEM.md, Model roles and fallback). Each text attempt, including Flash-Lite, has CHAT_FALLBACK_TIMEOUT_SECONDS from dispatch; the overall deadline is 2 × that timeout + 20 s (50 s at the default). Regressions: test_slow_topic_check_falls_back_to_the_next_fast_member, test_topic_check_fails_guarded_when_every_fast_member_is_slow and test_slow_topic_check_admission_never_falls_back.
