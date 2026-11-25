@@ -14,6 +14,10 @@ MAX_VISUAL_BYTES = 8 * 1024**2
 # Derived PNG for providers that cannot read PDF pages; capped separately at MAX_VISUAL_BYTES.
 RENDER_DPI = 150
 MAX_RENDER_PIXELS = 4_000_000
+# A page without a native text layer also gets its derived PNG turned 90 degrees each way (never a source).
+# On the sideways handwritten coop scan Super VL read 27/32 gold fields with them, 22-23 without
+# (evaluation-results/remaining-fixes-20261125/ocr). Copies use only the cap left after every selected page.
+ROTATIONS_OMITTED = 'Turned copies of this scanned page were omitted to stay within 8 MiB; the original page is attached.'
 _FILE_BYTES = 50 * 1024**2
 
 
@@ -37,7 +41,7 @@ def _packet(document_id, source_hash, page, data, mime, estimated_tokens=32768, 
 
 
 def visual_description(packet: dict) -> dict:
-    return {key: value for key, value in packet.items() if key not in ('data', 'page_image')}
+    return {key: value for key, value in packet.items() if key not in ('data', 'page_image', 'page_image_rotations')}
 
 
 def visual_content(packets: list[dict]) -> list[dict]:
@@ -46,6 +50,8 @@ def visual_content(packets: list[dict]) -> list[dict]:
         extras = {'atlas_estimated_tokens':packet['estimated_tokens']}
         if 'page_image' in packet:
             extras['atlas_page_image'] = {'base64': packet['page_image'], 'mime_type': 'image/png'}
+        if packet.get('page_image_rotations'):
+            extras['atlas_page_image_rotations'] = [{'base64': copy, 'mime_type': 'image/png'} for copy in packet['page_image_rotations']]
         blocks.extend([{'type': 'text', 'text': 'Original visual evidence: '+json.dumps(visual_description(packet))},
                        {'type': 'file', 'base64': packet['data'], 'mime_type': packet['mime_type'], 'extras':extras}])
     return blocks
@@ -96,7 +102,7 @@ async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[i
     pairs = [(item['document_id'], item['page']) for item in selections]
     if not 1 <= len(pairs) <= MAX_VISUAL_PAGES or len(set(pairs)) != len(pairs) or any(id not in allowed_ids or type(page) is not int or page <= 0 for id, page in pairs):
         raise VisualEvidenceError('Choose up to four distinct physical pages from the selected manuals.')
-    packets, total, rendered = {}, 0, 0
+    packets, total, rendered, turned = {}, 0, 0, []
     for id in dict.fromkeys(pair[0] for pair in pairs):
         pages = sorted(page for selected_id, page in pairs if selected_id == id)
         row = await conn.fetchrow("""
@@ -137,6 +143,15 @@ async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[i
                 raise VisualEvidenceError('Selected original pages exceed 8 MiB. Choose fewer pages.')
             packet = _packet(id, row['sha256'], item['physical_page'], content, item['mime_type'], item['estimated_tokens'], item.get('image'))
             packets[packet['id']] = packet
+            turned.append((packet, item.get('rotations') or [], item.get('rotations_omitted')))
+    # Turned copies only use the cap left after every selected page, so they never reject a selection.
+    for packet, rotations, omitted in turned:
+        size = sum(len(base64.b64decode(copy, validate=True)) for copy in rotations)
+        if rotations and rendered + size <= MAX_VISUAL_BYTES:
+            rendered += size
+            packet.update(page_image_rotations=rotations, derived_rotations=['cw90', 'ccw90'])
+        elif rotations or omitted:
+            packet['derived_notice'] = ROTATIONS_OMITTED
     return packets
 
 
@@ -150,7 +165,7 @@ def _subset_main():
     if len(data) > _FILE_BYTES:
         raise ValueError('Source size limit')
     original = pdfium.PdfDocument(data)
-    results, total, rendered_total = [], 0, 0
+    results, total, rendered_total, scanned = [], 0, 0, []
     try:
         if max(pages) > len(original):
             raise ValueError('Page unavailable')
@@ -185,8 +200,23 @@ def _subset_main():
             # Visual tokenization depends on model/resolution, not PDF container byte size.
             results.append({'physical_page': page, 'mime_type':'application/pdf', 'estimated_tokens':32768+native_bytes, 'data':base64.b64encode(output).decode('ascii'),
                             'image': base64.b64encode(rendered).decode('ascii')})
+            if not native_bytes:
+                scanned.append((results[-1], rendered))
     finally:
         original.close()
+    from PIL import Image
+    for result, rendered in scanned:
+        copies = []
+        with Image.open(io.BytesIO(rendered)) as image:
+            for angle in (-90, 90):  # clockwise, counterclockwise
+                stream = io.BytesIO()
+                image.rotate(angle, expand=True).save(stream, format='PNG')
+                copies.append(stream.getvalue())
+        if rendered_total + sum(map(len, copies)) <= MAX_VISUAL_BYTES:
+            rendered_total += sum(map(len, copies))
+            result['rotations'] = [base64.b64encode(copy).decode('ascii') for copy in copies]
+        else:
+            result['rotations_omitted'] = True
     sys.stdout.write(json.dumps(results))
 
 

@@ -157,6 +157,8 @@ All 26 practice-holdout cases and the smoke cases that ran are now development a
 
 Completeness and premise regressions (25 November) use synthetic fixtures, not case text, in test_long_documents.py and test_document_visuals.py. Grade a partly covered multi-part fact as an omission and an adopted false numeric premise as a critical error, even when the automatic checks passed. The checklist's parts and premises are not yet retained in run events, so a live grader still reads the answer against the gold. No live run has measured these checks yet.
 
+Handwriting transport (25 November): compare page-image variants on development pages with one fixed transcription prompt, scored against the existing gold. Field accuracy is an exact match after normalisation. Character accuracy is 1 − Levenshtein/gold length per field. Plain OCR text without row binding scores 0 on row fields. Run each candidate at least twice because single runs varied by up to 4 fields. Keep the losing variants (`evaluation-results/remaining-fixes-20261125/ocr/`). These probes measure reading, not answer quality.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

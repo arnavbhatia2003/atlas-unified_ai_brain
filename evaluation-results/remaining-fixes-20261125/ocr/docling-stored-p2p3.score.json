@@ -1,0 +1,230 @@
+{
+  "p2": {
+    "fields": 32,
+    "exact": 1,
+    "char_accuracy": 0.141,
+    "detail": [
+      {
+        "field": "header.station",
+        "gold": "HYPOTHETICAL",
+        "exact": false,
+        "char": 0.417
+      },
+      {
+        "field": "header.month",
+        "gold": "January",
+        "exact": false,
+        "char": 0.571
+      },
+      {
+        "field": "header.year",
+        "gold": "1977",
+        "exact": false,
+        "char": 0.5
+      },
+      {
+        "field": "header.temperature_observation_time",
+        "gold": "6 PM",
+        "exact": false,
+        "char": 0.5
+      },
+      {
+        "field": "header.precipitation_observation_time",
+        "gold": "6 PM",
+        "exact": false,
+        "char": 0.5
+      },
+      {
+        "field": "header.standard_time",
+        "gold": "EST",
+        "exact": true,
+        "char": 1.0
+      },
+      {
+        "field": "header.observer",
+        "gold": "John Doe",
+        "exact": false,
+        "char": 0.375
+      },
+      {
+        "field": "row1.snow_on_ground",
+        "gold": "3",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row2.snowfall",
+        "gold": "4.5",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row5.min",
+        "gold": "-7",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row6.min",
+        "gold": "-15",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row13.max",
+        "gold": "56",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row16.min",
+        "gold": "-12",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row17.min",
+        "gold": "-15",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row22.min",
+        "gold": "-5",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row24.rain_melted",
+        "gold": ".05",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row24.snowfall",
+        "gold": "0.6",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row24.snow_on_ground",
+        "gold": "T",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row25.rain_melted",
+        "gold": ".08",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row25.snowfall",
+        "gold": "0.2",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row25.snow_on_ground",
+        "gold": "T",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row26.rain_melted",
+        "gold": "1.72",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row26.snowfall",
+        "gold": "35.0",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row26.snow_on_ground",
+        "gold": "31",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row26.time_of_obsn_if_different",
+        "gold": "4P",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row29.min",
+        "gold": "-3",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "row30.min",
+        "gold": "-15",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "x.fog",
+        "gold": "2,4,12",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "x.damaging winds",
+        "gold": "7",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "x.thunder",
+        "gold": "13",
+        "exact": false,
+        "char": 0.0
+      },
+      {
+        "field": "remark1",
+        "gold": "7th - Strong North winds",
+        "exact": false,
+        "char": 0.364
+      },
+      {
+        "field": "remark2",
+        "gold": "29th and 30th - Drifting snow and strong North winds.",
+        "exact": false,
+        "char": 0.28
+      }
+    ]
+  },
+  "p3": {
+    "fields": 3,
+    "exact": 2,
+    "detail": [
+      {
+        "field": "one_hour_rule",
+        "keywords": [
+          "within one hour",
+          "regular time"
+        ],
+        "exact": true
+      },
+      {
+        "field": "trace_ground_rule",
+        "keywords": [
+          "half inch"
+        ],
+        "exact": false
+      },
+      {
+        "field": "absence_rule",
+        "keywords": [
+          "absence",
+          "not occur"
+        ],
+        "exact": true
+      }
+    ]
+  }
+}

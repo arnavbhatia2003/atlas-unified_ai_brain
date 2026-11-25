@@ -302,6 +302,9 @@ def _has_visual_input(messages) -> bool:
 
 
 _CARRIED_BLOCKS = {'nvidia': ('text', 'image_url'), 'google_genai': ('text', 'file', 'image', 'image_url', 'media')}
+# Super VL read a sideways handwritten scan better with turned copies (evaluation-results/remaining-fixes-20261125/ocr).
+_ROTATIONS_NOTE = ('Derived copies of the same original page follow, turned 90 degrees clockwise and counterclockwise; '
+                   'read the upright one. They are not separate sources; cite the original page.')
 
 
 def provider_messages(provider: str, messages):
@@ -320,9 +323,15 @@ def provider_messages(provider: str, messages):
         blocks = []
         for block in message.content:
             if provider == 'nvidia' and isinstance(block, dict) and block.get('type') == 'file':
-                image = (block.get('extras') or {}).get('atlas_page_image') or (block if block.get('mime_type') in ('image/png', 'image/jpeg') else None)
+                extras = block.get('extras') or {}
+                image = extras.get('atlas_page_image') or (block if block.get('mime_type') in ('image/png', 'image/jpeg') else None)
                 if image:
-                    block = {'type': 'image_url', 'image_url': {'url': f"data:{image['mime_type']};base64,{image['base64']}"}}
+                    images = [{'type': 'image_url', 'image_url': {'url': f"data:{i['mime_type']};base64,{i['base64']}"}}
+                              for i in [image, *extras.get('atlas_page_image_rotations', [])]]
+                    if len(images) > 1:
+                        images.insert(1, {'type': 'text', 'text': _ROTATIONS_NOTE})
+                    blocks.extend(images)
+                    continue
             if isinstance(block, dict) and block.get('type') not in _CARRIED_BLOCKS[provider]:
                 raise ModelUnavailableForInput(f"The {provider} route cannot carry this original-page input ({block.get('type')} {block.get('mime_type', '')}). Visual evidence was not discarded.")
             blocks.append(block)

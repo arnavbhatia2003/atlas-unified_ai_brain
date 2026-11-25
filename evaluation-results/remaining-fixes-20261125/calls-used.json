@@ -1,55 +1,245 @@
-﻿{
-    "workflow":  "atlas-remaining-fixes",
-    "caps":  {
-                 "nvidia":  150,
-                 "gemini-3.5-flash-lite":  30,
-                 "gemini-4-hydrogen":  10,
-                 "codespace_starts":  1,
-                 "codespace_minutes":  30
-             },
-    "used":  {
-                 "nvidia":  0,
-                 "gemini-3.5-flash-lite":  0,
-                 "gemini-4-hydrogen":  3
-             },
-    "codespace":  {
-                      "starts":  0,
-                      "minutes":  0
-                  },
-    "attempts":  [
-                     {
-                         "part":  1,
-                         "model":  "gemini-4-hydrogen",
-                         "purpose":  "visual probe diagram-direction PNG (compare_models)",
-                         "utc":  "2026-11-25T04:39Z",
-                         "status":  "failed",
-                         "http":  503,
-                         "file":  "vision-probe/hydrogen-png-01.json"
-                     },
-                     {
-                         "part":  1,
-                         "model":  "gemini-4-hydrogen",
-                         "purpose":  "visual probe diagram-direction as image-only PDF page via app Gemini path",
-                         "utc":  "2026-11-25T04:41Z",
-                         "status":  "failed",
-                         "http":  503,
-                         "file":  "vision-probe/hydrogen-pdf-01.json"
-                     },
-                     {
-                         "part":  1,
-                         "model":  "gemini-4-hydrogen",
-                         "purpose":  "visual probe diagram-direction PNG (compare_models), repeat after 503",
-                         "utc":  "2026-11-25T04:44Z",
-                         "status":  "succeeded",
-                         "http":  null,
-                         "answer":  "PUMP-13",
-                         "file":  "vision-probe/hydrogen-png-02.json"
-                     }
-                 ],
-    "note":  "Every dispatched attempt counts, whatever its status. Hydrogen account limit is 20/day; app ledger showed 5 since Pacific midnight at 04:36Z on 25 Nov (usage-before-probe-01.json).",
-    "status_counts":  {
-                          "http_429":  0,
-                          "http_503":  2,
-                          "http_410":  0
-                      }
+{
+    "workflow": "atlas-remaining-fixes",
+    "caps": {
+        "nvidia": 150,
+        "gemini-3.5-flash-lite": 30,
+        "gemini-4-hydrogen": 10,
+        "codespace_starts": 1,
+        "codespace_minutes": 30
+    },
+    "used": {
+        "nvidia": 17,
+        "gemini-3.5-flash-lite": 0,
+        "gemini-4-hydrogen": 3
+    },
+    "codespace": {
+        "starts": 0,
+        "minutes": 0
+    },
+    "attempts": [
+        {
+            "part": 1,
+            "model": "gemini-4-hydrogen",
+            "purpose": "visual probe diagram-direction PNG (compare_models)",
+            "utc": "2026-11-25T04:39Z",
+            "status": "failed",
+            "http": 503,
+            "file": "vision-probe/hydrogen-png-01.json"
+        },
+        {
+            "part": 1,
+            "model": "gemini-4-hydrogen",
+            "purpose": "visual probe diagram-direction as image-only PDF page via app Gemini path",
+            "utc": "2026-11-25T04:41Z",
+            "status": "failed",
+            "http": 503,
+            "file": "vision-probe/hydrogen-pdf-01.json"
+        },
+        {
+            "part": 1,
+            "model": "gemini-4-hydrogen",
+            "purpose": "visual probe diagram-direction PNG (compare_models), repeat after 503",
+            "utc": "2026-11-25T04:44Z",
+            "status": "succeeded",
+            "http": null,
+            "answer": "PUMP-13",
+            "file": "vision-probe/hydrogen-png-02.json"
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) current coop p2",
+            "utc": "2026-11-25T05:23:26.847024+00:00",
+            "status": "failed",
+            "http": 503,
+            "file": "ocr/sv-current-p2-01.json",
+            "seconds": 3.074
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) current coop p2",
+            "utc": "2026-11-25T05:24:15.122859+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-current-p2-02.json",
+            "seconds": 39.406
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) dpi300 coop p2",
+            "utc": "2026-11-25T05:26:09.437385+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-dpi300-p2-01.json",
+            "seconds": 27.821
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) tiles coop p2",
+            "utc": "2026-11-25T05:27:12.272663+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-tiles-p2-01.json",
+            "seconds": 31.259
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) upright coop p2",
+            "utc": "2026-11-25T05:28:17.091904+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-upright-p2-01.json",
+            "seconds": 23.345
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) upright_tiles coop p2",
+            "utc": "2026-11-25T05:29:14.285997+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-upright_tiles-p2-01.json",
+            "seconds": 29.16
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) current coop p2",
+            "utc": "2026-11-25T05:31:33.623424+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-current-p2-03.json",
+            "seconds": 23.598
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) tiles coop p2",
+            "utc": "2026-11-25T05:32:31.585970+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-tiles-p2-02.json",
+            "seconds": 27.612
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) upright coop p2",
+            "utc": "2026-11-25T05:33:32.824927+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-upright-p2-02.json",
+            "seconds": 22.869
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) upright_tiles coop p2",
+            "utc": "2026-11-25T05:34:29.718472+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-upright_tiles-p2-02.json",
+            "seconds": 43.186
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) ccw coop p2",
+            "utc": "2026-11-25T05:38:06.781886+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-ccw-p2-01.json",
+            "seconds": 43.893
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) rotations coop p2",
+            "utc": "2026-11-25T05:39:24.684518+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-rotations-p2-01.json",
+            "seconds": 41.888
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) rotations coop p2",
+            "utc": "2026-11-25T05:40:54.795358+00:00",
+            "status": "failed",
+            "http": 503,
+            "file": "ocr/sv-rotations-p2-02.json",
+            "seconds": 3.073
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) rotations coop p2",
+            "utc": "2026-11-25T05:41:55.625074+00:00",
+            "status": "failed",
+            "http": 503,
+            "file": "ocr/sv-rotations-p2-03.json",
+            "seconds": 2.833
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) rotations coop p2",
+            "utc": "2026-11-25T05:44:15.245841+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-rotations-p2-04.json",
+            "seconds": 42.916
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) current coop p3",
+            "utc": "2026-11-25T05:45:47.409621+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-current-p3-01.json",
+            "seconds": 35.682
+        },
+        {
+            "part": 3,
+            "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            "purpose": "OCR candidate (i) rotations coop p3",
+            "utc": "2026-11-25T05:46:56.930873+00:00",
+            "status": "succeeded",
+            "http": null,
+            "file": "ocr/sv-rotations-p3-01.json",
+            "seconds": 28.217
+        },
+        {
+            "part": 3,
+            "model": "nvidia GET /v1/models",
+            "purpose": "candidate (ii) catalogue check: no *parse* model listed (30 entries)",
+            "utc": "2026-11-25T05:22:14Z",
+            "status": "succeeded",
+            "http": 200,
+            "counted": false,
+            "file": "ocr/catalogue-01.json",
+            "note": "free catalogue GET, not inference; not counted against the NVIDIA inference cap"
+        }
+    ],
+    "note": "Every dispatched attempt counts, whatever its status. Hydrogen account limit is 20/day; app ledger showed 5 since Pacific midnight at 04:36Z on 25 Nov (usage-before-probe-01.json).",
+    "status_counts": {
+        "http_429": 0,
+        "http_503": 5,
+        "http_410": 0
+    },
+    "part3": {
+        "nvidia_inference_attempts": 17,
+        "http_503": 3,
+        "http_429": 0,
+        "http_410": 0,
+        "gemini": 0,
+        "codespace_starts": 0,
+        "codespace_minutes": 0
+    }
 }

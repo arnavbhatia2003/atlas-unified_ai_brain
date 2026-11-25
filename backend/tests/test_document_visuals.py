@@ -104,6 +104,58 @@ def test_original_pdf_pages_are_subset_in_isolated_process():
     assert block['mime_type'] == 'application/pdf' and block['extras']['atlas_page_image']['mime_type'] == 'image/png'
 
 
+def _text_pdf():
+    # Minimal one-page PDF with a native text layer; PDFium rebuilds the missing xref.
+    content = b'BT /F1 24 Tf 20 100 Td (Gauge 12) Tj ET'
+    return (b'%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+            b'3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>endobj\n'
+            b'4 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
+            + b'5 0 obj<</Length ' + str(len(content)).encode() + b'>>stream\n' + content + b'\nendstream endobj\ntrailer<</Root 1 0 R>>\n%EOF')
+
+
+def test_scanned_page_gets_turned_copies_and_text_page_does_not():
+    import pypdfium2 as pdfium
+    scan = pdfium.PdfDocument.new()
+    scan.new_page(300, 200).close()
+    stream = io.BytesIO()
+    scan.save(stream)
+    scan.close()
+    packet = next(iter(asyncio.run(visuals.prepare_visual_pages(Source(stream.getvalue(), pages=1), [{'document_id':3,'page':1}], [3])).values()))
+    with Image.open(io.BytesIO(base64.b64decode(packet['page_image']))) as page:
+        size = page.size
+    for copy in packet['page_image_rotations']:
+        with Image.open(io.BytesIO(base64.b64decode(copy))) as turned:
+            assert turned.size == size[::-1]
+    description = visuals.visual_description(packet)
+    assert description['derived_rotations'] == ['cw90', 'ccw90'] and 'page_image_rotations' not in description
+    assert packet['payload_sha256'] == hashlib.sha256(base64.b64decode(packet['data'])).hexdigest()
+    text = next(iter(asyncio.run(visuals.prepare_visual_pages(Source(_text_pdf(), pages=1), [{'document_id':4,'page':1}], [4])).values()))
+    assert 'page_image' in text and 'page_image_rotations' not in text and 'derived_rotations' not in text
+
+
+def test_turned_copies_never_reject_a_selection_that_fits(monkeypatch):
+    image = base64.b64encode(b'p'*(visuals.MAX_VISUAL_BYTES//2)).decode()
+    async def pages(data, selected):
+        return [{'physical_page': 1, 'data': base64.b64encode(b'%PDF-small').decode(), 'mime_type': 'application/pdf',
+                 'estimated_tokens': 32768, 'image': image, 'rotations': [image, image]}]
+    monkeypatch.setattr(visuals, '_pdf_pages', pages)
+    packet = next(iter(asyncio.run(visuals.prepare_visual_pages(Source(b'%PDF-original'), [{'document_id':1,'page':1}], [1])).values()))
+    assert 'page_image_rotations' not in packet and packet['derived_notice'] == visuals.ROTATIONS_OMITTED
+
+
+def test_nvidia_receives_turned_copies_after_the_page_with_a_note():
+    from langchain_core.messages import HumanMessage
+    from app.services.llm import provider_messages
+    packet = visuals._packet(1, 'a'*64, 2, b'%PDF-page', 'application/pdf', 32768, 'UA==')
+    packet.update(page_image_rotations=['Q1c=', 'Q0NX'], derived_rotations=['cw90', 'ccw90'])
+    blocks = provider_messages('nvidia', [HumanMessage(content=visuals.visual_content([packet]))])[0].content
+    assert [b['type'] for b in blocks] == ['text', 'image_url', 'text', 'image_url', 'image_url']
+    assert [b['image_url']['url'].rsplit(',', 1)[1] for b in blocks if b['type'] == 'image_url'] == ['UA==', 'Q1c=', 'Q0NX']
+    assert 'cite the original page' in blocks[2]['text'] and 'Q1c=' not in blocks[0]['text']
+    google = provider_messages('google_genai', [HumanMessage(content=visuals.visual_content([packet]))])[0].content
+    assert [b['type'] for b in google] == ['text', 'file']
+
+
 def test_rendered_page_images_share_the_size_cap(monkeypatch):
     big = base64.b64encode(b'p'*(visuals.MAX_VISUAL_BYTES+1)).decode()
     async def pages(data, selected):

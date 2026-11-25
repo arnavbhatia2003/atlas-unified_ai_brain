@@ -1,0 +1,18 @@
+{
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "variant": "current",
+  "page": 2,
+  "image_bytes": [
+    482820
+  ],
+  "image_sha256": [
+    "4360395ccdd280eea587a23e7da1e3b72e1834d66c41b5a24dd8637e7ee08497"
+  ],
+  "total_image_bytes": 482820,
+  "prompt": "Transcribe this handwritten monthly weather observation form exactly as written. The page may be rotated. Return JSON only: {\"header\": {\"station\", \"month\", \"year\", \"temperature_observation_time\", \"precipitation_observation_time\", \"standard_time\", \"observer\"}, \"rows\": [{\"date\", \"max\", \"min\", \"at_obsn\", \"rain_melted\", \"snowfall\", \"snow_on_ground\", \"x_marks\": [names of weather columns marked X], \"time_of_obsn_if_different\"}] for every date row, \"remarks\": [each remark as written]}. Copy values exactly (keep leading dots, minus signs and letters such as T). Use \"\" for a blank cell and \"?\" when unreadable.",
+  "started_utc": "2026-11-25T05:23:26.847024+00:00",
+  "status": "error",
+  "error_type": "Exception",
+  "http_status": 503,
+  "seconds": 3.074
+}

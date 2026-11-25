@@ -1,0 +1,29 @@
+{
+  "label": "Development evidence. Fields copied from the practice-holdout gold already transcribed (cases.json required_facts and verification notes, 23 November 2026). No new gold.",
+  "document_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497",
+  "p2": {
+    "header": {"station": "HYPOTHETICAL", "month": "January", "year": "1977", "temperature_observation_time": "6 PM",
+               "precipitation_observation_time": "6 PM", "standard_time": "EST", "observer": "John Doe"},
+    "rows": {
+      "1": {"snow_on_ground": "3"},
+      "2": {"snowfall": "4.5"},
+      "5": {"min": "-7"}, "6": {"min": "-15"}, "13": {"max": "56"}, "16": {"min": "-12"}, "17": {"min": "-15"},
+      "22": {"min": "-5"},
+      "24": {"rain_melted": ".05", "snowfall": "0.6", "snow_on_ground": "T"},
+      "25": {"rain_melted": ".08", "snowfall": "0.2", "snow_on_ground": "T"},
+      "26": {"rain_melted": "1.72", "snowfall": "35.0", "snow_on_ground": "31", "time_of_obsn_if_different": "4P"},
+      "29": {"min": "-3"}, "30": {"min": "-15"}
+    },
+    "x_marks": {"fog": [2, 4, 12], "damaging winds": [7], "thunder": [13]},
+    "remarks": ["7th - Strong North winds", "29th and 30th - Drifting snow and strong North winds."]
+  },
+  "p3": {
+    "one_hour_rule": ["within one hour", "regular time"],
+    "trace_ground_rule": ["half inch"],
+    "absence_rule": ["absence", "not occur"]
+  },
+  "sources": {
+    "p2": "composite-hw-26th-time-and-tube, composite-false-premise-coldest-pg, composite-e15-to-b91-weather-marks, handwriting-e15-header, handwriting-remarks-and-highest-max, handwriting-trace-depth-with-guidelines",
+    "p3": "keyword sets from the typed-explanation required facts of the same cases; a field passes when every keyword appears"
+  }
+}

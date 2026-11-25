@@ -137,6 +137,8 @@ The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKE
 
 The required-fact parts and question-premise checks (25 November) run inside the existing completeness call. They add no model call; the checklist reply is longer and is counted in the same turn caps. A rejected premise or uncovered part spends the turn's single correction, so a run plan should not count on a third draft.
 
+Turned copies of scanned pages (25 November) add no model call. They add about 4,200 Super VL input tokens per scanned page, within the existing 32,768-token page allowance, and up to two extra PNGs within the 8 MiB visual cap. All four coop pages with copies total 4.8 MB. The page-image probe is `evaluation-results/remaining-fixes-20261125/ocr/probe.py`. It records each attempt in calls-used.json before dispatch and refuses to overwrite a retained result.
+
 The ledger covers Google chat/retries and NVIDIA async chat/streams, embedding queries/passage batches and reranker batches inside application chat and durable upload jobs. NVIDIA tools count even with Google as the answer provider. Both providers admit complete overview rewrite/review plans together; source groups use configured pacing, generation bounds and the remaining deadline. Other clients and actual remaining account allowance are unknown.
 
 Drafts and their retries leave at least one call for mandatory completeness review. A reserved request can still stop before dispatch when reported token usage consumes the remaining turn allowance. The original sources and any labelled excerpts remain available.
