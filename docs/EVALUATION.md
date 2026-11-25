@@ -155,6 +155,8 @@ The live rerun of that repair (fingerprints 4e170e04 and 12b79737, one run per c
 
 All 26 practice-holdout cases and the smoke cases that ran are now development and regression cases. Results from them are development evidence, not holdout accuracy; fresh acceptance stays with the teacher (T26). Latency for timeout settings comes from the app ledger joined to retained run events (`evaluation-results/remaining-fixes-20261125/measure_latency.py`). A visual model is listed in CHAT_VISUAL_MODELS only after the frozen diagram-direction probe passes on the app's own page block for its provider. Count every probe attempt, including 503s, in the workflow's calls-used.json. See AUDIT.md.
 
+Completeness and premise regressions (25 November) use synthetic fixtures, not case text, in test_long_documents.py and test_document_visuals.py. Grade a partly covered multi-part fact as an omission and an adopted false numeric premise as a critical error, even when the automatic checks passed. The checklist's parts and premises are not yet retained in run events, so a live grader still reads the answer against the gold. No live run has measured these checks yet.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

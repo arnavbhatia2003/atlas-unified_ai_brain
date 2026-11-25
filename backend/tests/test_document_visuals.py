@@ -195,6 +195,10 @@ def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wo
     asyncio.run(chat._stream_grounded_answer('','',{}, question='What is below the item?',visuals={packet['id']:packet}))
     assert 'assumes a position, value or item that the sources contradict' in prompts['ClaimAnswer']
     assert '"adjacent" or "near" does not answer it' in prompts['ClaimAnswer']
+    # Holdout development evidence (24 Nov): a false numeric premise was adopted and partial facts passed the checklist.
+    assert 'compare every number the question states as a fact about the sources' in prompts['ClaimAnswer']
+    assert "'or' alternative" in prompts['ClaimAnswer'] and "alternative joined by 'or'" in prompts['AnswerCoverage']
+    assert 'premises lists each number the question states' in prompts['AnswerCoverage']
     assert 'printed numbering order' in prompts['ClaimSupport'] and 'a reversal is never a wording difference' in prompts['ClaimSupport']
     assert "'reverse', is not itself a direction" in prompts['ClaimSupport']
     # Text-only claim checks keep the strict prompt: no visual position or wording leniency.

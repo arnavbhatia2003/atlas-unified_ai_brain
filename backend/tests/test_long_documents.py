@@ -233,6 +233,103 @@ def test_answer_review_detects_source_backed_omissions_including_false_abstentio
     assert issues[0]['source_fragments'][0]['citation'] == 'p2'
 
 
+_SOURCE = {'p1': 'Close the valve if the pressure exceeds 80 psi or the alarm sounds.', 'p2': 'The pressure log shows a maximum of 72 psi.'}
+_CLAIM = [{'text': 'Close the valve if the pressure exceeds 80 psi.', 'support': [{'citation': 'p1', 'quote': _SOURCE['p1']}]}]
+
+
+def _coverage(monkeypatch, output):
+    """Synthetic regression fixture: isolated claim checks pass and the checklist returns output(span IDs)."""
+    from app.workflows import chat
+    schemas = []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            schema = kwargs['response_format']['json_schema']['schema']
+            if kwargs['response_format']['json_schema']['name'] == 'ClaimSupport':
+                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':True,'reason':''}]}))
+            schemas.append(schema)
+            data = json.loads(messages[1].content)
+            return SimpleNamespace(content=json.dumps(output({key: ids[0]['id'] for key, ids in data['passages'].items()})))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda:Model())
+    return schemas
+
+
+def test_checklist_requires_every_part_of_a_multi_part_fact(monkeypatch):
+    # Holdout development evidence (24 Nov): a fact whose 'or' alternative or condition was omitted was marked covered.
+    from app.workflows import chat
+    def output(ids):
+        return {'requirements':[{'fact':'Close the valve above 80 psi or when the alarm sounds.','evidence':[ids['p1']],'covered':True,
+                                 'parts':[{'text':'pressure exceeds 80 psi','covered':True},{'text':'or the alarm sounds','covered':False}]}],'premises':[]}
+    schemas = _coverage(monkeypatch, output)
+    issues = asyncio.run(chat._check_claim_support(_CLAIM, _SOURCE, 'When must the valve be closed?'))
+    assert [i['error'] for i in issues] == ['Missing required fact: Close the valve above 80 psi or when the alarm sounds. (missing part: or the alarm sounds)']
+    assert issues[0]['source_fragments'][0]['citation'] == 'p1'
+    # The provider schema requires both fields even though older stored checklists may omit them.
+    assert 'parts' in schemas[0]['$defs']['_RequiredFact']['required'] and 'premises' in schemas[0]['required']
+    assert schemas[0]['$defs']['_Premise']['properties']['evidence']['items']['enum'] == schemas[0]['$defs']['_RequiredFact']['properties']['evidence']['items']['enum']
+
+
+@pytest.mark.parametrize('premise, claims, expected', [
+    ({'status':'contradicted','corrected':False}, _CLAIM, 'Question premise "95 psi" is contradicted by the evidence (72 psi); state the correction as its own point'),
+    ({'status':'contradicted','corrected':False}, [], 'Question premise "95 psi" is contradicted by the evidence (72 psi); state the correction as its own point'),
+    ({'status':'contradicted','corrected':True}, _CLAIM, None),
+    ({'status':'not_shown','corrected':False}, _CLAIM, 'Question premise "95 psi" is not shown by the evidence; say so instead of adopting it'),
+    ({'status':'not_shown','corrected':False}, [], None),  # An abstention does not adopt the premise.
+    ({'status':'matches','corrected':False}, _CLAIM, None),
+])
+def test_checklist_requires_numeric_premise_corrections(monkeypatch, premise, claims, expected):
+    from app.workflows import chat
+    def output(ids):
+        return {'requirements':[{'fact':'Close the valve above 80 psi.','evidence':[ids['p1']],'covered':bool(claims),'parts':[]}],
+                'premises':[{'value':'95 psi','evidence_shows':'72 psi','evidence':[ids['p2']],**premise}]}
+    _coverage(monkeypatch, output)
+    issues = asyncio.run(chat._check_claim_support(claims, _SOURCE, 'The log maximum is 95 psi. When must the valve be closed?'))
+    premise_issues = [i for i in issues if i['error'].startswith('Question premise')]
+    assert [i['error'] for i in premise_issues] == ([expected] if expected else [])
+    if expected and premise['status'] == 'contradicted':
+        assert premise_issues[0]['source_fragments'][0]['quote'] == _SOURCE['p2']
+
+
+@pytest.mark.parametrize('premise, match', [
+    ({'value':'60 psi','status':'contradicted','evidence':['p2']}, 'premise the question does not state'),
+    ({'value':'95 psi','status':'contradicted','evidence':[]}, 'premise evidence'),
+    ({'value':'95 psi','status':'not_shown','evidence':['unknown-source']}, 'premise evidence'),
+])
+def test_checklist_rejects_invented_premises_and_evidence(monkeypatch, premise, match):
+    from app.workflows import chat
+    def output(ids):
+        evidence = [ids.get(id, id) for id in premise['evidence']]
+        return {'requirements':[{'fact':'Close the valve above 80 psi.','evidence':[ids['p1']],'covered':True,'parts':[]}],
+                'premises':[{**premise,'evidence':evidence,'evidence_shows':'72 psi','corrected':False}]}
+    _coverage(monkeypatch, output)
+    with pytest.raises(ValueError, match=match):
+        asyncio.run(chat._check_claim_support(_CLAIM, _SOURCE, 'The log maximum is 95 psi. When must the valve be closed?'))
+
+
+def test_uncorrected_premise_keeps_the_one_correction_limit(monkeypatch):
+    from app.workflows import chat
+    from app.services.evidence import evidence_spans
+    names, feedback = [], []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            name = kwargs['response_format']['json_schema']['name']
+            names.append(name)
+            if name == 'ClaimAnswer':
+                feedback.append('Correction feedback' in messages[1].content and 'Question premise' in messages[1].content)
+                span = next(id for id, s in evidence_spans(_SOURCE).items() if s['citation'] == 'p1')
+                return SimpleNamespace(content=json.dumps({'answerable':True,'claims':[{'text':'Close the valve if the pressure exceeds 80 psi.','evidence':[span]}]}))
+            if name == 'ClaimSupport':
+                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':True,'reason':''}]}))
+            data = json.loads(messages[1].content)
+            return SimpleNamespace(content=json.dumps({'requirements':[{'fact':'Close above 80 psi.','evidence':[data['passages']['p1'][0]['id']],'covered':True,'parts':[]}],
+                'premises':[{'value':'95 psi','status':'contradicted','evidence_shows':'72 psi','evidence':[data['passages']['p2'][0]['id']],'corrected':False}]}))
+    monkeypatch.setattr(chat, 'get_answer_model', lambda:Model())
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda:Model())
+    monkeypatch.setattr(chat, 'emit', lambda *args, **kwargs: None)
+    answer = asyncio.run(chat._stream_grounded_answer('', 'Question', dict(_SOURCE), question='The log maximum is 95 psi. When must the valve be closed?'))
+    assert answer == ''
+    assert names.count('ClaimAnswer') == 2 and feedback == [False, True]
+
+
 def test_answer_review_rejects_invented_omission_evidence(monkeypatch):
     from app.workflows import chat
     class Model:
