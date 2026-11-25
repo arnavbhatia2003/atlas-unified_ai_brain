@@ -224,6 +224,13 @@ _EQUATION = re.compile(rf'(?<![\w.,\-−])((?:{_NUM}){_UNIT}(?:{_OP}{_NUM}{_UNIT
                        rf'(?:{_UNIT}[,\s]*(?:which is\s+|that is\s+)?({_COMPARATOR})\s*({_NUM})(?![\d.,]\d)(?!{_UNIT}{_OP}\d))?', re.I)
 _BARE_COMPARISON = re.compile(rf'(?<![\w.,\-−])({_NUM}){_UNIT}\s*(≤|<=|≥|>=)\s*({_NUM})(?![\d.,]\d)(?!{_UNIT}{_OP}\d)')
 _COUNT_WORDS = {w:i for i,w in enumerate('zero one two three four five six seven eight nine ten eleven twelve'.split())}
+# Whole units and what remains: "a ÷ b = n [unit words], remainder r".
+_DIVMOD = re.compile(rf'(?<![\w.,\-−])({_NUM}){_UNIT}\s*[÷/]\s*({_NUM}){_UNIT}\s*=\s*({_NUM})(?![\d.,]\d)'
+                     rf'(?:\s+[A-Za-z-]+){{0,3}}?,?\s+(?:with\s+(?:a\s+)?)?remainder(?:\s+of)?\s+({_NUM})(?![\d.,]\d)', re.I)
+# Prose that states a computed quantity: a count of whole units, a remainder, a total, a difference or a conversion.
+_COMPUTED = re.compile(rf'\b(?:(?P<count>{_NUM}|{"|".join(_COUNT_WORDS)})\s+(?:full|whole)\s+[A-Za-z]+'
+                       rf'|(?:leaving|leaves|left\s+over|remainder(?:\s+of)?|a\s+total\s+of|totals|totall?ing|sum\s+of|difference\s+of'
+                       rf'|converts?\s+to|equivalent\s+to|equals)\s+(?:about\s+|approximately\s+)?(?P<value>{_NUM}))(?![\d.,]\d)', re.I)
 
 
 def _number(text):
@@ -235,16 +242,31 @@ def _compares(left, relation, right):
     return {'le':left<=right,'lt':left<right,'ge':left>=right,'gt':left>right}[relation]
 
 
-def _arithmetic_issue(claim: dict) -> str | None:
-    """Recompute explicit arithmetic/comparisons in a derived claim; its stated operands must be in its cited spans.
+def _arithmetic_issue(claim: dict, question: str = '') -> str | None:
+    """Recompute explicit arithmetic/comparisons in a derived claim; its operands must be in its cited spans or the question.
 
-    The isolated model check still judges units, conditions and scope. shortcut: unitless counts of 1-12 are left to
-    that check because a source may list items rather than print their count; parse words if measured cases need it.
+    A prose count of whole units, remainder, total, difference or conversion that its quotes do not state must come
+    from an explicit expression the server recomputes. The isolated model check still judges units, conditions and
+    scope. shortcut: unitless counts of 1-12 are left to that check because a source may list items rather than print
+    their count; parse words if measured cases need it.
     """
     text = claim['text']
     quotes = ' '.join(s.get('quote', '') for s in claim['support'] if s.get('kind') != 'visual')
-    stated = {_number(n) for n in re.findall(_NUM, quotes)} | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', quotes.casefold()) if w in _COUNT_WORDS}
-    operands = []
+    quoted = {_number(n) for n in re.findall(_NUM, quotes)} | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', quotes.casefold()) if w in _COUNT_WORDS}
+    # A hypothetical input the question supplies is a valid operand; the premise check handles stated facts.
+    stated = quoted | {_number(n) for n in re.findall(_NUM, question)}
+    operands, computed = [], set()
+    for match in _DIVMOD.finditer(text):
+        total, size, count, rest = (_number(match[i]) for i in range(1, 5))
+        operands += [(total, True), (size, True)]
+        if not size:
+            return f'Derived count "{match[0]}" divides by zero'
+        places = len(match[4].split('.')[1]) if '.' in match[4] else 0
+        if count != total // size or abs(total - count*size - rest) > _number('0.5')/10**places:
+            return (f'Derived count "{match[0]}" does not recompute: the operands give {total // size} whole units, '
+                    f'remainder {float(total - total // size * size):g}')
+        computed |= {count, rest}
+    text = _DIVMOD.sub(' ', text)
     for match in _EQUATION.finditer(text):
         values, ops, units, position, lhs = [], [], [], 0, match[1]
         while position < len(lhs):
@@ -276,6 +298,7 @@ def _arithmetic_issue(claim: dict) -> str | None:
         places = len(match[2].split('.')[1]) if '.' in match[2] else 0
         if abs(result-stated_result) > _number('0.5')/10**places:
             return f'Derived arithmetic "{match[0]}" does not recompute: the operands give {float(result):g}'
+        computed.add(stated_result)
         if match[3]:
             bound = _number(match[4])
             operands.append((bound, True))
@@ -290,6 +313,14 @@ def _arithmetic_issue(claim: dict) -> str | None:
         for value, has_unit in operands:
             if value not in stated and (has_unit or value.denominator != 1 or not 1 <= value <= 12):
                 return f'Derived claim operand {float(value):g} is not stated in its cited source spans'
+        folded = ' '.join(quotes.casefold().split())
+        for match in _COMPUTED.finditer(claim['text']):
+            count = match['count'] and match['count'].casefold()
+            value = _number(str(_COUNT_WORDS[count]) if count in _COUNT_WORDS else match['count'] or match['value'])
+            if value in computed or (' '.join(match[0].casefold().split()) in folded if count else value in quoted):
+                continue
+            return (f'Claim states the computed quantity "{match[0]}" without arithmetic the server can recompute; '
+                    f'write the expression with every operand, for example "a ÷ b = n remainder r"')
     return None
 
 
@@ -424,9 +455,15 @@ def _prepare_claim_checks(claims, passages, question, visuals, *, skip=(), docum
             "every condition, value and each alternative joined by 'or' that the evidence states for the fact, and mark "
             "each part covered separately; use parts=[] only for a single indivisible fact. When the question names "
             "several cases or sources and a source does not address one named case, that absence is a required part. "
+            "Parts are not limited to what a span states: when a cited source gives no rule or example for a case the "
+            "question names, list that absence as a part citing the source's span on the topic, covered only if the "
+            "answer says the source does not give it. A relation the evidence states between entries, such as a value "
+            "carried over from, copied from or equal to another entry, is its own part; correct values without the "
+            "stated relation do not cover it. "
             "Select enough consecutive spans to preserve conditions. Never retype a quote or invent an ID. "
             "premises lists each number the question states as a fact about the sources, such as a stated reading, count "
-            "or entry; a hypothetical input the question supplies for a calculation is not a premise. Copy value from "
+            "or entry; a hypothetical input the question supplies for a calculation, and a value or code the question "
+            "asks for, are not premises. Copy value from "
             "the question, compare it with the supplied evidence, including original pages, and set status matches, "
             "contradicted or not_shown, evidence_shows=what the evidence states (empty if nothing) and evidence=[IDs]. "
             "corrected=true only if the answer explicitly states the evidence value or says the evidence does not show "
@@ -452,7 +489,7 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
     visuals=visuals or {}
     issues = []
     for index, claim in enumerate(claims):
-        if problem := _arithmetic_issue(claim):
+        if problem := _arithmetic_issue(claim, question):
             issues.append({'claim':index,'error':problem})
     known = {} if verdicts is None or reserved is not None else {i:verdicts[_claim_key(c)] for i,c in enumerate(claims) if _claim_key(c) in verdicts}
     requests,coverage=_prepare_claim_checks(claims,passages,question,visuals,skip=known,documents=documents)
@@ -498,22 +535,31 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
                 continue
             issues.append({'error': reason + requirement.fact + (' (missing part: ' + '; '.join(missing) + ')' if missing and claims else ''),
                 'source_fragments': [{'span_id': id, **(spans[id] if id in spans else visual_description(visuals[id]))} for id in dict.fromkeys(requirement.evidence)]})
-        question_numbers = set(re.findall(_NUM, question))
+        question_numbers = {_number(n) for n in re.findall(_NUM, question)}
+        ignored = []
         for premise in checked.premises:
-            numbers = re.findall(_NUM, premise.value)
-            if not numbers or not question_numbers.issuperset(numbers):
-                raise ValueError("Coverage check listed a premise the question does not state")
-            if any(id not in spans and id not in visuals for id in premise.evidence) or premise.status == 'contradicted' and not premise.evidence:
-                raise ValueError("Coverage check invented or omitted premise evidence")
+            numbers = {_number(n) for n in re.findall(_NUM, premise.value)}
+            if not numbers or not numbers <= question_numbers:
+                # A requested answer value, code or conversion is not a question premise; it is not a draft error either.
+                ignored.append(premise.value)
+                continue
+            if any(id not in spans and id not in visuals for id in premise.evidence):
+                raise ValueError("Coverage check invented premise evidence")
+            # The server cannot show an uncited contradiction, so the draft is held to the not-shown rule instead.
+            status = 'not_shown' if premise.status == 'contradicted' and not premise.evidence else premise.status
             # An abstention does not adopt an unshown premise, but a contradicted one still needs its correction.
-            if premise.status == 'contradicted' and (not claims or not premise.corrected):
+            if status == 'contradicted' and (not claims or not premise.corrected):
                 error = f'Question premise "{premise.value}" is contradicted by the evidence ({premise.evidence_shows}); state the correction as its own point'
-            elif premise.status == 'not_shown' and claims and not premise.corrected:
+            elif status == 'not_shown' and claims and not premise.corrected:
                 error = f'Question premise "{premise.value}" is not shown by the evidence; say so instead of adopting it'
             else:
                 continue
             issues.append({'error': error, 'source_fragments': [{'span_id': id, **(spans[id] if id in spans else visual_description(visuals[id]))}
                                                                  for id in dict.fromkeys(premise.evidence)]})
+        # Retained so a later run can show which facts and parts the checklist listed and which premises it dropped.
+        emit('coverage_checklist', 'Required-fact checklist reviewed', requirements=[
+            {'fact': r.fact, 'covered': r.covered, 'parts': [p.model_dump() for p in r.parts]} for r in checked.requirements],
+            premises=[{'value': p.value, 'status': p.status, 'corrected': p.corrected} for p in checked.premises], ignored_premises=ignored)
     return issues
 
 
@@ -900,13 +946,15 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
         "incorrect as its own point with that evidence, then answer from the evidence value. If the evidence does not "
         "show it, say so instead of adopting it. State every condition, value and 'or' alternative the source gives "
         "for a requirement. When the question names several cases or sources and a source does not address one of "
-        "them, say so. Answer every requested clause and "
+        "them, say so. State any relation the source gives between entries, such as a value carried over from, copied "
+        "from or equal to another entry. Answer every requested clause and "
         "comparison explicitly. For an overview, cover the document's "
         "purpose, main sections and requirements in 5-8 concise points. Do not exhaustively enumerate every item "
         "unless asked. Select the evidence span IDs that establish EVERY fact in each claim. A claim spanning pages "
         "needs evidence from each page. Prefer several simple claims to one broad sentence with weak support. "
         "For a value derived from source values, write the arithmetic or comparison explicitly with every operand "
-        "(for example 'a + b × c = d, which is less than e') and select the spans that state each operand. "
+        "(for example 'a + b × c = d, which is less than e') and select the spans that state each operand. For a count "
+        "of whole units and what remains, write 'a ÷ b = n remainder r' after applying the source's rule. "
         "Name a document by its filename or by a title, edition or year that a selected span states; do not add an "
         "edition or year that only the question supplies. "
         "The server copies exact quotes from your selected spans; do not write quotes or invent a span ID. "
@@ -938,7 +986,14 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 'invalid_support': [{**issue, **({'source_text': issue['source_text'][:1000]} if 'source_text' in issue else {})} for issue in issues[:16]],
                 'instruction': 'For every rejected claim, remove ALL unsupported clauses or select evidence that explicitly supports them. Do not keep rejected wording with the same evidence. Prefer a narrower supported statement. Keep required facts and conditions. Do not invent evidence or treat a rejected draft as absence of evidence.',
             })
-        return {'failure': {'error_type': type(exc).__name__, **metadata,
+        # Only a plain ValueError raised by this module carries a server-authored contract message; provider,
+        # configuration and parser exception text may hold untrusted output or secrets.
+        tb = exc.__traceback__
+        while tb is not None and tb.tb_next is not None:
+            tb = tb.tb_next
+        here = tb is not None and tb.tb_frame.f_globals.get('__name__') == __name__
+        reason = {'validation_error': str(exc)[:200].split('\n')[0]} if type(exc) is ValueError and here else {}
+        return {'failure': {'error_type': type(exc).__name__, **metadata, **reason,
                             'validation_issues': [{k: v for k, v in issue.items() if k != 'source_text'} for issue in issues]},
                 'correction': feedback, 'answer': ''}
 

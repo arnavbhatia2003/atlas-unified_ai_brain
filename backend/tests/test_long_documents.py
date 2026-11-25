@@ -268,6 +268,22 @@ def test_checklist_requires_every_part_of_a_multi_part_fact(monkeypatch):
     assert schemas[0]['$defs']['_Premise']['properties']['evidence']['items']['enum'] == schemas[0]['$defs']['_RequiredFact']['properties']['evidence']['items']['enum']
 
 
+def test_checklist_absence_and_relation_parts_fail_when_uncovered(monkeypatch):
+    # Development evidence (25 Nov, part 4): an omitted "the source gives no example for this case" and an omitted
+    # carried-over value relation passed the checklist. Both are parts and fail the fact when uncovered.
+    from app.workflows import chat
+    def output(ids):
+        return {'requirements':[{'fact':'The log gives 72 psi and no reading for the second gauge; the value is carried from the first gauge.',
+                                 'evidence':[ids['p2']],'covered':True,'parts':[
+                                     {'text':'72 psi','covered':True},
+                                     {'text':'the log gives no reading for the second gauge','covered':False},
+                                     {'text':'the value is carried over from the first gauge','covered':False}]}],'premises':[]}
+    _coverage(monkeypatch, output)
+    issues = asyncio.run(chat._check_claim_support(_CLAIM, _SOURCE, 'What does the log show for both gauges?'))
+    assert len(issues) == 1 and issues[0]['error'].endswith(
+        '(missing part: the log gives no reading for the second gauge; the value is carried over from the first gauge)')
+
+
 @pytest.mark.parametrize('premise, claims, expected', [
     ({'status':'contradicted','corrected':False}, _CLAIM, 'Question premise "95 psi" is contradicted by the evidence (72 psi); state the correction as its own point'),
     ({'status':'contradicted','corrected':False}, [], 'Question premise "95 psi" is contradicted by the evidence (72 psi); state the correction as its own point'),
@@ -289,9 +305,36 @@ def test_checklist_requires_numeric_premise_corrections(monkeypatch, premise, cl
         assert premise_issues[0]['source_fragments'][0]['quote'] == _SOURCE['p2']
 
 
+@pytest.mark.parametrize('value', ['60 psi', '0648-0828', 'NOTE 27020', 'due west'])
+def test_checklist_drops_premises_the_question_does_not_state(monkeypatch, value):
+    # Development evidence (25 Nov, part 4): checklist premises held requested codes or identifiers; the server raised a
+    # plain ValueError, discarded the claim issues and blocked both drafts. Such a value is not a question premise.
+    from app.workflows import chat
+    events = []
+    def output(ids):
+        return {'requirements':[{'fact':'Close the valve above 80 psi.','evidence':[ids['p1']],'covered':True,'parts':[]}],
+                'premises':[{'value':value,'status':'contradicted','evidence':[ids['p2']],'evidence_shows':'72 psi','corrected':False}]}
+    _coverage(monkeypatch, output)
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step':step, **data}))
+    assert asyncio.run(chat._check_claim_support(_CLAIM, _SOURCE, 'The log maximum is 95 psi. When must the valve be closed?')) == []
+    checklist = next(e for e in events if e['step'] == 'coverage_checklist')
+    assert checklist['ignored_premises'] == [value] and checklist['requirements'][0]['fact'] == 'Close the valve above 80 psi.'
+
+
+def test_checklist_compares_premise_numbers_by_value_and_holds_uncited_contradictions(monkeypatch):
+    from app.workflows import chat
+    def output(ids):
+        return {'requirements':[{'fact':'Close the valve above 80 psi.','evidence':[ids['p1']],'covered':True,'parts':[]}],
+                'premises':[{'value':'95 psi','status':'contradicted','evidence':[ids['p2']],'evidence_shows':'72 psi','corrected':False},
+                            {'value':'3 alarms','status':'contradicted','evidence':[],'evidence_shows':'','corrected':False}]}
+    _coverage(monkeypatch, output)
+    issues = asyncio.run(chat._check_claim_support(_CLAIM, _SOURCE, 'The log maximum is 95.0 psi after 3 alarms. When must the valve be closed?'))
+    assert [i['error'] for i in issues] == [
+        'Question premise "95 psi" is contradicted by the evidence (72 psi); state the correction as its own point',
+        'Question premise "3 alarms" is not shown by the evidence; say so instead of adopting it']
+
+
 @pytest.mark.parametrize('premise, match', [
-    ({'value':'60 psi','status':'contradicted','evidence':['p2']}, 'premise the question does not state'),
-    ({'value':'95 psi','status':'contradicted','evidence':[]}, 'premise evidence'),
     ({'value':'95 psi','status':'not_shown','evidence':['unknown-source']}, 'premise evidence'),
 ])
 def test_checklist_rejects_invented_premises_and_evidence(monkeypatch, premise, match):
@@ -328,6 +371,36 @@ def test_uncorrected_premise_keeps_the_one_correction_limit(monkeypatch):
     answer = asyncio.run(chat._stream_grounded_answer('', 'Question', dict(_SOURCE), question='The log maximum is 95 psi. When must the valve be closed?'))
     assert answer == ''
     assert names.count('ClaimAnswer') == 2 and feedback == [False, True]
+
+
+@pytest.mark.parametrize('requirements, published', [(True, True), (False, False)])
+def test_checklist_values_publish_and_contract_failures_name_their_reason(monkeypatch, requirements, published):
+    # A requested value listed as a premise no longer blocks a supported draft; a real contract failure keeps the
+    # one-correction limit and its server-authored reason is retained in the failure event.
+    from app.workflows import chat
+    from app.services.evidence import evidence_spans
+    names, events = [], []
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            name = kwargs['response_format']['json_schema']['name']
+            names.append(name)
+            if name == 'ClaimAnswer':
+                span = next(id for id, s in evidence_spans(_SOURCE).items() if s['citation'] == 'p1')
+                return SimpleNamespace(content=json.dumps({'answerable':True,'claims':[{'text':'Close the valve if the pressure exceeds 80 psi.','evidence':[span]}]}))
+            if name == 'ClaimSupport':
+                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':True,'reason':''}]}))
+            data = json.loads(messages[1].content)
+            return SimpleNamespace(content=json.dumps({'requirements':[{'fact':'Close above 80 psi.','evidence':[data['passages']['p1'][0]['id']],'covered':True,'parts':[]}] if requirements else [],
+                'premises':[{'value':'80 psi','status':'matches','evidence_shows':'80 psi','evidence':[data['passages']['p1'][0]['id']],'corrected':False}]}))
+    monkeypatch.setattr(chat, 'get_answer_model', lambda:Model())
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda:Model())
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step':step, 'message':message, **data}))
+    answer = asyncio.run(chat._stream_grounded_answer('', 'Question', dict(_SOURCE), question='When must the valve be closed?'))
+    assert bool(answer) is published and names.count('ClaimAnswer') == (1 if published else 2)
+    if not published:
+        final = [e for e in events if e['step'] == 'answer_validation'][-1]
+        assert final['message'].startswith('Answer unavailable (ValueError)')
+        assert final['validation_error'] == 'Required-fact checklist was empty for a nonempty answer'
 
 
 def test_answer_review_rejects_invented_omission_evidence(monkeypatch):

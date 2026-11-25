@@ -198,6 +198,43 @@ def test_derived_claim_operands_are_checked_against_spans_and_recomputed(text, p
     assert issue is None if problem is None else problem in issue
 
 
+_TUBE = 'The measuring tube holds 1.00 inch. Empty the full tube and repeat until less than a tube remains.'
+_TUBE_QUESTION = 'How many full tubes are emptied for 3.40 inches?'
+
+
+@pytest.mark.parametrize('text,problem', [
+    # Development evidence (25 Nov, part 4): a prose count and remainder that contradict the source rule passed the checks.
+    ('One full tube is emptied, leaving 2.40 inches.', 'computed quantity'),
+    ('Three full tubes are emptied.', 'computed quantity'),
+    ('3.40 ÷ 1.00 = 1 full tube, remainder 2.40 inches', 'does not recompute'),
+    ('3.40 in ÷ 1.00 in = 3 full tubes, remainder 0.30 in', 'does not recompute'),
+    ('3.40 ÷ 2.00 = 1 full tube, remainder 1.40', 'operand 2 is not stated'),
+    ('3.40 in ÷ 1.00 in = 3 full tubes, remainder 0.40 in, so three full tubes are emptied, leaving 0.40 inch.', None),
+    ('The tube holds 1.00 inch.', None),
+])
+def test_derived_counts_and_remainders_are_recomputed(text, problem):
+    issue = chat._arithmetic_issue({'text': text, 'support': [{'citation': 'p1', 'quote': _TUBE}]}, _TUBE_QUESTION)
+    assert issue is None if problem is None else problem in issue
+
+
+def test_question_inputs_are_operands_only_when_the_question_supplies_them():
+    claim = {'text': '3.40 ÷ 1.00 = 3 full tubes, remainder 0.40', 'support': [{'citation': 'p1', 'quote': _TUBE}]}
+    assert chat._arithmetic_issue(claim, _TUBE_QUESTION) is None
+    assert 'operand 3.4 is not stated' in chat._arithmetic_issue(claim)
+
+
+def test_wrong_count_is_rejected_even_when_the_model_check_accepts_it(monkeypatch):
+    class Checks:
+        async def ainvoke(self, messages, **kwargs):
+            claim = json.loads(messages[1].content)['claims'][0]
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': True, 'reason': 'accepted'}]}))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
+    monkeypatch.setattr(chat, 'emit', lambda *a, **k: None)
+    claim = {'text': 'The tube is emptied once, leaving 2.40 inches.', 'support': [{'citation': 'p1', 'quote': _TUBE}]}
+    issues = asyncio.run(chat._check_claim_support([claim], {'p1': _TUBE}))
+    assert len(issues) == 1 and 'computed quantity "leaving 2.40"' in issues[0]['error']
+
+
 def test_wrong_derivation_is_rejected_even_when_the_model_check_accepts_it(monkeypatch):
     class Checks:
         async def ainvoke(self, messages, **kwargs):

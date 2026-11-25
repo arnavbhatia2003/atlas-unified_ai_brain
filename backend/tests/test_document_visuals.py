@@ -251,6 +251,12 @@ def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wo
     assert 'compare every number the question states as a fact about the sources' in prompts['ClaimAnswer']
     assert "'or' alternative" in prompts['ClaimAnswer'] and "alternative joined by 'or'" in prompts['AnswerCoverage']
     assert 'premises lists each number the question states' in prompts['AnswerCoverage']
+    # Development evidence (25 Nov, part 4): the checklist accepted answers that omitted a source's missing example for
+    # a named case and a carried-over value relation; parts had been limited to what a span states.
+    assert 'list that absence as a part' in prompts['AnswerCoverage'] and 'Parts are not limited to what a span states' in prompts['AnswerCoverage']
+    assert 'carried over from, copied from or equal to another entry, is its own part' in prompts['AnswerCoverage']
+    assert 'carried over from, copied ' in prompts['ClaimAnswer'] and "'a ÷ b = n remainder r'" in prompts['ClaimAnswer']
+    assert 'a value or code the question asks for, are not premises' in prompts['AnswerCoverage']
     assert 'printed numbering order' in prompts['ClaimSupport'] and 'a reversal is never a wording difference' in prompts['ClaimSupport']
     assert "'reverse', is not itself a direction" in prompts['ClaimSupport']
     # Text-only claim checks keep the strict prompt: no visual position or wording leniency.

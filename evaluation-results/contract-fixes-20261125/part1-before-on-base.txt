@@ -1,0 +1,19 @@
+﻿FAILED tests/test_long_documents.py::test_checklist_drops_premises_the_question_does_not_state[60 psi]
+FAILED tests/test_long_documents.py::test_checklist_drops_premises_the_question_does_not_state[0648-0828]
+FAILED tests/test_long_documents.py::test_checklist_drops_premises_the_question_does_not_state[NOTE 27020]
+FAILED tests/test_long_documents.py::test_checklist_drops_premises_the_question_does_not_state[due west]
+FAILED tests/test_long_documents.py::test_checklist_compares_premise_numbers_by_value_and_holds_uncited_contradictions
+FAILED tests/test_long_documents.py::test_checklist_values_publish_and_contract_failures_name_their_reason[True-True]
+FAILED tests/test_long_documents.py::test_checklist_values_publish_and_contract_failures_name_their_reason[False-False]
+FAILED tests/test_answer_flow.py::test_derived_counts_and_remainders_are_recomputed[One full tube is emptied, leaving 2.40 inches.-computed quantity]
+FAILED tests/test_answer_flow.py::test_derived_counts_and_remainders_are_recomputed[Three full tubes are emptied.-computed quantity]
+FAILED tests/test_answer_flow.py::test_derived_counts_and_remainders_are_recomputed[3.40 \xf7 1.00 = 1 full tube, remainder 2.40 inches-does not recompute]
+FAILED tests/test_answer_flow.py::test_derived_counts_and_remainders_are_recomputed[3.40 in \xf7 1.00 in = 3 full tubes, remainder 0.30 in-does not recompute]
+FAILED tests/test_answer_flow.py::test_derived_counts_and_remainders_are_recomputed[3.40 \xf7 2.00 = 1 full tube, remainder 1.40-operand 2 is not stated]
+FAILED tests/test_answer_flow.py::test_derived_counts_and_remainders_are_recomputed[3.40 in \xf7 1.00 in = 3 full tubes, remainder 0.40 in, so three full tubes are emptied, leaving 0.40 inch.-None]
+FAILED tests/test_answer_flow.py::test_derived_counts_and_remainders_are_recomputed[The tube holds 1.00 inch.-None]
+FAILED tests/test_answer_flow.py::test_question_inputs_are_operands_only_when_the_question_supplies_them
+FAILED tests/test_answer_flow.py::test_wrong_count_is_rejected_even_when_the_model_check_accepts_it
+16 failed, 1 passed, 85 deselected in 4.21s
+FAILED tests/test_document_visuals.py::test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wording
+1 failed, 27 deselected in 3.33s
