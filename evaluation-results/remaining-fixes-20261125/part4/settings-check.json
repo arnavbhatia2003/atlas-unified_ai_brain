@@ -1,0 +1,101 @@
+{
+  "checked_utc": "2026-11-25T06:07:06.266259+00:00",
+  "database_is_app_db_port_5433_loopback": true,
+  "database_differs_from_test_db": true,
+  "test_db_setting_found": true,
+  "process_chain_overrides": {
+    "CHAT_MODEL_CHAIN": false,
+    "CHAT_FAST_MODEL_CHAIN": false,
+    "CHAT_VISUAL_MODELS": false,
+    "CHAT_FALLBACK_TIMEOUT_SECONDS": false
+  },
+  "remote_parser_codespace_set": false,
+  "langsmith_tracing": "false",
+  "langchain_tracing_v2": "false",
+  "docling_enabled_env": "false",
+  "gemini_key_present": true,
+  "nvidia_max_rpm": 30,
+  "nvidia_max_rpd": 0,
+  "gemini_max_rpm": 4.0,
+  "gemini_fast_max_rpm": 12.0,
+  "gemini_max_rpd": 20,
+  "gemini_fast_max_rpd": 500,
+  "chat_max_model_calls": 24,
+  "chat_timeout_seconds": 360,
+  "chat_fallback_timeout_seconds": 30.0,
+  "embedding_model": "nvidia/nemotron-3.5-embed-1b",
+  "answer_chain": [
+    "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "google_genai:gemini-4-hydrogen"
+  ],
+  "fast_chain": [
+    "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "google_genai:gemini-3.5-flash-lite"
+  ],
+  "chat_visual_models": "nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-3.6-flash,gemini-3.8-flash,gemini-4-hydrogen",
+  "ledger": {
+    "db_now": "2026-11-25 06:07:06.379722+00:00",
+    "max_attempt_id": 926,
+    "rolling_24h": [
+      {
+        "provider": "google_genai",
+        "model": "gemini-3.5-flash-lite",
+        "kind": "chat",
+        "n": 11,
+        "failed": 1,
+        "n429": 0,
+        "n503": 1
+      },
+      {
+        "provider": "google_genai",
+        "model": "gemini-4-hydrogen",
+        "kind": "chat",
+        "n": 5,
+        "failed": 4,
+        "n429": 0,
+        "n503": 4
+      },
+      {
+        "provider": "nvidia",
+        "model": "google/gemma-4-31b-it",
+        "kind": "chat",
+        "n": 4,
+        "failed": 4,
+        "n429": 0,
+        "n503": 0
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-embed-1b",
+        "kind": "embedding",
+        "n": 230,
+        "failed": 46,
+        "n429": 0,
+        "n503": 0
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-rerank-8b",
+        "kind": "rerank",
+        "n": 51,
+        "failed": 1,
+        "n429": 0,
+        "n503": 0
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "kind": "chat",
+        "n": 233,
+        "failed": 8,
+        "n429": 0,
+        "n503": 8
+      }
+    ],
+    "google_since_pacific_midnight": {
+      "gemini-3.5-flash-lite": 11,
+      "gemini-4-hydrogen": 5
+    },
+    "cooling_429_last_24h": []
+  }
+}

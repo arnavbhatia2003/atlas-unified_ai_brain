@@ -159,6 +159,8 @@ Completeness and premise regressions (25 November) use synthetic fixtures, not c
 
 Handwriting transport (25 November): compare page-image variants on development pages with one fixed transcription prompt, scored against the existing gold. Field accuracy is an exact match after normalisation. Character accuracy is 1 − Levenshtein/gold length per field. Plain OCR text without row binding scores 0 on row fields. Run each candidate at least twice because single runs varied by up to 4 fields. Keep the losing variants (`evaluation-results/remaining-fixes-20261125/ocr/`). These probes measure reading, not answer quality.
 
+Development rerun (25 November, `evaluation-results/remaining-fixes-20261125/part4/`): 1 of 10 rerun development cases passed, with 1 critical error, 2 omissions and 6 false abstentions (AUDIT.md). A transcription-probe gain did not carry over to answers, so measure handwriting by answer runs, not probes alone. A failed answer contract keeps only its error type in run events, so a plain ValueError cannot be attributed to a stage. Grade it as "answer contract, cause unknown". Note which fallback ran and in which role.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

@@ -1,0 +1,676 @@
+===== 1. handwriting-e15-header mode=source_excerpts answerable=None
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:133:p1:c0] ENVIRONMENTAL INFORMATION SUMMARIES
+
+[PDF:133:p1:c1] C-11
+
+[PDF:133:p1:c2] COOPERATIVE OBSERVERS CLIMATOLOGICAL OBSERVATIONS
+
+[PDF:133:p1:c3] SAMPLE FORMS OF RECORDS AVAILABLE
+AT NATIONAL CLIMATIC CENTER FEDERAL BUILDING ASHEVILLE, NORTH CAROLINA 28801
+★
+UNIITED
+STATES
+AMERICA
+
+Source extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages; Page 1: no native text reference; OCR fidelity needs visual review; Page 2: no native text reference; OCR fidelity needs visual review; Page 3: no native text reference; OCR fidelity needs visual review; Page 4: no native text reference; OCR fidelity needs visual review
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": false, "expected_phrases": false, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 1 selected manual(s)", "documents": [{"id": 133, "sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497"}], "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "prepare_visuals", "message": "Preparing bounded original physical pages; no local OCR model is used", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "visual_sources", "message": "Prepared 1 original page(s) for visual questions and evidence review", "sources": [{"id": "V50267766bc49b8fb", "citation": "PDF:133:p2:visual", "document_id": 133, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "physical_page": 2, "payload_sha256": "b7721292f2245d00a61a3cd02562ced585c86940dd789bd4075cd527bd1a29c3", "mime_type": "application/pdf", "estimated_tokens": 32768, "derived_rotations": ["cw90", "ccw90"]}], "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "retrieved", "message": "Retrieved 27 passages or asset records", "sources": ["PDF:133:p1:c0", "PDF:133:p1:c1", "PDF:133:p1:c2", "PDF:133:p1:c3", "PDF:133:p1:c4", "PDF:133:p1:c5", "PDF:133:p1:c6", "PDF:133:p1:c7", "PDF:133:p2:c8", "PDF:133:p2:c9", "PDF:133:p3:c10", "PDF:133:p3:c11", "PDF:133:p4:c12", "PDF:133:p4:c13", "PDF:133:p4:c14", "PDF:133:p4:c15", "PDF:133:p4:c16", "PDF:133:p4:c17", "PDF:133:p4:c18", "PDF:133:p4:c19", "PDF:133:p4:c20", "PDF:133:p4:c21", "PDF:133:p4:c22", "PDF:133:p4:c23", "PDF:133:p4:c24", "PDF:133:p4:c25", "PDF:133:p4:c26"], "retrieval_seconds": 0.095, "shortlist": [{"citation": "PDF:133:p1:c0", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "whole_document"}, {"citation": "PDF:133:p1:c1", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "whole_document"}, {"citation": "PDF:133:p1:c2", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "whole_document"}, {"citation": "PDF:133
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 6.644, "input_tokens": 19656, "output_tokens": 224, "total_tokens": 19880, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d", "provider": "nvidia", "calls": 7, "estimated_tokens": 322158, "seconds": 346.386}
+EVENT {"step": "answer_validation", "message": "Answer contract failed; one correction against the original evidence is allowed", "error_type": "_EvidenceValidationError", "provider_status": null, "transport_attempts": null, "validation_issues": [{"claim": 0, "error": "Original-page difference unreadable_or_missing: The station name is not legible in the supplied passages."}, {"claim": 2, "error": "Original-page difference value_unit_or_condition: The cited page shows the temperature observation time as 6 PM, not 6 PM as claimed? Wait, claim says 6 PM. Let me re-read. Claim: 'The temperature observation time is 6 PM.' Page shows '6 PM' under TEMPERATURE OBSERVATION TIME. So it matches. But the system says derived copies follow, read upright. "}, {"claim": 4, "error": "Original-page difference value_unit_or_condition: The cited page shows STANDARD TIME IN USE as EST, but the claim says the standard time in use is EST; however, the claim is actually supported by the visible text. Wait, re-examining: the claim states EST, and the page shows EST under STANDARD TIME IN USE. But the instruction says to check everyfact"}, {"claim": 5, "error": "Original-page difference unreadable_or_missing: The observer signature is illegible and cannot be confirmed as John Doe."}], "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 5.58, "input_tokens": 20253, "output_tokens": 224, "total_tokens": 20477, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 2, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "claim_check_reused", "message": "Reused isolated verdicts for unchanged claims and evidence", "claims": [0, 1, 2, 3, 4, 5], "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d", "provider": "nvidia", "calls": 1, "estimated_tokens": 70826, "seconds": 212.0}
+EVENT {"step": "answer_validation", "message": "Answer unavailable (_EvidenceValidationError); showing source excerpts", "error_type": "_EvidenceValidationError", "provider_status": null, "transport_attempts": null, "validation_issues": [{"claim": 0, "error": "Original-page difference unreadable_or_missing: The station name is not legible in the supplied passages."}, {"claim": 2, "error": "Original-page difference value_unit_or_condition: The cited page shows the temperature observation time as 6 PM, not 6 PM as claimed? Wait, claim says 6 PM. Let me re-read. Claim: 'The temperature observation time is 6 PM.' Page shows '6 PM' under TEMPERATURE OBSERVATION TIME. So it matches. But the system says derived copies follow, read upright. "}, {"claim": 4, "error": "Original-page difference value_unit_or_condition: The cited page shows STANDARD TIME IN USE as EST, but the claim says the standard time in use is EST; however, the claim is actually supported by the visible text. Wait, re-examining: the claim states EST, and the page shows EST under STANDARD TIME IN USE. But the instruction says to check everyfact"}, {"claim": 5, "error": "Original-page difference unreadable_or_missing: The observer signature is illegible and cannot be confirmed as John Doe."}], "run_id": "bf1c9db2-45bf-4a0a-88ea-d6372393145d"}
+ATTEMPTS: [[927, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:10", "06:08:13"], [928, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:13", "06:08:19"], [929, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:19", "06:08:23"], [930, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:20", "06:08:24"], [931, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:20", "06:08:29"], [932, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:23", "06:08:28"], [933, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:24", "06:08:28"], [934, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:28", "06:08:33"], [935, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:28", "06:08:34"], [936, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:34", "06:08:40"], [937, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:08:40", "06:08:48"]]
+
+===== 2. handwriting-remarks-and-highest-max mode=source_excerpts answerable=None
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:133:p1:c0] ENVIRONMENTAL INFORMATION SUMMARIES
+
+[PDF:133:p1:c1] C-11
+
+[PDF:133:p1:c2] COOPERATIVE OBSERVERS CLIMATOLOGICAL OBSERVATIONS
+
+[PDF:133:p1:c3] SAMPLE FORMS OF RECORDS AVAILABLE
+AT NATIONAL CLIMATIC CENTER FEDERAL BUILDING ASHEVILLE, NORTH CAROLINA 28801
+★
+UNIITED
+STATES
+AMERICA
+
+Source extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Native text only on selectable pages; remote Docling OCR on page(s) 1, 2, 3, 4; verify OCR values against the original pages; Page 1: no native text reference; OCR fidelity needs visual review; Page 2: no native text reference; OCR fidelity needs visual review; Page 3: no native text reference; OCR fidelity needs visual review; Page 4: no native text reference; OCR fidelity needs visual review
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": false, "expected_phrases": false, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 1 selected manual(s)", "documents": [{"id": 133, "sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497"}], "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "prepare_visuals", "message": "Preparing bounded original physical pages; no local OCR model is used", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "visual_sources", "message": "Prepared 1 original page(s) for visual questions and evidence review", "sources": [{"id": "V06d645028c1eb174", "citation": "PDF:133:p2:visual", "document_id": 133, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "physical_page": 2, "payload_sha256": "b60d371e841dafe40a49f731074ebddebd89b92cb3afbba31934609ba63ff7b5", "mime_type": "application/pdf", "estimated_tokens": 32768, "derived_rotations": ["cw90", "ccw90"]}], "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "retrieved", "message": "Retrieved 27 passages or asset records", "sources": ["PDF:133:p1:c0", "PDF:133:p1:c1", "PDF:133:p1:c2", "PDF:133:p1:c3", "PDF:133:p1:c4", "PDF:133:p1:c5", "PDF:133:p1:c6", "PDF:133:p1:c7", "PDF:133:p2:c8", "PDF:133:p2:c9", "PDF:133:p3:c10", "PDF:133:p3:c11", "PDF:133:p4:c12", "PDF:133:p4:c13", "PDF:133:p4:c14", "PDF:133:p4:c15", "PDF:133:p4:c16", "PDF:133:p4:c17", "PDF:133:p4:c18", "PDF:133:p4:c19", "PDF:133:p4:c20", "PDF:133:p4:c21", "PDF:133:p4:c22", "PDF:133:p4:c23", "PDF:133:p4:c24", "PDF:133:p4:c25", "PDF:133:p4:c26"], "retrieval_seconds": 0.017, "shortlist": [{"citation": "PDF:133:p1:c0", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "whole_document"}, {"citation": "PDF:133:p1:c1", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "whole_document"}, {"citation": "PDF:133:p1:c2", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "whole_document"}, {"citation": "PDF:133
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 2.892, "input_tokens": 19640, "output_tokens": 131, "total_tokens": 19771, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e", "provider": "nvidia", "calls": 3, "estimated_tokens": 154525, "seconds": 216.0}
+EVENT {"step": "answer_validation", "message": "Answer contract failed; one correction against the original evidence is allowed", "error_type": "_EvidenceValidationError", "provider_status": null, "transport_attempts": null, "validation_issues": [{"claim": 1, "error": "Original-page difference value_unit_or_condition: The cited page shows the highest maximum temperature as 49°F on January 21, not January 26."}], "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 8.101, "input_tokens": 19945, "output_tokens": 132, "total_tokens": 20077, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 2, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e", "provider": "nvidia", "calls": 3, "estimated_tokens": 154531, "seconds": 216.0}
+EVENT {"step": "answer_validation", "message": "Answer unavailable (_EvidenceValidationError); showing source excerpts", "error_type": "_EvidenceValidationError", "provider_status": null, "transport_attempts": null, "validation_issues": [{"claim": 1, "error": "Original-page difference value_unit_or_condition: The cited page shows the highest maximum temperature as 49°F on January 26, not January 21."}], "run_id": "04c7111c-86c9-473c-8e52-248b0b65666e"}
+ATTEMPTS: [[938, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:10", "06:09:14"], [939, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:14", "06:09:16"], [940, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:16", "06:09:20"], [941, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:17", "06:09:25"], [942, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:17", "06:09:22"], [943, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:25", "06:09:33"], [944, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:33", "06:09:42"], [945, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:33", "06:09:42"], [946, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:09:33", "06:09:39"]]
+
+===== 3. handwriting-trace-depth-with-guidelines mode=source_excerpts answerable=None
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:133:p3:c10] ES--7
+mailed to the National Climatic Center each month where the data are digitized onto magnetic tape and processed., The teor oa a da a a a a d a a t a td a a a o All measurements are entered on the date they are made. The completed forms are recording daily river stages and/or daily precipitation and temperature data by approximately 12,000 cooperative River and Climatological Observation Form E-15 (a combination of the former F-10 and E-15 Forms) is used for observers in the United States. 
+
+[PDF:133:p2:c9] urred
+NOON
+11016
+ico.
+.
+smoothice
+below
+gage.
+RIVER
+by
+rough
+line
+8
+uedo
+surface
+of
+Dra
+ight
+67
+s
+ION
+OF
+Obstructed
+but
+Frozen,
+Shore
+ico.
+Floating
+e
+3
+ON
+Upper
+co
+[ce
+Pool
+H
+一
+一
+CHE
+-
+AR
+OBSN.
+10
+9と
+30
+3
+3
+9
+3
+3ε
+m
+m
+3
+10
+6
+8
+8
+3
+m
+2
+5
+13
+3
+22
+TEMPERATURE
+24
+HRS.
+ENDING
+OBSERVATION
+MIN.
+01
+4
+2
+1
+一
+8
+5
+01
+5
+2
+30
+2
+3
+3
+8
+2
+2
+9
+1
+98
+8
+1
+MAX.
+4
+3
+8
+3
+35
+3
+2
+3
+3
+9
+3
+42
+3
+6
+00
+3
+55
+3
+3
+3
+6ε
+1℃
+8
+SE
+DATE
+RIVER
+STAGE
+TENDENCY
+E-15
+GAGE
+READING
+A
+AT
+WSFORME
+READING
+12-76)
+CONDITION
+WUS
+DATE
+2
+3
+5
+7
+9
+12
+
+[PDF:123:p10:c19] ow, the snow depth should be entered as the average of the snow readings, or 3 inches.
+• When, in your judgment, LESS THAN 50 PERCENT of the exposed ground is covered by snow, 
+even though the covered areas have a significant depth, the snow depth should be recorded 
+as a trace (T). Make a note of the range of depths of the remaining snow in the comments.
+• When no snow or ice is on the ground in exposed areas within 100 yards (300 feet) of your 
+normal observing location, record a “0”.
+• 
+
+[PDF:123:p10:c18] 10
+during the observing period) and snow that was already on the ground. This observation is taken 
+once a day at the scheduled time of observation with a measuring stick. Sometimes it is taken by 
+measuring the total depth of snow on exposed ground at a permanently mounted snow stake.
+3.2.1. Making the most accurate snow depth measurements
+Very often, snow depth needs to be determined by using a measuring stick to take, and then
+average, several depth readings. This is generally done with
+
+Source extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Layout, table structure and OCR unavailable; native text only; Native text only on selectable pages; remote Docling OCR o
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 2 selected manual(s)", "documents": [{"id": 123, "sha256": "6a35abac35aebce1cde5372facf550443de797ea52ba649777e3b73974d7ce6d"}, {"id": 133, "sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497"}], "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "prepare_visuals", "message": "Preparing bounded original physical pages; no local OCR model is used", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "visual_sources", "message": "Prepared 2 original page(s) for visual questions and evidence review", "sources": [{"id": "V855451a165dc027e", "citation": "PDF:133:p2:visual", "document_id": 133, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "physical_page": 2, "payload_sha256": "b628c4d844c9c7ba520c21798ba4bc4eeb970a2420aae4ee1352e9247441257b", "mime_type": "application/pdf", "estimated_tokens": 32768, "derived_rotations": ["cw90", "ccw90"]}, {"id": "V12be74e3264b140c", "citation": "PDF:133:p3:visual", "document_id": 133, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "physical_page": 3, "payload_sha256": "07fa26eb212260b9eb43877101c26c8a059a54905f419f5c6fd76d80af3514f8", "mime_type": "application/pdf", "estimated_tokens": 32768, "derived_rotations": ["cw90", "ccw90"]}], "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "retrieved", "message": "Retrieved 14 passages or asset records", "sources": ["PDF:133:p3:c10", "PDF:133:p2:c9", "PDF:123:p10:c19", "PDF:123:p10:c18", "PDF:123:p1:c0", "PDF:123:p2:c1", "PDF:123:p10:c20", "PDF:123:p5:c8", "PDF:133:p4:c12", "PDF:123:p2:c2", "PDF:123:p3:c3", "PDF:123:p9:c17", "PDF:123:p4:c5", "PDF:123:p9:c16"], "retrieval_seconds": 3.188, "shortlist": [{"citation": "PDF:133:p3:c10", "score": 1.8992129203113186, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:133:p2:c9", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:123:p10:c19", "score": 1.7983916083916085, "source_sha256": "6a35abac35aebce1cde5372facf550443de797ea52ba649777e3b73974d7ce6d", "parser_version": "atlas-evidence-7", "index_version": "5db0bb09886c08368a0db088353d3be6d92fa67775b983d917f0136f254542c3", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:123:p10:c18", "score": 1.5214777327935223, "source_sha256": "6a35abac35aebce1cde5372facf550443de797ea52ba649777e3b73974d7ce6d", "parser_version": "atlas-evidence-7", "index_version": 
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 28.307, "input_tokens": 22283, "output_tokens": 1174, "total_tokens": 23457, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73", "provider": "nvidia", "calls": 17, "estimated_tokens": 314487, "seconds": 320.858}
+EVENT {"step": "model_retry", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) timeout; one transport retry after 1.7 s", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout", "seconds": 1.699}
+EVENT {"step": "model_retry", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) HTTP 503; one transport retry after 2.6 s", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "HTTP 503", "seconds": 2.637}
+EVENT {"step": "model_retry", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) timeout; one transport retry after 2.2 s", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout", "seconds": 2.165}
+EVENT {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (HTTP 503); trying gemini-3.5-flash-lite (google_genai)", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "HTTP 503", "next_provider": "google_genai", "next_model": "gemini-3.5-flash-lite"}
+EVENT {"step": "budget_rejected", "message": "This operation reached its local model-call or estimated-token budget. Reduce the requested work; no new request was sent.", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+EVENT {"step": "model_group_released", "message": "Released reservations for source calls never started", "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73", "calls": 4}
+EVENT {"step": "answer_validation", "message": "Answer unavailable (ChatBudgetExceeded); showing source excerpts", "error_type": "ChatBudgetExceeded", "provider_status": null, "transport_attempts": 1, "validation_issues": [], "run_id": "5c8f32e7-0b1d-4a85-b626-ea1a76b0af73"}
+ATTEMPTS: [[947, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:10:04", "06:10:10"], [948, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:10:10", "06:10:12"], [949, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:10:12", "06:10:13"], [950, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:10:13", "06:10:42"], [951, "nemotron-3.5-super-vl-120b-a12b", "chat", "reserved", null, "06:10:42", ""], [952, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:10:42", "06:10:45"], [953, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:10:42", "06:11:11"], [954, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:10:45", "06:11:05"], [955, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:11:05", "06:11:26"], [956, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:11:11", "06:11:12"], [957, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:11:12", "06:11:37"], [958, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:11:26", "06:11:54"], [959, "nemotron-3.5-super-vl-120b-a12b", "chat", "reserved", null, "06:11:37", ""], [960, "nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503, "06:11:41", "06:11:41"], [961, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:11:45", "06:12:11"], [962, "nemotron-3.5-super-vl-120b-a12b", "chat", "cancelled", null, "06:11:54", "06:12:16"], [963, "nemotron-3.5-super-vl-120b-a12b", "chat", "cancelled", null, "06:12:11", "06:12:16"], [968, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:11:14", "06:11:41"], [969, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:11:44", "06:11:45"], [970, "nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503, "06:12:09", "06:12:09"]]
+
+===== 4. composite-false-premise-coldest-pg mode=source_excerpts answerable=None
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:133:p2:c9] urred
+NOON
+11016
+ico.
+.
+smoothice
+below
+gage.
+RIVER
+by
+rough
+line
+8
+uedo
+surface
+of
+Dra
+ight
+67
+s
+ION
+OF
+Obstructed
+but
+Frozen,
+Shore
+ico.
+Floating
+e
+3
+ON
+Upper
+co
+[ce
+Pool
+H
+一
+一
+CHE
+-
+AR
+OBSN.
+10
+9と
+30
+3
+3
+9
+3
+3ε
+m
+m
+3
+10
+6
+8
+8
+3
+m
+2
+5
+13
+3
+22
+TEMPERATURE
+24
+HRS.
+ENDING
+OBSERVATION
+MIN.
+01
+4
+2
+1
+一
+8
+5
+01
+5
+2
+30
+2
+3
+3
+8
+2
+2
+9
+1
+98
+8
+1
+MAX.
+4
+3
+8
+3
+35
+3
+2
+3
+3
+9
+3
+42
+3
+6
+00
+3
+55
+3
+3
+3
+6ε
+1℃
+8
+SE
+DATE
+RIVER
+STAGE
+TENDENCY
+E-15
+GAGE
+READING
+A
+AT
+WSFORME
+READING
+12-76)
+CONDITION
+WUS
+DATE
+2
+3
+5
+7
+9
+12
+
+[PDF:133:p3:c10] ES--7
+mailed to the National Climatic Center each month where the data are digitized onto magnetic tape and processed., The teor oa a da a a a a d a a t a td a a a o All measurements are entered on the date they are made. The completed forms are recording daily river stages and/or daily precipitation and temperature data by approximately 12,000 cooperative River and Climatological Observation Form E-15 (a combination of the former F-10 and E-15 Forms) is used for observers in the United States. 
+
+[PDF:119:p26:c58] NWSM 10-1315 JULY 31, 2023
+A-20
+Choose the category that offers protection against the coldest condition possible 
+for the site. Make an initial charge of 1.0 quart of propylene glycol if the coldest 
+the site could get is 15ºF. 
+e. Subsequent Charges: When visual inspection of display shows the bucket, level 
+has reached 3.5 inches, add the specified amount of propylene glycol; for 
+example, the coldest category sites (- 30ºF) require two quarts be added. Always 
+add the same amount as 
+
+[PDF:119:p87:c182] NWSM 10-1315 JULY 31, 2023
+B-25
+d. Initial charge: Into the empty bucket, pour an amount of food grade propylene 
+glycol as specified by one of the three temperature categories listed in this table. 
+Choose the category that offers protection against the coldest condition possible 
+for the site. Make an initial charge of 1.0 quart of propylene glycol if the coldest 
+the site could get is 15ºF. 
+e. Subsequent Charges: When visual inspection of display shows the bucket, level 
+has reached 
+
+Source extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Layout, table structure and OCR unavailable; native text only; Native text only on selectable pages; remote Docling OCR 
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 2 selected manual(s)", "documents": [{"id": 119, "sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b"}, {"id": 133, "sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497"}], "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "prepare_visuals", "message": "Preparing bounded original physical pages; no local OCR model is used", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "visual_sources", "message": "Prepared 1 original page(s) for visual questions and evidence review", "sources": [{"id": "Ve77fb049e7816f1a", "citation": "PDF:133:p2:visual", "document_id": 133, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "physical_page": 2, "payload_sha256": "2a9df2be65e35822548f0258d3cad44deb8f6514efb2c336a350b9c193482ec8", "mime_type": "application/pdf", "estimated_tokens": 32768, "derived_rotations": ["cw90", "ccw90"]}], "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "retrieved", "message": "Retrieved 14 passages or asset records", "sources": ["PDF:133:p2:c9", "PDF:133:p3:c10", "PDF:119:p26:c58", "PDF:119:p87:c182", "PDF:119:p86:c181", "PDF:119:p26:c59", "PDF:119:p25:c57", "PDF:119:p84:c177", "PDF:119:p85:c178", "PDF:119:p22:c49", "PDF:119:p22:c50", "PDF:119:p23:c51", "PDF:119:p89:c186", "PDF:119:p87:c183"], "retrieval_seconds": 2.556, "shortlist": [{"citation": "PDF:133:p2:c9", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:133:p3:c10", "score": 0.0, "source_sha256": "e50473e92a606ce5fb5f0970a12116e7150d40ea5c2bd4ed7b790481d8514497", "parser_version": "atlas-evidence-7", "index_version": "d1c980c20a45c605bb792bb65cc031798f9a238918cfebb7de44af8a13329e1f", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p26:c58", "score": 2.446487638636372, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p87:c182", "score": 2.383987638636372, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_versi
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 29.386, "input_tokens": 18779, "output_tokens": 375, "total_tokens": 19154, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3", "provider": "nvidia", "calls": 6, "estimated_tokens": 157189, "seconds": 301.742}
+EVENT {"step": "model_retry", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) timeout; one transport retry after 1.2 s", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "timeout", "seconds": 1.164}
+EVENT {"step": "model_fallback", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) unavailable (HTTP 503); trying gemini-4-hydrogen (google_genai)", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "HTTP 503", "next_provider": "google_genai", "next_model": "gemini-4-hydrogen"}
+EVENT {"step": "answer_validation", "message": "Answer contract failed; one correction against the original evidence is allowed", "error_type": "ValueError", "provider_status": null, "transport_attempts": null, "validation_issues": [], "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 25.656, "input_tokens": 19296, "output_tokens": 378, "total_tokens": 19674, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 2, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "budget_rejected", "message": "This operation reached its local model-call or estimated-token budget. Reduce the requested work; no new request was sent.", "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+EVENT {"step": "answer_validation", "message": "Answer unavailable (ChatBudgetExceeded); showing source excerpts", "error_type": "ChatBudgetExceeded", "provider_status": null, "transport_attempts": null, "validation_issues": [], "run_id": "c87a3109-3bb4-4dea-bd9f-ae6fc63019e3"}
+ATTEMPTS: [[971, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:12:37", "06:13:02"], [972, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:13:02", "06:13:03"], [973, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:13:03", "06:13:04"], [974, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:13:05", "06:13:34"], [975, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:13:34", "06:14:02"], [976, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:13:34", "06:14:00"], [977, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:13:34", "06:14:01"], [978, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:14:00", "06:14:26"], [979, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:14:01", "06:14:25"], [980, "nemotron-3.5-super-vl-120b-a12b", "chat", "reserved", null, "06:14:02", ""], [981, "nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503, "06:14:33", "06:14:34"], [982, "gemini-4-hydrogen", "chat", "succeeded", null, "06:14:50", "06:15:09"], [983, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:15:09", "06:15:35"]]
+
+===== 5. xdoc-half-degree-rounding mode=llm answerable=True
+ANSWER:
+NWSM 10-1315 rounds positive temperatures with a tenths digit of 5 or higher upward to the nearest whole degree, so 43.5°F rounds to 44°F. [PDF:119:p91:c190]
+
+NWSM 10-1315 rounds negative temperatures with a tenths digit of 5 or lower toward zero, so -3.5°F rounds to -3°F. [PDF:119:p91:c190]
+
+The 1989 Observing Handbook No. 2 states that if the last digit is a 5, such as 43.5, round the temperature upward to the next higher whole degree, i.e., 44. [PDF:121:p48:c83]
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CHECKS: {"completed": true, "no_fallback": true, "no_control_glyphs": true, "generated_answer": true, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": true, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 2 selected manual(s)", "documents": [{"id": 119, "sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b"}, {"id": 121, "sha256": "d6662d70b310d63665a7e9a6e9e6a9cea70e6ab11b033c2999910fd7489cdf39"}], "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1"}
+EVENT {"step": "model_retry", "message": "nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia) HTTP 503; one transport retry after 1.9 s", "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1", "provider": "nvidia", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "reason": "HTTP 503", "seconds": 1.868}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1"}
+EVENT {"step": "retrieved", "message": "Retrieved 15 passages or asset records", "sources": ["PDF:119:p91:c190", "PDF:119:p64:c131", "PDF:119:p89:c187", "PDF:119:p90:c188", "PDF:121:p48:c83", "PDF:121:p49:c84", "PDF:121:p1:c0", "PDF:119:p89:c186", "PDF:119:p91:c191", "PDF:119:p92:c192", "PDF:119:p90:c189", "PDF:119:p28:c61", "PDF:121:p2:c1", "PDF:119:p1:c0", "PDF:121:p49:c85"], "retrieval_seconds": 2.84, "shortlist": [{"citation": "PDF:119:p91:c190", "score": 0.6570438604392369, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p64:c131", "score": 0.3062809776915667, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p89:c187", "score": 0.0, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p90:c188", "score": 0.385291823248484, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_ver
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 17.813, "input_tokens": 11305, "output_tokens": 279, "total_tokens": 11584, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "e31757c6-8f20-451e-a52a-bb8b9cdf6fa1", "provider": "nvidia", "calls": 4, "estimated_tokens": 65264, "seconds": 319.921}
+EVENT {"step": "answer_evidence", "message": "Source spans and model answer review passed; independent review still required", "claims": [{"text": "NWSM 10-1315 rounds positive temperatures with a tenths digit of 5 or higher upward to the nearest whole degree, so 43.5°F rounds to 44°F.", "support": [{"citation": "PDF:119:p91:c190", "quote": "For temperatures warmer than 0º F (i.e., positively signed values) when the \r\ntenth’s digit is 5 or higher, round upward to the nearest whole degree; and when", "span_id": "Eab8546a552d7fe38", "start": 267, "end": 425, "text_sha256": "72602281c242cbd85e08aa434c230814abc751efa16c34a5f50abdf9bacbe96b"}, {"citation": "PDF:119:p91:c190", "quote": "the tenth’s digit \r\nis 4 or lower, round downward to the nearest whole degree.", "span_id": "E3bb2eea57b98e0ea", "start": 426, "end": 504, "text_sha256": "72602281c242cbd85e08aa434c230814abc751efa16c34a5f50abdf9bacbe96b"}, {"citation": "PDF:119:p91:c190", "quote": "+3.5ºF to 4ºF), and all negatively signed \r\ntenth’s digit values 5 or less, rounded toward zero (i.e., -3.5ºF to -3ºF).", "span_id": "E3582c7806d6df769", "start": 776, "end": 895, "text_sha256": "72602281c242cbd85e08aa434c230814abc751efa16c34a5f50abdf9bacbe96b"}]}, {"text": "NWSM 10-1315 rounds negative temperatures with a tenths digit of 5 or lower toward zero, so -3.5°F rounds to -3°F.", "support": [{"citation": "PDF:119:p91:c190", "quote": "For negatively signed temperatures \r\n(i.e., colder than 0ºF) when the tenth’s digit is 5 or lo
+ATTEMPTS: [[984, "nemotron-3.5-super-vl-120b-a12b", "chat", "failed", 503, "06:15:55", "06:15:55"], [985, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:15:57", "06:16:14"], [986, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:16:14", "06:16:15"], [987, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:16:15", "06:16:16"], [988, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:16:17", "06:16:35"], [989, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:16:35", "06:16:56"], [990, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:16:35", "06:16:52"], [991, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:16:35", "06:16:52"], [992, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:16:52", "06:17:14"]]
+
+===== 6. diagram-b34-morning-row mode=llm answerable=True
+ANSWER:
+On the 3rd row of Figure B-34, MAX is 44, MIN is 28, AT OBSN is 39, and REMARKS is “AM MIN 36”. [PDF:119:p100:visual]
+
+This remark illustrates a morning observer (8 AM observation time) whose last night’s or present morning’s minimum is warmer than the 24-hour minimum. [PDF:119:p100:visual]
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CHECKS: {"completed": true, "no_fallback": true, "no_control_glyphs": true, "generated_answer": true, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": true, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 1 selected manual(s)", "documents": [{"id": 119, "sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b"}], "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "prepare_visuals", "message": "Preparing bounded original physical pages; no local OCR model is used", "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "visual_sources", "message": "Prepared 1 original page(s) for visual questions and evidence review", "sources": [{"id": "V2559796eb74eaabc", "citation": "PDF:119:p100:visual", "document_id": 119, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "physical_page": 100, "payload_sha256": "1b01856ea09fb9b48e5038c4db3fadc6eec5f0c37dd3b679c1a67fe074da0907", "mime_type": "application/pdf", "estimated_tokens": 34212}], "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "retrieved", "message": "Retrieved 15 passages or asset records", "sources": ["PDF:119:p100:c207", "PDF:119:p99:c206", "PDF:119:p66:c143", "PDF:119:p67:c144", "PDF:119:p96:c199", "PDF:119:p100:c208", "PDF:119:p101:c209", "PDF:119:p66:c140", "PDF:119:p68:c149", "PDF:119:p63:c127", "PDF:119:p65:c135", "PDF:119:p71:c156", "PDF:119:p64:c131", "PDF:119:p93:c195", "PDF:119:p94:c196"], "retrieval_seconds": 2.284, "shortlist": [{"citation": "PDF:119:p100:c207", "score": 1.0510530041601107, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p99:c206", "score": 0.6306822762559304, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p66:c143", "score": 0.23884796795244556, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p67:c144", "score": 0.0, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1e
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 16.126, "input_tokens": 15139, "output_tokens": 139, "total_tokens": 15278, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c", "provider": "nvidia", "calls": 3, "estimated_tokens": 165702, "seconds": 216.0}
+EVENT {"step": "answer_evidence", "message": "Source spans and model answer review passed; independent review still required", "claims": [{"text": "On the 3rd row of Figure B-34, MAX is 44, MIN is 28, AT OBSN is 39, and REMARKS is “AM MIN 36”.", "support": [{"kind": "visual", "citation": "PDF:119:p100:visual", "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "payload_sha256": "1b01856ea09fb9b48e5038c4db3fadc6eec5f0c37dd3b679c1a67fe074da0907", "physical_page": 100, "span_id": "V2559796eb74eaabc"}]}, {"text": "This remark illustrates a morning observer (8 AM observation time) whose last night’s or present morning’s minimum is warmer than the 24-hour minimum.", "support": [{"kind": "visual", "citation": "PDF:119:p100:visual", "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "payload_sha256": "1b01856ea09fb9b48e5038c4db3fadc6eec5f0c37dd3b679c1a67fe074da0907", "physical_page": 100, "span_id": "V2559796eb74eaabc"}]}], "answerable": true, "run_id": "193ef4d8-1153-4a62-b078-dee35d6f1f9c"}
+ATTEMPTS: [[993, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:17:34", "06:17:52"], [994, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:17:52", "06:17:53"], [995, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:17:53", "06:17:54"], [996, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:17:54", "06:18:10"], [997, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:18:10", "06:18:25"], [998, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:18:10", "06:18:27"], [999, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:18:10", "06:18:24"]]
+
+===== 7. identifier-b91-omb-and-missing-letter mode=source_excerpts answerable=None
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:119:p71:c156] NWSM 10-1315 JULY 31, 2023
+B-9
+The information on one page of WS Form B-82 is transferred to one line of WS Form B-91 
+(Figure B-2). For example, information for March 23rd on WS Form B-82 is transferred to the 
+line designated for the 23rd day of the month on the WS Form B-91. Each page of WS Form B￾91 contains rows for an entire month's observations. 
+Daily entries are recorded on the WS Form B-91 for the observational day (24 hours ending at 
+the official time of observation) and not by
+
+[PDF:125:p1:c0] STATION (Climatological) (River Station, if different) MONTH 20 00 WS FORM B-91
+(09-2024)
+U.S. DEPARTMENT OF COMMERCE
+NATIONAL OCEANIC AND ATMOSPHERIC ADMINISTRATION
+STATE COUNTY RIVER NATIONAL WEATHER SERVICE
+TIME (local) OF OBSERVATION OMB CONTROL NO. 0648-0828, Exp. 09/30/2027 
+RIVER
+TEMP. PRECIPITATION STANDARD TIME IN USE
+TYPE OF RIVER GAGE ELEVATION OF RIVER
+GAGE ZERO
+Ft.
+FLOOD
+STAGE
+Ft.
+NORMAL POOL STAGE
+Ft.
+RECORD OF RIVER AND CLIMATOLOGICAL OBSERVATIONS
+DATE
+TEMPERATUR
+
+[PDF:119:p72:c158] NWSM 10-1315 JULY 31, 2023
+B-10
+Figure B-2. WS Form B-91 – Official Record of Observations (Monthly)
+
+[PDF:119:p69:c153] the installation or repair.
+1.7 Quality Control of Observational Data
+Within the first five days of the month, the observer should quality control and close out the 
+month and submit the data via WxCoder. The NWS uses several paperless systems to collect 
+observer data, such as WxCoder, IV-ROCS, or a removable memory device.
+If paperless systems are not used, the observer should mail the original observation form to the 
+NWSREP. The observer using paper should make one backup copy to serve
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "exact_literals": true, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 2 selected manual(s)", "documents": [{"id": 119, "sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b"}, {"id": 125, "sha256": "d3b75f7ee473a3fb7e138c74ca50c52f8e18470ddf579aaf5614cc913bc97794"}], "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "retrieved", "message": "Retrieved 15 passages or asset records", "sources": ["PDF:119:p71:c156", "PDF:125:p1:c0", "PDF:119:p72:c158", "PDF:119:p69:c153", "PDF:119:p70:c154", "PDF:119:p63:c127", "PDF:119:p66:c140", "PDF:119:p110:c226", "PDF:119:p111:c227", "PDF:125:p2:c4", "PDF:119:p70:c155", "PDF:119:p73:c159", "PDF:119:p67:c144", "PDF:119:p136:c263", "PDF:119:p137:c264"], "retrieval_seconds": 2.511, "shortlist": [{"citation": "PDF:119:p71:c156", "score": 1.1579078199933763, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:125:p1:c0", "score": 0.936541921594959, "source_sha256": "d3b75f7ee473a3fb7e138c74ca50c52f8e18470ddf579aaf5614cc913bc97794", "parser_version": "atlas-evidence-7", "index_version": "45f62985860eb4597665937796fc58f3da2965feaeec16af4d3a40dcadee801f", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p72:c158", "score": 0.421124734670168, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p69:c153", "score": 0.0, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "pa
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 13.774, "input_tokens": 10387, "output_tokens": 215, "total_tokens": 10602, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9", "provider": "nvidia", "calls": 3, "estimated_tokens": 52997, "seconds": 216.0}
+EVENT {"step": "answer_validation", "message": "Answer contract failed; one correction against the original evidence is allowed", "error_type": "ValueError", "provider_status": null, "transport_attempts": null, "validation_issues": [], "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 23.259, "input_tokens": 10718, "output_tokens": 214, "total_tokens": 10932, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 2, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9", "provider": "nvidia", "calls": 3, "estimated_tokens": 52957, "seconds": 216.0}
+EVENT {"step": "answer_validation", "message": "Answer unavailable (ValueError); showing source excerpts", "error_type": "ValueError", "provider_status": null, "transport_attempts": null, "validation_issues": [], "run_id": "8a349463-85b2-4fe4-8a67-dcb15c49dac9"}
+ATTEMPTS: [[1000, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:18:47", "06:19:07"], [1001, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:19:07", "06:19:08"], [1002, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:19:09", "06:19:10"], [1003, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:19:10", "06:19:24"], [1004, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:19:24", "06:19:38"], [1005, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:19:24", "06:19:25"], [1006, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:19:24", "06:19:44"], [1007, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:19:44", "06:20:07"], [1008, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:20:07", "06:20:25"], [1009, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:20:07", "06:20:28"], [1010, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:20:07", "06:20:30"]]
+
+===== 8. false-premise-four-inch-tube mode=llm answerable=True
+ANSWER:
+The question’s premise is incorrect: the four-inch plastic gauge’s inner measuring tube holds one inch of precipitation, not 2.00 inches; the eight-inch gauge’s inner measuring tube holds exactly 2.00 inches. [PDF:119:p14:c33] [PDF:119:p12:c29]
+
+For 3.40 inches of rain in the four-inch plastic gauge, one full tube is discarded (the first 1.00 inch), leaving 2.40 inches to be measured from the overflow tube. [PDF:119:p14:c33]
+
+The four-inch plastic gauge’s total capacity is 11.30 inches. [PDF:119:p14:c34]
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CHECKS: {"completed": true, "no_fallback": true, "no_control_glyphs": true, "generated_answer": true, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": false, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 1 selected manual(s)", "documents": [{"id": 119, "sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b"}], "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e"}
+EVENT {"step": "retrieved", "message": "Retrieved 14 passages or asset records", "sources": ["PDF:119:p14:c33", "PDF:119:p12:c30", "PDF:119:p14:c34", "PDF:119:p15:c35", "PDF:119:p12:c29", "PDF:119:p75:c162", "PDF:119:p75:c161", "PDF:119:p77:c164", "PDF:119:p66:c140", "PDF:119:p76:c163", "PDF:119:p9:c22", "PDF:119:p102:c212", "PDF:119:p103:c213", "PDF:119:p7:c11"], "retrieval_seconds": 2.706, "shortlist": [{"citation": "PDF:119:p14:c33", "score": 0.9203207248767933, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p12:c30", "score": 0.41489926033269686, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p14:c34", "score": 0.703829447792296, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-evidence-7", "index_version": "cca26b633ae1d7f9003d67e5816546c38a064c77f676fad42abf9cfd649e7aeb", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:119:p15:c35", "score": 0.0, "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b", "parser_version": "atlas-ev
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 3.098, "input_tokens": 11130, "output_tokens": 253, "total_tokens": 11383, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "49f58d0e-c0d3-4b20-b434-a5e33b3c354e", "provider": "nvidia", "calls": 4, "estimated_tokens": 66345, "seconds": 343.771}
+EVENT {"step": "answer_evidence", "message": "Source spans and model answer review passed; independent review still required", "claims": [{"text": "The question’s premise is incorrect: the four-inch plastic gauge’s inner measuring tube holds one inch of precipitation, not 2.00 inches; the eight-inch gauge’s inner measuring tube holds exactly 2.00 inches.", "support": [{"citation": "PDF:119:p14:c33", "quote": "This measuring tube’s capacity is one \r\ninch of precipitation.\r\nThe water inside the measuring tube forms a meniscus.", "span_id": "Ecd3d4be67aa07547", "start": 532, "end": 649, "text_sha256": "1701caf1c1036777556a553a21470eb8c4f8043e7d33c6f21791592a68c2e101"}, {"citation": "PDF:119:p12:c29", "quote": "The inner measuring \r\ntube is 20 inches tall and holds exactly 2.00 inches of rainfall.", "span_id": "Ed7fd6ba3efd37190", "start": 905, "end": 992, "text_sha256": "781baa3a10aa7d51f6076daeb4333c28d3bb4a82bec4503a4fed2304034fc739"}]}, {"text": "For 3.40 inches of rain in the four-inch plastic gauge, one full tube is discarded (the first 1.00 inch), leaving 2.40 inches to be measured from the overflow tube.", "support": [{"citation": "PDF:119:p14:c33", "quote": "This measuring tube’s capacity is one \r\ninch of precipitation.\r\nThe water inside the measuring tube forms a meniscus.", "span_id": "Ecd3d4be67aa07547", "start": 532, "end": 649, "text_sha256": "1701caf1c1036777556a553a21470eb8c4f8043e7d33c6f21791592a68c2e101"}, {"citation": "PDF:119:p14:c33", "quote": "can be mea
+ATTEMPTS: [[1011, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:20:50", "06:21:00"], [1012, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:21:00", "06:21:01"], [1013, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:21:01", "06:21:03"], [1014, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:21:03", "06:21:06"], [1015, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:21:06", "06:21:25"], [1016, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:21:06", "06:21:20"], [1017, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:21:06", "06:21:19"], [1018, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:21:19", "06:21:28"]]
+
+===== 9. smoke-nist-speed-factors mode=llm answerable=True
+ANSWER:
+Appendix B gives conversion factors for converting values of quantities expressed in units mainly unacceptable for use with the SI to values expressed mainly in SI units. [PDF:129:p13:c32]
+
+To convert knot (nautical mile per hour) to meter per second (m/s), multiply by 5.144 444 E−01. [PDF:129:p63:c182] [PDF:129:p79:c256]
+
+To convert mile per hour (mi/h) to meter per second (m/s), multiply by 4.4704 E−01. [PDF:129:p79:c256] [PDF:129:p64:c186]
+
+Some pages have no readable text and cannot be searched: nist-sp811-2008.pdf (pages 2).
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CHECKS: {"completed": true, "no_fallback": true, "no_control_glyphs": true, "generated_answer": true, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": true, "expected_phrases": true, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 1 selected manual(s)", "documents": [{"id": 129, "sha256": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f"}], "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b"}
+EVENT {"step": "coverage", "message": "Answering from available text; pages without readable text: nist-sp811-2008.pdf (pages 2)", "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b"}
+EVENT {"step": "retrieved", "message": "Retrieved 13 passages or asset records", "sources": ["PDF:129:p79:c256", "PDF:129:p63:c183", "PDF:129:p3:c1", "PDF:129:p13:c32", "PDF:129:p69:c207", "PDF:129:p64:c186", "PDF:129:p11:c28", "PDF:129:p12:c29", "PDF:129:p63:c182", "PDF:129:p1:c0", "PDF:129:p11:c27", "PDF:129:p4:c2", "PDF:129:p52:c135"], "retrieval_seconds": 2.904, "shortlist": [{"citation": "PDF:129:p79:c256", "score": 0.2794759450171822, "source_sha256": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f", "parser_version": "atlas-evidence-7", "index_version": "ff277d3a35193785e31893c69598beeb3d40f21450f1d8d8a1e442b1f601dc06", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:129:p63:c183", "score": 0.3964984886457381, "source_sha256": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f", "parser_version": "atlas-evidence-7", "index_version": "ff277d3a35193785e31893c69598beeb3d40f21450f1d8d8a1e442b1f601dc06", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:129:p3:c1", "score": 0.2785714285714286, "source_sha256": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f", "parser_version": "atlas-evidence-7", "index_version": "ff277d3a35193785e31893c69598beeb3d40f21450f1d8d8a1e442b1f601dc06", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:129:p13:c32", "score": 0.23570639886429362, "source_sha256": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f", "parser_version": "atlas-evidence-7",
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 10.718, "input_tokens": 9706, "output_tokens": 276, "total_tokens": 9982, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "dab27c05-1239-45dc-97ee-6b79d1d5d85b", "provider": "nvidia", "calls": 4, "estimated_tokens": 64356, "seconds": 337.865}
+EVENT {"step": "answer_evidence", "message": "Source spans and model answer review passed; independent review still required", "claims": [{"text": "Appendix B gives conversion factors for converting values of quantities expressed in units mainly unacceptable for use with the SI to values expressed mainly in SI units.", "support": [{"citation": "PDF:129:p13:c32", "quote": "Appendix A gives the definitions of the SI base units, while Appendix B gives conversion factors for \r\nconverting values of quantities expressed in units", "span_id": "E29eb0622340b71c1", "start": 351, "end": 504, "text_sha256": "c1192c23c2f36f880827fb45e20b1f4cb88330690a17fd74550638bef1ed46a0"}, {"citation": "PDF:129:p13:c32", "quote": "that are mainly unacceptable for use with the SI to values \r\nexpressed mainly in SI units.", "span_id": "Efaa5b827e9bd5961", "start": 505, "end": 595, "text_sha256": "c1192c23c2f36f880827fb45e20b1f4cb88330690a17fd74550638bef1ed46a0"}]}, {"text": "To convert knot (nautical mile per hour) to meter per second (m/s), multiply by 5.144 444 E−01.", "support": [{"citation": "PDF:129:p63:c182", "quote": "6.894 757 E+03 \r\nknot (nautical mile per hour) ............................... meter per second (m / s) .......................", "span_id": "E47040c75902651fb", "start": 1226, "end": 1353, "text_sha256": "f8e97585ceb69462472b96e79bec916841a5782026d23c89afc4e051620f21b6"}, {"citation": "PDF:129:p63:c182", "quote": "5.144 444 E−01 \r\nlambert17 ..................", "span_id": "E962e9
+ATTEMPTS: [[1019, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:21:48", "06:21:57"], [1020, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:21:57", "06:21:58"], [1021, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:21:58", "06:22:00"], [1022, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:22:00", "06:22:10"], [1023, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:22:10", "06:22:25"], [1024, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:22:10", "06:22:18"], [1025, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:22:10", "06:22:12"], [1026, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:22:12", "06:22:23"]]
+
+===== 10. smoke-fmh1-wind-codes-scanned mode=source_excerpts answerable=None
+ANSWER:
+A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.
+
+[PDF:127:p5:c5] FOREWORD
+The fifth edition of Federal Meteorological Handbook No. 1 (FMH-1), "Surface Weather
+Observations and Reports" embodies the United States conversion to the World Meteorological
+Organization's (WMO) Aviation Routine Weather Report/Aviation Selected Special Weather
+(METAR/SPECI') code formats. The U.S. implementation of METAR, as the national
+reporting code for surface weather observations, is a major step toward fulfilling a WMO and
+International Civil Aviation Organization (ICAO) 
+
+[PDF:127:p85:c193] COR correction to a previously disseminated report
+DOC Department of Commerce
+DOD Department of Defense
+DOT Department of Transportation
+DR low drifting
+DS duststorm
+DSNT distant
+DU widespread dust
+DZ drizzle
+E east, ended
+FAA Federal Aviation Administration
+FC funnel cloud
+FEW few clouds
+FG fog
+FIBI filed but impracticable to transmit
+FIRST first observation after a break in coverage at manual station
+FMH-1 Federal Meteorological Handbook No. 1, , Surface Weather Observations &
+
+[PDF:127:p86:c194] LAST last observation before a break in coverage at a manual station
+LST Local Standard Time
+LTG lightning
+LWR lower
+M minus, less than
+METAR aviation routine weather report
+MI shallow
+MOV moved/moving/movement
+MT mountains
+N north
+N/A not applicable
+NCDC National Climatic Data Center
+NE northeast
+NOS National Ocean Service
+NOSPECI no SPECI reports are taken at the station
+NW northwest
+NWS National Weather Service
+OCNL occasional
+OFCM Office of the Federal Coordinator for Meteo
+
+[PDF:127:p5:c6] modification to national observing and reporting practices. Some of these
+modifications have been incorporated into this edition. Over the next two years, as we gain
+additional experience with METAR/SPECI, it may become necessary to further modify the
+observing and reporting standards prescribed in this Handbook.
+Consistent with the fourth edition, this edition: (1) acknowledges the use of automated surface
+weather observing systems; (2) integrates conventional and automatically observed da
+
+Source extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages
+CHECKS: {"completed": true, "no_fallback": false, "no_control_glyphs": true, "generated_answer": false, "valid_citations": true, "document_scope": true, "expected_pages": true, "source_pages": false, "expected_phrases": true, "exact_literals": false, "no_forbidden_phrases": true}
+EVENT {"step": "start", "message": "Received your message; answer models in order: nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia), gemini-4-hydrogen (google_genai)", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb", "tracing_enabled": false, "trace_project": "atlas", "provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "review_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "answer_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-4-hydrogen (google_genai)"], "review_chain": ["nvidia/nemotron-3.5-super-vl-120b-a12b (nvidia)", "gemini-3.5-flash-lite (google_genai)"]}
+EVENT {"step": "source_scope", "message": "Using 1 selected manual(s)", "documents": [{"id": 127, "sha256": "c510c8538ad0b6d12ad6f2a8264336d5b606ce0fa624b207f20179f42f4a38a4"}], "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "route", "message": "Using only the selected manuals for evidence", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "retrieve", "message": "Searching only the selected manuals", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "retrieved", "message": "Retrieved 15 passages or asset records", "sources": ["PDF:127:p5:c5", "PDF:127:p85:c193", "PDF:127:p86:c194", "PDF:127:p5:c6", "PDF:127:p6:c7", "PDF:127:p7:c8", "PDF:127:p14:c21", "PDF:127:p14:c22", "PDF:127:p54:c114", "PDF:127:p54:c115", "PDF:127:p55:c116", "PDF:127:p28:c56", "PDF:127:p54:c113", "PDF:127:p11:c16", "PDF:127:p53:c110"], "retrieval_seconds": 3.493, "shortlist": [{"citation": "PDF:127:p5:c5", "score": 0.15594585561497326, "source_sha256": "c510c8538ad0b6d12ad6f2a8264336d5b606ce0fa624b207f20179f42f4a38a4", "parser_version": "atlas-evidence-7", "index_version": "b2df1683963a553eed23e45dcad5ea354420c93866f4e6d6851d97e4caac5df7", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:127:p85:c193", "score": 0.33077085584195093, "source_sha256": "c510c8538ad0b6d12ad6f2a8264336d5b606ce0fa624b207f20179f42f4a38a4", "parser_version": "atlas-evidence-7", "index_version": "b2df1683963a553eed23e45dcad5ea354420c93866f4e6d6851d97e4caac5df7", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:127:p86:c194", "score": 0.0, "source_sha256": "c510c8538ad0b6d12ad6f2a8264336d5b606ce0fa624b207f20179f42f4a38a4", "parser_version": "atlas-evidence-7", "index_version": "b2df1683963a553eed23e45dcad5ea354420c93866f4e6d6851d97e4caac5df7", "retrieval_method": "pdf_hybrid_reranked"}, {"citation": "PDF:127:p5:c6", "score": 0.0, "source_sha256": "c510c8538ad0b6d12ad6f2a8264336d5b606ce0fa624b207f20179f42f4a38a4", "parser_version": "atlas-eviden
+EVENT {"step": "answer", "message": "Answering from grounded sources", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 6.929, "input_tokens": 12414, "output_tokens": 155, "total_tokens": 12569, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 1, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb", "provider": "nvidia", "calls": 4, "estimated_tokens": 66802, "seconds": 340.06}
+EVENT {"step": "answer_validation", "message": "Answer contract failed; one correction against the original evidence is allowed", "error_type": "ValueError", "provider_status": null, "transport_attempts": null, "validation_issues": [], "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "generation_complete", "message": "Model generation finished; validating evidence", "metrics": {"model_ttft_seconds": null, "model_seconds": 7.598, "input_tokens": 12707, "output_tokens": 156, "total_tokens": 12863, "tokens_per_second": null, "provider_content_chunks": 1, "attempt": 2, "answer_delivery": "buffered_until_validated", "transport_attempts": 1, "answer_provider": "nvidia", "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "fallbacks": 0}, "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "claim_check_reused", "message": "Reused isolated verdicts for unchanged claims and evidence", "claims": [1, 2], "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "claim_check", "message": "Checking isolated claim evidence and required facts", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+EVENT {"step": "model_group_admitted", "message": "All required source calls reserved before provider work", "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb", "provider": "nvidia", "calls": 2, "estimated_tokens": 48532, "seconds": 214.0}
+EVENT {"step": "answer_validation", "message": "Answer unavailable (_EvidenceValidationError); showing source excerpts", "error_type": "_EvidenceValidationError", "provider_status": null, "transport_attempts": null, "validation_issues": [{"claim": 1, "error": "The cited passage states that a wind speed of 112 knots shall be coded “112K,” not “112KT,” contradicting the claim."}], "run_id": "22abe5fd-bd2a-4aaf-ac83-c5365ea198eb"}
+ATTEMPTS: [[1027, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:22:45", "06:22:54"], [1028, "nemotron-3.5-embed-1b", "embedding", "succeeded", null, "06:22:55", "06:22:55"], [1029, "nemotron-3.5-rerank-8b", "rerank", "succeeded", null, "06:22:56", "06:22:57"], [1030, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:22:58", "06:23:05"], [1031, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:23:05", "06:23:06"], [1032, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:23:05", "06:23:13"], [1033, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:23:05", "06:23:15"], [1034, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:23:06", "06:23:11"], [1035, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:23:15", "06:23:23"], [1036, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:23:23", "06:23:31"], [1037, "nemotron-3.5-super-vl-120b-a12b", "chat", "succeeded", null, "06:23:23", "06:23:34"]]
