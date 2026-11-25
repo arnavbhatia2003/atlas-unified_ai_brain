@@ -31,3 +31,4 @@ NVIDIA 0, gemini-3.5-flash-lite 0, gemini-4-hydrogen 3 (2 x 503, 1 pass). No 429
 
 ## Tests
 Full offline suite, tracing disabled, dedicated test DB: run 1 710 passed, run 2 710 passed (`part1-suite-run1.txt`, `part1-suite-run2.txt`). The first attempt failed 1 new test that used a PDF block NVIDIA cannot carry; the test was fixed (`part1-suite-run0-failed.txt`).
+Review P1-R1 added (b) regressions: Settings defaults 30/150 and `.env.example` agree, and the text topic budget is 2(2t+3)+20 (146 s at t=30) while the visual one is min(120, draft deadline). Runs 3 and 4: 713 passed each (`part1-suite-run3.txt`, `part1-suite-run4.txt`).

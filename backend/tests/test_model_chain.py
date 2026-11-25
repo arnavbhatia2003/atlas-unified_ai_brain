@@ -652,3 +652,40 @@ def test_page_image_turn_falls_back_from_super_vl_to_visual_verified_hydrogen(me
     assert [m for m, _ in calls] == [vl, vl, hydrogen] and result.response_metadata['atlas_model'] == hydrogen
     assert not any(e['step'] == 'model_skipped' for e in events)
     assert seen[0][0].content[1] == page, 'Hydrogen receives the original page block'
+
+
+def test_measured_timeout_defaults_and_env_example_agree():
+    from pathlib import Path
+    from app.config import Settings
+    fields = Settings.model_fields
+    assert fields['chat_fallback_timeout_seconds'].default == 30, 'Measured: max successful Super VL reply 27.3 s'
+    assert fields['chat_generation_timeout_seconds'].default == 150
+    example = (Path(__file__).resolve().parents[1] / '.env.example').read_text(encoding='utf-8').splitlines()
+    values = {k.strip(): v.strip() for k, _, v in (line.lstrip('# ').partition('=') for line in example) if v.strip()}
+    assert values['CHAT_GENERATION_TIMEOUT_SECONDS'] == '150'
+    assert values.get('CHAT_FALLBACK_TIMEOUT_SECONDS', '30') == '30'
+
+
+@pytest.mark.parametrize('visuals', [None, {'p1': {'type': 'file', 'base64': 'iVBORw0K', 'mime_type': 'image/png'}}])
+def test_topic_budget_fits_two_attempts_and_backoff_per_fast_member(monkeypatch, visuals):
+    t, generation = 30, 150
+    seen = []
+    original = asyncio.wait_for
+    async def capture(awaitable, timeout):
+        seen.append(timeout)
+        return await original(awaitable, timeout)
+    class Model:
+        async def ainvoke(self, *args, **kwargs):
+            return AIMessage(content='{"scope":"in_scope","intent":"ask","clarify":""}')
+    monkeypatch.setattr(chat, 'get_settings', lambda: SimpleNamespace(chat_fallback_timeout_seconds=t, chat_generation_timeout_seconds=generation))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model())
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: Model())
+    monkeypatch.setattr(chat, 'resilient', lambda m: m)
+    monkeypatch.setattr(chat, 'visual_content', lambda pages: [])
+    monkeypatch.setattr(chat.asyncio, 'wait_for', capture)
+    assert asyncio.run(chat._triage('How is firmware recovered?', visuals=visuals))['scope'] == 'in_scope'
+    if visuals:
+        assert seen == [min(120, generation)]
+    else:
+        # 3 s is the production maximum of llm._RETRY_BACKOFF (conftest zeroes it for speed).
+        assert seen == [2 * (2 * t + 3) + 20], 'Two fast members, each two attempts and one backoff'
