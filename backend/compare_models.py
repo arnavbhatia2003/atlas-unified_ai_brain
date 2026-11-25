@@ -113,7 +113,10 @@ def prepare(case, folder, provider="nvidia"):
         system = "Answer only from the supplied diagram. Return the exact component identifier in the required JSON."
         path = folder / case.image
         mime = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
-        content = [{"type": "text", "text": case.question}, {"type": "image_url", "image_url": {"url": f"data:{mime};base64,"+base64.b64encode(path.read_bytes()).decode()}}]
+        # The application's original-page block, translated per provider as ModelChain does (NVIDIA: image_url; Gemini: file).
+        from app.services.llm import provider_messages
+        page = {"type": "file", "base64": base64.b64encode(path.read_bytes()).decode(), "mime_type": mime}
+        content = provider_messages(provider, [HumanMessage(content=[{"type": "text", "text": case.question}, page])])[0].content
     else:
         return [SystemMessage(content="Select the appropriate read-only tool for the request. Do not invent an asset record or answer without the lookup. Tool calls will be inspected, not executed."), HumanMessage(content=case.question)], {}, spans
     # Same native JSON request shape as app.services.llm.provider_kwargs for each provider.

@@ -2,8 +2,9 @@
 
 NVIDIA chat and embeddings share a process-local budget. Google uses separate
 per-model buckets. Actual account quotas can be lower. A direct Google async call
-owns one bounded server-error retry; inside a ModelChain each model gets one
-attempt and the next member replaces that retry.
+owns one bounded server-error retry; inside a ModelChain the client's retry is
+off and the chain gives each model at most one delayed retry after HTTP 503 or a
+timeout, before the next member.
 
 Model chains come from Settings. Structured answers are validated before their
 text is emitted; SSE also carries retrieval and processing progress.
@@ -33,7 +34,7 @@ from langchain_nvidia_ai_endpoints import ChatNVIDIA as _SDKChatNVIDIA, NVIDIARe
 from app.config import chat_chain, get_settings, model_provider, visual_models
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
 from app.services.chat_budget import (ModelUnavailable, admit_google_call, dispatch_timeout, fallback_pending, finish_google_call,
-                                      notify as budget_notify, nvidia_request, nvidia_request_in_thread)
+                                      notify as budget_notify, nvidia_request, nvidia_request_in_thread, operation_seconds_left)
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +93,8 @@ def _retry_delay(error: Exception) -> float | None:
 
 
 def _detach_async_error_response(error):
+    # Keep the parsed Retry-After for the chain's transport retry before the response is dropped.
+    error.atlas_retry_after = retry_after_seconds(getattr(getattr(error, 'response', None), 'headers', None))
     # langchain-core 1.7.3 reads error.response.json() synchronously; retain SDK status/details instead.
     if inspect.iscoroutinefunction(getattr(getattr(error, 'response', None), 'json', None)):
         error.response = None
@@ -165,6 +168,7 @@ def _nvidia_status(client, error):
         status = getattr(response, 'status', None)
         if type(status) is int and 400 <= status <= 599:
             error.status_code = status
+            error.atlas_retry_after = retry_after_seconds(getattr(response, 'headers', None))
 
 
 class ChatNVIDIA(_SDKChatNVIDIA):
@@ -284,7 +288,7 @@ def answer_settings() -> dict:
             "chain": [f"{p}:{m}" for p, m in chain]}
 
 
-# Fallback replaces the provider's own transport retry: at most one attempt per model per call.
+# Inside a chain the client's own retry is off; ModelChain owns the one same-model transport retry.
 _single_attempt = ContextVar('single_provider_attempt', default=False)
 
 
@@ -360,6 +364,27 @@ def fallback_reason(error: Exception) -> str | None:
     return None
 
 
+# Jittered pause before the one same-model transport retry when the provider sends no Retry-After.
+_RETRY_BACKOFF = (1.0, 3.0)
+_MAX_RETRY_AFTER = 30.0
+
+
+def transport_retry_delay(error: Exception, reason: str | None) -> float | None:
+    """Pause before one same-model retry after HTTP 503 or a timeout; None means no retry.
+
+    A Retry-After up to 30 s is honoured; a longer one moves to the next member instead.
+    HTTP 429 cools the provider, 404/410 retire the model and other 4xx are request errors: none is retried.
+    """
+    if reason not in ('HTTP 503', 'timeout'):
+        return None
+    after = getattr(error, 'atlas_retry_after', None)
+    if after is None:
+        after = retry_after_seconds(getattr(getattr(error, 'response', None), 'headers', None))
+    if after is None:
+        return random.uniform(*_RETRY_BACKOFF)
+    return after if after <= _MAX_RETRY_AFTER else None
+
+
 def provider_kwargs(provider: str, kwargs: dict) -> dict:
     """Translate the canonical JSON-schema request into the member provider's native form."""
     if provider != 'google_genai' or 'response_format' not in kwargs:
@@ -371,6 +396,7 @@ def provider_kwargs(provider: str, kwargs: dict) -> dict:
 
 class ModelChain:
     """Ordered role members. A later member runs only after a 404, 410, 429, 503, timeout or connection error.
+    A 503 or timeout first gets one delayed retry on the same model when the deadline allows it.
     A 404/410 member is skipped for the rest of the process.
 
     Each attempt still passes its provider's limiter, ledger and turn/daily admission. Validation
@@ -418,9 +444,23 @@ class ModelChain:
                       provider=provider, model=model, reason=reason, next_provider=following[0], next_model=following[1])
 
     @staticmethod
-    def _tag(message, provider, model, index):
-        message.response_metadata = {**(message.response_metadata or {}), 'atlas_provider': provider, 'atlas_model': model, 'atlas_fallbacks': index}
+    def _tag(message, provider, model, index, attempt=1):
+        message.response_metadata = {**(message.response_metadata or {}), 'atlas_provider': provider, 'atlas_model': model,
+                                     'atlas_fallbacks': index, 'atlas_transport_attempts': attempt}
         return message
+
+    @staticmethod
+    async def _retry_once(provider, model, error, reason, timeout):
+        """One delayed same-model retry, only if the pause plus a full attempt fits the operation deadline.
+        The retry is admitted like any call, so it counts against the turn, minute and daily caps."""
+        delay = transport_retry_delay(error, reason)
+        left = operation_seconds_left()
+        if delay is None or left is not None and delay + timeout >= left:
+            return False
+        budget_notify('model_retry', f'{model} ({provider}) {reason}; one transport retry after {delay:.1f} s',
+                      provider=provider, model=model, reason=reason, seconds=round(delay, 3))
+        await asyncio.sleep(delay)
+        return True
 
     async def ainvoke(self, messages, *, bound_last=False, **kwargs):
         """bound_last also gives the final member the availability timeout (short routing checks)."""
@@ -428,60 +468,69 @@ class ModelChain:
         timeout = get_settings().chat_fallback_timeout_seconds
         for index, (provider, model) in enumerate(members):
             last = index == len(members) - 1
-            token = _single_attempt.set(True)
-            try:
-                with fallback_pending(not last):
-                    async with dispatch_timeout(None if last and not bound_last else timeout):
-                        result = await self._client(provider, model).ainvoke(messages, **provider_kwargs(provider, kwargs))
-            except ModelUnavailable:
-                if last:
-                    raise
-                self._failed(provider, model, 'local admission', members, index)
-                continue
-            except Exception as error:
-                reason = fallback_reason(error)
-                _retire_if_gone(provider, model, error)
-                if last or reason is None:
-                    raise
-                self._failed(provider, model, reason, members, index)
-                continue
-            finally:
-                _single_attempt.reset(token)
-            return self._tag(result, provider, model, index)
+            for attempt in (1, 2):
+                token = _single_attempt.set(True)
+                try:
+                    with fallback_pending(not last):
+                        async with dispatch_timeout(None if last and not bound_last else timeout):
+                            result = await self._client(provider, model).ainvoke(messages, **provider_kwargs(provider, kwargs))
+                except ModelUnavailable:
+                    if last:
+                        raise
+                    self._failed(provider, model, 'local admission', members, index)
+                    break
+                except Exception as error:
+                    reason = fallback_reason(error)
+                    _retire_if_gone(provider, model, error)
+                    error.atlas_transport_attempts = attempt
+                    if attempt == 1 and await self._retry_once(provider, model, error, reason, timeout):
+                        continue
+                    if last or reason is None:
+                        raise
+                    self._failed(provider, model, reason, members, index)
+                    break
+                finally:
+                    _single_attempt.reset(token)
+                return self._tag(result, provider, model, index, attempt)
 
     async def astream(self, messages, **kwargs):
         members = self._eligible(messages)
         timeout = get_settings().chat_fallback_timeout_seconds
         for index, (provider, model) in enumerate(members):
             last = index == len(members) - 1
-            async with aclosing(self._client(provider, model).astream(messages, **provider_kwargs(provider, kwargs))) as stream:
-                # Context variables are reset before each yield so they cannot leak into the consumer.
-                token = _single_attempt.set(True)
-                try:
-                    with fallback_pending(not last):
-                        async with dispatch_timeout(None if last else timeout):
-                            first = await anext(stream, None)
-                except ModelUnavailable:
-                    if last:
-                        raise
-                    self._failed(provider, model, 'local admission', members, index)
-                    continue
-                except Exception as error:
-                    reason = fallback_reason(error)
-                    _retire_if_gone(provider, model, error)
-                    if last or reason is None:
-                        raise
-                    self._failed(provider, model, reason, members, index)
-                    continue
-                finally:
-                    _single_attempt.reset(token)
-                if first is None:
+            for attempt in (1, 2):
+                async with aclosing(self._client(provider, model).astream(messages, **provider_kwargs(provider, kwargs))) as stream:
+                    # Context variables are reset before each yield so they cannot leak into the consumer.
+                    token = _single_attempt.set(True)
+                    try:
+                        with fallback_pending(not last):
+                            async with dispatch_timeout(None if last else timeout):
+                                first = await anext(stream, None)
+                    except ModelUnavailable:
+                        if last:
+                            raise
+                        self._failed(provider, model, 'local admission', members, index)
+                        break
+                    except Exception as error:
+                        reason = fallback_reason(error)
+                        _retire_if_gone(provider, model, error)
+                        error.atlas_transport_attempts = attempt
+                        # Retry only before output starts; a partial stream is never repeated or mixed.
+                        if attempt == 1 and await self._retry_once(provider, model, error, reason, timeout):
+                            continue
+                        if last or reason is None:
+                            raise
+                        self._failed(provider, model, reason, members, index)
+                        break
+                    finally:
+                        _single_attempt.reset(token)
+                    if first is None:
+                        return
+                    # Output has started: a later failure is raised, never mixed with another model's output.
+                    yield self._tag(first, provider, model, index, attempt)
+                    async for chunk in stream:
+                        yield chunk
                     return
-                # Output has started: a later failure is raised, never mixed with another model's output.
-                yield self._tag(first, provider, model, index)
-                async for chunk in stream:
-                    yield chunk
-                return
 
 
 _LIMITS = {'nvidia': 4096, 'google_genai': 4096}

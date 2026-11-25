@@ -1,0 +1,95 @@
+{
+  "started_utc": "2026-11-25T04:37:48.133102+00:00",
+  "scope": "Fixed-evidence capability screening, not full chatbot/semantic/teacher acceptance. No tool is executed. No LLM judge or automatic retry.",
+  "cases_sha256": "57c508b04a92e56791f2e825522fbdde9f2baf0b49af80893e8417fdd74e3cdb",
+  "runner_sha256": "ac0597d3a18560321858308318644365e6687e0c8f1889131df0139b3936b38a",
+  "models": [
+    "gemini-4-hydrogen"
+  ],
+  "cases": [
+    {
+      "id": "diagram-direction",
+      "kind": "vision",
+      "question": "Follow the arrows. Which component flows directly into FILTER-27? Return only its exact identifier as the JSON answer.",
+      "passages": {},
+      "expected": "answer",
+      "phrase_groups": [],
+      "forbidden_phrases": [],
+      "required_citations": [],
+      "tools": [],
+      "expected_tool": null,
+      "expected_args": {},
+      "image": "flow.png",
+      "expected_value": "PUMP-13",
+      "provenance": "Original synthetic flow diagram generated for development screening; no real equipment or private source."
+    }
+  ],
+  "images_sha256": {
+    "flow.png": "6ea5bfe44f683ae4560887b28f433b7d8f66034be6ecd68502221569c91bd7f9"
+  },
+  "settings": {
+    "temperature": 0,
+    "max_output_tokens": 4096,
+    "timeout_seconds": 120,
+    "max_requests": 1,
+    "max_seconds": 300,
+    "interval_seconds": 1.0,
+    "interval_basis": "previous_request_completion",
+    "tracing": false,
+    "gemini_thinking_level": null
+  },
+  "versions": {
+    "langchain": "1.4.7",
+    "langchain-core": "1.7.3",
+    "langchain-nvidia-ai-endpoints": "1.4.3",
+    "langchain-google-genai": "4.4.2"
+  },
+  "timeout_circuit_breaker": 2,
+  "requests": 1,
+  "results": [
+    {
+      "model": "gemini-4-hydrogen",
+      "case_id": "diagram-direction",
+      "kind": "vision",
+      "human_review_required": true,
+      "provider": "google_genai",
+      "resolved_model": "gemini-4-hydrogen",
+      "reasoning_control": "provider_default",
+      "prompt_sha256": "c662ff691c45a5ef29e2525354295edfbe4ca9d9210c2d661fffd21c494c420e",
+      "status": "error",
+      "request_number": 1,
+      "rate_wait_seconds": 0,
+      "timeout_seconds": 120,
+      "content": "",
+      "metrics": {
+        "seconds": 18.725,
+        "first_content_seconds": null,
+        "content_chunks": 0,
+        "usage": null,
+        "usage_observations": [],
+        "response_metadata": {}
+      },
+      "error_type": "GoogleAPIError",
+      "http_status": 503,
+      "seconds": 18.725,
+      "retry_after_seconds": null
+    }
+  ],
+  "summary": {
+    "gemini-4-hydrogen": {
+      "completed": 0,
+      "errors": 1,
+      "automatic_passes": 0,
+      "not_run": 0,
+      "median_seconds": 18.725,
+      "cost": null,
+      "human_review_complete": false,
+      "by_kind": {
+        "vision": {
+          "automatic_passes": 0,
+          "cases": 1
+        }
+      }
+    }
+  }
+}

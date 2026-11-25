@@ -1,0 +1,11 @@
+[
+  {
+    "id": "diagram-direction",
+    "kind": "vision",
+    "question": "Follow the arrows. Which component flows directly into FILTER-27? Return only its exact identifier as the JSON answer.",
+    "image": "flow.png",
+    "expected_value": "PUMP-13",
+    "provenance": "Original synthetic flow diagram generated for development screening; no real equipment or private source.",
+    "expected": "answer"
+  }
+]

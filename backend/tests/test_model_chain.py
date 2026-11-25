@@ -82,7 +82,10 @@ def run_in_budget(coroutine_factory):
 def test_availability_failure_moves_to_the_next_model_once(members, error, reason):
     calls = members(chain_config(), {'first': error, 'second': 'answer', 'third': 'unused'})
     result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
-    assert [model for model, _ in calls] == ['first', 'second']
+    # Only HTTP 503 and timeouts get the one same-model transport retry before the fallback.
+    retried = reason in ('HTTP 503', 'timeout')
+    assert [model for model, _ in calls] == ['first', 'first', 'second'] if retried else ['first', 'second']
+    assert [e['reason'] for e in events if e['step'] == 'model_retry'] == ([reason] if retried else [])
     assert result.content == 'answer' and result.response_metadata['atlas_model'] == 'second'
     assert result.response_metadata['atlas_provider'] == 'nvidia' and result.response_metadata['atlas_fallbacks'] == 1
     fallback = [e for e in events if e['step'] == 'model_fallback']
@@ -103,14 +106,14 @@ def test_503_then_retired_410_reaches_hydrogen_and_later_turns_skip_the_retired_
     calls = members(config, {'super-vl': Status(503), 'gemma': Status(410), 'gemini-4-hydrogen': 'hydrogen answer'})
     chain = lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])
     result, events = run_in_budget(chain)
-    assert [m for m, _ in calls] == ['super-vl', 'gemma', 'gemini-4-hydrogen']
+    assert [m for m, _ in calls] == ['super-vl', 'super-vl', 'gemma', 'gemini-4-hydrogen']
     assert result.content == 'hydrogen answer' and result.response_metadata['atlas_model'] == 'gemini-4-hydrogen'
     retired = [e for e in events if e['step'] == 'model_retired']
     assert [(e['model'], e['provider'], e['status']) for e in retired] == [('gemma', 'nvidia', 410)]
     assert 'PRIVATE' not in json.dumps(events)
     calls.clear()
     result, events = run_in_budget(chain)
-    assert [m for m, _ in calls] == ['super-vl', 'gemini-4-hydrogen'], 'A retired model gets no call in later turns'
+    assert [m for m, _ in calls] == ['super-vl', 'super-vl', 'gemini-4-hydrogen'], 'A retired model gets no call in later turns'
     assert [(e['model'], e['reason']) for e in events if e['step'] == 'model_skipped'] == [('gemma', 'retired')]
 
 
@@ -132,15 +135,17 @@ def test_last_member_failure_is_raised_with_its_status(members):
     calls = members(chain_config(), {'first': Status(503), 'second': Status(503), 'third': Status(503)})
     with pytest.raises(Status) as raised:
         run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
-    assert raised.value.status_code == 503 and [m for m, _ in calls] == ['first', 'second', 'third']
+    assert raised.value.status_code == 503 and [m for m, _ in calls] == ['first', 'first', 'second', 'second', 'third', 'third']
+    assert raised.value.atlas_transport_attempts == 2
 
 
 def test_google_member_gets_the_canonical_schema_in_native_form(members):
     calls = members(chain_config(), {'first': Status(503), 'lite': 'ok'})
     kwargs = llm.structured_output_kwargs('Intent', {'type': 'object', 'properties': {'a': {'type': 'array', 'maxItems': 2}}})
     run_in_budget(lambda: llm.ModelChain('fast', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')], **kwargs))
-    assert 'response_format' in calls[0][1] and 'response_format' not in calls[1][1]
-    assert calls[1][1]['response_mime_type'] == 'application/json' and 'maxItems' not in json.dumps(calls[1][1]['response_json_schema'])
+    assert [m for m, _ in calls] == ['first', 'first', 'lite']
+    assert 'response_format' in calls[0][1] and 'response_format' not in calls[-1][1]
+    assert calls[-1][1]['response_mime_type'] == 'application/json' and 'maxItems' not in json.dumps(calls[-1][1]['response_json_schema'])
 
 
 def visual_messages():
@@ -192,7 +197,7 @@ def test_stream_falls_back_only_before_output_starts(members):
     async def consume():
         return [chunk async for chunk in llm.ModelChain('answer', 0.0, llm._LIMITS, None).astream([HumanMessage(content='q')])]
     chunks, _ = run_in_budget(consume)
-    assert [m for m, _ in calls] == ['first', 'second'] and ''.join(c.content for c in chunks) == 'Part two'
+    assert [m for m, _ in calls] == ['first', 'first', 'second'] and ''.join(c.content for c in chunks) == 'Part two'
     assert sum(chunks[1:], chunks[0]).response_metadata['atlas_model'] == 'second'
     calls = members(chain_config(), {'first': ['Started ', Status(503)], 'second': ['unused'], 'third': ['unused']})
     with pytest.raises(Status):
@@ -229,8 +234,9 @@ def test_google_member_makes_one_attempt_inside_a_chain(monkeypatch, members):
         return await google.ainvoke(messages, **kwargs)
     calls = members(chain_config(chat_fast_model_chain='google_genai:lite,nvidia:first'), {'lite': via_google, 'first': 'answer'})
     result = asyncio.run(llm.ModelChain('fast', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
-    assert attempts == ['google'] and result.response_metadata['atlas_model'] == 'first'
-    assert [m for m, _ in calls] == ['lite', 'first']
+    # The client's own retry stays off; only the chain's one retry runs, so attempts never multiply (2, not 4).
+    assert attempts == ['google', 'google'] and result.response_metadata['atlas_model'] == 'first'
+    assert [m for m, _ in calls] == ['lite', 'lite', 'first']
 
 
 def test_nvidia_sdk_http_status_is_recovered_from_the_failed_response():
@@ -410,7 +416,7 @@ def test_slow_topic_check_falls_back_to_the_next_fast_member(monkeypatch, member
     calls = members(chain_config(), {'first': hang, 'lite': IN_SCOPE})
     monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: llm.ModelChain('fast', 0.0, llm._LIMITS, None))
     result, events = run_in_budget(lambda: chat._triage('How is firmware recovered?'))
-    assert result['scope'] == 'in_scope' and [m for m, _ in calls] == ['first', 'lite']
+    assert result['scope'] == 'in_scope' and [m for m, _ in calls] == ['first', 'first', 'lite']
     assert [(e['model'], e['reason']) for e in events if e['step'] == 'model_fallback'] == [('first', 'timeout')]
 
 
@@ -420,7 +426,7 @@ def test_topic_check_fails_guarded_when_every_fast_member_is_slow(monkeypatch, m
     started = time.monotonic()
     result, _ = run_in_budget(lambda: chat._triage('How is firmware recovered?'))
     assert result['scope'] == 'unavailable' and result['error_type'] == 'TimeoutError'
-    assert [m for m, _ in calls] == ['first', 'lite'] and time.monotonic() - started < 2, 'The last member is bounded too'
+    assert [m for m, _ in calls] == ['first', 'first', 'lite', 'lite'] and time.monotonic() - started < 2, 'The last member is bounded too'
 
 
 def test_slow_topic_check_admission_never_falls_back(monkeypatch, ledger):
@@ -471,7 +477,7 @@ def test_report_narratives_use_the_answer_chain_and_never_reach_flash_lite(membe
         run_in_budget(lambda: module._default_reason('Analyze', evidence))
     finally:
         llm.get_answer_model.cache_clear(); llm.get_fast_chat_model.cache_clear()
-    assert [m for m, _ in calls] == ['first', 'second'], 'The fast-only fallback must not write report text'
+    assert [m for m, _ in calls] == ['first', 'first', 'second'], 'The fast-only fallback must not write report text'
 
 
 def test_answer_after_fallback_records_the_answering_model(monkeypatch, members):
@@ -489,3 +495,160 @@ def test_answer_after_fallback_records_the_answering_model(monkeypatch, members)
     assert '17 days' in asyncio.run(chat._stream_grounded_answer('', '', {'p1': 'Inspect every 17 days.'}))
     metrics = next(e['metrics'] for e in events if e['step'] == 'generation_complete')
     assert metrics['answer_model'] == 'second' and metrics['answer_provider'] == 'nvidia' and metrics['fallbacks'] == 1
+
+
+# Part 1(a): one delayed same-model transport retry, separate from answer correction.
+
+def outcomes(*steps):
+    """Scripted per-attempt outcomes for one member: an exception is raised, a string is returned."""
+    queue = list(steps)
+    async def call(messages, kwargs):
+        step = queue.pop(0)
+        if isinstance(step, BaseException):
+            raise step
+        return AIMessage(content=step)
+    return call
+
+
+def test_503_retry_recovers_on_the_same_model_without_fallback(members):
+    calls = members(chain_config(), {'first': outcomes(Status(503), 'answer'), 'second': 'unused', 'third': 'unused'})
+    result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert [m for m, _ in calls] == ['first', 'first'] and result.response_metadata['atlas_model'] == 'first'
+    assert result.response_metadata['atlas_transport_attempts'] == 2 and result.response_metadata['atlas_fallbacks'] == 0
+    assert [e['step'] for e in events if e['step'] in ('model_retry', 'model_fallback')] == ['model_retry']
+
+
+def test_retry_honours_retry_after_and_skips_one_beyond_the_cap(members):
+    short, long = Status(503), Status(503)
+    short.atlas_retry_after, long.atlas_retry_after = 0.3, 31
+    calls = members(chain_config(), {'first': outcomes(short, 'answer'), 'second': 'unused', 'third': 'unused'})
+    started = time.monotonic()
+    result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert time.monotonic() - started >= 0.3 and result.response_metadata['atlas_model'] == 'first'
+    assert [e['seconds'] for e in events if e['step'] == 'model_retry'] == [0.3]
+    calls = members(chain_config(), {'first': long, 'second': 'answer', 'third': 'unused'})
+    result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    assert [m for m, _ in calls] == ['first', 'second'] and not any(e['step'] == 'model_retry' for e in events)
+
+
+def test_retry_without_retry_after_uses_a_short_jittered_backoff(members, monkeypatch):
+    monkeypatch.setattr(llm, '_RETRY_BACKOFF', (1.0, 3.0))
+    delays = {llm.transport_retry_delay(Status(503), 'HTTP 503') for _ in range(20)}
+    assert all(1.0 <= d <= 3.0 for d in delays) and len(delays) > 1
+    assert llm.transport_retry_delay(TimeoutError(), 'timeout') is not None
+    for reason in ('HTTP 429', 'HTTP 404', 'HTTP 410', 'connection error', None):
+        assert llm.transport_retry_delay(Status(503), reason) is None
+
+
+@pytest.mark.parametrize('error', [Status(429), Status(400), Status(401), Status(404), Status(410)])
+def test_4xx_is_never_retried_on_the_same_model(members, error):
+    calls = members(chain_config(), {'first': error, 'second': 'answer', 'third': 'unused'})
+    try:
+        run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
+    except Status:
+        pass
+    assert [m for m, _ in calls].count('first') == 1
+
+
+def test_retry_is_skipped_when_the_operation_deadline_cannot_fit_it(members):
+    calls = members(chain_config(chat_fallback_timeout_seconds=1), {'first': Status(503), 'second': 'answer', 'third': 'unused'})
+    async def chain():
+        budget._current.get()['deadline'] = time.monotonic() + 0.5  # Less than one more bounded attempt.
+        return await llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])
+    result, events = run_in_budget(chain)
+    assert [m for m, _ in calls] == ['first', 'second'] and not any(e['step'] == 'model_retry' for e in events)
+
+
+def test_stream_retries_before_output_and_never_after_it_starts(members):
+    async def consume():
+        return [c async for c in llm.ModelChain('answer', 0.0, llm._LIMITS, None).astream([HumanMessage(content='q')])]
+    calls = members(chain_config(), {'first': outcomes(Status(503), 'Part two'), 'second': 'unused', 'third': 'unused'})
+    chunks, events = run_in_budget(consume)
+    assert [m for m, _ in calls] == ['first', 'first'] and ''.join(c.content for c in chunks) == 'Part two'
+    assert chunks[0].response_metadata['atlas_transport_attempts'] == 2
+    calls = members(chain_config(), {'first': ['Started ', Status(503)], 'second': ['unused'], 'third': ['unused']})
+    with pytest.raises(Status):
+        run_in_budget(consume)
+    assert [m for m, _ in calls] == ['first'], 'A partial stream is never retried'
+
+
+def test_retry_is_admitted_and_counted_in_the_turn_call_cap(monkeypatch, ledger):
+    open, close = ledger
+    nvidia = 'chain-retry-'+uuid4().hex
+    sent = []
+    attempt = iter([Status(503), None, Status(503)])
+    async def call(messages, kwargs):
+        async with budget.nvidia_request(nvidia, messages, {}, kind='chat'):
+            sent.append(nvidia)
+            error = next(attempt)
+            if error:
+                raise error
+        return AIMessage(content='nvidia answer')
+    monkeypatch.setattr(llm, '_build', lambda model, *a, **k: SimpleNamespace(ainvoke=lambda messages, **kw: call(messages, kw)))
+    async def scenario(cap):
+        config = chain_config(chat_model_chain=f'nvidia:{nvidia}', chat_max_model_calls=cap)
+        pool = await open(config, nvidia)
+        with budget.chat_budget('retry-'+uuid4().hex, lambda *a, **k: None) as state:
+            try:
+                result = await llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')])
+            except budget.ChatBudgetExceeded as error:
+                result = error
+            calls = state['calls']
+        async with pool.acquire() as conn:
+            rows = [(r['status'], r['provider_status']) for r in await conn.fetch(
+                "select status,provider_status from chat_model_attempts where model=$1 and status!='cancelled' order by id", nvidia)]
+        async with pool.acquire() as conn:
+            await conn.execute('delete from chat_model_attempts where model=$1', nvidia)
+        return result, calls, rows
+    async def both():
+        try:
+            return await scenario(2), await scenario(1)
+        finally:
+            await close()
+    (ok, ok_calls, ok_rows), (capped, capped_calls, capped_rows) = asyncio.run(both())
+    assert ok.content == 'nvidia answer' and ok_calls == 2 and ok_rows == [('failed', 503), ('succeeded', None)]
+    assert isinstance(capped, budget.ChatBudgetExceeded) and capped_calls == 1 and capped_rows == [('failed', 503)]
+    assert sent == [nvidia, nvidia, nvidia], 'The capped turn sends no retry'
+
+
+def test_nvidia_and_google_failures_keep_retry_after_for_the_chain():
+    client = SimpleNamespace(_async_client=SimpleNamespace(last_response=SimpleNamespace(status=503, headers={'Retry-After': '4'})))
+    error = Exception('[503] Service Unavailable PRIVATE')
+    llm._nvidia_status(client, error)
+    assert error.atlas_retry_after == 4.0 and llm.transport_retry_delay(error, llm.fallback_reason(error)) == 4.0
+    google = Status(503)
+    google.response = SimpleNamespace(headers={'Retry-After': '2'}, json=lambda: {})
+    llm._detach_async_error_response(google)
+    assert google.atlas_retry_after == 2.0
+
+
+# Part 1(c): the Gemini route carries the application's original-page blocks as inline bytes.
+
+def test_gemini_request_carries_original_page_bytes_for_pdf_and_image_pages():
+    import base64
+    from langchain_google_genai.chat_models import _convert_to_parts
+    from app.services.document_visuals import _packet, visual_content
+    pdf, png = b'%PDF-1.4 original page', b'\x89PNG\r\n\x1a\n-page'
+    packets = [_packet(1, 'a'*64, 3, pdf, 'application/pdf', page_image=base64.b64encode(b'derived').decode()),
+               _packet(2, 'b'*64, 1, png, 'image/png')]
+    sent = llm.provider_messages('google_genai', [HumanMessage(content=[{'type': 'text', 'text': 'q'}, *visual_content(packets)])])
+    parts = _convert_to_parts(sent[0].content, 'gemini-4-hydrogen')
+    blobs = [(p.inline_data.mime_type, p.inline_data.data) for p in parts if p.inline_data]
+    assert blobs == [('application/pdf', pdf), ('image/png', png)], 'Gemini gets the original page bytes, not the derived PNG'
+
+
+def test_page_image_turn_falls_back_from_super_vl_to_visual_verified_hydrogen(members):
+    from app.config import VISUAL_MODELS
+    vl, hydrogen = 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'gemini-4-hydrogen'
+    seen = []
+    async def answer(messages, kwargs):
+        seen.append(messages)
+        return AIMessage(content='visual answer')
+    calls = members(chain_config(chat_model_chain=f'nvidia:{vl},google_genai:{hydrogen}', chat_visual_models=VISUAL_MODELS),
+                    {vl: Status(503), hydrogen: answer})
+    page = {'type': 'file', 'base64': 'iVBORw0K', 'mime_type': 'image/png'}
+    messages = lambda: [HumanMessage(content=[{'type': 'text', 'text': 'q'}, dict(page)])]
+    result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke(messages()))
+    assert [m for m, _ in calls] == [vl, vl, hydrogen] and result.response_metadata['atlas_model'] == hydrogen
+    assert not any(e['step'] == 'model_skipped' for e in events)
+    assert seen[0][0].content[1] == page, 'Hydrogen receives the original page block'

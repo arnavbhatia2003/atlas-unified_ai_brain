@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
-VISUAL_MODELS = "nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-3.6-flash,gemini-3.8-flash"
+VISUAL_MODELS = "nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-3.6-flash,gemini-3.8-flash,gemini-4-hydrogen"
 
 
 class Settings(BaseSettings):
@@ -75,7 +75,9 @@ class Settings(BaseSettings):
     chat_max_model_calls: int = Field(default=24, ge=1, le=64, alias="CHAT_MAX_MODEL_CALLS")
     chat_max_estimated_tokens: int = Field(default=400000, ge=1, alias="CHAT_MAX_ESTIMATED_TOKENS")
     chat_timeout_seconds: int = Field(default=360, ge=1, le=900, alias="CHAT_TIMEOUT_SECONDS")
-    chat_generation_timeout_seconds: int = Field(default=90, ge=1, le=360, alias="CHAT_GENERATION_TIMEOUT_SECONDS")
+    # Draft deadline: two 30 s Super VL attempts plus backoff (63 s) and room for the final member, whose slowest
+    # measured response (a Hydrogen HTTP 503) took 71.7 s (evaluation-results/remaining-fixes-20261125/latency-01.json).
+    chat_generation_timeout_seconds: int = Field(default=150, ge=1, le=360, alias="CHAT_GENERATION_TIMEOUT_SECONDS")
     chat_thinking_level: Literal["minimal", "low", "medium", "high"] | None = Field(default=None, alias="CHAT_THINKING_LEVEL")
     chat_fast_thinking_level: Literal["minimal", "low", "medium", "high"] | None = Field(default=None, alias="CHAT_FAST_THINKING_LEVEL")
 
@@ -89,9 +91,12 @@ class Settings(BaseSettings):
         alias="CHAT_FAST_MODEL_CHAIN")
     # Models with a validated original-page (PDF/image) input route; others are skipped for visual evidence.
     # Super VL: diagram-direction probe passed 14 Nov 2026, evaluation-results/workflow-20261114-fixes/vision-probe/super-vl-01.json.
+    # gemini-4-hydrogen: same probe through the app's Gemini file block passed 25 Nov 2026 (PUMP-13),
+    # evaluation-results/remaining-fixes-20261125/vision-probe/hydrogen-png-02.json; its PDF-page variant got HTTP 503, unmeasured.
     chat_visual_models: str = Field(default=VISUAL_MODELS, alias="CHAT_VISUAL_MODELS")
     # Time to a response (first chunk when streaming) before a non-final chain member is abandoned.
-    chat_fallback_timeout_seconds: float = Field(default=15, gt=0, le=120, alias="CHAT_FALLBACK_TIMEOUT_SECONDS")
+    # 30 s: none of 478 successful Super VL ledger replies took longer (max 27.3 s); 68 took over 15 s.
+    chat_fallback_timeout_seconds: float = Field(default=30, gt=0, le=120, alias="CHAT_FALLBACK_TIMEOUT_SECONDS")
 
     @model_validator(mode="after")
     def validate_chains(self):

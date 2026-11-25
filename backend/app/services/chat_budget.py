@@ -67,6 +67,12 @@ def _dispatch_finished():
         pending[0].reschedule(None)  # Post-response ledger bookkeeping is not provider time.
 
 
+def operation_seconds_left():
+    """Seconds before the active operation deadline; None outside an operation budget."""
+    state = _current.get()
+    return None if state is None else state['deadline'] - time.monotonic()
+
+
 def notify(step, message, **data):
     state = _current.get()
     if state is not None:

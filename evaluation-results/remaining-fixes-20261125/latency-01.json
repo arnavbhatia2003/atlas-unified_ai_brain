@@ -1,0 +1,280 @@
+{
+  "source": "chat_model_attempts joined to retained run events",
+  "runs": [
+    "practice-holdout-20261123/run/holdout-run-01.json",
+    "holdout-fixes-20261124/part2/dev-run.json",
+    "holdout-fixes-20261124/part3/holdout-run.json",
+    "holdout-final-20261124/sealed-run.json",
+    "holdout-last-20261124/sealed-run.json"
+  ],
+  "fallback_timeout_seconds_at_measurement": 15.0,
+  "generation_timeout_seconds_at_measurement": 90,
+  "attempts_matched": 238,
+  "attempts_in_events": 238,
+  "all_ledger_super_vl_succeeded_chat": {
+    "n": 478,
+    "min": 0.5,
+    "p50": 2.7,
+    "p90": 17.1,
+    "p95": 20.9,
+    "max": 27.3,
+    "over_seconds": {
+      "15": 68,
+      "20": 25,
+      "25": 11,
+      "30": 0
+    }
+  },
+  "latency_seconds": {
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+      "topic": {
+        "succeeded": {
+          "n": 25,
+          "min": 0.6,
+          "p50": 8.5,
+          "p90": 23.3,
+          "p95": 26.2,
+          "max": 26.3,
+          "over_seconds": {
+            "15": 8,
+            "20": 5,
+            "25": 2,
+            "30": 0
+          },
+          "no_finish_time": 0
+        },
+        "timeout_or_cancelled": {
+          "n": 3,
+          "min": 16.9,
+          "p50": 17.0,
+          "p90": 20.0,
+          "p95": 20.0,
+          "max": 20.0,
+          "over_seconds": {
+            "15": 3,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 3
+        },
+        "http_503": {
+          "n": 1,
+          "min": 0.4,
+          "p50": 0.4,
+          "p90": 0.4,
+          "p95": 0.4,
+          "max": 0.4,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        }
+      },
+      "draft": {
+        "succeeded": {
+          "n": 27,
+          "min": 3.9,
+          "p50": 14.3,
+          "p90": 23.9,
+          "p95": 25.8,
+          "max": 27.1,
+          "over_seconds": {
+            "15": 12,
+            "20": 7,
+            "25": 2,
+            "30": 0
+          },
+          "no_finish_time": 0
+        },
+        "timeout_or_cancelled": {
+          "no_finish_time": 7
+        },
+        "http_503": {
+          "n": 4,
+          "min": 0.6,
+          "p50": 1.3,
+          "p90": 1.8,
+          "p95": 1.8,
+          "max": 1.8,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        }
+      },
+      "check": {
+        "succeeded": {
+          "n": 133,
+          "min": 0.9,
+          "p50": 11.1,
+          "p90": 19.3,
+          "p95": 21.8,
+          "max": 27.3,
+          "over_seconds": {
+            "15": 39,
+            "20": 11,
+            "25": 5,
+            "30": 0
+          },
+          "no_finish_time": 0
+        },
+        "timeout_or_cancelled": {
+          "n": 6,
+          "min": 1.1,
+          "p50": 5.4,
+          "p90": 9.6,
+          "p95": 13.0,
+          "max": 13.0,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 6
+        },
+        "http_503": {
+          "n": 3,
+          "min": 0.4,
+          "p50": 1.1,
+          "p90": 1.2,
+          "p95": 1.2,
+          "max": 1.2,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        }
+      }
+    },
+    "google/gemma-4-31b-it": {
+      "draft": {
+        "timeout_or_cancelled": {
+          "n": 2,
+          "min": 60.1,
+          "p50": 60.2,
+          "p90": 60.3,
+          "p95": 60.3,
+          "max": 60.3,
+          "over_seconds": {
+            "15": 2,
+            "20": 2,
+            "25": 2,
+            "30": 2
+          },
+          "no_finish_time": 0
+        },
+        "http_410": {
+          "n": 2,
+          "min": 0.2,
+          "p50": 0.2,
+          "p90": 0.3,
+          "p95": 0.3,
+          "max": 0.3,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        }
+      }
+    },
+    "gemini-3.5-flash-lite": {
+      "topic": {
+        "succeeded": {
+          "n": 4,
+          "min": 1.2,
+          "p50": 1.6,
+          "p90": 1.6,
+          "p95": 1.6,
+          "max": 1.6,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        }
+      },
+      "check": {
+        "succeeded": {
+          "n": 6,
+          "min": 1.3,
+          "p50": 1.6,
+          "p90": 2.0,
+          "p95": 2.1,
+          "max": 2.1,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        },
+        "http_503": {
+          "n": 1,
+          "min": 1.0,
+          "p50": 1.0,
+          "p90": 1.0,
+          "p95": 1.0,
+          "max": 1.0,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        }
+      }
+    },
+    "gemini-4-hydrogen": {
+      "draft": {
+        "succeeded": {
+          "n": 1,
+          "min": 9.5,
+          "p50": 9.5,
+          "p90": 9.5,
+          "p95": 9.5,
+          "max": 9.5,
+          "over_seconds": {
+            "15": 0,
+            "20": 0,
+            "25": 0,
+            "30": 0
+          },
+          "no_finish_time": 0
+        },
+        "http_503": {
+          "n": 4,
+          "min": 1.4,
+          "p50": 3.6,
+          "p90": 71.7,
+          "p95": 71.7,
+          "max": 71.7,
+          "over_seconds": {
+            "15": 1,
+            "20": 1,
+            "25": 1,
+            "30": 1
+          },
+          "no_finish_time": 0
+        }
+      }
+    }
+  }
+}

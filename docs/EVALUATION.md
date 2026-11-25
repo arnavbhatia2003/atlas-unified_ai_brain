@@ -151,6 +151,10 @@ The 23 November offline repair replaces the visual wording leniency with a repor
 
 The live rerun of that repair (fingerprints 4e170e04 and 12b79737, one run per case, 78 NVIDIA calls) changed the visual errors but not the visual pass rate: 1 of 4. Critical errors fell from 1 to 0 and false acceptances from 1 to 0. False abstentions rose from 1 to 2 or 3, because Super VL labelled correct pinout positions as spatial differences. The arrow abstention cannot be classified without the draft text. All 5 text cases that had not run (exact-board-sku, bios-cross-page-conditions, esd-table-footnote, late-package-code-and-units, history-injection-versus-source) passed. Live runs that must stay within a workflow call cap set NVIDIA_MAX_RPD in the backend process env (OPERATIONS.md) instead of lowering CHAT_MAX_MODEL_CALLS. See AUDIT.md.
 
+## Provider reliability measurements — 25 November 2026
+
+All 26 practice-holdout cases and the smoke cases that ran are now development and regression cases. Results from them are development evidence, not holdout accuracy; fresh acceptance stays with the teacher (T26). Latency for timeout settings comes from the app ledger joined to retained run events (`evaluation-results/remaining-fixes-20261125/measure_latency.py`). A visual model is listed in CHAT_VISUAL_MODELS only after the frozen diagram-direction probe passes on the app's own page block for its provider. Count every probe attempt, including 503s, in the workflow's calls-used.json. See AUDIT.md.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

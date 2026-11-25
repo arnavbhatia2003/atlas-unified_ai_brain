@@ -1,0 +1,55 @@
+﻿{
+    "workflow":  "atlas-remaining-fixes",
+    "caps":  {
+                 "nvidia":  150,
+                 "gemini-3.5-flash-lite":  30,
+                 "gemini-4-hydrogen":  10,
+                 "codespace_starts":  1,
+                 "codespace_minutes":  30
+             },
+    "used":  {
+                 "nvidia":  0,
+                 "gemini-3.5-flash-lite":  0,
+                 "gemini-4-hydrogen":  3
+             },
+    "codespace":  {
+                      "starts":  0,
+                      "minutes":  0
+                  },
+    "attempts":  [
+                     {
+                         "part":  1,
+                         "model":  "gemini-4-hydrogen",
+                         "purpose":  "visual probe diagram-direction PNG (compare_models)",
+                         "utc":  "2026-11-25T04:39Z",
+                         "status":  "failed",
+                         "http":  503,
+                         "file":  "vision-probe/hydrogen-png-01.json"
+                     },
+                     {
+                         "part":  1,
+                         "model":  "gemini-4-hydrogen",
+                         "purpose":  "visual probe diagram-direction as image-only PDF page via app Gemini path",
+                         "utc":  "2026-11-25T04:41Z",
+                         "status":  "failed",
+                         "http":  503,
+                         "file":  "vision-probe/hydrogen-pdf-01.json"
+                     },
+                     {
+                         "part":  1,
+                         "model":  "gemini-4-hydrogen",
+                         "purpose":  "visual probe diagram-direction PNG (compare_models), repeat after 503",
+                         "utc":  "2026-11-25T04:44Z",
+                         "status":  "succeeded",
+                         "http":  null,
+                         "answer":  "PUMP-13",
+                         "file":  "vision-probe/hydrogen-png-02.json"
+                     }
+                 ],
+    "note":  "Every dispatched attempt counts, whatever its status. Hydrogen account limit is 20/day; app ledger showed 5 since Pacific midnight at 04:36Z on 25 Nov (usage-before-probe-01.json).",
+    "status_counts":  {
+                          "http_429":  0,
+                          "http_503":  2,
+                          "http_410":  0
+                      }
+}

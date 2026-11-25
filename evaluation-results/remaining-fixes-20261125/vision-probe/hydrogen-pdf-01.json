@@ -1,0 +1,31 @@
+{
+  "model": "gemini-4-hydrogen",
+  "case_id": "diagram-direction",
+  "delivery": "application/pdf one-page image-only PDF via visual_content",
+  "pdf_sha256": "58aa48321e1de1bae4eca949bd83897706b9a3f8eb3311d6aace19f5442c86e8",
+  "pdf_bytes": 13867,
+  "sent_blocks": [
+    {
+      "type": "text",
+      "text": "Follow the arrows. Which component flows directly into FILTER-27? Return only its exact identifier as the JSON answer."
+    },
+    {
+      "type": "text",
+      "text": "Original visual evidence: {\"id\": \"Vd5a64cdd6d888f46\", \"citation\": \"PDF:0:p1:visual\", \"document_id\": 0, \"source_sha256\": \"58aa48321e1de1bae4eca949bd83897706b9a3f8eb3311d6aace19f5442c86e8\", \"physical_page\": 1, \"payload_sha256\": \"58aa48321e1de1bae4eca949bd83897706b9a3f8eb3311d6aace19f5442c86e8\", \"mime_type\": \"application/pdf\", \"estimated_tokens\": 32768}"
+    },
+    {
+      "type": "file",
+      "mime_type": "application/pdf",
+      "extras": {
+        "atlas_estimated_tokens": 32768
+      },
+      "base64_sha256": "63997c79649260d9da802ee221ca09f534003efb89bdc842b7697ee8c3df2950"
+    }
+  ],
+  "started_utc": "2026-11-25T04:39:32.587723+00:00",
+  "status": "error",
+  "error_type": "GoogleAPIError",
+  "http_status": 503,
+  "seconds": 18.035,
+  "attempts_sent": 1
+}
