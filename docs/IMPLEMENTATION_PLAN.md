@@ -906,7 +906,7 @@ Update a row only with a commit and retained evidence.
 
 | WP | Title | Status | Commit | Evidence |
 |---|---|---|---|---|
-| 01 | Run telemetry and failure taxonomy | Not started | | |
+| 01 | Run telemetry and failure taxonomy | Done | 85aab69 | evaluation-results/wp01-telemetry-20261126/ |
 | 02 | Close the guardrail holes | Not started | | |
 | 03 | Durable run framework | Not started | | |
 | 04 | Durable chat, RCA, compliance and conversations | Not started | | |
