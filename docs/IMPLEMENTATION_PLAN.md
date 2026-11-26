@@ -243,7 +243,8 @@ Notes on the stack:
 | `gemini-3.8-flash` | Timed out at 120 s, as in earlier sessions. WP-06 removes it from the visual-model default |
 | `gemini-3.1-flash-lite` | Critical identity error: it gave ZX-0007 the "waived" state that belongs to ZX0007. Excluded from answers and checks |
 | `gemma-4-31b-it`, `gemma-4-26b-a4b-it` on AI Studio | 31B answered once in 55 s, then returned HTTP 503 twice, once on the handwriting page. 26B answered in 35 s. Their free limits are unknown |
-| `nvidia/nemotron-3-ultra-550b-a55b`, `nvidia/nemotron-3.5-lightning-30b-a3b` | On 13 November both stated that ZX-0007 was waived. Lightning's image input also failed. Not probed again |
+| `nvidia/nemotron-3-ultra-550b-a55b` | Screened on the four frozen cases on 26 November (8 calls, `ultra-thinking-off.json`, `ultra-thinking-on.json`). Thinking off again stated that ZX-0007 was waived (2.8 s); its table and procedure answers passed review (2.9 s, 8.7 s). Thinking on answered the literal record and procedure correctly (19.7 s, 28.0 s), but its table answer dropped the "recommended" and "absolute maximum" labels the question asked for (25.3 s). No setting passed all three text cases. Both image requests failed in under 1 s with a client ValidationError and no content; its model card lists text input only |
+| `nvidia/nemotron-3.5-lightning-30b-a3b` | On 13 November it stated that ZX-0007 was waived. Its image input also failed. Not probed again |
 | `mistralai/mistral-large-4-1t-a52b` | 66 s for a two-word reply. On 13 November it repeated distractors as separate records |
 | `minimaxai/minimax-m3.1-flash` | HTTP 503 on both calls: "content safety screening is temporarily unavailable" |
 | `moonshotai/kimi-k3.1-pro`, `z-ai/glm-5.3-flash` | Timed out at 120 s. Kimi is preview and playground only, and NVIDIA's forum reports 404 for it |

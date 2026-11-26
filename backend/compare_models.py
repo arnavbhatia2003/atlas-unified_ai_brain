@@ -154,7 +154,7 @@ def score(case, content, tool_calls, spans):
     return {**graded, "answer": answer, "claims": validated}
 
 
-def make_model(model, timeout, tokens, thinking_level=None):
+def make_model(model, timeout, tokens, thinking_level=None, nemotron_thinking=False):
     if provider_of(model) == "google_genai":
         from app.config import get_settings
         from app.services.llm import _GoogleChatModel
@@ -172,7 +172,7 @@ def make_model(model, timeout, tokens, thinking_level=None):
     options = {"temperature": 0.0, "max_completion_tokens": tokens, "timeout": timeout,
                "base_url": "https://integrate.api.nvidia.com/v1"}
     if model.startswith("nvidia/nemotron-3"):
-        options["model_kwargs"] = {"chat_template_kwargs": {"enable_thinking": False}}
+        options["model_kwargs"] = {"chat_template_kwargs": {"enable_thinking": nemotron_thinking}}
     return init_chat_model(model, model_provider="nvidia", **options)
 
 
@@ -228,7 +228,7 @@ async def run(args, cases):
               "images_sha256": {c.image: hashlib.sha256((args.cases.parent/c.image).read_bytes()).hexdigest() for c in cases if c.image},
               "settings": {"temperature": 0, "max_output_tokens": args.tokens, "timeout_seconds": args.timeout,
                   "max_requests": args.max_requests, "max_seconds": args.max_seconds, "interval_seconds": args.interval,
-                  "interval_basis": "previous_request_completion", "tracing": False, "gemini_thinking_level": args.thinking_level},
+                  "interval_basis": "previous_request_completion", "tracing": False, "gemini_thinking_level": args.thinking_level, "nemotron_thinking": args.nemotron_thinking},
               "versions": {p: importlib.metadata.version(p) for p in ("langchain", "langchain-core", "langchain-nvidia-ai-endpoints", "langchain-google-genai")},
               "timeout_circuit_breaker": 2, "requests": 0, "results": []}
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -253,11 +253,11 @@ async def run(args, cases):
                 try:
                     google = provider_of(name) == "google_genai"
                     if name not in clients:
-                        clients[name] = make_model(name, args.timeout, args.tokens, args.thinking_level) if google else make_model(name, args.timeout, args.tokens)
+                        clients[name] = make_model(name, args.timeout, args.tokens, args.thinking_level) if google else make_model(name, args.timeout, args.tokens, None, args.nemotron_thinking)
                     model = clients[name]
                     item["provider"] = provider_of(name)
                     item["resolved_model"] = getattr(model, "model", None)
-                    item["reasoning_control"] = (args.thinking_level or "provider_default") if google else "thinking_disabled" if name.startswith("nvidia/nemotron-3") else "provider_default"
+                    item["reasoning_control"] = (args.thinking_level or "provider_default") if google else ("thinking_enabled" if args.nemotron_thinking else "thinking_disabled") if name.startswith("nvidia/nemotron-3") else "provider_default"
                     if case.image and hashlib.sha256((args.cases.parent/case.image).read_bytes()).hexdigest() != report["images_sha256"][case.image]:
                         raise ValueError("Image fixture changed during the comparison")
                     messages, kwargs, spans = prepare(case, args.cases.parent, provider_of(name))
@@ -322,6 +322,7 @@ def main():
     parser.add_argument("--cases", type=Path, default=ROOT/"tests/fixtures/model_comparison/cases.json")
     parser.add_argument("--model", action="append", required=True, help="NVIDIA-hosted or AI Studio gemini-* model ID; repeat for each candidate")
     parser.add_argument("--thinking-level", choices=("minimal", "low", "medium", "high"), help="Gemini thinking level; omitted means provider default")
+    parser.add_argument("--nemotron-thinking", action="store_true", help="Enable thinking for nvidia/nemotron-3* models; default sends enable_thinking=false")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--live", action="store_true", help="Use the normal backend credential loader and call the hosted API")
     parser.add_argument("--max-requests", type=int, default=32)

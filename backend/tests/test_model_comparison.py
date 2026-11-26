@@ -15,7 +15,7 @@ SUITE = Path(__file__).parent / "fixtures/model_comparison/cases.json"
 
 def args(tmp_path, **changes):
     return SimpleNamespace(**dict({"cases": SUITE, "output": tmp_path/"report.json", "model": ["test/model"],
-                                  "tokens": 512, "timeout": 2, "max_seconds": 10, "max_requests": 2, "interval": 0, "thinking_level": None}, **changes))
+                                  "tokens": 512, "timeout": 2, "max_seconds": 10, "max_requests": 2, "interval": 0, "thinking_level": None, "nemotron_thinking": False}, **changes))
 
 
 def test_suite_is_varied_and_gold_labels_do_not_enter_model_prompts():
@@ -141,6 +141,21 @@ def test_shared_langchain_factory_uses_nvidia_options_without_importing_other_pr
     assert compare.make_model("nvidia/nemotron-3.5-lightning-30b-a3b",20,1024) == "client"
     assert seen["model_provider"] == "nvidia" and seen["max_completion_tokens"] == 1024
     assert seen["model_kwargs"]["chat_template_kwargs"]["enable_thinking"] is False
+    compare.make_model("nvidia/nemotron-3-ultra-550b-a55b",20,1024,None,True)
+    assert seen["model_kwargs"]["chat_template_kwargs"]["enable_thinking"] is True
+def test_nemotron_thinking_is_opt_in_and_recorded(monkeypatch, tmp_path):
+    import dotenv
+    monkeypatch.setattr(dotenv,"load_dotenv",lambda *a,**k:False)
+    monkeypatch.setenv("NVIDIA_API_KEY","unit-test-placeholder")
+    calls = []
+    monkeypatch.setattr(compare,"make_model",lambda *a:calls.append(a) or object())
+    async def invoke(*a): raise ValueError("Test response")
+    monkeypatch.setattr(compare,"invoke",invoke)
+    model = "nvidia/nemotron-3-ultra-550b-a55b"
+    asyncio.run(compare.run(args(tmp_path,model=[model],nemotron_thinking=True,max_requests=1),compare.load_suite(SUITE)[:1]))
+    report = json.loads((tmp_path/"report.json").read_text(encoding="utf-8"))
+    assert calls[0][-1] is True and report["settings"]["nemotron_thinking"] is True
+    assert report["results"][0]["reasoning_control"] == "thinking_enabled"
 
 
 def test_gemini_screen_reuses_the_app_client_and_limiter_without_transport_retry(monkeypatch):
