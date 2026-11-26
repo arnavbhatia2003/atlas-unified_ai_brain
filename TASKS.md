@@ -1,6 +1,6 @@
 # Chatbot delivery checklist
 
-Updated: 25 November 2026. Owner: Arnav Bhatia. Work in this checkout only.
+Updated: 26 November 2026. Owner: Arnav Bhatia. Work in this checkout only.
 
 ## Outcome and present status
 
@@ -10,7 +10,7 @@ Deliver a teacher-testable chatbot over seven or eight unfamiliar manuals and re
 
 Earlier checkpoint, 4–6 November: all 26 frozen cases had outcomes from an explicit Flash-Lite candidate: twenty model responses, two guards and four current-integration visual-capability errors. All 110 SDK attempts matched ledger rows and LangSmith spans. Source review found an omitted HP prerequisite and incomplete TI qualifications; mechanical checks are not accuracy. One TI answer scored Ragas faithfulness 1.0 / factual F1 0.71 with a retained judge disagreement. An ESD control-character defect was repaired and rerun successfully. Remote OCR, visual acceptance, independent calibration and live browser rehearsal remain open. See [the frozen-case results](docs/AUDIT.md#current-frozen-case-checkpoint--4-november-2026) and [the verified parser and stream repairs](docs/AUDIT.md#ocr-picture-export-and-chat-stream-repairs--5-november-2026).
 
-This is the execution checklist. [Product](docs/PRODUCT.md) owns requirements; [System](docs/SYSTEM.md#read-this-first-the-manual-examination-path) owns design; [Operations](docs/OPERATIONS.md) owns commands; [Evaluation](docs/EVALUATION.md) owns labels and scoring; [Audit](docs/AUDIT.md) owns measured outcomes and defects. Keep this one checklist updated instead of creating more planning reports.
+This is the execution checklist. [Product](docs/PRODUCT.md) owns requirements; [System](docs/SYSTEM.md#read-this-first-the-manual-examination-path) owns design; [Operations](docs/OPERATIONS.md) owns commands; [Evaluation](docs/EVALUATION.md) owns labels and scoring; [Audit](docs/AUDIT.md) owns measured outcomes and defects. Keep this one checklist updated instead of creating more planning reports. The ordered work packages that close the remaining tasks are in [the implementation plan](docs/IMPLEMENTATION_PLAN.md), requested by the user on 26 November; each package names the tasks it advances.
 
 Current work implements the explicit corpus selector, experimental original-page inputs/visual references, durable chat/upload Google/NVIDIA counters and per-attempt events. Live failures exposed file-normalisation and reservation-reconciliation defects; both were repaired with regressions. T07's actual-input evidence now exists. Both providers' overview rewrites and mandatory checks share one post-draft budget plan. The local ledger upgrade is complete. T05 and T09 remain open for advance planning, actual account limits and calibrated visual-answer quality. T08 page discovery passed within its labelled scope. The browser checks used blocked hosted methods and are not model-quality results.
 
