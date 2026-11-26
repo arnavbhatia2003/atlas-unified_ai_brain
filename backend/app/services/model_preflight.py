@@ -49,7 +49,7 @@ async def check_models(settings=None) -> dict:
     roles = configured_roles(settings)
     catalogues, unchecked = {}, {}
     async with httpx.AsyncClient(timeout=10) as client:
-        for provider in sorted({p for members in roles.values() for p, _ in members}):
+        for provider in sorted({p for members in roles.values() for p, _ in members} - {"fake"}):
             try:
                 catalogues[provider] = await fetch_catalogue(client, provider, settings)
             except Exception as exc:  # noqa: BLE001 - a list failure is a warning; never log provider text or keys

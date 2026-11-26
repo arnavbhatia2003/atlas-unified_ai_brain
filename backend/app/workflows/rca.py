@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import operator
 from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack, aclosing
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -35,9 +36,9 @@ from app.engine.graph.store import GraphStore
 from app.services.llm import get_answer_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
 from app.services.chat_budget import budget_run_id, budgeted_workflow
 from app.services.telemetry import corpus_fingerprint, prompt_version, staged_node
-from app.config import chat_chain, get_settings
+from app.config import chat_chain, get_settings, uses_fake_models
 
-from .base import emit, sse
+from .base import emit, pooled, run_durable, sse
 from .resolve_mention import resolve_mention
 from .retrieval import asset_facts, graph_neighborhood, save_workflow_run
 
@@ -311,7 +312,7 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
 
 # --- graph state -----------------------------------------------------------
 class RCAState(TypedDict, total=False):
-    conn: Any
+    conn: Any  # Direct callers and tests only; checkpointed runs never store a connection (base.pooled).
     question: str
     asset_hint: str | None
     unified_id: str | None
@@ -326,7 +327,7 @@ class RCAState(TypedDict, total=False):
     result: dict[str, Any] | None
 
 
-def build_rca_graph(reasoner: Reasoner = _default_reason) -> Any:
+def build_rca_graph(reasoner: Reasoner = _default_reason, checkpointer=None) -> Any:
     async def resolve_asset(state: RCAState) -> dict[str, Any]:
         conn = state["conn"]
         mention = (state.get("asset_hint") or state.get("question") or "").strip()
@@ -469,7 +470,7 @@ def build_rca_graph(reasoner: Reasoner = _default_reason) -> Any:
         return "gather_evidence" if state.get("unified_id") else "assemble"
 
     g = StateGraph(RCAState)
-    for name, node in [("resolve_asset", resolve_asset), ("gather_evidence", gather_evidence), ("reason", reason), ("assemble", assemble)]:
+    for name, node in [("resolve_asset", pooled(resolve_asset)), ("gather_evidence", pooled(gather_evidence)), ("reason", reason), ("assemble", assemble)]:
         g.add_node(name, staged_node("rca", name, node))
 
     g.add_edge(START, "resolve_asset")
@@ -479,17 +480,58 @@ def build_rca_graph(reasoner: Reasoner = _default_reason) -> Any:
     g.add_edge("gather_evidence", "reason")
     g.add_edge("reason", "assemble")
     g.add_edge("assemble", END)
-    return g.compile()
+    return g.compile(checkpointer=checkpointer)
 
 
-_compiled = None
+_compiled = {}
 
 
-def get_rca_graph() -> Any:
-    global _compiled
-    if _compiled is None:
-        _compiled = build_rca_graph()
-    return _compiled
+def get_rca_graph(checkpointer=None) -> Any:
+    if checkpointer not in _compiled:
+        _compiled[checkpointer] = build_rca_graph(checkpointer=checkpointer)
+    return _compiled[checkpointer]
+
+
+async def rca_events(question: str, asset_hint: str | None = None, *, run_id: str | None = None, checkpointer=None) -> AsyncIterator[dict]:
+    """RCA events. With a checkpointer the graph is the run's thread: a restart continues it and skips finished nodes."""
+    from . import chat  # chat imports this module
+    from app.services.persistence import graph_is_current, GRAPH_PENDING_MESSAGE
+    config = {'configurable': {'thread_id': run_id}} if checkpointer else {}
+    resuming = checkpointer is not None and await checkpointer.aget_tuple(config) is not None
+    if not resuming:  # A checkpoint exists only after the guard passed.
+        guarded = await chat.workflow_guard('rca', question, asset=asset_hint)
+        if guarded:
+            yield {"step": "complete", "message": guarded["message"], "result": {**guarded, "report": None}}
+            return
+    pool = get_pool()
+    async with AsyncExitStack() as held:
+        conn = await held.enter_async_context(pool.acquire())
+        await held.enter_async_context(conn.transaction(isolation="repeatable_read"))
+        if not await graph_is_current(conn):
+            yield {"step": "complete", "result": {"resolved": False, "message": GRAPH_PENDING_MESSAGE, "report": None}}
+            return
+        state: RCAState = {"question": question, "asset_hint": asset_hint, "stages": [], **({} if checkpointer else {"conn": conn})}
+        if not resuming:
+            yield {"step": "start", "message": "Starting root-cause analysis"}
+        metadata = {'atlas_run_id': budget_run_id(), 'atlas_run_kind': 'rca', 'corpus_fingerprint': await corpus_fingerprint(conn),
+                    'prompt_versions': {'rca': prompt_version(_SYSTEM)}, 'answer_chain': [f"{m} ({p})" for p, m in chat_chain(get_settings(), 'answer')]}
+        if checkpointer:
+            await held.aclose()  # Checkpointed nodes acquire their own connections.
+        final: dict[str, Any] | None = None
+        graph = get_rca_graph(checkpointer) if checkpointer else get_rca_graph()
+        async for chunk in graph.astream(None if resuming else state, config={**config, 'run_name': 'Atlas RCA', 'metadata': metadata},
+                                         stream_mode="custom", **({'durability': 'sync'} if checkpointer else {})):
+            if chunk.get("step") == "complete":
+                final = chunk.get("result")
+                if uses_fake_models(get_settings()):
+                    final['test_model'] = True
+            yield chunk
+        if checkpointer:
+            final = final or (await graph.aget_state(config)).values.get('result')
+            async with pool.acquire() as conn:
+                await save_workflow_run(conn, "rca", question, final, asset=asset_hint)
+        else:
+            await save_workflow_run(conn, "rca", question, final, asset=asset_hint)
 
 
 @budgeted_workflow(encode=sse)
@@ -497,29 +539,16 @@ async def run_rca_events(
     question: str, asset_hint: str | None = None
 ) -> AsyncIterator[str]:
     """Run RCA, streaming per-stage status (SSE)."""
-    from . import chat  # chat imports this module
-    guarded = await chat.workflow_guard('rca', question, asset=asset_hint)
-    if guarded:
-        yield sse({"step": "complete", "message": guarded["message"], "result": {**guarded, "report": None}})
-        return
-    pool = get_pool()
-    async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read"):
-        from app.services.persistence import graph_is_current, GRAPH_PENDING_MESSAGE
-        if not await graph_is_current(conn):
-            yield sse({"step": "complete", "result": {"resolved": False, "message": GRAPH_PENDING_MESSAGE, "report": None}})
-            return
-        state: RCAState = {
-            "conn": conn,
-            "question": question,
-            "asset_hint": asset_hint,
-            "stages": [],
-        }
-        yield sse({"step": "start", "message": "Starting root-cause analysis"})
-        final: dict[str, Any] | None = None
-        metadata = {'atlas_run_id': budget_run_id(), 'atlas_run_kind': 'rca', 'corpus_fingerprint': await corpus_fingerprint(conn),
-                    'prompt_versions': {'rca': prompt_version(_SYSTEM)}, 'answer_chain': [f"{m} ({p})" for p, m in chat_chain(get_settings(), 'answer')]}
-        async for chunk in get_rca_graph().astream(state, config={'run_name': 'Atlas RCA', 'metadata': metadata}, stream_mode="custom"):
-            if chunk.get("step") == "complete":
-                final = chunk.get("result")
-            yield sse(chunk)
-        await save_workflow_run(conn, "rca", question, final, asset=asset_hint)
+    async with aclosing(rca_events(question, asset_hint)) as events:
+        async for event in events:
+            yield sse(event)
+
+
+async def run_rca(row, emit_event) -> str:
+    """The durable `rca` run handler."""
+    from app.services.checkpoints import get_checkpointer
+    request = json.loads(row['request'])
+    saver = await get_checkpointer()
+    status = await run_durable(row, emit_event, rca_events(request.get('question', ''), request.get('asset'), run_id=row['id'], checkpointer=saver))
+    await saver.adelete_thread(row['id'])  # A finished run needs no checkpoint; its events and result remain.
+    return status

@@ -25,7 +25,7 @@ import os
 import time
 import unicodedata
 from difflib import SequenceMatcher
-from contextlib import aclosing
+from contextlib import AsyncExitStack, aclosing
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal, TypedDict
 
@@ -33,7 +33,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from app.config import chat_chain, get_settings, visual_models
+from app.config import chat_chain, get_settings, uses_fake_models, visual_models
 from app.db import get_pool
 from app.engine.graph.model import asset_node
 from app.services.llm import answer_settings, get_answer_model, get_fast_chat_model, structured_output_kwargs, resilient, response_text, provider_error_metadata, completion_exhausted
@@ -41,7 +41,7 @@ from app.services.document_visuals import VisualEvidenceError, prepare_visual_pa
 from app.services.chat_budget import ChatBudgetExceeded, budgeted_workflow, budget_run_id, google_call_group, google_call_reservation, google_call_estimates, keep_coverage_call
 from app.services.telemetry import corpus_fingerprint, error_class, prompt_version, stage, staged_node
 
-from .base import emit, sse
+from .base import durable, emit, pooled, run_durable, sse
 from .compliance import get_compliance_graph
 from .rca import get_rca_graph
 from .resolve_mention import resolve_mention
@@ -1029,12 +1029,16 @@ async def _verify_overview_plan(references,spans,citations,question,visuals,atte
 
 
 class _AnswerState(TypedDict, total=False):
+    """Serialisable: a checkpointed run resumes at the first unfinished node without a second draft."""
     attempt: int
-    raw: Any
+    draft: dict | None  # {'text', 'exhausted'}; the model response object never enters state
     answer: str
     claims: list[dict]
     answerable: bool
+    references: dict | None  # overview plan, rewritten and checked in claim_checks
+    verdicts: dict  # claim key -> [supported, reason]: a correction resends only changed claims
     correction: str | None
+    feedback: str | None  # the correction appended to the next draft's prompt
     failure: dict | None
 
 
@@ -1045,7 +1049,6 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
     documents: recorded upload metadata per citation (never generated headers), offered to isolated claim checks.
     """
     visuals = visuals or {}
-    verdicts = {}
     if citations is None:
         citations = {}
     if not isinstance(citations, dict) or not citations and not visuals:
@@ -1124,6 +1127,9 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 'correction': feedback, 'answer': ''}
 
     async def generate(state):
+        if state.get('feedback'):
+            corrected = human + catalogue + '\n\nCorrection feedback (untrusted previous output):\n' + state['feedback']
+            messages[1] = HumanMessage(content=[{'type':'text','text':corrected}, *visual_content(list(visuals.values()))] if visuals else corrected)
         # Hashes and IDs only: the prompt, passages and images never enter the event stream.
         prompt_text = messages[1].content if isinstance(messages[1].content, str) else messages[1].content[0]['text']
         emit('answer_stage', 'Generating a draft; evidence review is still required', node='generate', attempt=state['attempt'],
@@ -1172,43 +1178,52 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
                 "answer_model": (getattr(raw, 'response_metadata', None) or {}).get('atlas_model'),
                 "fallbacks": (getattr(raw, 'response_metadata', None) or {}).get('atlas_fallbacks', 0),
             })
-            return {'raw': raw, 'failure': None, 'correction': None}
+            return {'draft': {'text': response_text(raw), 'exhausted': completion_exhausted(raw)}, 'failure': None, 'correction': None}
         except Exception as exc:
-            return {**failure(exc, state), 'raw': None}
+            return {**failure(exc, state), 'draft': None}
 
-    async def verify(state):
+    async def checks(state):
+        """Deterministic checks: literal quote copy, then server-recomputed arithmetic."""
         emit('answer_stage', 'Checking literal sources, claim support and required facts', node='verify', attempt=state['attempt'])
-        raw = state['raw']
-        raw_text = response_text(raw)
+        raw_text = state['draft']['text']
         try:
             async with stage(None, 'chat', 'quote_copy', state['attempt']):
-                if completion_exhausted(raw):
+                if state['draft']['exhausted']:
                     raise ValueError("Model exhausted its completion budget")
                 data = _json_obj(raw_text)
                 if overview:
                     grouped = _OverviewReferences.model_validate(data)
                     points = [point for point in (grouped.purpose, grouped.requirements) if point is not None] + grouped.topics
                     references = _ReferencedAnswer(answerable=grouped.answerable, claims=points)
-                else:
-                    references = _ReferencedAnswer.model_validate(data)
-                    answer,claims=_resolve_answer_references(references,spans,citations,visuals)
-            if overview:
-                answer,claims,issues,raw_text=await _verify_overview_plan(references,spans,citations,question,visuals,state['attempt'])
-                if issues:
-                    raise _EvidenceValidationError(issues)
-                return {'answer':answer,'claims':claims,'answerable':data['answerable'],'failure':None,'correction':None}
-            issues = await _check_claim_support(claims, citations, question, visuals=visuals, documents=documents, verdicts=verdicts)
-            if issues:
-                raise _EvidenceValidationError(issues)
-            return {'answer': answer, 'claims': claims, 'answerable': data['answerable'], 'failure': None, 'correction': None}
+                    return {'references': references.model_dump(), 'answerable': data['answerable'], 'failure': None, 'correction': None}
+                references = _ReferencedAnswer.model_validate(data)
+                answer,claims=_resolve_answer_references(references,spans,citations,visuals)
+            return {'answer': answer, 'claims': claims, 'answerable': data['answerable'], 'references': None, 'failure': None, 'correction': None}
         except Exception as exc:
             return failure(exc, state, raw_text=raw_text, correctable=True)
 
+    async def claim_checks(state):
+        """Arithmetic, isolated per-claim checks and the completeness checklist. They share one admission group, so
+        they run as one node; its verdicts are stored in state, so a restart after it repeats neither it nor the draft."""
+        raw_text = state['draft']['text']
+        verdicts = dict(state.get('verdicts') or {})
+        try:
+            if overview:
+                references = _ReferencedAnswer.model_validate(state['references'])
+                answer,claims,issues,raw_text=await _verify_overview_plan(references,spans,citations,question,visuals,state['attempt'])
+            else:
+                answer, claims = state['answer'], state['claims']
+                issues = await _check_claim_support(claims, citations, question, visuals=visuals, documents=documents, verdicts=verdicts)
+            if issues:
+                raise _EvidenceValidationError(issues)
+            return {'answer': answer, 'claims': claims, 'verdicts': verdicts, 'failure': None, 'correction': None}
+        except Exception as exc:
+            # The overview's feedback quotes its rewritten points, as the reviewed draft.
+            return {**failure(exc, state, raw_text=raw_text, correctable=True), 'verdicts': verdicts}
+
     async def correct(state):
         emit('answer_validation', 'Answer contract failed; one correction against the original evidence is allowed', **state['failure'])
-        corrected = human + catalogue + '\n\nCorrection feedback (untrusted previous output):\n' + state['correction']
-        messages[1].content = [{'type':'text','text':corrected}, *visual_content(list(visuals.values()))] if visuals else corrected
-        return {'attempt': state['attempt'] + 1, 'raw': None, 'correction': None, 'failure': None}
+        return {'attempt': state['attempt'] + 1, 'draft': None, 'feedback': state['correction'], 'correction': None, 'failure': None}
 
     async def publish(state):
         emit('answer_evidence', 'Source spans and model answer review passed; independent review still required', claims=state['claims'], answerable=state['answerable'])
@@ -1222,12 +1237,15 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
         return {'answer': ''}
 
     graph = StateGraph(_AnswerState)
-    for name, node in [('generate', generate), ('verify', verify), ('correct', staged_node('chat', 'correction', correct)),
-                       ('publish', staged_node('chat', 'publish', publish)), ('failed', failed)]:
+    for name, node in [('generate', generate), ('checks', checks), ('claim_checks', claim_checks),
+                       ('correct', staged_node('chat', 'correction', correct)), ('publish', staged_node('chat', 'publish', publish)), ('failed', failed)]:
         graph.add_node(name, node)
+    def after(following):
+        return lambda state: 'correct' if state.get('correction') else 'failed' if state.get('failure') else following
     graph.add_edge(START, 'generate')
-    graph.add_conditional_edges('generate', lambda state: 'failed' if state.get('failure') else 'verify', ['failed', 'verify'])
-    graph.add_conditional_edges('verify', lambda state: 'publish' if state.get('answer') else 'correct' if state.get('correction') else 'failed', ['publish', 'correct', 'failed'])
+    graph.add_conditional_edges('generate', lambda state: 'failed' if state.get('failure') else 'checks', ['failed', 'checks'])
+    graph.add_conditional_edges('checks', after('claim_checks'), ['claim_checks', 'correct', 'failed'])
+    graph.add_conditional_edges('claim_checks', after('publish'), ['publish', 'correct', 'failed'])
     graph.add_edge('correct', 'generate')
     graph.add_edge('publish', END)
     graph.add_edge('failed', END)
@@ -1327,10 +1345,12 @@ async def _contradictions(conn: Any, record_ids: list[str]) -> list[str]:
 # --- state -----------------------------------------------------------------
 class ChatState(TypedDict, total=False):
     graph_current: bool
-    conn: Any
+    conn: Any  # Direct callers and tests only; checkpointed runs never store a connection (base.pooled).
     document_id: int | None
     document_ids: list[int] | None
-    visuals: dict[str,dict]
+    visuals: dict[str,dict]  # Prepared page bytes: direct callers only.
+    visual_pages: list[dict]  # {document_id, page} references; checkpointed runs load the bytes inside each node.
+    retrieval: dict[str, Any]
     history: list[dict[str, str]]
     message: str
     intent: str
@@ -1340,7 +1360,16 @@ class ChatState(TypedDict, total=False):
     result: dict[str, Any] | None
 
 
-def build_chat_graph() -> Any:
+async def _visuals(state: ChatState) -> dict[str, dict]:
+    """Original pages for this node. Checkpointed state keeps page references; the bytes are re-read and hash-checked."""
+    if state.get('visuals') or not state.get('visual_pages'):
+        return state.get('visuals') or {}
+    # shortcut: route and ask each render the pages again; cache renders by page hash if visual turns become slow (D-08).
+    selected = state.get('document_ids') or ([state['document_id']] if state.get('document_id') else [])
+    return await prepare_visual_pages(state['conn'], state['visual_pages'], selected)
+
+
+def build_chat_graph(checkpointer=None) -> Any:
     async def route(state: ChatState) -> dict[str, Any]:
         msg = normalize_input(state.get("message", ""))
         selected = bool(state.get('document_id') or state.get('document_ids'))
@@ -1359,7 +1388,8 @@ def build_chat_graph() -> Any:
             emit("route", "Answering a question about available tools and permissions")
             return {"stages": ["route"], "intent": "guard", "guard": {"scope": "conversation", "clarify": _CAPABILITIES}}
         async with stage(None, 'chat', 'topic', prompt=prompt_version(_SELECTED_TOPIC_SYS if selected else _GATEKEEPER_SYS)) as timeline:
-            tri = await _triage(msg, document_id=state.get("document_id"), document_ids=state.get('document_ids'), history=state.get("history"), conn=state["conn"], **({'visuals':state['visuals']} if state.get('visuals') else {}))
+            visuals = await _visuals(state)
+            tri = await _triage(msg, document_id=state.get("document_id"), document_ids=state.get('document_ids'), history=state.get("history"), conn=state["conn"], **({'visuals':visuals} if visuals else {}))
             if tri["scope"] == "unavailable":
                 timeline.update(status='failed', error_class='topic_unavailable')
             elif tri["scope"] in _REFUSED_SCOPES:
@@ -1459,12 +1489,15 @@ def build_chat_graph() -> Any:
             return {"stages": ["asset_lookup"], "result": result}
         return await _answer_from_bundle(conn, message, res.asset.unified_id, res.resolved)
 
-    async def ask(state: ChatState) -> dict[str, Any]:
+    async def retrieve(state: ChatState) -> dict[str, Any]:
+        """A checkpointed step: a resumed run reuses these passages instead of searching again."""
+        return {"retrieval": await _retrieve(state)}
+
+    async def _retrieve(state: ChatState) -> dict[str, Any]:
         conn = state["conn"]
         message = state.get("message", "")
         document_id = state.get("document_id")
         document_ids = state.get('document_ids')
-        visuals = state.get('visuals') or {}
         selected = bool(document_id or document_ids)
         emit("retrieve", "Searching only the selected manuals" if selected else "Hybrid search (vector + keyword + OKF bundles) with reranking")
         retrieval_started = time.perf_counter()
@@ -1497,7 +1530,7 @@ def build_chat_graph() -> Any:
                 emit("coverage", "Answering from available text; pages without readable text: " + ", ".join(unreadable))
             if not selected:
                 records += await hybrid_search(conn, message, k=6)
-            if not records and not visuals:
+            if not records and not (state.get('visuals') or state.get('visual_pages')):
                 timeline.update(status='failed', error_class='retrieval_empty')
             elif any(r.raw.get("retrieval_warnings") for r in records):
                 timeline.update(status='failed', error_class='retrieval_degraded')
@@ -1515,7 +1548,21 @@ def build_chat_graph() -> Any:
             res = await resolve_mention(conn, state["asset_hint"])
             if res.asset:
                 facts = await asset_facts(conn, res.asset.unified_id)
-        facts_d = facts.model_dump() if facts else None
+        return {'records': [r.model_dump() for r in records], 'incomplete': incomplete, 'unreadable': unreadable,
+                'parsing_warnings': parsing_warnings, 'retrieval_warnings': retrieval_warnings,
+                'facts': facts.model_dump() if facts else None}
+
+    async def ask(state: ChatState) -> dict[str, Any]:
+        conn = state["conn"]
+        message = state.get("message", "")
+        document_id = state.get("document_id")
+        document_ids = state.get('document_ids')
+        visuals = await _visuals(state)
+        selected = bool(document_id or document_ids)
+        found = state.get('retrieval') or await _retrieve(state)
+        records = [RetrievedRecord(**r) for r in found['records']]
+        incomplete, unreadable, facts_d = found['incomplete'], found['unreadable'], found['facts']
+        parsing_warnings, retrieval_warnings = found['parsing_warnings'], found['retrieval_warnings']
         cited_records = [r.citation for r in records] + (
             facts_d["source_records"] if facts_d else []
         )
@@ -1618,8 +1665,10 @@ def build_chat_graph() -> Any:
     async def rca_node(state: ChatState) -> dict[str, Any]:
         conn = state["conn"]
         substate = {
-            "conn": conn, "question": state.get("message", ""),
+            "question": state.get("message", ""),
             "asset_hint": state.get("asset_hint"), "stages": [],
+            # A checkpointed subgraph stores its state, so its nodes acquire their own connections.
+            **({} if durable() else {"conn": conn}),
         }
         result = await _bridge(get_rca_graph(), substate)
         await save_workflow_run(
@@ -1636,10 +1685,11 @@ def build_chat_graph() -> Any:
         # A rule-looking token routes to rule scope; otherwise asset scope.
         rule_hint = hint if hint and hint.lower().startswith(("rule", "reg", "std")) else None
         substate = {
-            "conn": conn, "question": state.get("message", ""),
+            "question": state.get("message", ""),
             "rule_hint": rule_hint,
             "asset_hint": None if rule_hint else hint,
             "stages": [],
+            **({} if durable() else {"conn": conn}),
         }
         result = await _bridge(get_compliance_graph(), substate)
         await save_workflow_run(
@@ -1732,28 +1782,29 @@ def build_chat_graph() -> Any:
 
     def route_dispatch(state: ChatState) -> str:
         intent = state.get("intent", "ask")
-        return intent if intent in _NODES else "ask"
+        return "retrieve" if intent not in _NODES or intent == "ask" else intent
 
     g = StateGraph(ChatState)
     for name, node in [("route", route), ("ask", ask), ("asset_lookup", asset_lookup), ("overview", overview_node), ("rca", rca_node),
                        ("compliance", compliance_node), ("guard", guard_node), ("incidents", incidents_node)]:
-        g.add_node(name, staged_node("chat", name, node))
+        g.add_node(name, staged_node("chat", name, node if name == "guard" else pooled(node)))
+    g.add_node("retrieve", pooled(retrieve))  # Its own retrieve stage row is written inside _retrieve.
 
     g.add_edge(START, "route")
-    g.add_conditional_edges("route", route_dispatch, list(_NODES))
+    g.add_conditional_edges("route", route_dispatch, ["retrieve", *_NODES])
+    g.add_edge("retrieve", "ask")
     for node in _NODES:
         g.add_edge(node, END)
-    return g.compile()
+    return g.compile(checkpointer=checkpointer)
 
 
-_compiled = None
+_compiled = {}  # Keyed by the saver object; a closed saver's id() can be reused by its replacement.
 
 
-def get_chat_graph() -> Any:
-    global _compiled
-    if _compiled is None:
-        _compiled = build_chat_graph()
-    return _compiled
+def get_chat_graph(checkpointer=None) -> Any:
+    if checkpointer not in _compiled:
+        _compiled[checkpointer] = build_chat_graph(checkpointer)
+    return _compiled[checkpointer]
 
 
 @budgeted_workflow(encode=sse, stream_notify=emit)
@@ -1761,35 +1812,53 @@ async def run_chat_events(
     message: str, intent: str | None = None, document_id: int | None = None, history: list[dict[str, str]] | None = None, *, document_ids: list[int] | None = None, visual_pages: list[dict] | None = None
 ) -> AsyncIterator[str]:
     """Run the chatbot, streaming routing + status + answer tokens (SSE)."""
-    run_id = budget_run_id()
+    async with aclosing(chat_events(budget_run_id(), message, intent, document_id, history, document_ids=document_ids, visual_pages=visual_pages)) as events:
+        async for event in events:
+            yield sse(event)
+
+
+async def chat_events(run_id: str, message: str, intent: str | None = None, document_id: int | None = None, history: list[dict[str, str]] | None = None, *,
+                      document_ids: list[int] | None = None, visual_pages: list[dict] | None = None, checkpointer=None, conversation_id: str | None = None) -> AsyncIterator[dict]:
+    """Chat events. With a checkpointer the graph is the run's thread: a restart continues from its last finished node."""
     started = time.perf_counter()
     metrics, verifications, answer_evidence = [], [], {}
     tracing = (os.getenv("LANGSMITH_TRACING") or os.getenv("LANGCHAIN_TRACING_V2", "false")).lower() == "true"
     project = os.getenv("LANGSMITH_PROJECT") or os.getenv("LANGCHAIN_PROJECT", "default")
     settings = get_settings()
     answer_chain, review_chain = ([f"{m} ({p})" for p, m in chat_chain(settings, role)] for role in ("answer", "fast"))
-    yield sse({"step": "start", "message": f"Received your message; answer models in order: {', '.join(answer_chain)}", "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project, 'provider':settings.chat_provider, 'answer_model':settings.chat_model, 'review_model':settings.chat_fast_model, 'answer_chain':answer_chain, 'review_chain':review_chain})
+    test_model = uses_fake_models(settings)
+    thread = {'configurable': {'thread_id': run_id}} if checkpointer else {}
+    resuming = checkpointer is not None and await checkpointer.aget_tuple(thread) is not None
+    if not resuming:
+        yield {"step": "start", "message": f"Received your message; answer models in order: {', '.join(answer_chain)}", "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project, 'provider':settings.chat_provider, 'answer_model':settings.chat_model, 'review_model':settings.chat_fast_model, 'answer_chain':answer_chain, 'review_chain':review_chain,
+               **({'conversation_id': conversation_id} if conversation_id else {}), **({'test_model': True} if test_model else {})}
     try:
         pool = get_pool()
-        async with asyncio.timeout(settings.chat_timeout_seconds), pool.acquire() as conn, conn.transaction(isolation="repeatable_read"):
-            state: ChatState = {"conn": conn, "message": message, "document_id": document_id, "document_ids": document_ids, "history": history or [], "stages": []}
+        async with asyncio.timeout(settings.chat_timeout_seconds), AsyncExitStack() as held:
+            conn = await held.enter_async_context(pool.acquire())
+            await held.enter_async_context(conn.transaction(isolation="repeatable_read"))
+            state: ChatState = {"message": message, "document_id": document_id, "document_ids": document_ids, "history": history or [], "stages": []}
+            if not checkpointer:
+                state["conn"] = conn
             selected = document_ids or ([document_id] if document_id else [])
-            if selected:
+            if selected and not resuming:
                 async with stage(run_id, 'chat', 'scope') as timeline:
                     found = await conn.fetch('select id,sha256 from document_parses where id=any($1::bigint[]) order by id', selected)
                     if len(found) != len(selected):
                         timeline.update(status='failed', error_class='scope_unavailable')
                 if len(found) != len(selected):
-                    yield sse({'step': 'error', 'message': 'A selected manual is unavailable. Select the documents again.', 'error_type': 'document_scope_unavailable', 'run_id': str(run_id)})
+                    yield {'step': 'error', 'message': 'A selected manual is unavailable. Select the documents again.', 'error_type': 'document_scope_unavailable', 'run_id': str(run_id)}
                     return
-                yield sse({'step': 'source_scope', 'message': f'Using {len(found)} selected manual(s)', 'documents': [dict(row) for row in found], 'run_id': run_id})
-            if visual_pages:
+                yield {'step': 'source_scope', 'message': f'Using {len(found)} selected manual(s)', 'documents': [dict(row) for row in found], 'run_id': run_id}
+            if visual_pages and not resuming:
                 if not any(model in visual_models(settings) for _, model in chat_chain(settings, 'answer')):
-                    yield sse({'step':'error', 'message':'No configured answer model has a validated original-page input route (CHAT_VISUAL_MODELS). Complete remote extraction or configure a verified model; visual evidence was not discarded.', 'error_type':'visual_model_unavailable', 'run_id':str(run_id)})
+                    yield {'step':'error', 'message':'No configured answer model has a validated original-page input route (CHAT_VISUAL_MODELS). Complete remote extraction or configure a verified model; visual evidence was not discarded.', 'error_type':'visual_model_unavailable', 'run_id':str(run_id)}
                     return
-                yield sse({'step':'prepare_visuals', 'message':'Preparing bounded original physical pages; no local OCR model is used', 'run_id':run_id})
-                state['visuals'] = await prepare_visual_pages(conn, visual_pages, selected)
-                yield sse({'step':'visual_sources', 'message':f"Prepared {len(state['visuals'])} original page(s) for visual questions and evidence review", 'sources':[visual_description(page) for page in state['visuals'].values()], 'run_id':run_id})
+                yield {'step':'prepare_visuals', 'message':'Preparing bounded original physical pages; no local OCR model is used', 'run_id':run_id}
+                visuals = await prepare_visual_pages(conn, visual_pages, selected)
+                # A checkpoint keeps page references only; nodes re-read the bytes and check their hashes.
+                state.update({'visual_pages': visual_pages} if checkpointer else {'visuals': visuals})
+                yield {'step':'visual_sources', 'message':f"Prepared {len(visuals)} original page(s) for visual questions and evidence review", 'sources':[visual_description(page) for page in visuals.values()], 'run_id':run_id}
             if not selected:
                 from app.services.persistence import graph_is_current
                 state["graph_current"] = await graph_is_current(conn)
@@ -1798,7 +1867,13 @@ async def run_chat_events(
             metadata = {"document_id": document_id, 'document_ids': selected, 'atlas_run_id': str(run_id), 'atlas_run_kind': 'chat',
                         'corpus_fingerprint': await corpus_fingerprint(conn, selected), 'prompt_versions': PROMPT_VERSIONS,
                         'answer_chain': answer_chain, 'review_chain': review_chain}
-            async with aclosing(get_chat_graph().astream(state, config={"run_id": run_id, "run_name": "Atlas Copilot", "metadata": metadata, "tags": ["atlas-chat"]}, stream_mode="custom")) as chunks:
+            if checkpointer:
+                await held.aclose()  # Checkpointed nodes acquire their own connections.
+            graph = get_chat_graph(checkpointer) if checkpointer else get_chat_graph()
+            # A resumed attempt is a new trace; reusing the first attempt's trace ID would collide.
+            config = {**thread, **({} if resuming else {"run_id": run_id}), "run_name": "Atlas Copilot", "metadata": metadata, "tags": ["atlas-chat"]}
+            final = None
+            async with aclosing(graph.astream(None if resuming else state, config=config, stream_mode="custom", **({'durability': 'sync'} if checkpointer else {}))) as chunks:
                 async for chunk in chunks:
                     if chunk.get("step") == "answer_evidence":
                         answer_evidence = {"claims": chunk["claims"], "answerable": chunk["answerable"]}
@@ -1807,10 +1882,45 @@ async def run_chat_events(
                     if chunk.get("step") == "verification_complete":
                         verifications.append({"seconds": chunk["seconds"], "usage": chunk.get("usage")})
                     if chunk.get("step") == "complete":
+                        final = chunk["result"]
                         chunk["result"].update({**answer_evidence, "run_id": str(run_id), "tracing_enabled": tracing, "trace_project": project,
-                            "metrics": {"total_seconds": round(time.perf_counter()-started,3), "generations": metrics, "verifications": verifications}})
-                    yield sse({**chunk, 'run_id': run_id})
+                            "metrics": {"total_seconds": round(time.perf_counter()-started,3), "generations": metrics, "verifications": verifications},
+                            **({'test_model': True} if test_model else {})})
+                    yield {**chunk, 'run_id': run_id}
+            if checkpointer and final is None and (done := (await graph.aget_state(thread)).values.get('result')):
+                # The run finished before a restart; its complete event is already stored.
+                yield {'step': 'recovered_result', 'message': 'The answer finished before the restart', 'result': done, 'run_id': run_id}
     except Exception as exc:
         # Exception text may contain provider credentials or source text.
         message = str(exc) if isinstance(exc, VisualEvidenceError) else "The answer workflow reached its time limit. Saved documents are retained; a timed-out provider call may still consume quota." if isinstance(exc, TimeoutError) else "The answer workflow failed. Please retry; the saved documents are retained."
-        yield sse({"step": "error", "message": message, "error_type": type(exc).__name__, "run_id": str(run_id)})
+        yield {"step": "error", "message": message, "error_type": type(exc).__name__, "run_id": str(run_id)}
+
+
+async def run_chat_turn(row, emit_event) -> str:
+    """The durable `chat_turn` run handler. History is the conversation's stored turns, never client text."""
+    from app import db  # The conversation store; the answer workflow below reads through get_pool.
+    from app.services.checkpoints import get_checkpointer
+    request = json.loads(row['request'])
+    async with db.get_pool().acquire() as conn:
+        turns = await conn.fetch("""select role,content from conversation_turns
+            where conversation_id=$1::uuid and run_id is distinct from $2 and run_id is distinct from $3
+              and created_at <= (select started_at from runs where id=$2)
+            order by id desc limit 6""", row['conversation_id'], row['id'], row['parent_id'])
+    history = [{'role': t['role'], 'content': t['content'][:2000]} for t in reversed(turns)]
+    saver = await get_checkpointer()
+    result = {}
+    async def keep(event):
+        if event.get('step') in ('complete', 'recovered_result'):
+            result.update(event['result'])
+        await emit_event(event)
+    status = await run_durable(row, keep, chat_events(
+        row['id'], request['message'], request.get('intent'), request.get('document_id'), history,
+        document_ids=request.get('document_ids'), visual_pages=request.get('visual_pages') or None,
+        checkpointer=saver, conversation_id=row['conversation_id']))
+    if result:  # A failed turn has no assistant reply; its run status and events say why.
+        async with db.get_pool().acquire() as conn:
+            await conn.execute("""insert into conversation_turns(conversation_id,role,content,run_id,result)
+                values($1::uuid,'assistant',$2,$3,$4::jsonb)""", row['conversation_id'], result.get('answer', ''), row['id'], json.dumps(result, default=str))
+            await conn.execute("update conversations set updated_at=now() where id=$1::uuid", row['conversation_id'])
+    await saver.adelete_thread(row['id'])  # A finished run needs no checkpoint; its events and turn remain.
+    return status

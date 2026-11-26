@@ -104,12 +104,17 @@ class Settings(BaseSettings):
     # 30 s: none of 478 successful Super VL ledger replies took longer (max 27.3 s); 68 took over 15 s.
     chat_fallback_timeout_seconds: float = Field(default=30, gt=0, le=120, alias="CHAT_FALLBACK_TIMEOUT_SECONDS")
 
+    # Test-only provider (D-16): fake: chain members run only with this switch in local access mode.
+    allow_fake_models: bool = Field(default=False, alias="ATLAS_ALLOW_FAKE_MODELS")
+
     @model_validator(mode="after")
     def validate_chains(self):
         for chain in (self.chat_model_chain, self.chat_fast_model_chain):
             members = parse_chain(chain)
             if not members or len(set(members)) != len(members):
                 raise ValueError("Model chains need at least one unique provider:model member")
+            if any(p == "fake" for p, _ in members) and not fake_models_allowed(self):
+                raise ValueError("fake: models need ATLAS_ALLOW_FAKE_MODELS=true and ATLAS_ACCESS_MODE=local")
         return self
 
     @property
@@ -133,7 +138,16 @@ class Settings(BaseSettings):
     )
 
 
-_PROVIDERS = ("nvidia", "google_genai")
+_PROVIDERS = ("nvidia", "google_genai", "fake")
+
+
+def uses_fake_models(settings) -> bool:
+    """Results then carry test_model: true; they are never real answers."""
+    return any(p == "fake" for role in ("answer", "fast") for p, _ in chat_chain(settings, role))
+
+
+def fake_models_allowed(settings) -> bool:
+    return getattr(settings, "allow_fake_models", False) is True and getattr(settings, "access_mode", None) == "local"
 
 
 def parse_chain(value: str) -> list[tuple[str, str]]:
@@ -141,7 +155,7 @@ def parse_chain(value: str) -> list[tuple[str, str]]:
     for item in value.split(","):
         provider, _, model = item.strip().partition(":")
         if provider not in _PROVIDERS or not model.strip():
-            raise ValueError("Model chain members must be nvidia:<model> or google_genai:<model>")
+            raise ValueError("Model chain members must be nvidia:<model>, google_genai:<model> or the test-only fake:<name>")
         members.append((provider, model.strip()))
     return members
 

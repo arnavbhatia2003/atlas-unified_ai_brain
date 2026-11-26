@@ -319,6 +319,20 @@ create table if not exists run_items (
     updated_at timestamptz not null default now(), primary key(run_id,item_key)
 );
 
+-- Conversations (WP-04): chat history is server-side; each turn links to its chat_turn run.
+create table if not exists conversations (
+    id uuid primary key default gen_random_uuid(), title text not null default '', scope jsonb,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+    archived boolean not null default false
+);
+create table if not exists conversation_turns (
+    id bigserial primary key, conversation_id uuid not null references conversations(id) on delete cascade,
+    role text not null check(role in ('user','assistant')), content text not null, run_id text, result jsonb,
+    created_at timestamptz not null default now()
+);
+create index if not exists conversation_turns_conversation on conversation_turns(conversation_id,id);
+-- LangGraph checkpoint tables are created by manage.py upgrade (PostgresSaver.setup), not by this file.
+
 -- Reservations survive failures/restarts. No prompts, credentials or source bytes.
 create table if not exists chat_model_attempts (
     id bigserial primary key, run_id text not null, model text not null,

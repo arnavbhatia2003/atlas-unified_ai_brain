@@ -14,7 +14,7 @@ from typing import Any
 from typing import Annotated, Literal
 
 from asyncpg import UndefinedTableError
-from fastapi import APIRouter, File, Header, Query, Request, UploadFile, HTTPException
+from fastapi import APIRouter, File, Header, Path, Query, Request, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -28,9 +28,6 @@ from app.services.document_ingest import (
 )
 from app.services.document_jobs import JobBusy, JobUnavailable, RunQueueFull, registry as job_registry
 from app.services.figure_hints import FIGURE_NUMBER, find_figure_pages
-from app.workflows.chat import run_chat_events
-from app.workflows.compliance import run_compliance_events
-from app.workflows.rca import run_rca_events
 from app.workflows.retrieval import (
     asset_okf,
     get_workflow_run,
@@ -77,6 +74,7 @@ class ChatTurn(BaseModel):
 
 
 _DocumentID = Annotated[int, Field(gt=0, le=2**63 - 1)]
+_UUID = r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
 
 class VisualPageSelection(BaseModel):
@@ -92,7 +90,9 @@ class ChatRequest(BaseModel):
     document_ids: list[_DocumentID] | None = Field(default=None, min_length=1, max_length=8)
     visual_pages: list[VisualPageSelection] = Field(default_factory=list, max_length=4)
     intent: Literal["ask", "rca", "compliance", "asset_lookup", "overview"] | None = None
+    # Ignored: history comes from the stored conversation turns. Remove once the UI stops sending it (WP-05).
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
+    conversation_id: str | None = Field(default=None, pattern=_UUID)
 
     @model_validator(mode='after')
     def validate_document_scope(self):
@@ -884,38 +884,78 @@ async def run_stages(run_id: str) -> dict[str, Any]:
         return await run_timeline(conn, run_id)
 
 
-# --- AI workflows (streamed) ----------------------------------------------
+# --- AI workflows (background runs, streamed) -------------------------------
+async def _answer_run(kind, label, request, idempotency_key, conversation=None):
+    """Create an answer-lane run and tail its events; a disconnect stops only the tail, never the run."""
+    try:
+        run = await job_registry.start(kind, label, [], request=request, conversation=conversation, idempotency_key=idempotency_key)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
+    except RunQueueFull as exc:
+        raise HTTPException(429, str(exc)) from None
+    except JobUnavailable as exc:
+        raise HTTPException(503, str(exc)) from None
+    async def frames():
+        async for event_id, event in job_registry.events(run['job_id']):
+            if event['step'] != '_end':  # The stream ending is the end marker on this endpoint.
+                yield (f"id: {event_id}\n" if event_id else "") + pipeline.sse(event)
+    headers = {**_SSE_HEADERS, 'X-Atlas-Run-Id': run['job_id'], **({'X-Atlas-Conversation-Id': run['conversation_id']} if run.get('conversation_id') else {})}
+    return StreamingResponse(frames(), media_type="text/event-stream", headers=headers)
+
+
 @router.post("/chat")
-async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
-    """Chatbot: routes to ask/rca/compliance/lookup, streaming status + tokens."""
+async def chat(req: ChatRequest, request: Request, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
+    """Chatbot: one chat_turn run per message, streaming its status + answer. History is server-side."""
     _admit_turn(request)
-    return StreamingResponse(
-        run_chat_events(req.message, req.intent, req.document_id, [t.model_dump() for t in req.history], document_ids=req.document_ids, visual_pages=[page.model_dump() for page in req.visual_pages]),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    # req.history is accepted but ignored until the UI stops sending it (WP-05); the server reads stored turns.
+    body = {'message': req.message, 'intent': req.intent, 'document_id': req.document_id, 'document_ids': req.document_ids,
+            'visual_pages': [page.model_dump() for page in req.visual_pages]}
+    scope = {'document_id': req.document_id, 'document_ids': req.document_ids}
+    return await _answer_run('chat_turn', req.message[:80], body, idempotency_key, {'id': req.conversation_id, 'scope': scope})
 
 
 @router.post("/rca")
-async def rca_workflow(req: RCARequest, request: Request) -> StreamingResponse:
-    """Root-cause analysis, streaming per-stage status (SSE)."""
+async def rca_workflow(req: RCARequest, request: Request, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
+    """Root-cause analysis as a background run, streaming per-stage status (SSE)."""
     _admit_turn(request)
-    return StreamingResponse(
-        run_rca_events(req.question, req.asset),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return await _answer_run('rca', f"RCA: {req.asset or req.question[:60]}", req.model_dump(), idempotency_key)
 
 
 @router.post("/compliance")
-async def compliance_workflow(req: ComplianceRequest, request: Request) -> StreamingResponse:
-    """Compliance posture + at-risk propagation, streaming per-stage status (SSE)."""
+async def compliance_workflow(req: ComplianceRequest, request: Request, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
+    """Compliance posture + at-risk propagation as a background run, streaming per-stage status (SSE)."""
     _admit_turn(request)
-    return StreamingResponse(
-        run_compliance_events(req.question, req.rule, req.asset),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return await _answer_run('compliance', f"Compliance: {req.rule or req.asset or req.question[:60]}", req.model_dump(), idempotency_key)
+
+
+@router.get("/conversations")
+async def conversations_list(archived: bool = False) -> dict[str, Any]:
+    async with get_pool().acquire() as conn:
+        rows = await conn.fetch("""select id::text,title,scope,created_at,updated_at,archived from conversations
+            where archived=$1 order by updated_at desc limit 100""", archived)
+    return {'conversations': [{**dict(r), 'scope': json.loads(r['scope']) if r['scope'] else None} for r in rows]}
+
+
+@router.get("/conversations/{conversation_id}")
+async def conversation_get(conversation_id: Annotated[str, Path(pattern=_UUID)]) -> dict[str, Any]:
+    """Turns in order, each with its run's status."""
+    async with get_pool().acquire() as conn:
+        found = await conn.fetchrow("select id::text,title,scope,created_at,updated_at,archived from conversations where id=$1::uuid", conversation_id)
+        if found is None:
+            raise HTTPException(404, "Conversation not found")
+        turns = await conn.fetch("""select t.id,t.role,t.content,t.run_id,t.result,t.created_at,r.status as run_status
+            from conversation_turns t left join runs r on r.id=t.run_id where t.conversation_id=$1::uuid order by t.id""", conversation_id)
+    return {**dict(found), 'scope': json.loads(found['scope']) if found['scope'] else None,
+            'turns': [{**dict(t), 'result': json.loads(t['result']) if t['result'] else None} for t in turns]}
+
+
+@router.post("/conversations/{conversation_id}/archive")
+async def conversation_archive(conversation_id: Annotated[str, Path(pattern=_UUID)]) -> dict[str, Any]:
+    async with get_pool().acquire() as conn:
+        found = await conn.fetchval("update conversations set archived=true,updated_at=now() where id=$1::uuid returning id", conversation_id)
+    if found is None:
+        raise HTTPException(404, "Conversation not found")
+    return {'ok': True}
 
 
 # --- connectors (named data sources, incremental + accumulative sync) -------

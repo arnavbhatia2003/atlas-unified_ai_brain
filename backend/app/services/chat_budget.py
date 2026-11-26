@@ -321,7 +321,8 @@ async def google_call_group(requests, *, concurrency=3, estimates=None, reserved
     planned=[None]*len(requests)
     groups={}
     for i,provider in enumerate(providers):
-        groups.setdefault(provider,[]).append(i)
+        if provider!='fake':  # The test-only provider sends nothing, so it holds no provider reservation.
+            groups.setdefault(provider,[]).append(i)
     done=[]
     try:
         with fallback_pending(all(has_fallback(settings,r[0]) for r in requests)):

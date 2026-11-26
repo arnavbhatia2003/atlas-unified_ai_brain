@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import operator
 from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack, aclosing
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -33,9 +34,9 @@ from app.engine.graph.store import GraphStore
 from app.services.llm import get_answer_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
 from app.services.chat_budget import budget_run_id, budgeted_workflow
 from app.services.telemetry import corpus_fingerprint, prompt_version, staged_node
-from app.config import chat_chain, get_settings
+from app.config import chat_chain, get_settings, uses_fake_models
 
-from .base import emit, sse
+from .base import emit, pooled, run_durable, sse
 from .resolve_mention import resolve_mention
 from .retrieval import asset_facts, graph_neighborhood, save_workflow_run
 
@@ -122,7 +123,7 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
 
 
 class ComplianceState(TypedDict, total=False):
-    conn: Any
+    conn: Any  # Direct callers and tests only; checkpointed runs never store a connection (base.pooled).
     question: str
     rule_hint: str | None
     asset_hint: str | None
@@ -162,7 +163,7 @@ async def _asset_rule_status(
     return [{"rule": r["rule"], "satisfied": r["satisfied"]} for r in rows]
 
 
-def build_compliance_graph(reasoner: Reasoner = _default_reason) -> Any:
+def build_compliance_graph(reasoner: Reasoner = _default_reason, checkpointer=None) -> Any:
     async def resolve_scope(state: ComplianceState) -> dict[str, Any]:
         conn = state["conn"]
         rule_hint = (state.get("rule_hint") or "").strip()
@@ -273,7 +274,7 @@ def build_compliance_graph(reasoner: Reasoner = _default_reason) -> Any:
         return {"stages": ["assemble"], "result": result}
 
     g = StateGraph(ComplianceState)
-    for name, node in [("resolve_scope", resolve_scope), ("gather", gather), ("reason", reason), ("assemble", assemble)]:
+    for name, node in [("resolve_scope", pooled(resolve_scope)), ("gather", pooled(gather)), ("reason", reason), ("assemble", assemble)]:
         g.add_node(name, staged_node("compliance", name, node))
 
     g.add_edge(START, "resolve_scope")
@@ -281,17 +282,60 @@ def build_compliance_graph(reasoner: Reasoner = _default_reason) -> Any:
     g.add_edge("gather", "reason")
     g.add_edge("reason", "assemble")
     g.add_edge("assemble", END)
-    return g.compile()
+    return g.compile(checkpointer=checkpointer)
 
 
-_compiled = None
+_compiled = {}
 
 
-def get_compliance_graph() -> Any:
-    global _compiled
-    if _compiled is None:
-        _compiled = build_compliance_graph()
-    return _compiled
+def get_compliance_graph(checkpointer=None) -> Any:
+    if checkpointer not in _compiled:
+        _compiled[checkpointer] = build_compliance_graph(checkpointer=checkpointer)
+    return _compiled[checkpointer]
+
+
+async def compliance_events(question: str, rule_hint: str | None = None, asset_hint: str | None = None, *,
+                            run_id: str | None = None, checkpointer=None) -> AsyncIterator[dict]:
+    """Compliance events. With a checkpointer the graph is the run's thread: a restart skips finished nodes."""
+    from . import chat  # chat imports this module
+    from app.services.persistence import graph_is_current, GRAPH_PENDING_MESSAGE
+    config = {'configurable': {'thread_id': run_id}} if checkpointer else {}
+    resuming = checkpointer is not None and await checkpointer.aget_tuple(config) is not None
+    if not resuming:  # A checkpoint exists only after the guard passed.
+        guarded = await chat.workflow_guard('compliance', question, rule=rule_hint, asset=asset_hint)
+        if guarded:
+            yield {"step": "complete", "message": guarded["message"], "result": {**guarded, "narrative": None, "at_risk_assets": []}}
+            return
+    pool = get_pool()
+    async with AsyncExitStack() as held:
+        conn = await held.enter_async_context(pool.acquire())
+        await held.enter_async_context(conn.transaction(isolation="repeatable_read"))
+        if not await graph_is_current(conn):
+            yield {"step": "complete", "result": {"resolved": False, "message": GRAPH_PENDING_MESSAGE, "narrative": None, "at_risk_assets": []}}
+            return
+        state: ComplianceState = {"question": question, "rule_hint": rule_hint, "asset_hint": asset_hint, "stages": [],
+                                  **({} if checkpointer else {"conn": conn})}
+        if not resuming:
+            yield {"step": "start", "message": "Starting compliance analysis"}
+        metadata = {'atlas_run_id': budget_run_id(), 'atlas_run_kind': 'compliance', 'corpus_fingerprint': await corpus_fingerprint(conn),
+                    'prompt_versions': {'compliance': prompt_version(_SYSTEM)}, 'answer_chain': [f"{m} ({p})" for p, m in chat_chain(get_settings(), 'answer')]}
+        if checkpointer:
+            await held.aclose()  # Checkpointed nodes acquire their own connections.
+        final: dict[str, Any] | None = None
+        graph = get_compliance_graph(checkpointer) if checkpointer else get_compliance_graph()
+        async for chunk in graph.astream(None if resuming else state, config={**config, 'run_name': 'Atlas compliance', 'metadata': metadata},
+                                         stream_mode="custom", **({'durability': 'sync'} if checkpointer else {})):
+            if chunk.get("step") == "complete":
+                final = chunk.get("result")
+                if uses_fake_models(get_settings()):
+                    final['test_model'] = True
+            yield chunk
+        if checkpointer:
+            final = final or (await graph.aget_state(config)).values.get('result')
+            async with pool.acquire() as conn:
+                await save_workflow_run(conn, "compliance", question, final, asset=asset_hint, rule=rule_hint)
+        else:
+            await save_workflow_run(conn, "compliance", question, final, asset=asset_hint, rule=rule_hint)
 
 
 @budgeted_workflow(encode=sse)
@@ -301,32 +345,17 @@ async def run_compliance_events(
     asset_hint: str | None = None,
 ) -> AsyncIterator[str]:
     """Run compliance analysis, streaming per-stage status (SSE)."""
-    from . import chat  # chat imports this module
-    guarded = await chat.workflow_guard('compliance', question, rule=rule_hint, asset=asset_hint)
-    if guarded:
-        yield sse({"step": "complete", "message": guarded["message"], "result": {**guarded, "narrative": None, "at_risk_assets": []}})
-        return
-    pool = get_pool()
-    async with pool.acquire() as conn, conn.transaction(isolation="repeatable_read"):
-        from app.services.persistence import graph_is_current, GRAPH_PENDING_MESSAGE
-        if not await graph_is_current(conn):
-            yield sse({"step": "complete", "result": {"resolved": False, "message": GRAPH_PENDING_MESSAGE, "narrative": None, "at_risk_assets": []}})
-            return
-        state: ComplianceState = {
-            "conn": conn,
-            "question": question,
-            "rule_hint": rule_hint,
-            "asset_hint": asset_hint,
-            "stages": [],
-        }
-        yield sse({"step": "start", "message": "Starting compliance analysis"})
-        final: dict[str, Any] | None = None
-        metadata = {'atlas_run_id': budget_run_id(), 'atlas_run_kind': 'compliance', 'corpus_fingerprint': await corpus_fingerprint(conn),
-                    'prompt_versions': {'compliance': prompt_version(_SYSTEM)}, 'answer_chain': [f"{m} ({p})" for p, m in chat_chain(get_settings(), 'answer')]}
-        async for chunk in get_compliance_graph().astream(state, config={'run_name': 'Atlas compliance', 'metadata': metadata}, stream_mode="custom"):
-            if chunk.get("step") == "complete":
-                final = chunk.get("result")
-            yield sse(chunk)
-        await save_workflow_run(
-            conn, "compliance", question, final, asset=asset_hint, rule=rule_hint
-        )
+    async with aclosing(compliance_events(question, rule_hint, asset_hint)) as events:
+        async for event in events:
+            yield sse(event)
+
+
+async def run_compliance(row, emit_event) -> str:
+    """The durable `compliance` run handler."""
+    from app.services.checkpoints import get_checkpointer
+    request = json.loads(row['request'])
+    saver = await get_checkpointer()
+    status = await run_durable(row, emit_event, compliance_events(request.get('question', ''), request.get('rule'), request.get('asset'),
+                                                                  run_id=row['id'], checkpointer=saver))
+    await saver.adelete_thread(row['id'])  # A finished run needs no checkpoint; its events and result remain.
+    return status

@@ -51,9 +51,8 @@ def test_oversized_document_id_never_starts_chat(monkeypatch):
 
     async def unexpected_chat(*args, **kwargs):
         started.append(True)
-        yield 'data: {}\n\n'
 
-    monkeypatch.setattr(routes, 'run_chat_events', unexpected_chat)
+    monkeypatch.setattr(routes.job_registry, 'start', unexpected_chat)  # Chat turns start as runs (WP-04).
     app = FastAPI()
     app.include_router(routes.router)
     with TestClient(app) as client:

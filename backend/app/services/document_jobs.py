@@ -61,6 +61,17 @@ create table if not exists run_items (
     stage text, cursor jsonb, status text not null, attempts integer not null default 0, error_class text,
     updated_at timestamptz not null default now(), primary key(run_id,item_key)
 );
+create table if not exists conversations (
+    id uuid primary key default gen_random_uuid(), title text not null default '', scope jsonb,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+    archived boolean not null default false
+);
+create table if not exists conversation_turns (
+    id bigserial primary key, conversation_id uuid not null references conversations(id) on delete cascade,
+    role text not null check(role in ('user','assistant')), content text not null, run_id text, result jsonb,
+    created_at timestamptz not null default now()
+);
+create index if not exists conversation_turns_conversation on conversation_turns(conversation_id,id);
 """
 
 _LIVE = ('queued', 'running', 'waiting')
@@ -97,6 +108,10 @@ class _Paused(Exception):
     pass
 
 
+class _Repeated(Exception):
+    pass
+
+
 # kind -> (lane, handler). A handler is `async def handler(row, emit) -> 'done' | 'error'`;
 # `await emit(event, pausable=True)` marks an item boundary where a requested pause stops the run.
 HANDLERS = {}
@@ -107,6 +122,24 @@ def register(kind, lane):
         HANDLERS[kind] = (lane, handler)
         return handler
     return add
+
+
+@register('chat_turn', 'answer')
+async def _chat_turn(row, emit):
+    from app.workflows.chat import run_chat_turn
+    return await run_chat_turn(row, emit)
+
+
+@register('rca', 'answer')
+async def _rca(row, emit):
+    from app.workflows.rca import run_rca
+    return await run_rca(row, emit)
+
+
+@register('compliance', 'answer')
+async def _compliance(row, emit):
+    from app.workflows.compliance import run_compliance
+    return await run_compliance(row, emit)
 
 
 @register('document_reprocess', 'ingest')
@@ -184,6 +217,8 @@ class RunRegistry:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            from .checkpoints import close_checkpointer
+            await close_checkpointer()
         finally:
             if self._owner:
                 try:
@@ -196,24 +231,45 @@ class RunRegistry:
     def healthy(self):
         return bool(self._worker and not self._worker.done())
 
-    async def start(self, kind, label, items, *, extract_assets=False, force=False, idempotency_key=None):
+    async def start(self, kind, label, items, *, extract_assets=False, force=False, idempotency_key=None, request=None, conversation=None):
+        """conversation: {'id': existing id or None, 'scope': ...} adds the run as a user turn, in the same transaction."""
         if not self.healthy:
             raise JobUnavailable("Upload worker is unavailable; restart Atlas after checking database health")
         lane = HANDLERS[kind][0]
         inputs = [{"system": system, "filename": name, "data": base64.b64encode(data).decode("ascii")} for system, name, data in items]
+        existing = "select id,status,label,conversation_id from runs where idempotency_key=$1"
         async with self._pool.acquire() as conn:
-            if idempotency_key and (row := await conn.fetchrow("select id,status,label from runs where idempotency_key=$1", idempotency_key)):
-                return {"job_id": row["id"], "status": row["status"], "label": row["label"]}
-            if await conn.fetchval("select count(*) from runs where lane=$1 and status='queued'", lane) >= self._max_queued:
-                raise RunQueueFull(f"The {lane} queue holds {self._max_queued} runs; wait for one to finish")
-            job_id = await conn.fetchval("""insert into runs(id,kind,lane,label,status,inputs,extract_assets,force,idempotency_key)
-                values($1,$2,$3,$4,'queued',$5::jsonb,$6,$7,$8) on conflict(idempotency_key) do nothing returning id""",
-                uuid4().hex, kind, lane, label, json.dumps(inputs), extract_assets, force, idempotency_key)
-            if job_id is None:  # A concurrent repeat with the same key won the insert.
-                row = await conn.fetchrow("select id,status,label from runs where idempotency_key=$1", idempotency_key)
-                return {"job_id": row["id"], "status": row["status"], "label": row["label"]}
+            if idempotency_key and (row := await conn.fetchrow(existing, idempotency_key)):
+                return {"job_id": row["id"], "status": row["status"], "label": row["label"], "conversation_id": row["conversation_id"]}
+            try:
+                async with conn.transaction():
+                    if await conn.fetchval("select count(*) from runs where lane=$1 and status='queued'", lane) >= self._max_queued:
+                        raise RunQueueFull(f"The {lane} queue holds {self._max_queued} runs; wait for one to finish")
+                    conversation_id = None
+                    if conversation is not None:
+                        scope = json.dumps(conversation.get('scope'))
+                        if conversation.get('id'):
+                            found = await conn.fetchval("update conversations set scope=$2::jsonb,updated_at=now() where id=$1::uuid and not archived returning id",
+                                                        conversation['id'], scope)
+                        else:
+                            found = await conn.fetchval("insert into conversations(title,scope) values($1,$2::jsonb) returning id", label, scope)
+                        if found is None:
+                            raise LookupError("Conversation not found or archived")
+                        conversation_id = str(found)
+                    job_id = await conn.fetchval("""insert into runs(id,kind,lane,label,status,inputs,extract_assets,force,idempotency_key,request,conversation_id)
+                        values($1,$2,$3,$4,'queued',$5::jsonb,$6,$7,$8,$9::jsonb,$10) on conflict(idempotency_key) do nothing returning id""",
+                        uuid4().hex, kind, lane, label, json.dumps(inputs), extract_assets, force, idempotency_key,
+                        None if request is None else json.dumps(request), conversation_id)
+                    if job_id is None:
+                        raise _Repeated
+                    if conversation is not None:
+                        await conn.execute("insert into conversation_turns(conversation_id,role,content,run_id) values($1::uuid,'user',$2,$3)",
+                                           conversation_id, request['message'], job_id)
+            except _Repeated:  # A concurrent repeat with the same key won the insert; this attempt rolled back.
+                row = await conn.fetchrow(existing, idempotency_key)
+                return {"job_id": row["id"], "status": row["status"], "label": row["label"], "conversation_id": row["conversation_id"]}
         self._wake.set()
-        return {"job_id": job_id, "status": "queued", "label": label}
+        return {"job_id": job_id, "status": "queued", "label": label, "conversation_id": conversation_id}
 
     async def get(self, job_id):
         async with self._pool.acquire() as conn:
@@ -234,8 +290,8 @@ class RunRegistry:
             if await conn.fetchval("select count(*) from runs where lane=(select lane from runs where id=$1) and status='queued'", job_id) >= self._max_queued:
                 raise RunQueueFull(f"The queue holds {self._max_queued} runs; wait for one to finish")
             new_id = uuid4().hex
-            row = await conn.fetchrow("""insert into runs(id,kind,lane,label,status,inputs,extract_assets,force,parent_id,idempotency_key)
-                select $2,kind,lane,label,'queued',inputs,extract_assets,force,id,$3 from runs where id=$1
+            row = await conn.fetchrow("""insert into runs(id,kind,lane,label,status,inputs,extract_assets,force,parent_id,idempotency_key,request,conversation_id)
+                select $2,kind,lane,label,'queued',inputs,extract_assets,force,id,$3,request,conversation_id from runs where id=$1
                 returning label""", job_id, new_id, idempotency_key)
             await conn.execute("insert into run_events(job_id,event) values($1,$2::jsonb)", new_id,
                 json.dumps({'step': 'retry', 'message': 'Retrying retained input; the previous attempt remains available', 'previous_job_id': job_id}))
@@ -315,7 +371,7 @@ class RunRegistry:
             await self._add(row['id'], {'step': 'error', 'message': 'Upload job reached its processing deadline; retained inputs and already saved originals remain available. Review the job before retrying explicitly.'})
             status = 'error'
         except Exception as exc:
-            await self._add(row["id"], {"step": "error", "message": f"Ingestion failed ({type(exc).__name__}); inputs retained"})
+            await self._add(row["id"], {"step": "error", "message": f"{'Ingestion' if row['lane'] == 'ingest' else 'Run'} failed ({type(exc).__name__}); inputs retained"})
             status = "error"
         async with self._pool.acquire() as conn:
             await conn.execute("""update runs set status=$2,pause_requested=false,

@@ -249,6 +249,12 @@ def completion_exhausted(raw) -> bool:
 
 def _build(model: str, temperature: float, max_tokens: int = 1024, *, thinking_level: str | None = None, provider: str | None = None) -> BaseChatModel:
     settings = get_settings()
+    if (provider or model_provider(settings, model)) == "fake":
+        from app.config import fake_models_allowed
+        from app.services.fake_model import FakeChatModel
+        if not fake_models_allowed(settings):
+            raise ValueError("fake: models need ATLAS_ALLOW_FAKE_MODELS=true and ATLAS_ACCESS_MODE=local")
+        return FakeChatModel(model)
     if (provider or model_provider(settings, model)) == "google_genai":
         if not settings.gemini_api_key.get_secret_value():
             raise ValueError("GEMINI_API_KEY is required for the Gemini Developer API")
@@ -301,7 +307,7 @@ def _has_visual_input(messages) -> bool:
                for message in messages if not isinstance(message.content, str) for block in message.content)
 
 
-_CARRIED_BLOCKS = {'nvidia': ('text', 'image_url'), 'google_genai': ('text', 'file', 'image', 'image_url', 'media')}
+_CARRIED_BLOCKS = {'nvidia': ('text', 'image_url'), 'google_genai': ('text', 'file', 'image', 'image_url', 'media'), 'fake': ('text',)}
 # Super VL read a sideways handwritten scan better with turned copies (evaluation-results/remaining-fixes-20261125/ocr).
 _ROTATIONS_NOTE = ('Derived copies of the same original page follow, turned 90 degrees clockwise and counterclockwise; '
                    'read the upright one. They are not separate sources; cite the original page.')
@@ -417,12 +423,12 @@ class ModelChain:
         self.members = chat_chain(get_settings(), role)
         # Group reservations plan for the first member; a fallback admits its own call.
         self.model = self.members[0][1]
-        self.max_tokens = max_tokens[self.members[0][0]]
+        self.max_tokens = max_tokens.get(self.members[0][0], 4096)  # The test-only fake provider has no limit entry.
         self._clients = {}
 
     def _client(self, provider, model):
         if (provider, model) not in self._clients:
-            self._clients[provider, model] = _build(model, self.temperature, self.limits[provider], thinking_level=self.thinking_level, provider=provider)
+            self._clients[provider, model] = _build(model, self.temperature, self.limits.get(provider, 4096), thinking_level=self.thinking_level, provider=provider)
         return self._clients[provider, model]
 
     def _eligible(self, messages):

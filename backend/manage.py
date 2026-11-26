@@ -49,7 +49,9 @@ async def run(action, document_id=None, job_output=None):
                 # The schema is additive; upgrade also renames the upload queue to the run queue in place.
                 async with conn.transaction():
                     await conn.execute((Path(__file__).parent / "app/db/schema.sql").read_text(encoding="utf-8"))
-                print("Database schema applied. Existing records retained.")
+                from app.services.checkpoints import setup_checkpoints
+                await asyncio.to_thread(setup_checkpoints, settings.database_url)
+                print("Database schema and graph checkpoint tables applied. Existing records retained.")
                 return 0
             vector = await conn.fetchval("select exists(select 1 from pg_extension where extname='vector')")
             tables = await conn.fetchval("select to_regclass('public.source_records') is not null and to_regclass('public.document_chunks') is not null and to_regclass('public.run_stages') is not null")

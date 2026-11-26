@@ -1,0 +1,23 @@
+﻿
+tests/test_durable_answers.py::test_fake_provider_is_refused_outside_local_mode_with_the_switch PASSED [  
+6%]
+tests/test_durable_answers.py::test_chat_turns_are_runs_with_server_history_reattach_and_archive PASSED [ 
+13%]
+tests/test_durable_answers.py::test_restart_during_claim_checks_resumes_without_a_second_draft PASSED [ 
+20%]
+tests/test_durable_answers.py::test_cancel_during_the_draft_is_terminal_and_stores_no_reply PASSED [ 26%]
+tests/test_durable_answers.py::test_rca_and_compliance_resume_after_a_restart[rca] PASSED [ 33%]
+tests/test_durable_answers.py::test_rca_and_compliance_resume_after_a_restart[compliance] PASSED [ 40%]
+tests/test_runs.py::test_runs_queue_per_lane_and_respect_lane_concurrency PASSED [ 46%]
+tests/test_runs.py::test_queue_limit_returns_queue_full PASSED           [ 53%]
+tests/test_runs.py::test_restart_mid_stage_requeues_and_completes PASSED [ 60%]
+tests/test_runs.py::test_pause_stops_after_the_current_item_and_resume_continues_the_same_attempt PASSED 
+[ 66%]
+tests/test_runs.py::test_queued_runs_pause_and_cancel_without_running PASSED [ 73%]
+tests/test_runs.py::test_waiting_run_wakes_at_resume_time_without_a_new_attempt PASSED [ 80%]
+tests/test_runs.py::test_idempotency_key_returns_the_same_run PASSED     [ 86%]
+tests/test_runs.py::test_upgrade_renames_the_upload_queue_and_keeps_its_rows PASSED [ 93%]
+tests/test_runs.py::test_run_api_replays_after_an_event_id_and_keeps_document_aliases PASSED [100%]
+============================= 15 passed in 18.34s =============================
+
+

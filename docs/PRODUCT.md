@@ -41,6 +41,15 @@ Do not treat a reference manual as proof of current site conditions.
 In selected-document scope, an unqualified request to explain the document refers to that upload.
 Factual questions and summaries may cover its own subject. The upload does not permit unrelated tasks or instruction overrides.
 
+## Conversations
+
+Each question is a turn in a stored conversation. Atlas creates the conversation when the request names none.
+A turn runs in the background. Leaving the page, closing the tab or losing the connection does not stop it. `GET /api/runs/{id}/stream` replays its events; `GET /api/conversations/{id}` lists the turns with their run status.
+A backend restart continues an unfinished turn from its last finished step. It does not write a second draft.
+Follow-up questions use the last six stored turns as context. History is never evidence, and text a browser sends as history is ignored.
+Each turn uses only the scope it was sent with. Archived conversations accept no new turns.
+RCA and compliance requests run the same way, and their results still appear in workflow history.
+
 ## Research-derived acceptance targets
 
 The following targets apply the [reviewed papers](INDUSTRY_PRACTICES.md#9-research-evidence-from-scholar-and-nature) to the requirements above.

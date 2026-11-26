@@ -1,0 +1,32 @@
+{
+  "wp": "WP-04",
+  "title": "Durable chat, RCA and compliance, conversations and the test provider",
+  "base_commit": "f07fb2ebac12035bd6153cabe30c0ddeec4f83b9",
+  "date": "2026-11-26",
+  "gate": "PASSED",
+  "gate_criteria": "WP tests pass twice; the meaning of the existing chat contract tests is unchanged",
+  "first_failed_stage": null,
+  "backend_suite": {"run1": "886 passed", "run2": "886 passed", "baseline_at_base": "880 passed (WP-03 commit message)"},
+  "new_regressions": {
+    "file": "backend/tests/test_durable_answers.py",
+    "count": 6,
+    "on_base": "collection error: ModuleNotFoundError app.services.fake_model (base code at f07fb2e extracted with git archive, same venv and test database)",
+    "after": "6 passed"
+  },
+  "existing_test_changes": [
+    "tests/test_document_scope.py::test_oversized_document_id_never_starts_chat now patches routes.job_registry.start instead of the removed routes.run_chat_events import; it still asserts HTTP 422 and that no chat started"
+  ],
+  "scenarios": {
+    "B11": "restart during claim checks resumes; draft count 1, 'draft' started stage rows 1, one start and one complete event",
+    "B12": "offline part: an Idempotency-Key repeat returns the same run; /api/runs/{id}/stream replays the same event IDs as the chat response. Two-tab browser check is WP-05",
+    "B14": "offline part: rca and compliance runs resume after a restart without repeating finished nodes and still save workflow_runs. Browser navigation check is WP-05",
+    "C12": "second turn received the stored first user and assistant turns as history",
+    "C13": "a later turn with a new document scope used that scope (reported the missing document), not the conversation's earlier scope",
+    "G08": "forged client history was ignored; history came from conversation_turns"
+  },
+  "deviation_recorded": "PostgresSaver (same pinned package 3.2.1) run in worker threads on its own psycopg pool instead of AsyncPostgresSaver: psycopg async mode refuses Windows' ProactorEventLoop, which uvicorn uses on Windows and which Atlas's page-rendering and gh subprocesses require. Recorded in SYSTEM.md.",
+  "dependency": "langgraph-checkpoint-postgres==3.2.1 installed in backend/.venv with --no-deps; pip dry-run confirmed every dependency already satisfied by current pins (langgraph-checkpoint 4.3.1, psycopg 3.3.4, psycopg-pool 3.3.1, orjson 3.11.9)",
+  "schema": "manage.py upgrade applied to the test database (conversations, conversation_turns, checkpoint tables)",
+  "frontend": "unchanged; lint/build not required",
+  "live_calls": {"nvidia": 0, "google": 0, "other": 0}
+}
