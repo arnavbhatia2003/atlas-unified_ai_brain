@@ -182,7 +182,7 @@ def test_http_invalid_upload_is_rejected_or_retained_for_retry(monkeypatch,filen
             import base64
             conn=await asyncpg.connect(get_settings().database_url)
             try:
-                inputs=json.loads(await conn.fetchval('select inputs from document_jobs where id=$1',job))
+                inputs=json.loads(await conn.fetchval('select inputs from runs where id=$1',job))
                 assert base64.b64decode(inputs[0]['data'],validate=True)==data
             finally: await conn.close()
         asyncio.run(inspect())
@@ -190,11 +190,11 @@ def test_http_invalid_upload_is_rejected_or_retained_for_retry(monkeypatch,filen
 
 def test_http_unavailable_upload_worker_returns_503_without_queuing(monkeypatch):
     from app.main import app
-    from app.services.document_jobs import JobRegistry
+    from app.services.document_jobs import RunRegistry
     monkeypatch.setenv('DOCLING_ENABLED','false')
     with TestClient(app,base_url='http://127.0.0.1',client=('127.0.0.1',12345)) as client:
         before=client.get('/api/documents/jobs').json()['jobs']
-        monkeypatch.setattr(JobRegistry,'healthy',property(lambda self:False))
+        monkeypatch.setattr(RunRegistry,'healthy',property(lambda self:False))
         response=client.post('/api/documents/ingest',files={'files':('source.pdf',b'%PDF-1.7\nsource','application/pdf')})
         assert response.status_code==503 and 'worker is unavailable' in response.json()['detail']
         assert client.post('/api/documents/jobs/not-admitted/retry').status_code==503
@@ -219,7 +219,7 @@ def test_health_alerts_on_failed_jobs_provider_cooldown_and_quota_pressure(monke
         models=client.get('/api/health').json()['checks']['models']
         assert models['checked'] and not models['ok'] and set(models['unchecked'])=={'nvidia','google_genai'}
         try:
-            asyncio.run(database("insert into document_jobs(id,kind,label,status,inputs,finished_at) values($1,'upload','Alert case','error','[]',now())",job))
+            asyncio.run(database("insert into runs(id,kind,label,status,inputs,finished_at) values($1,'document_ingest','Alert case','error','[]',now())",job))
             asyncio.run(database("""insert into chat_model_attempts(run_id,model,status,reserved_tokens,provider_status,provider)
                 select $1,$2,case when n=1 then 'failed' else 'succeeded' end,10,case when n=1 then 429 end,'google_genai' from generate_series(1,16) n""",job,model))
             response=client.get('/api/health')
@@ -236,7 +236,7 @@ def test_health_alerts_on_failed_jobs_provider_cooldown_and_quota_pressure(monke
             assert response.status_code==200 and response.json()['checks']['alerts']=={'ok':False,'error_type':'RuntimeError'}
         finally:
             asyncio.run(database('delete from chat_model_attempts where model=$1',model))
-            asyncio.run(database('delete from document_jobs where id=$1',job))
+            asyncio.run(database('delete from runs where id=$1',job))
 
 
 @pytest.mark.parametrize('character',['\x00','\x17','\x1b','\x7f'])
@@ -435,10 +435,10 @@ def test_hosted_server_path_ingestion_is_disabled(monkeypatch):
 
 def test_durable_job_restart_cancellation_and_single_worker(monkeypatch):
     from app.services import document_ingest
-    from app.services.document_jobs import JobRegistry, JobBusy
+    from app.services.document_jobs import RunRegistry
     async def scenario():
         pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=5, timeout=5)
-        first, recovered, competing = JobRegistry(), JobRegistry(), JobRegistry()
+        first, recovered, competing = RunRegistry(), RunRegistry(), RunRegistry()
         seen = asyncio.Event()
         calls = []
         async def ingest(items, **options):
@@ -453,25 +453,28 @@ def test_durable_job_restart_cancellation_and_single_worker(monkeypatch):
         try:
             await first.initialize(pool)
             with pytest.raises(RuntimeError, match='Another'): await competing.initialize(pool)
-            job = await first.start('upload', 'Test document', [('test', 'test.pdf', b'original bytes')])
+            job = await first.start('document_ingest', 'Test document', [('test', 'test.pdf', b'original bytes')])
             jid = job['job_id']
             await asyncio.wait_for(seen.wait(), 5)
-            with pytest.raises(JobBusy): await first.start('upload', 'Concurrent', [('test', 'other.pdf', b'other')])
+            # A second upload while one runs is queued, not refused (U04).
+            queued = await first.start('document_ingest', 'Concurrent', [('test', 'other.pdf', b'other')])
+            assert queued['status'] == 'queued' and (await first.get(queued['job_id']))['status'] == 'queued'
             await first.close()
             await recovered.initialize(pool)
             events = await asyncio.wait_for(_events(recovered.stream(jid)), 8)
             assert events[-1]['status'] == 'done'
             assert any(e['step'] == 'recovered' for e in events)
-            assert calls == [[('test', 'test.pdf', b'original bytes')]]*2
+            assert (await asyncio.wait_for(_events(recovered.stream(queued['job_id'])), 8))[-1]['status'] == 'done'
+            assert calls == [[('test', 'test.pdf', b'original bytes')]]*2 + [[('test', 'other.pdf', b'other')]]
             async with pool.acquire() as conn:
-                assert await conn.fetchval('select inputs is null from document_jobs where id=$1', jid)
+                assert await conn.fetchval('select inputs is null from runs where id=$1', jid)
             seen.clear()
             async def blocked(items, **options):
                 yield {'step': 'saved', 'message': 'Saved'}
                 seen.set()
                 await asyncio.Event().wait()
             monkeypatch.setattr(document_ingest, 'ingest_documents_events', blocked)
-            cancelled = await recovered.start('upload', 'Cancelled', [('test', 'cancel.pdf', b'cancel')])
+            cancelled = await recovered.start('document_ingest', 'Cancelled', [('test', 'cancel.pdf', b'cancel')])
             await asyncio.wait_for(seen.wait(), 5)
             assert await recovered.cancel(cancelled['job_id'])
             assert (await recovered.get(cancelled['job_id']))['status'] == 'cancelled'
@@ -481,7 +484,7 @@ def test_durable_job_restart_cancellation_and_single_worker(monkeypatch):
             await recovered.close()
             if first._owner: await first.close()
             async with pool.acquire() as conn:
-                await conn.execute("delete from document_jobs where label in ('Test document','Cancelled')")
+                await conn.execute("delete from runs where label in ('Test document','Concurrent','Cancelled')")
             await pool.close()
     asyncio.run(scenario())
 
@@ -637,9 +640,9 @@ def test_topic_guard_still_precedes_stale_graph_guard(monkeypatch):
 
 
 def test_unavailable_upload_worker_cannot_accept_a_job_that_will_never_run():
-    from app.services.document_jobs import JobRegistry, JobUnavailable
+    from app.services.document_jobs import RunRegistry, JobUnavailable
     with pytest.raises(JobUnavailable):
-        asyncio.run(JobRegistry().start('upload','Not admitted',[('test','test.pdf',b'bytes')]))
+        asyncio.run(RunRegistry().start('document_ingest','Not admitted',[('test','test.pdf',b'bytes')]))
 
 
 def test_eight_document_batch_is_admitted_without_loading_a_parser(monkeypatch):
@@ -661,17 +664,17 @@ def test_eight_document_batch_is_admitted_without_loading_a_parser(monkeypatch):
 
 def test_failed_upload_retry_retains_old_job_and_replays_saved_inputs(monkeypatch):
     from app.services import document_ingest
-    from app.services.document_jobs import JobRegistry, JobBusy
+    from app.services.document_jobs import RunRegistry, JobBusy
     async def scenario():
         pool = await asyncpg.create_pool(get_settings().database_url, min_size=1, max_size=5, timeout=5)
-        registry, ids, calls = JobRegistry(), [], []
+        registry, ids, calls = RunRegistry(), [], []
         async def ingest(items, **options):
             calls.append((items, options))
             yield {'step': 'doc_error' if len(calls) == 1 else 'done', 'message': 'Controlled failure' if len(calls) == 1 else 'Finished'}
         monkeypatch.setattr(document_ingest, 'ingest_documents_events', ingest)
         try:
             await registry.initialize(pool)
-            first = await registry.start('upload', 'Retry test', [('test', 'source.pdf', b'original bytes')])
+            first = await registry.start('document_ingest', 'Retry test', [('test', 'source.pdf', b'original bytes')])
             ids.append(first['job_id'])
             assert (await _events(registry.stream(ids[0])))[-1]['status'] == 'error'
             second = await registry.retry(ids[0])
@@ -683,11 +686,11 @@ def test_failed_upload_retry_retains_old_job_and_replays_saved_inputs(monkeypatc
             with pytest.raises(JobBusy): await registry.retry(ids[1])
             assert await registry.retry('missing-job') is None
             async with pool.acquire() as conn:
-                assert await conn.fetchval('select inputs is not null from document_jobs where id=$1', ids[0])
-                assert await conn.fetchval('select inputs is null from document_jobs where id=$1', ids[1])
+                assert await conn.fetchval('select inputs is not null from runs where id=$1', ids[0])
+                assert await conn.fetchval('select inputs is null from runs where id=$1', ids[1])
         finally:
             await registry.close()
-            async with pool.acquire() as conn: await conn.execute('delete from document_jobs where id=any($1::text[])', ids)
+            async with pool.acquire() as conn: await conn.execute('delete from runs where id=any($1::text[])', ids)
             await pool.close()
     asyncio.run(scenario())
 
@@ -727,23 +730,23 @@ def test_connector_removal_cannot_report_success_after_publication_failure(monke
 
 
 def test_repeatedly_interrupted_job_is_terminal_instead_of_a_restart_loop():
-    from app.services.document_jobs import JobRegistry, JOB_SQL
+    from app.services.document_jobs import RunRegistry, RUN_SQL
     async def scenario():
         pool=await asyncpg.create_pool(get_settings().database_url,min_size=1,max_size=5,timeout=5)
-        registry=JobRegistry();jid=uuid4().hex
+        registry=RunRegistry();jid=uuid4().hex
         try:
             async with pool.acquire() as conn:
-                await conn.execute(JOB_SQL)
-                await conn.execute("insert into document_jobs(id,kind,label,status,inputs,attempts) values($1,'upload','Restart limit','running','[]',3)",jid)
+                await conn.execute(RUN_SQL)
+                await conn.execute("insert into runs(id,kind,label,status,inputs,attempts) values($1,'document_ingest','Restart limit','running','[]',3)",jid)
             await registry.initialize(pool)
             assert (await registry.get(jid))['status']=='error'
             events=await _events(registry.stream(jid))
             assert any('limit reached' in event.get('message','') for event in events)
             async with pool.acquire() as conn:
-                assert await conn.fetchval('select inputs is not null from document_jobs where id=$1',jid)
+                assert await conn.fetchval('select inputs is not null from runs where id=$1',jid)
         finally:
             await registry.close()
-            async with pool.acquire() as conn: await conn.execute('delete from document_jobs where id=$1',jid)
+            async with pool.acquire() as conn: await conn.execute('delete from runs where id=$1',jid)
             await pool.close()
     asyncio.run(scenario())
 

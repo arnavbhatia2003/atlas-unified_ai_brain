@@ -353,7 +353,8 @@ The repaired SDK path generated the retained synthetic procedure with 3.6 Flash 
 
 ## Runtime and design decisions
 
-- Use one FastAPI process. A Postgres advisory lock enforces one upload worker; a separate database lock serialises graph rebuilds. Jobs, inputs and replayable events survive process restarts. Completed inputs are cleared; failed/cancelled inputs and job history are retained for 30 days.
+- Use one FastAPI process. A Postgres advisory lock enforces one run owner; a separate database lock serialises graph rebuilds. Jobs, inputs and replayable events survive process restarts. Completed inputs are cleared; failed/cancelled inputs and job history are retained for 30 days.
+- Run queue (D-02, WP-03). Long work is a row in `runs` with lane ingest (one at a time) or answer (CHAT_MAX_CONCURRENT_RUNS, default 2). An HTTP request creates a run or attaches to one; it never owns the work. Handlers register by kind; WP-03 registers document_ingest and document_reprocess, and later work packages add the other kinds. Statuses are queued, running, waiting (resume_at, wait_reason), paused, cancelled, done and error. Startup returns running runs to queued and fails a run on its third interruption. A claim counts an attempt only for a queued run, so waking a waiting run or resuming a paused one is not a new attempt. Pause takes effect at an item boundary the handler marks; resume re-enters the handler, and documents already saved are skipped by content hash. Per-item stage cursors in `run_items` come with WP-07.
 - Keep raw evidence separate from derived graph data.
 - Keep the existing LangGraph workflows. Do not add an unrestricted agent with equipment or shell tools.
 - Use installed parsers. CSV uses Python's standard library; XLSX uses openpyxl without formula execution.

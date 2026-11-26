@@ -249,6 +249,16 @@ Apply the additive `run_stages` table with `backend/manage.py init-db` before re
 - `GET /api/metrics/summary?hours=24` (1 to 720 hours) is read-only SQL over `run_stages` and `chat_model_attempts`. It returns per-stage p50 and p95 duration, counts by stage, status and error class, failed provider attempts by model and HTTP status, runs, calls and tokens per run kind, and the cache hit rate.
 - `GET /api/runs/{run_id}/stages` returns one run's timeline and its first failed stage. evaluate.py records that stage and its taxonomy class per case as `first_failed_stage` and `failure_class`.
 
+### Run controls
+
+Run `backend/manage.py upgrade` before restarting an existing installation. It renames `document_jobs` to `runs` and `document_job_events` to `run_events` in place, keeps every row and event, and adds the run columns and `run_items`. Startup applies the same idempotent statements.
+- Long work is a run in one of two lanes. The ingest lane runs one run at a time. The answer lane runs up to CHAT_MAX_CONCURRENT_RUNS (default 2). Each lane queues up to RUNS_MAX_QUEUED (default 20) runs; a full queue returns HTTP 429. A second upload while one runs is queued, not refused.
+- `GET /api/runs` (filters `lane`, `status`, `kind`) and `GET /api/runs/{id}` list runs. `GET /api/runs/{id}/stream` is SSE with the run_events ID as each event's `id:`. It replays after the `Last-Event-ID` header or the `after` query value and sends a heartbeat after 15 s without events.
+- `POST /api/runs/{id}/cancel` stops a queued, waiting, paused or running run; a running run's task is cancelled. `/pause` pauses a queued or waiting run now, and a running run after its current item. `/resume` continues a paused run without counting a new attempt; saved documents are skipped by content hash. `/retry` creates a linked new run (parent_id) from retained input.
+- A stage that raises `RunWaiting(resume_at, reason)` sets the run to waiting and emits a `waiting` event; the worker continues it at resume_at.
+- Upload, server-path, reprocess and retry requests accept an `Idempotency-Key` header (1–200 printable ASCII characters). A repeat with the same key returns the same run.
+- The `/api/documents/jobs` endpoints remain aliases for ingest-lane runs until the UI switches.
+
 ### Planned trace and release record
 
 Status: per-attempt lineage is implemented and three actual attempts were read back on 4 November, including two 503 failures. Complete retrieval lineage, cost accounting, successful-workflow coverage and other failure classes still need verification or instrumentation.
@@ -438,7 +448,7 @@ The observed Hugging Face message about unauthenticated downloads is a public-mo
 
 The 4 November local browser experiment verified multipart selection of eight public PDFs, all three upload limits, deduplication, stream reconnect, navigation/reload, cancellation, explicit retry and abrupt backend restart. Original HTTP hashes matched. Hosted inference and tracing were blocked; this is T18 recovery evidence, not a successful answer. Reports: evaluation-results/browser-recovery-20261104/. Native-only job messages now say Layout/OCR disabled instead of advertising Docling.
 
-Atlas upload jobs are different from those CLI jobs. Postgres retains their input and status. The browser can reconnect without resubmitting. After an error or explicit cancellation, Retry saved inputs starts a new linked job and keeps the previous attempt and events. Successfully saved documents are deduplicated; failed inputs remain until the existing 30-day job-retention cleanup. Concurrent jobs are rejected. No automatic retry loop or model-provider fallback is implied.
+Atlas upload jobs are different from those CLI jobs. Postgres retains their input and status. The browser can reconnect without resubmitting. After an error or explicit cancellation, Retry saved inputs starts a new linked job and keeps the previous attempt and events. Successfully saved documents are deduplicated; failed inputs remain until the existing 30-day job-retention cleanup. A second upload is queued until the running one finishes (see Run controls). No automatic retry loop or model-provider fallback is implied.
 
 Decision: prefer a personally owned GitHub Codespace for bounded parser comparisons if the student's Pro allowance is active. Use interactive Colab as the fallback for manual experiments. Neither is a production worker already integrated with Atlas. No account allowance was inspected and no cloud resource was provisioned by this review.
 
@@ -587,12 +597,12 @@ docker compose --env-file backend/.env -f deploy/docker-compose.yml up -d --buil
 The local examination does not require a gateway password. Keep it bound to 127.0.0.1 and configure the actual frontend origin.
 A different Vite port must be added to FRONTEND_ORIGINS. Do not use a wildcard to solve an origin error.
 
-Apply the schema before startup. Upload jobs and replayable events are stored in Postgres. A database lock enforces one active worker; a second API process fails startup. Restarted work resumes from retained inputs, skipping documents already processed. After three interrupted attempts, the job becomes an error and keeps its input; inspect it before manually re-uploading or reprocessing. Explicitly cancelled jobs stay cancelled. Re-upload or reprocess to retry a failed/cancelled job.
+Apply the schema before startup. Runs, their inputs and replayable events are stored in Postgres. A database lock enforces one active worker process; a second API process fails startup. Restarted work resumes from retained inputs, skipping documents already processed. After three interrupted attempts, the job becomes an error and keeps its input; inspect it before manually re-uploading or reprocessing. Explicitly cancelled jobs stay cancelled. Re-upload or reprocess to retry a failed/cancelled job.
 Successful jobs clear their queued input bytes after the original document is retained. Failed/cancelled inputs and job history are kept for 30 days and pruned on startup. These inputs contain source files; protect database backups accordingly.
 A failed queue worker makes health return 503. Restart the service after resolving the database problem.
 `/api/health` also lists `checks.alerts` for the rolling 24 hours: failed upload jobs, failed provider attempts, a provider HTTP 429 cooldown and Google daily use at 80% or more of the local allowance. Alerts do not change the status code. They read only the local ledger, so other clients' usage and the actual account quota stay unknown.
 
-Original files and all queue data live in PostgreSQL. A backup must include document_parses, source revisions, review decisions, graph publication state and document_jobs/events, rather than only graph tables.
+Original files and all queue data live in PostgreSQL. A backup must include document_parses, source revisions, review decisions, graph publication state and runs, run_events and run_items, rather than only graph tables.
 Use pg_dump in custom format, then restore into a separate PostgreSQL instance with the same major version and required extensions. For local Compose, use `exec -T db pg_dump -U postgres -d atlas -Fc -f /tmp/atlas.dump`, then `cp db:/tmp/atlas.dump` to a protected local path, supplying the same Compose/environment flags.
 Do not pipe a binary backup through Windows PowerShell text redirection.
 

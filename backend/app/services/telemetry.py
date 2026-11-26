@@ -109,7 +109,11 @@ async def stage(run_id, kind, name, item=None, **meta):
     try:
         yield record
     except BaseException as exc:
-        record['status'], record['error_class'] = 'failed', error_class(exc, name)
+        from app.services.document_jobs import RunWaiting
+        if isinstance(exc, RunWaiting):
+            record['status'] = 'waiting'
+        else:
+            record['status'], record['error_class'] = 'failed', error_class(exc, name)
         raise
     finally:
         calls = tokens = None

@@ -45,7 +45,8 @@ async def run(action, document_id=None, job_output=None):
             return await reembed(settings)
         conn = await asyncpg.connect(settings.database_url, timeout=10)
         try:
-            if action == "init-db":
+            if action in ("init-db", "upgrade"):
+                # The schema is additive; upgrade also renames the upload queue to the run queue in place.
                 async with conn.transaction():
                     await conn.execute((Path(__file__).parent / "app/db/schema.sql").read_text(encoding="utf-8"))
                 print("Database schema applied. Existing records retained.")
@@ -110,7 +111,7 @@ async def reembed(settings):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "check-model", "init-db", "import-figure-hints", "reembed"))
+    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "import-figure-hints", "reembed"))
     parser.add_argument('--document-id', type=int)
     parser.add_argument('--job-output', type=Path)
     args = parser.parse_args()

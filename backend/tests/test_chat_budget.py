@@ -184,24 +184,24 @@ def test_standalone_runtime_workflows_cannot_bypass_operation_cap(monkeypatch,re
 
 @pytest.fixture
 def upload_environment(monkeypatch,review_environment):
-    from app.services.document_jobs import JobRegistry,JOB_SQL
+    from app.services.document_jobs import RunRegistry,RUN_SQL
     @asynccontextmanager
     async def environment(**overrides):
         async with review_environment(**overrides) as (pool,config):
-            registry=JobRegistry()
+            registry=RunRegistry()
             registry._pool=pool
             job_id=uuid4().hex
             async with pool.acquire() as conn:
-                await conn.execute(JOB_SQL)
-                row=await conn.fetchrow("""insert into document_jobs(id,kind,label,status,inputs)
-                    values($1,'upload','Controlled budget case','running',$2::jsonb) returning *""",
+                await conn.execute(RUN_SQL)
+                row=await conn.fetchrow("""insert into runs(id,kind,label,status,inputs)
+                    values($1,'document_ingest','Controlled budget case','running',$2::jsonb) returning *""",
                     job_id,json.dumps([{'system':'test','filename':'source.pdf','data':'b3JpZ2luYWwgYnl0ZXM='}]))
             try:
                 yield registry,row,pool,config
             finally:
                 await registry.close()
                 async with pool.acquire() as conn:
-                    await conn.execute('delete from document_jobs where id=$1',job_id)
+                    await conn.execute('delete from runs where id=$1',job_id)
     return environment
 
 
@@ -376,8 +376,8 @@ def test_upload_job_enforces_inference_cap_and_retains_inputs(monkeypatch,upload
             await registry._run(row)
             assert len(calls)==1
             async with pool.acquire() as conn:
-                job=await conn.fetchrow('select status,inputs from document_jobs where id=$1',row['id'])
-                events=[json.loads(r['event']) for r in await conn.fetch('select event from document_job_events where job_id=$1 order by id',row['id'])]
+                job=await conn.fetchrow('select status,inputs from runs where id=$1',row['id'])
+                events=[json.loads(r['event']) for r in await conn.fetch('select event from run_events where job_id=$1 order by id',row['id'])]
                 attempts=await conn.fetch('select provider,kind,status from chat_model_attempts where run_id=$1',row['id'])
             assert job['status']=='error' and job['inputs']==row['inputs']
             assert any(e['step']=='saved' for e in events) and any(e['step']=='budget_rejected' for e in events)
@@ -388,7 +388,7 @@ def test_upload_job_enforces_inference_cap_and_retains_inputs(monkeypatch,upload
 
 def test_upload_job_restart_keeps_prior_inference_allowance(monkeypatch,upload_environment):
     from app.services import document_ingest,rate_limit
-    from app.services.document_jobs import JobRegistry
+    from app.services.document_jobs import RunRegistry
     from app.services.embeddings import EmbeddingClient
     async def run():
         async with upload_environment(chat_provider='nvidia',chat_max_model_calls=1) as (first,row,pool,config):
@@ -407,11 +407,11 @@ def test_upload_job_restart_keeps_prior_inference_allowance(monkeypatch,upload_e
                 await asyncio.Event().wait()
             monkeypatch.setattr(document_ingest,'ingest_documents_events',ingest)
             async with pool.acquire() as conn:
-                await conn.execute("update document_jobs set status='queued' where id=$1",row['id'])
+                await conn.execute("update runs set status='queued' where id=$1",row['id'])
             await first.initialize(pool)
             await asyncio.wait_for(seen.wait(),5)
             await first.close()
-            recovered=JobRegistry()
+            recovered=RunRegistry()
             try:
                 await recovered.initialize(pool)
                 events=await asyncio.wait_for(_collect_events(recovered.stream(row['id'])),8)
@@ -419,7 +419,7 @@ def test_upload_job_restart_keeps_prior_inference_allowance(monkeypatch,upload_e
                 assert any(e['step']=='recovered' for e in events)
                 assert any('does not reset prior usage' in e.get('message','') for e in events)
                 async with pool.acquire() as conn:
-                    job=await conn.fetchrow('select inputs,attempts from document_jobs where id=$1',row['id'])
+                    job=await conn.fetchrow('select inputs,attempts from runs where id=$1',row['id'])
                     assert job['inputs']==row['inputs'] and job['attempts']==2
                     assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1',row['id'])==1
             finally:
@@ -445,8 +445,8 @@ def test_upload_job_deadline_closes_processing_and_retains_input(monkeypatch,upl
             monkeypatch.setattr(document_ingest,'ingest_documents_events',ingest)
             await asyncio.wait_for(registry._run(row),3)
             async with pool.acquire() as conn:
-                job=await conn.fetchrow('select status,inputs from document_jobs where id=$1',row['id'])
-                events=[json.loads(r['event']) for r in await conn.fetch('select event from document_job_events where job_id=$1',row['id'])]
+                job=await conn.fetchrow('select status,inputs from runs where id=$1',row['id'])
+                events=[json.loads(r['event']) for r in await conn.fetch('select event from run_events where job_id=$1',row['id'])]
             assert closed==[True] and job['status']=='error' and job['inputs']==row['inputs']
             assert any('processing deadline' in e.get('message','') for e in events)
     asyncio.run(run())
@@ -523,11 +523,11 @@ def test_native_pdf_custody_survives_upload_embedding_budget_rejection(monkeypat
             client._embedder=SimpleNamespace(max_batch_size=1,embed_documents=embed)
             monkeypatch.setattr(embeddings,'get_embedding_client',lambda:client)
             async with pool.acquire() as conn:
-                row=await conn.fetchrow('update document_jobs set inputs=$2::jsonb where id=$1 returning *',row['id'],inputs)
+                row=await conn.fetchrow('update runs set inputs=$2::jsonb where id=$1 returning *',row['id'],inputs)
             try:
                 await registry._run(row)
                 async with pool.acquire() as conn:
-                    job=await conn.fetchrow('select status,inputs from document_jobs where id=$1',row['id'])
+                    job=await conn.fetchrow('select status,inputs from runs where id=$1',row['id'])
                     for i,(name,data) in enumerate(sources):
                         saved=await conn.fetchrow('select id,status,parsed from document_parses where sha256=$1',sha256_of(data))
                         parsed=json.loads(saved['parsed'])

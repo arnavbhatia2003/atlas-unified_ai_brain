@@ -14,7 +14,7 @@ from typing import Any
 from typing import Annotated, Literal
 
 from asyncpg import UndefinedTableError
-from fastapi import APIRouter, File, Query, Request, UploadFile, HTTPException
+from fastapi import APIRouter, File, Header, Query, Request, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -26,7 +26,7 @@ from app.services import connectors, pipeline
 from app.services.document_ingest import (
     _clean_system_name,
 )
-from app.services.document_jobs import JobBusy, JobUnavailable, registry as job_registry
+from app.services.document_jobs import JobBusy, JobUnavailable, RunQueueFull, registry as job_registry
 from app.services.figure_hints import FIGURE_NUMBER, find_figure_pages
 from app.workflows.chat import run_chat_events
 from app.workflows.compliance import run_compliance_events
@@ -185,10 +185,14 @@ async def ingest(req: IngestRequest) -> StreamingResponse:
 async def _start_document_job(kind, label, items, **options):
     try:
         return await job_registry.start(kind, label, items, **options)
-    except JobBusy as exc:
-        raise HTTPException(409, str(exc)) from None
+    except RunQueueFull as exc:
+        raise HTTPException(429, str(exc)) from None
     except JobUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
+
+
+# A repeated request with the same key returns the run it created (double-click or network retry).
+_IdempotencyKey = Annotated[str | None, Header(alias='Idempotency-Key', min_length=1, max_length=200, pattern=r'^[\x21-\x7e]+$')]
 
 
 class IngestPathRequest(BaseModel):
@@ -197,7 +201,8 @@ class IngestPathRequest(BaseModel):
 
 
 @router.post("/documents/ingest")
-async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: bool = Query(False)) -> dict[str, Any]:
+async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: bool = Query(False),
+                           idempotency_key: _IdempotencyKey = None) -> dict[str, Any]:
     """Upload one or more PDFs. Reads the files within the request, then starts a
     BACKGROUND job (parse -> durable save -> extract -> resolve). Returns a job id
     immediately; the job keeps running even if the browser navigates away. Tail
@@ -205,8 +210,6 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
     items: list[tuple[str, str, bytes]] = []
     if not 1 <= len(files) <= _DOCUMENT_COUNT_LIMIT:
         raise HTTPException(400, "Upload between one and eight PDF/PNG/JPEG documents")
-    if await job_registry.running() is not None:
-        raise HTTPException(409, "An ingestion job is already running")
     total = 0
     for f in files:
         data = await f.read(_DOCUMENT_FILE_LIMIT + 1)  # must read while the request is open
@@ -222,7 +225,7 @@ async def documents_ingest(files: list[UploadFile] = File(...), extract_assets: 
     label = (
         items[0][1] if len(items) == 1 else f"{len(items)} documents"
     ) if items else "documents"
-    return await _start_document_job("upload", label, items, extract_assets=extract_assets)
+    return await _start_document_job("document_ingest", label, items, extract_assets=extract_assets, idempotency_key=idempotency_key)
 
 
 def _read_path_items(path: str) -> tuple[list[tuple[str, str, bytes]], str | None]:
@@ -264,7 +267,7 @@ def _read_path_items(path: str) -> tuple[list[tuple[str, str, bytes]], str | Non
 
 
 @router.post("/documents/ingest-path")
-async def documents_ingest_path(req: IngestPathRequest) -> dict[str, Any]:
+async def documents_ingest_path(req: IngestPathRequest, idempotency_key: _IdempotencyKey = None) -> dict[str, Any]:
     """Ingest PDFs from a server-side path (file or folder) as a BACKGROUND job.
     Returns a job id; tail via GET /documents/jobs/{id}/stream. Local-dev only."""
     from app.config import get_settings
@@ -275,21 +278,19 @@ async def documents_ingest_path(req: IngestPathRequest) -> dict[str, Any]:
     root = Path(__file__).resolve().parents[3]
     if not candidate.is_relative_to(root):
         raise HTTPException(403, "Server paths must stay inside the project folder; use PDF upload for other files")
-    if await job_registry.running() is not None:
-        raise HTTPException(409, "An ingestion job is already running")
     items, err = _read_path_items(str(candidate))
     if err:
         return {"error": err}
     import os
 
     label = os.path.basename(req.path.rstrip("/\\")) or req.path
-    return {**await _start_document_job("path", f"{label} ({len(items)} PDF)", items, extract_assets=req.extract_assets), "count": len(items)}
+    return {**await _start_document_job("document_ingest", f"{label} ({len(items)} PDF)", items, extract_assets=req.extract_assets, idempotency_key=idempotency_key), "count": len(items)}
 
 
 @router.get("/documents/jobs")
 async def documents_jobs() -> dict[str, Any]:
     """List ingestion jobs (so the UI can reconnect to one still running)."""
-    return {"jobs": await job_registry.list(), "running": await job_registry.running() is not None}
+    return {"jobs": await job_registry.list(lane="ingest"), "running": await job_registry.running() is not None}
 
 
 @router.get("/documents/jobs/{job_id}/stream")
@@ -318,16 +319,66 @@ async def documents_job_cancel(job_id: str) -> dict[str, Any]:
 
 
 @router.post("/documents/jobs/{job_id}/retry")
-async def documents_job_retry(job_id: str) -> dict[str, Any]:
+async def documents_job_retry(job_id: str, idempotency_key: _IdempotencyKey = None) -> dict[str, Any]:
     try:
-        job = await job_registry.retry(job_id)
+        job = await job_registry.retry(job_id, idempotency_key)
     except JobBusy as exc:
         raise HTTPException(409, str(exc)) from None
+    except RunQueueFull as exc:
+        raise HTTPException(429, str(exc)) from None
     except JobUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
     if job is None:
         raise HTTPException(404, "Ingestion job not found")
     return job
+
+
+# Run control API. The /documents/jobs endpoints above are aliases until the UI switches (WP-05).
+@router.get("/runs")
+async def runs_list(lane: Literal["ingest", "answer"] | None = None,
+                    status: Literal["queued", "running", "waiting", "paused", "done", "error", "cancelled"] | None = None,
+                    kind: str | None = Query(default=None, max_length=40, pattern=r"^[a-z_]+$")) -> dict[str, Any]:
+    return {"runs": await job_registry.list(lane=lane, status=status, kind=kind)}
+
+
+@router.get("/runs/{run_id}")
+async def runs_get(run_id: str) -> dict[str, Any]:
+    found = await job_registry.list(run_id=run_id)
+    if not found:
+        raise HTTPException(404, "Run not found")
+    return found[0]
+
+
+@router.get("/runs/{run_id}/stream")
+async def runs_stream(run_id: str, after: int = Query(default=0, ge=0, le=2**63 - 1),
+                      last_event_id: Annotated[str | None, Header(alias="Last-Event-ID", pattern=r"^\d{1,18}$")] = None) -> StreamingResponse:
+    """Replay events after Last-Event-ID (or `after`), then follow the run. Each event carries its event ID."""
+    if await job_registry.get(run_id) is None:
+        raise HTTPException(404, "Run not found")
+    async def frames():
+        async for event_id, event in job_registry.events(run_id, int(last_event_id) if last_event_id else after):
+            yield (f"id: {event_id}\n" if event_id else "") + pipeline.sse(event)
+    return StreamingResponse(frames(), media_type="text/event-stream", headers=_SSE_HEADERS)
+
+
+@router.post("/runs/{run_id}/cancel")
+async def runs_cancel(run_id: str) -> dict[str, Any]:
+    return {"ok": await job_registry.cancel(run_id)}
+
+
+@router.post("/runs/{run_id}/pause")
+async def runs_pause(run_id: str) -> dict[str, Any]:
+    return {"ok": await job_registry.pause(run_id)}
+
+
+@router.post("/runs/{run_id}/resume")
+async def runs_resume(run_id: str) -> dict[str, Any]:
+    return {"ok": await job_registry.resume(run_id)}
+
+
+@router.post("/runs/{run_id}/retry")
+async def runs_retry(run_id: str, idempotency_key: _IdempotencyKey = None) -> dict[str, Any]:
+    return await documents_job_retry(run_id, idempotency_key)
 
 
 @router.get("/documents")
@@ -414,16 +465,14 @@ class ReprocessRequest(BaseModel):
 
 
 @router.post("/documents/{document_id}/reprocess")
-async def reprocess_document(document_id: int, req: ReprocessRequest) -> dict[str, Any]:
+async def reprocess_document(document_id: int, req: ReprocessRequest, idempotency_key: _IdempotencyKey = None) -> dict[str, Any]:
     import base64
-    if await job_registry.running() is not None:
-        raise HTTPException(409, "An ingestion job is already running")
     async with get_pool().acquire() as conn:
         row = await conn.fetchrow("select system,filename,coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64') as original from document_parses where id=$1", document_id)
     if row is None or not row["original"]:
         raise HTTPException(404, "Original PDF unavailable; re-upload to reprocess")
     items = [(row["system"], row["filename"], base64.b64decode(row["original"], validate=True))]
-    return await _start_document_job("reprocess", row["filename"], items, extract_assets=req.extract_assets, force=True)
+    return await _start_document_job("document_reprocess", row["filename"], items, extract_assets=req.extract_assets, force=True, idempotency_key=idempotency_key)
 
 
 @router.get("/assets")

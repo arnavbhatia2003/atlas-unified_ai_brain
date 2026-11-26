@@ -553,7 +553,7 @@ async def operational_alerts(conn):
     settings = get_settings()
     alerts = [{'kind':'upload_failed','count':r['count'],'latest_job_id':r['latest']} for r in await conn.fetch(
         """select count(*) as count, (array_agg(id order by coalesce(finished_at,started_at) desc))[1] as latest
-           from document_jobs where status='error' and coalesce(finished_at,started_at) > now()-interval '24 hours'
+           from runs where lane='ingest' and status='error' and coalesce(finished_at,started_at) > now()-interval '24 hours'
            having count(*)>0""")]
     for r in await conn.fetch("""select provider, model, count(*) filter(where status='failed') as failed,
             coalesce(bool_or(provider_status=429),false) as cooling,

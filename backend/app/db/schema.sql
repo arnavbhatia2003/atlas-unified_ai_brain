@@ -270,20 +270,54 @@ create table if not exists graph_publication (
     published_at timestamptz not null default now()
 );
 
-create table if not exists document_jobs (
-    id text primary key, kind text not null, label text not null,
-    status text not null check(status in ('queued','running','done','error','cancelled')),
+-- Run queue (WP-03): the upload queue renamed in place, with ingest and answer lanes.
+do $$ begin
+    if to_regclass('document_jobs') is not null and to_regclass('runs') is null then
+        alter table document_jobs rename to runs;
+    end if;
+    if to_regclass('document_job_events') is not null and to_regclass('run_events') is null then
+        alter table document_job_events rename to run_events;
+    end if;
+end $$;
+create table if not exists runs (
+    id text primary key, kind text not null, label text not null, status text not null,
     inputs jsonb, extract_assets boolean not null default false, force boolean not null default false,
+    attempts integer not null default 0,
     started_at timestamptz not null default now(), finished_at timestamptz
 );
-create unique index if not exists document_jobs_one_active on document_jobs((true)) where status in ('queued','running');
-create table if not exists document_job_events (
-    id bigserial primary key, job_id text not null references document_jobs(id) on delete cascade,
+alter table runs add column if not exists attempts integer not null default 0;
+alter table runs add column if not exists lane text not null default 'ingest' check(lane in ('ingest','answer'));
+alter table runs add column if not exists conversation_id text;
+alter table runs add column if not exists request jsonb;
+alter table runs add column if not exists result jsonb;
+alter table runs add column if not exists stage text;
+alter table runs add column if not exists progress jsonb;
+alter table runs add column if not exists resume_at timestamptz;
+alter table runs add column if not exists wait_reason text;
+alter table runs add column if not exists pause_requested boolean not null default false;
+alter table runs add column if not exists cancel_requested boolean not null default false;
+alter table runs add column if not exists parent_id text;
+alter table runs add column if not exists idempotency_key text unique;
+do $$ begin
+    if not exists(select 1 from pg_constraint where conname='runs_status_check' and conrelid='runs'::regclass) then
+        alter table runs drop constraint if exists document_jobs_status_check;
+        alter table runs add constraint runs_status_check check(status in ('queued','running','waiting','paused','done','error','cancelled'));
+    end if;
+end $$;
+drop index if exists document_jobs_one_active;
+create index if not exists runs_lane_status on runs(lane,status,started_at);
+update runs set kind='document_ingest' where kind in ('upload','path');
+update runs set kind='document_reprocess' where kind='reprocess';
+create table if not exists run_events (
+    id bigserial primary key, job_id text not null references runs(id) on delete cascade,
     event jsonb not null
 );
-create index if not exists document_job_events_job on document_job_events(job_id,id);
-
-alter table document_jobs add column if not exists attempts integer not null default 0;
+create index if not exists document_job_events_job on run_events(job_id,id);
+create table if not exists run_items (
+    run_id text not null references runs(id) on delete cascade, item_key text not null, document_id bigint,
+    stage text, cursor jsonb, status text not null, attempts integer not null default 0, error_class text,
+    updated_at timestamptz not null default now(), primary key(run_id,item_key)
+);
 
 -- Reservations survive failures/restarts. No prompts, credentials or source bytes.
 create table if not exists chat_model_attempts (

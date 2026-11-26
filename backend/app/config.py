@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     # Hosted (gateway) mode only: chat, RCA and compliance turns per client.
     chat_max_turns_per_minute: int = Field(default=10, ge=1, alias="CHAT_MAX_TURNS_PER_MINUTE")
     chat_max_turns_per_day: int = Field(default=300, ge=1, alias="CHAT_MAX_TURNS_PER_DAY")
+    # Background runs: answer-lane concurrency (the ingest lane runs one at a time) and queued runs per lane.
+    chat_max_concurrent_runs: int = Field(default=2, ge=1, le=8, alias="CHAT_MAX_CONCURRENT_RUNS")
+    runs_max_queued: int = Field(default=20, ge=1, alias="RUNS_MAX_QUEUED")
     # Draft deadline: two 30 s Super VL attempts plus backoff (63 s) and room for the final member, whose slowest
     # measured response (a Hydrogen HTTP 503) took 71.7 s (evaluation-results/remaining-fixes-20261125/latency-01.json).
     chat_generation_timeout_seconds: int = Field(default=150, ge=1, le=360, alias="CHAT_GENERATION_TIMEOUT_SECONDS")
