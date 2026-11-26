@@ -908,7 +908,7 @@ Update a row only with a commit and retained evidence.
 |---|---|---|---|---|
 | 01 | Run telemetry and failure taxonomy | Done | 85aab69 | evaluation-results/wp01-telemetry-20261126/ |
 | 02 | Close the guardrail holes | Done | 60db46e | evaluation-results/wp02-guardrails-20261126/ |
-| 03 | Durable run framework | Not started | | |
+| 03 | Durable run framework | Done | 1432d54 | evaluation-results/wp03-durable-runs-20261126/ |
 | 04 | Durable chat, RCA, compliance and conversations | Not started | | |
 | 05 | Frontend background experience and truthful copy | Not started | | |
 | 06 | Provider lifecycle and waiting | Not started | | |
