@@ -4,7 +4,7 @@ Requested by the user on 26 November 2026. Owner: Arnav Bhatia. Written by the o
 
 This is the single ordered specification for the remaining work across the whole project: ingestion, the knowledge graph and canonical assets, chat, RCA, compliance, background processing, caching, guardrails and tracing. Implementing workflows carry out one work package (WP) at a time, in order, as written. TASKS.md keeps task status. The owning guides keep contracts and measurements.
 
-Contents: 1 How workflows use this plan · 2 What "robust" means · 3 How Atlas works today · 4 What the evidence shows · 5 Design decisions · 6 Work packages · 7 Scenario catalogue · 8 Acceptance targets · 9 Needs from the user or teacher · 10 Sources · Work package status.
+Contents: 1 How workflows use this plan · 2 What "robust" means · 3 How Atlas works today · 4 What the evidence shows · 5 Design decisions · 5A Models, tools and frameworks · 6 Work packages · 7 Scenario catalogue · 8 Acceptance targets · 9 Needs from the user or teacher · 10 Sources · Work package status.
 
 ## 1. How workflows use this plan
 
@@ -143,14 +143,11 @@ Statuses are queued, running, waiting (with resume_at and a reason), paused, can
 **D-05 Reading the input: a page router and measured extractors.**
 - Each page is classified from native PDF signals: native text, native with figures, table-heavy, scanned typed, handwriting suspected, existing OCR layer (low trust) or blank.
 - Native text stays the exact source for born-digital pages.
-- **Docling verdict.** Docling is not used for handwriting: its RapidOCR output read 1 of 32 fields. It is not a bottleneck on born-digital PDFs, because it is off there. For scans its cost is the Codespace transport (manual start, gh ssh, minutes per page), not accuracy on typed text. WP-08 decides whether it stays the default for typed scans.
-- **Candidates** for WP-08:
-  - NVIDIA Nemotron Parse on the hosted free endpoint. It returns markdown with layout classes, boxes, tables and charts, and NVIDIA permits commercial use.
-  - Docling in the Codespace (current).
-  - Super VL page transcription (current, 27 of 32 handwritten fields).
-  - Gemini 4 Hydrogen and Gemini 3.5 Flash-Lite transcription. Frontier models lead public cursive handwriting tests, while compact OCR models score lower on them.
-  - Only if the hosted options fall short: PaddleOCR-VL-1.6 (0.9B, Apache-2.0) or TeleOCR (about 1.2B, China Telecom, September 2026) in the Codespace. TeleOCR needs a licence check first: one source reports Apache-2.0 and another says its vision encoder inherits a research-only Qwen licence.
-- **Selection rule.** Per page class, take the highest field accuracy, then availability and latency. If a hosted extractor is within 2 points of Docling on typed scans and better on tables, it becomes the default and Docling becomes an optional fallback. Keep the losing measurements.
+- **Extractor chains (section 5A).** Scanned, table and figure pages and pages with an existing OCR layer: hosted Nemotron Parse (`nvidia/nemotron-3.5-parse`), then `nvidia/nemotron-ocr-v2`. Handwriting: Gemini 4 Hydrogen, then Gemini 3.5 Flash-Lite; non-public documents need the user's approval first. PaddleOCR is rejected.
+- **Why.** On 26 November Parse kept a handwritten table's values in their rows, and both NVIDIA readers read "112KT" where FMH-1 p54's OCR layer reads "112K". Hydrogen and Flash-Lite read 32 and 29 of 32 handwritten fields; Super VL with turned copies read 27. Frontier models also lead public cursive handwriting tests.
+- **Docling verdict.** Docling leaves the default path. Its RapidOCR output read 1 of 32 handwritten fields. On scans its cost is the Codespace transport (manual start, gh ssh, minutes per page). It stays an optional extractor that runs only after the user starts the Codespace, and the typed-scan baseline in WP-08.
+- **Confirmation.** The chains rest on two pages. WP-08 measures them against Docling on about 40 pages before WP-09 integrates them. Only if every hosted reader misses its gate: PaddleOCR-VL-1.6 (0.9B, Apache-2.0) or TeleOCR (about 1.2B, China Telecom, September 2026) in the Codespace, or one of the user-optional cloud readers in 5A. TeleOCR needs a licence check first: one source reports Apache-2.0 and another says its vision encoder inherits a research-only Qwen licence.
+- **Selection rule.** Per page class, take the highest field accuracy, then availability and latency. A hosted reader within 2 points of Docling wins, because Docling needs a manual start. Keep the losing measurements, and record a changed winner in 5A.
 - Every extraction is stored per page and never recomputed for the same page image, extractor, version and settings.
 - Derived text is labelled by kind (OCR, transcription or table). Checks of claims that cite derived text also receive the page image.
 - Handwriting is admitted as text only if the winner reaches 85% field accuracy. Otherwise handwritten pages stay visual evidence with a visible warning.
@@ -195,13 +192,106 @@ RCA and compliance pass the same layers. Server-side conversation history replac
 
 **D-12 Storage.** Original bytes move from the parse JSON to `document_originals`. List and status queries never read large JSON.
 
-**D-13 Providers.** Keep the current chains. Background runs wait when every member is cooling, retired or out of daily allowance. Interactive turns wait up to a bound with a visible resume time, then finish as background runs. Model preflight runs at startup, every six hours and before live runs. No paid fallback and no key or account switching.
+**D-13 Providers.** Use the section 5A chains; the chat chains match today's defaults. Background runs wait when every member is cooling, retired or out of daily allowance. Interactive turns wait up to a bound with a visible resume time, then finish as background runs. Model preflight runs at startup, every six hours and before live runs. `/v1/models` does not list Parse, OCR v2 or the reranker, so the explicit probe command checks them, and a 404 or 410 at run time retires them like a chat model. A retired 5A model is replaced only by a measured one, recorded in 5A. No paid fallback and no key or account switching.
 
 **D-14 RCA and compliance are grounded like chat.** RCA hypotheses are split into claims bound to record IDs or document spans and checked; reasoning beyond the evidence is labelled "inference". Compliance status is computed from intervals and completion dates as of a stated date. Its narrative is a deterministic template, with an optional model summary that is checked like chat claims.
 
 **D-15 Simplify.** Remove the unused routing helpers, the no-op "detailed thinking off" prefix, unused Supabase settings and packages (after a grep), demo-era examples in prompts and capability text, and unmeasured marketing claims on the landing page. Consolidate prompt rules that were added after single failed cases into one versioned rubric per stage, with no regression on the development and verdict sets.
 
 **D-16 Test-only model provider.** A `fake:` provider exists only when `ATLAS_ALLOW_FAKE_MODELS=true` and access mode is local. Every fake answer carries `test_model: true` and the UI shows a "test model, not a real answer" banner. It lets browser, resume and caching tests run without hosted calls.
+
+## 5A. Models, tools and frameworks (fixed 26 November 2026)
+
+The user asked for one fixed list, chosen from what their NVIDIA and Gemini keys can reach and from other free providers. This section is that list. Workflows use it as written. A change needs a measured reason, recorded here.
+
+**Selection rules.**
+1. Free with no payment method, and the quota renews daily or monthly. One-time trial credits do not count.
+2. Enough capacity to build and test. One answered question takes about 10 calls (6–21 measured), so a 50–100 question development day needs about 500–1,000 fast-role calls and 100–300 answer calls. An eight-manual upload needs about 10–40 embedding batches and one parse call per scanned page.
+3. Only the model's publisher or an official provider. No unofficial relays.
+4. Where a choice matters, decide on Atlas's own evidence: the frozen cases, the handwriting page and the typed-scan page.
+5. Every role has a fallback on a second provider where one exists, and preflight detects retired models.
+6. Google's free tier may use inputs to improve its products, and human reviewers may read them. Its terms ask users not to submit sensitive, confidential or personal information; users in the EEA, Switzerland and the UK get the paid-service data terms instead. The user's 13 November chains already send bounded passages to Gemini when NVIDIA fails. Whole-document uses need the user's approval for non-public documents: transcribing every handwritten page, and re-embedding every passage with Gemini. NVIDIA's catalogue is a trial service for prototyping; production use needs NVIDIA AI Enterprise.
+
+**Usage observed.** NVIDIA's catalogue changes quickly. `/v1/models` listed 83 chat models on 13 November and 30 on 26 November. NVIDIA retired the reranker (16 November), the embedding model (23 November) and Gemma 4 31B (24 November). NVIDIA publishes no per-model limits; users report about 40 requests per minute. Google publishes no per-model table either: limits are per project, shown in AI Studio, and reset at midnight Pacific.
+
+**The stack.** Evidence is in `evaluation-results/stack-selection-20261126/`; `summary.json` counts the calls (about 31 NVIDIA and 21 Gemini, 3 of them Hydrogen, no Codespace). Times are single calls. Field scores use the retained scorer, which ignores case and number format. Gemini limits are from the user's AI Studio page. A fallback runs only after an availability failure (SYSTEM.md, Model roles and fallback); a quality failure never switches models.
+
+| Role | Primary | Fallback | Measured | Free limit |
+|---|---|---|---|---|
+| Answer: chat drafts and corrections, RCA and compliance summaries | `nvidia/nemotron-3.5-super-vl-120b-a12b` (Super VL) | `gemini-4-hydrogen` | Super VL replied in 2.4 s and 4.8 s. It passed the 13 November screens and the diagram probe. Hydrogen returned HTTP 503 once in 3 calls and took 37–88 s. On 24 November 4 of its 5 calls returned 503 | NVIDIA publishes none; users report about 40 RPM. Hydrogen: 5 RPM, 250K TPM, 20 RPD |
+| Fast role: topic check, routing, claim and completeness checks | Super VL | `gemini-3.5-flash-lite`, which never writes answer text | Flash-Lite replied in 1.6 s and 3.3 s and passed the table-range case. It abstained falsely on the literal-record case and returned one 503 | Flash-Lite: 15 RPM, 250K TPM, 500 RPD |
+| Visual evidence: page images in drafts and checks | Super VL | Hydrogen for drafts. Checks have none until a WP-06 probe passes | Both passed the diagram probe (14 and 25 November) | As above |
+| Embeddings | `nvidia/nemotron-3.5-embed-1b`, 2048 dimensions | Keyword search | 1.27 s, 2048 dimensions | NVIDIA, unpublished |
+| Reranking | `nvidia/nemotron-3.5-rerank-8b` | RRF order | 1.21 s; the right passage ranked first | NVIDIA, unpublished |
+| Page text: scanned, table and figure pages, and pages with an existing OCR layer | `nvidia/nemotron-3.5-parse` (Parse, hosted) | `nvidia/nemotron-ocr-v2` (OCR v2) | Parse put 20 of 20 sampled handwritten table values in the right row (columns not checked) and read 5 of 9 header and remark fields. On FMH-1 p54 both read "112KT", where the page's OCR layer reads "112K". Parse took 8.5 s and 36.7 s. OCR v2 took 1.4–1.9 s and returns lines without table rows | NVIDIA, unpublished |
+| Handwriting transcription | Hydrogen | Flash-Lite | On the coop form Hydrogen read 32 of 32 fields and Flash-Lite 29. The gate is 85%, 28 of 32. Super VL with turned copies read 27 | Shared with the roles above |
+| Topic and scope guard | The model topic check in the fast role | None; the turn stops with a service message | `nvidia/llama-3.1-nemoguard-8b-topic-control` returned HTTP 500 on both probes | Not applicable |
+
+Notes on the stack:
+- The page reader and the handwriting chain rest on two pages. WP-08 confirms them on about 40 pages, with Docling as the typed-scan baseline, before WP-09 integrates them. A different measured winner replaces its row here.
+- Handwriting goes to Gemini only from public or synthetic documents until the user approves other documents (rule 6). Without approval, handwritten pages are searchable through their Parse text but stay visual evidence with a warning, because no NVIDIA reader has passed the gate.
+- Docling leaves the default path. It read 1 of 32 handwritten fields, needs a manual Codespace start and took about 247 s for one page through gh ssh. It runs only after the user starts the Codespace.
+- If the embedding model retires, search falls back to keywords. The migration target is `gemini-embedding-2` with `outputDimensionality` 2048 (1.49 s; 100 RPM, 30K TPM, 1,000 RPD), through a backup and a full re-embed run. It sends every passage to Google, so rule 6 applies. `nvidia/nemotron-3.5-embed-8b` returns 4096 dimensions, which the schema does not hold. Atlas keeps one vector index.
+- No other free reranker has a renewing quota that fits: Cohere's trial allows 1,000 calls a month, and Jina and Voyage give one-time grants.
+- Answer candidate: `stepfun-ai/step-5-preview` passed the literal-record and table-range cases in 16 s and 35 s. Earlier screens recorded 213 s on one case (13 November) and empty content after 143 s on another. WP-06 screens it on the procedure, diagram and visual cases before it may join the answer chain.
+- Check candidates for WP-13: `nvidia/nemotron-3.5-bolt-e4b` (0.6–3.8 s; 2 of 3 automatic passes and one contract ValueError) and `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` (0.4–2.3 s; passed the table-range case and abstained falsely on the literal-record case). An automatic pass is not a reviewed answer.
+
+**Models the two keys reach and not chosen.** The full lists are `models-nvidia.json` (30 IDs) and `models-gemini.json` (65 IDs) in the evidence folder.
+
+| Model | Why not |
+|---|---|
+| `gemini-3.8-flash` | Timed out at 120 s, as in earlier sessions. WP-06 removes it from the visual-model default |
+| `gemini-3.1-flash-lite` | Critical identity error: it gave ZX-0007 the "waived" state that belongs to ZX0007. Excluded from answers and checks |
+| `gemma-4-31b-it`, `gemma-4-26b-a4b-it` on AI Studio | 31B answered once in 55 s, then returned HTTP 503 twice, once on the handwriting page. 26B answered in 35 s. Their free limits are unknown |
+| `nvidia/nemotron-3-ultra-550b-a55b`, `nvidia/nemotron-3.5-lightning-30b-a3b` | On 13 November both stated that ZX-0007 was waived. Lightning's image input also failed. Not probed again |
+| `mistralai/mistral-large-4-1t-a52b` | 66 s for a two-word reply. On 13 November it repeated distractors as separate records |
+| `minimaxai/minimax-m3.1-flash` | HTTP 503 on both calls: "content safety screening is temporarily unavailable" |
+| `moonshotai/kimi-k3.1-pro`, `z-ai/glm-5.3-flash` | Timed out at 120 s. Kimi is preview and playground only, and NVIDIA's forum reports 404 for it |
+| `google/gemma-3-12b-it` | Listed, but returned HTTP 404 |
+| `gemini-4-neon`, `gemini-4-argon`, `gemini-4-carbon` | No free quota: Argon and Carbon show 0/0/0 in the user's AI Studio limits, and Neon returned HTTP 429 with a free-tier limit of 0 |
+| `nvidia/nemotron-3.5-embed-8b` | 4096 dimensions need a schema change; 10.6 s per call |
+| `baidu/paddleocr` on NVIDIA | 2 of 9 header and remark fields, against 5 for Parse and OCR v2 |
+| `nvidia/llama-3.1-nemoguard-8b-topic-control` | HTTP 500 on both probes |
+| `nvidia/nemotron-3.5-content-safety`, `nvidia/llama-3.1-nemotron-safety-guard-8b-v3` | Not probed. They label harmful content, while Atlas's guard needs scope and injection labels, which the topic check gives. One would add a call per turn without a measured need |
+| `gemini-3.6-flash` | Not probed on 26 November; 5 RPM and 20 RPD. WP-06 probes it as a visual member, and it joins a chain only after a passing screen |
+| Other Gemini text models: 2.5 Flash and Pro, 3.1 Pro preview, 3.5 Flash, 3.7 Flash, omni | Free allowance unconfirmed. 3.7 Flash is also outside the user's 31 October choice |
+| Everything else on the lists | Code, PII, video, translation, image-embedding, speech, image-generation, music, live, robotics and agent models fit no Atlas role. Another embedding model would need a full re-embed for no measured gain |
+
+**Frameworks and libraries.** These are the pins in `backend/requirements.txt` and `frontend/package.json`. Change a pin only after checking Context7 and the package metadata.
+
+| Layer | Choice | Version |
+|---|---|---|
+| HTTP API | FastAPI on uvicorn | 0.139.2 on 0.51.0 |
+| Chat, RCA and compliance graphs | LangGraph | 1.2.19, with langgraph-checkpoint 4.3.1 |
+| Durable graph state (D-03), to add | `langgraph-checkpoint-postgres` with `AsyncPostgresSaver` | 3.2.1 (14 November 2026). It needs langgraph-checkpoint 4.3 or later and below 5, psycopg and psycopg-pool 3.2 or later, and orjson 3.11.5 or later. The current pins meet all of them |
+| Model clients | langchain-nvidia-ai-endpoints; langchain-google-genai on google-genai | 1.4.3; 4.4.2 on 2.34.0, with langchain 1.4.7 and langchain-core 1.7.3 |
+| Parse and OCR calls | httpx to NVIDIA's REST endpoints; no new SDK | 0.28.1 |
+| Database | PostgreSQL with pgvector, through asyncpg | Extension 0.8.7 in the test database (WP-11 checks the application database); asyncpg 0.31.0 |
+| Native PDF text and page images | pypdfium2 | 5.12.1 |
+| Tracing | LangSmith | 0.14.16 |
+| Optional scan parser | Docling, in the Codespace only | 2.113.0 |
+| Frontend | React, React Router, Vite, TypeScript, Tailwind CSS, ESLint | 19.2.7, 7.18.1, 8.1.1, 6.0, 4.3.3, 10.6.0 |
+
+The application uses asyncpg. The checkpointer needs psycopg, so it gets its own small psycopg pool; psycopg 3.3.4 and psycopg-pool 3.3.1 are already pinned. `setup()` runs from manage.py. LangGraph's documentation advises deleting old checkpoints, and WP-21 does this.
+
+**Optional sign-ups.** The stack needs none. Groq, Cloudflare Workers AI, SambaNova and OpenRouter have renewing no-card tiers, but each fails rule 2 (see the table below). Groq comes closest. If the user wants a third provider for short checks, they add a Groq key, and WP-06 step 8 first adds a `groq:` chain provider, because model chains accept only `nvidia:` and `google_genai:` members.
+
+**Other providers checked and not used** (official pages and NVIDIA or provider forums, read 26 November 2026):
+
+| Option | Why not |
+|---|---|
+| AgentRouter | An unofficial gateway, not affiliated with the model owners. It resells access through referral credits, and promotions and uptime change without notice. Uploaded documents would pass through an unknown third party |
+| OpenRouter `:free` models | 20 requests per minute and 50 per day. 1,000 per day needs a one-time purchase of 10 credits, which is a payment. Free providers may log prompts. Reconsider only if the user buys the credits |
+| Cerebras | The no-card free tier ended on 21 July 2026; new accounts get a 30-day $5 credit after adding a card |
+| Groq | Free with no card, but each model has 8,000 tokens per minute and 200,000 per day (gpt-oss-120b, gpt-oss-20b and Qwen 3.8 27B; 1,000 requests per day). One 12-passage draft exceeds that. Usable for short checks only; see Optional sign-ups |
+| Mistral free mode | Limits are unpublished. The user's account needed an API upgrade in October |
+| Cohere trial key | 1,000 calls per month across all endpoints, and not permitted for production |
+| SambaNova | 20 requests per day per model |
+| Cloudflare Workers AI | 10,000 neurons per day, about 130,000 output tokens on an 8B model. Users report quota errors with no usage |
+| GitHub Models, Hugging Face, Together | Retired on 30 July 2026, no free credits for free users, and a $15 minimum purchase, respectively |
+| LlamaParse, LLMWhisperer, Azure Document Intelligence F0 | Free tiers exist: 10,000 credits a month, 100 pages a day, and 500 pages a month with only the first 2 pages of each request read, respectively. Each is a new cloud account that receives the documents, and LLMWhisperer's free plan may store them and use them to improve its system. Use one only if WP-08 shows the hosted NVIDIA and Gemini readers miss the handwriting target, and only after the user signs up |
+| Google Document AI, Amazon Textract | Need a billing account |
+| Self-hosted PaddleOCR-VL-1.6, TeleOCR, DeepSeek-OCR, Qwen-VL, SmolDocling | Need a GPU or are slow on the CPU-only Codespace, and TeleOCR's licence is unclear. Revisit only if every hosted reader fails WP-08 |
 
 ## 6. Work packages
 
@@ -295,7 +385,8 @@ Build:
 1. Add `conversations` (id uuid, title, scope jsonb, created_at, updated_at, archived) and `conversation_turns` (id, conversation_id, role user|assistant, content, run_id, result jsonb, created_at).
 2. `POST /api/chat` accepts an optional conversation_id (created when absent), the scope and an Idempotency-Key. It creates a chat_turn run and returns SSE that tails that run. A client disconnect never cancels the run.
 3. The server builds history from the last 6 stored turns, at most 2,000 characters each. Client-sent history is ignored; remove the field after WP-05 switches the UI.
-4. Add `langgraph-checkpoint-postgres` at the version compatible with langgraph 1.2.19 and langgraph-checkpoint 4.3.1; verify with Context7 and the package metadata, then pin it.
+4. Pin `langgraph-checkpoint-postgres==3.2.1`. Its metadata was checked against the current pins on 26 November (5A); check again with Context7 and the package metadata if any pin changes.
+   - The checkpointer uses psycopg, not the app's asyncpg pool. Give it its own psycopg pool, sized to the answer lane.
    - Compile the chat, RCA and compliance graphs with `AsyncPostgresSaver`, thread_id = run ID, durability `"sync"`.
    - Run the checkpointer's `setup()` from manage.py, not at request time.
    - After a restart, the handler continues the thread with `None` input.
@@ -333,7 +424,7 @@ Docs: OPERATIONS.md (browser check), README.md if the UI flow changed.
 
 ### WP-06 Provider lifecycle and waiting
 
-Advances T05, T06, T33. Depends on: WP-03. Caps: NVIDIA 6, gemini-3.5-flash-lite 4, gemini-3.6-flash 2.
+Advances T05, T06, T33. Depends on: WP-03. Caps: NVIDIA 12, gemini-3.5-flash-lite 4, gemini-3.6-flash 2; Groq 20 and AI Studio Gemma 6 only if their conditions in steps 7 and 8 hold.
 
 Build:
 1. Model preflight runs at startup, every six hours and on `manage.py preflight`. It lists models (free), detects missing or retired members and shows the result in `/api/health` and the activity panel. A tiny probe call per role runs only on explicit command.
@@ -342,12 +433,15 @@ Build:
    - an unknown reset is polled every 15 minutes for up to 6 hours, then the run fails visibly;
    - interactive turns wait up to CHAT_MAX_WAIT_SECONDS (default 120) with a visible countdown, then continue as waiting runs that finish in the background.
 3. HTTP 401 or 403 marks the provider "credential rejected" in health and stops calls to it until restart, with no retry storm.
-4. On an embedding or reranker retirement, queries fall back to keyword search or RRF order with a warning (existing behaviour). Add an alert, and record the migration procedure from 23–24 November in OPERATIONS.md: new model, backup, re-embed run, coverage check.
-5. Visual chain: probe gemini-3.5-flash-lite and gemini-3.6-flash on the frozen diagram case. List one in CHAT_VISUAL_MODELS only if it passes.
+4. On an embedding or reranker retirement, queries fall back to keyword search or RRF order with a warning (existing behaviour). Add an alert, and record the migration procedure from 23–24 November in OPERATIONS.md: new model, backup, re-embed run, coverage check. The embedding target is `gemini-embedding-2` at `outputDimensionality` 2048 (5A), subject to rule 6.
+5. Visual chain: remove `gemini-3.8-flash` from the VISUAL_MODELS default in config.py (it timed out on all 3 recorded calls, and no chain uses it). Probe gemini-3.5-flash-lite and gemini-3.6-flash on the frozen diagram case. List a model in CHAT_VISUAL_MODELS only if it passes. A passing Flash-Lite becomes the visual fallback for checks.
+6. Answer candidate: screen `stepfun-ai/step-5-preview` with compare_models.py `--timeout 240` on the frozen procedure-conditions and diagram-direction cases and one page-image case. After source review, add it to CHAT_MODEL_CHAIN between Super VL and Hydrogen only if it passes the procedure case and its first content arrives within CHAT_FALLBACK_TIMEOUT_SECONDS on every case. Add it to CHAT_VISUAL_MODELS only if it also passes the image cases. Record the result in 5A either way.
+7. Only if the user sends Gemma 4's AI Studio limits and they allow at least 500 requests a day: route `gemma-*` to Google in compare_models.py's `provider_of()`, which routes only `gemini-*` today, and screen `gemma-4-31b-it` as in step 6.
+8. Only if the user adds a Groq key: add a `groq:` chain provider through `langchain-groq`, pinned after a Context7 and package-metadata check and recorded under D-01, with its own limiter and ledger rows. Screen `qwen/qwen3.8-27b` and `openai/gpt-oss-120b` on fast-role tasks whose prompts stay under 8,000 tokens.
 
-Tests: preflight states; waiting with each reset source; credential rejection; an interactive wait that completes in the background.
+Tests: preflight states; waiting with each reset source; credential rejection; an interactive wait that completes in the background; the VISUAL_MODELS default.
 
-Gate: tests pass; probe evidence is retained.
+Gate: tests pass; probe evidence is retained; 5A records each screen result.
 
 Docs: SYSTEM.md (model roles), OPERATIONS.md (preflight, retirement procedure).
 
@@ -387,9 +481,13 @@ Build:
    - 6 figure pages (NWSM p72 and similar);
    - 6 pages with an existing OCR layer (FMH-1 p54 and others).
    Gold fields, lines and cells are typed from the page image and stored with page hashes.
-3. Before any comparison, check Nemotron Parse's hosted endpoint, request format and free availability with one call. The nemotron-3.5-parse and nemotron-parse-2.0 model pages showed different statuses in November.
-4. Run each D-05 candidate on its page classes.
-5. Metrics per page and class: field exact match after whitespace normalisation; character error rate; table cell accuracy with row and column headers; digit, sign and unit fidelity; latency; calls; failures (503 and timeouts); Codespace memory.
+3. Parse's hosted endpoint, request format and free availability were checked on 26 November (5A). Check again with one call before the run, because NVIDIA's catalogue changes quickly.
+4. Run the readers on their page classes:
+   - typed scans, tables and pages with an existing OCR layer: Parse, OCR v2 and Docling (the baseline). If the 30-minute Codespace cap runs short, Docling reads the typed scans first and the rest is reported as not run;
+   - handwriting: Hydrogen, Flash-Lite, Super VL with turned copies, and Parse;
+   - figures: Parse.
+   Give every reader the page as stored, turned only by the classifier's rotation signal. The 26 November probe gave Parse a page turned by hand.
+5. Metrics per page and class: field exact match after whitespace normalisation; character error rate; table cell accuracy with row and column headers (the 26 November probe checked rows only); digit, sign and unit fidelity; latency; calls; failures (503 and timeouts); Codespace memory.
 6. Decide with the D-05 rule and write the decision table.
 
 Tests: classifier unit tests on fixture pages.
@@ -403,14 +501,18 @@ Docs: SYSTEM.md (parsing decision), OPERATIONS.md (extractor settings), EVALUATI
 Advances T09, T10, T11, T15. Depends on: WP-08. Caps: NVIDIA 80, gemini-3.5-flash-lite 30, gemini-4-hydrogen 10, one Codespace start if Docling stays in a chain.
 
 Build:
-1. The upload run routes each page class to its extractor chain: the WP-08 winner, then a fallback. An unavailable extractor leaves the page pending and the run waiting; the rest of the document stays searchable.
+1. The upload run routes each page class to its 5A chain as WP-08 confirmed it: Parse, then OCR v2; for handwriting, Hydrogen, then Flash-Lite, where rule 6 allows. An unavailable extractor leaves the page pending and the run waiting; the rest of the document stays searchable.
+   - Parse takes one PNG or JPEG page per multipart request to `https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-parse/parse`, with `options` `{"decoding": {"max_output_tokens": 9000}}`, the documented maximum. A `finish_reason` of `length` marks the page truncated, with a warning.
+   - OCR v2 takes a base64 data URL in JSON at `https://ai.api.nvidia.com/v1/cv/nvidia/nemotron-ocr-v2`. Keep the inline image under about 180,000 base64 characters by sending a downscaled JPEG, as the probe did.
+   - Parse's `<x_…><y_…>` boxes and `<class_…>` tags go into `layout`. Quotes use the text with those tags removed.
+   - Parse and OCR v2 calls take the shared NVIDIA limiter and the ledger, with kinds `parse` and `ocr`. Transcription calls use kind `transcription` and count against the same Gemini daily caps as chat calls to the same model.
 2. Add `page_extractions` (document_id, page, page_image_sha256, extractor, model, version, settings_hash, text, layout jsonb, tables jsonb, confidence, warnings, created_at), unique on (page_image_sha256, extractor, version, settings_hash). Reprocessing reuses rows.
 3. Chunks carry `source_kind`: native, ocr, transcription or table. Quotes are validated against the stored extraction text. The UI labels derived evidence, for example "machine transcription of page 2".
 4. For pages with an existing OCR layer, run the typed-scan winner too and keep both readings. Prefer the one the WP-08 rule picks, and warn when they disagree on digits.
 5. Visual auto-attach: when retrieved passages come from scanned, handwriting or figure pages, attach those page images (at most 4 per turn, ranked) to the draft and to the checks of claims that cite them, without the user selecting pages. User-selected pages still work.
 6. Upload warnings name the pages whose image content is not read as text.
 
-Tests: routing and fallback; custody against extraction text; reuse on reprocess; the auto-attach bound; warnings.
+Tests: routing and fallback; custody against extraction text with the layout tags removed; reuse on reprocess; the auto-attach bound; warnings, including a truncated Parse page; the ledger kinds and the shared Gemini daily caps.
 
 Gate: re-ingest the development documents that have scans, handwriting and tables. Rerun their development cases once (the 3 handwriting cases, composites 1, 3 and 6, the table cases and the FMH smoke case) and report each with its first failed stage. No critical error may come from extraction.
 
@@ -461,13 +563,15 @@ Docs: SYSTEM.md (answer checks).
 
 ### WP-13 Verifier comparison
 
-Advances T06, T15, T22. Depends on: WP-12. Caps: NVIDIA 150, gemini-3.5-flash-lite 150, gemini-4-hydrogen 0.
+Advances T06, T15, T22. Depends on: WP-12. Caps: NVIDIA 300, gemini-3.5-flash-lite 150, gemini-4-hydrogen 0.
 
 Build:
 1. A labelled verdict set of at least 120 items:
    - claims from retained runs with known outcomes, including the wrong tube count, the adopted false premise, "112K" and correct derived arithmetic;
    - synthetic perturbations of correct claims: number, unit, sign, model variant, negation, dropped condition, reversed direction and adopted false premise.
 2. Compare five configurations: Super VL isolated (baseline), Flash-Lite isolated, Super VL grouped (at most 4 claims that share evidence), Flash-Lite grouped, and both-must-pass.
+   - First screen the 5A check candidates, Bolt E4B and Nano Omni, isolated on a 30-item subset that includes the model-variant, number and negation perturbations. A candidate joins the full comparison as one more isolated configuration only if its false-accept rate on the subset is no higher than Super VL's on the same items.
+   - `gemini-3.1-flash-lite` is excluded (critical identity error, 5A).
 3. Metrics: false-accept rate, false-reject rate, calls and latency.
 4. Choose the lowest false-accept rate whose false-reject rate is no more than 2 points above the baseline. Use grouping only if its false-accept rate is no higher than isolated checks.
 5. Implement the chosen configuration with offline tests.
@@ -600,6 +704,7 @@ Build:
 2. Restart the backend during each run kind.
 3. Rehearse backup and restore.
 4. `manage.py release-record` writes the git SHA, prompt version hashes, model chains, parser and chunking versions, cache settings, evaluation evidence paths and known limits to `evaluation-results/releases/`.
+5. `manage.py prune-checkpoints --older-than-days 30` deletes the checkpoint threads of runs that finished more than 30 days ago. Run rows, stages and events stay. LangGraph's documentation advises pruning, because checkpoints otherwise grow without bound.
 
 Gate: 100% recovery at every injected restart point; memory peaks recorded under the guard; a release record produced.
 
@@ -766,7 +871,9 @@ These are internal release targets for WP-22 and the practice holdout in WP-23. 
 
 - Rotate the NVIDIA, Gemini and Exa keys after testing. All three have appeared in session transcripts.
 - Approve each Codespace start when a workflow asks (WP-08, WP-09, WP-22).
-- Decide whether Gemini free-tier transcription may be used on non-public documents (D-05). Until then it is used only on public or synthetic pages.
+- Decide whether Gemini's free tier may receive whole non-public documents (5A rule 6): transcription of handwritten pages (D-05) and, if the NVIDIA embedding model retires, a re-embed of every passage. Until then these uses take only public or synthetic documents, and handwritten pages stay visual evidence.
+- Optional: send Gemma 4's rows from the AI Studio rate-limit page if Gemma should be screened again (WP-06 step 7).
+- Optional: a free Groq key, only if a third provider is wanted for short checks (WP-06 step 8).
 - Provide authorised real records for T27–T29, or accept the public sample connectors as their evidence.
 - Teacher: the manuals, the questions and the pass criteria for T26.
 - Paid services, GPUs and paid fallbacks are not part of this plan and stay unauthorised.
@@ -784,6 +891,11 @@ Public sources were read on 26 November 2026 and are paraphrased. They motivate 
 - Chunking: [structure-aware chunking for oil and gas documents](https://arxiv.org/abs/2603.24556), [structure-aware chunking for tables](https://arxiv.org/pdf/2605.00318), [2026 chunking benchmark guide](https://www.premai.io/blog/rag-chunking-strategies-the-2026-benchmark-guide/).
 - Security: [OWASP Top 10 for LLM Applications 2025](https://owasp.org/www-project-top-10-for-large-language-model-applications/assets/PDF/OWASP-Top-10-for-LLMs-v2025.pdf).
 - NVIDIA free-tier rate limit (about 40 requests per minute, not raised on the free tier): [NVIDIA developer forum](https://forums.developer.nvidia.com/t/request-for-nvidia-nim-api-rate-limit-increase-40-200-rpm/369798).
+- Section 5A, NVIDIA endpoints: [Parse 3.5 API reference](https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-3_5-parse-infer) (one PNG or JPEG page per request, at most 9,000 output tokens), [OCR NIM API](https://docs.nvidia.com/nim/ingestion/image-ocr/latest/use-the-api.html), and the [Kimi K3.1 Pro preview report](https://forums.developer.nvidia.com/t/388764).
+- Section 5A, Gemini: [rate limits](https://aistudio.google.com/docs/rate-limits) (per project; daily quotas reset at midnight Pacific) and [terms for unpaid services](https://aistudio.google.com/docs/terms#data-use-unpaid).
+- Section 5A, other providers' free tiers: [Groq](https://console.groq.com/docs/rate-limits), [OpenRouter](https://openrouter.ai/docs/api_reference/limits), [SambaNova](https://docs.sambanova.ai/docs/en/models/rate-limits), [Cerebras pricing](https://cerebras.ai/pricing) and the [end of its free tier](https://claudelog.com/faqs/is-cerebras-free/), [Cohere](https://docs.cohere.com/docs/rate-limits), [Voyage](https://docs.voyageai.com/docs/pricing), [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/), and a [2026 survey](https://apidog.com/blog/free-ai-api/).
+- Section 5A, cloud document readers: [LlamaParse billing](https://developers.llamaindex.ai/llamaparse/general/billing/), [LLMWhisperer free plan](https://docs.unstract.com/llmwhisperer/llm_whisperer/getting_started/llm_whisperer_registering/) and [its data use](https://docs.unstract.com/unstract/unstract_faq/privacy/data_privacy/), [Azure Document Intelligence F0](https://learn.microsoft.com/en-us/answers/questions/5927427/azure-document-intelligence-pricing).
+- Section 5A, checkpointer: [package metadata](https://pypi.org/project/langgraph-checkpoint-postgres/) (3.2.1 and its dependency ranges) and [persistence](https://docs.langchain.com/oss/python/langgraph/persistence) (`setup()` and pruning old checkpoints).
 
 ## Work package status
 
