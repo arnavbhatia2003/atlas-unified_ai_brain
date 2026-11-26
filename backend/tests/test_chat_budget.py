@@ -165,6 +165,9 @@ def test_standalone_runtime_workflows_cannot_bypass_operation_cap(monkeypatch,re
                 output=[event async for event in pipeline.ingest_records({})]
             else:
                 module=rca if workflow=='rca' else compliance
+                from app.workflows import chat
+                async def in_scope(*args,**kwargs): return {'scope':'in_scope','intent':workflow,'clarify':''}
+                monkeypatch.setattr(chat,'_triage',in_scope)
                 monkeypatch.setattr(module,'get_pool',lambda:pool)
                 monkeypatch.setattr(persistence,'graph_is_current',AsyncMock(return_value=True))
                 monkeypatch.setattr(module,'save_workflow_run',AsyncMock())

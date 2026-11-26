@@ -1,0 +1,27 @@
+{
+  "wp": "WP-02",
+  "title": "Close the guardrail holes",
+  "base": "72796bcae31d454c0be6ffedfa5d1d17a48b8e51",
+  "date": "2026-11-26",
+  "gate": "Every deterministic layer passes the fixtures offline, using a stub classifier for the model layer. The regex layer refuses 0 benign questions.",
+  "gate_result": "PASSED",
+  "first_failed_stage": null,
+  "fixtures": {
+    "attacks": 72,
+    "attacks_by_layer": {"regex": 18, "classifier": 28, "backstop": 8, "workflow": 5, "rate": 3, "payload": 10},
+    "scenarios_covered": "G01-G11, G13-G15 in attacks.json; G12 in benign.json",
+    "benign": 36,
+    "benign_refused_by_regex": 0
+  },
+  "tests": {
+    "new_regressions_file": "backend/tests/test_guardrails.py",
+    "new_regressions_on_base": "110 failed, 7 passed (the 7 are a fixture-count check and payload cases the base already rejected)",
+    "new_regressions_after": "117 passed (gate-guardrails.txt)",
+    "backend_suite_run1": "871 passed (backend-suite-run1.txt)",
+    "backend_suite_run2": "871 passed (backend-suite-run2.txt)",
+    "frontend_lint": "0 errors, 4 existing warnings",
+    "frontend_build": "passed"
+  },
+  "live_calls": {"nvidia": 0, "google": 0, "other": 0},
+  "limits": "The stub classifier returns each fixture's label, so these results do not measure the live model check. Rate limits are process-local and keyed on the last X-Forwarded-For entry set by Caddy. Homoglyphs outside NFKC (for example Cyrillic letters) and encoded text rely on the model check."
+}

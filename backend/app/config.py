@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     chat_max_model_calls: int = Field(default=24, ge=1, le=64, alias="CHAT_MAX_MODEL_CALLS")
     chat_max_estimated_tokens: int = Field(default=400000, ge=1, alias="CHAT_MAX_ESTIMATED_TOKENS")
     chat_timeout_seconds: int = Field(default=360, ge=1, le=900, alias="CHAT_TIMEOUT_SECONDS")
+    # Hosted (gateway) mode only: chat, RCA and compliance turns per client.
+    chat_max_turns_per_minute: int = Field(default=10, ge=1, alias="CHAT_MAX_TURNS_PER_MINUTE")
+    chat_max_turns_per_day: int = Field(default=300, ge=1, alias="CHAT_MAX_TURNS_PER_DAY")
     # Draft deadline: two 30 s Super VL attempts plus backoff (63 s) and room for the final member, whose slowest
     # measured response (a Hydrogen HTTP 503) took 71.7 s (evaluation-results/remaining-fixes-20261125/latency-01.json).
     chat_generation_timeout_seconds: int = Field(default=150, ge=1, le=360, alias="CHAT_GENERATION_TIMEOUT_SECONDS")

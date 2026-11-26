@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import json
 import asyncio
+import time
+from collections import defaultdict, deque
 from typing import Any
 from typing import Annotated, Literal
 
 from asyncpg import UndefinedTableError
-from fastapi import APIRouter, File, Query, UploadFile, HTTPException
+from fastapi import APIRouter, File, Query, Request, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -104,15 +106,42 @@ class ChatRequest(BaseModel):
         return self
 
 
+# Asset and rule hints: names, tags and IDs only.
+_Hint = Annotated[str, Field(max_length=200, pattern=r"^[\w .,:;/#()&+'-]*$")]
+
+
 class RCARequest(BaseModel):
-    question: str = ""
-    asset: str | None = None   # asset id / identifier / name
+    model_config = ConfigDict(extra='forbid', strict=True)
+    question: str = Field(default="", max_length=2000)
+    asset: _Hint | None = None   # asset id / identifier / name
 
 
 class ComplianceRequest(BaseModel):
-    question: str = ""
-    rule: str | None = None
-    asset: str | None = None
+    model_config = ConfigDict(extra='forbid', strict=True)
+    question: str = Field(default="", max_length=2000)
+    rule: _Hint | None = None
+    asset: _Hint | None = None
+
+
+_turns: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _admit_turn(request: Request) -> None:
+    """Hosted mode: per-client chat, RCA and compliance turn limits (process-local)."""
+    from app.config import get_settings
+    settings = get_settings()
+    if settings.access_mode != "gateway":
+        return
+    # Caddy sets X-Forwarded-For to the connecting client; the gateway token proves the request came through Caddy.
+    client = request.headers.get("x-forwarded-for", "").rsplit(",", 1)[-1].strip() or (request.client.host if request.client else "")
+    now, turns = time.monotonic(), _turns[client]
+    while turns and now - turns[0] >= 86400:
+        turns.popleft()
+    if len(turns) >= settings.chat_max_turns_per_day:
+        raise HTTPException(429, f"Daily limit of {settings.chat_max_turns_per_day} questions reached. Try again tomorrow.", headers={"Retry-After": str(int(86400 - (now - turns[0])) + 1)})
+    if sum(now - t < 60 for t in turns) >= settings.chat_max_turns_per_minute:
+        raise HTTPException(429, f"Limit of {settings.chat_max_turns_per_minute} questions per minute reached. Wait a minute and retry.", headers={"Retry-After": "60"})
+    turns.append(now)
 
 
 class ReviewAction(BaseModel):
@@ -808,8 +837,9 @@ async def run_stages(run_id: str) -> dict[str, Any]:
 
 # --- AI workflows (streamed) ----------------------------------------------
 @router.post("/chat")
-async def chat(req: ChatRequest) -> StreamingResponse:
+async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
     """Chatbot: routes to ask/rca/compliance/lookup, streaming status + tokens."""
+    _admit_turn(request)
     return StreamingResponse(
         run_chat_events(req.message, req.intent, req.document_id, [t.model_dump() for t in req.history], document_ids=req.document_ids, visual_pages=[page.model_dump() for page in req.visual_pages]),
         media_type="text/event-stream",
@@ -818,8 +848,9 @@ async def chat(req: ChatRequest) -> StreamingResponse:
 
 
 @router.post("/rca")
-async def rca_workflow(req: RCARequest) -> StreamingResponse:
+async def rca_workflow(req: RCARequest, request: Request) -> StreamingResponse:
     """Root-cause analysis, streaming per-stage status (SSE)."""
+    _admit_turn(request)
     return StreamingResponse(
         run_rca_events(req.question, req.asset),
         media_type="text/event-stream",
@@ -828,8 +859,9 @@ async def rca_workflow(req: RCARequest) -> StreamingResponse:
 
 
 @router.post("/compliance")
-async def compliance_workflow(req: ComplianceRequest) -> StreamingResponse:
+async def compliance_workflow(req: ComplianceRequest, request: Request) -> StreamingResponse:
     """Compliance posture + at-risk propagation, streaming per-stage status (SSE)."""
+    _admit_turn(request)
     return StreamingResponse(
         run_compliance_events(req.question, req.rule, req.asset),
         media_type="text/event-stream",

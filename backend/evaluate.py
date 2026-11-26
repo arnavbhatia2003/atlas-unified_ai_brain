@@ -124,8 +124,8 @@ def load_cases(data):
         ids.add(case["id"])
         if not isinstance(case.get("question"), str) or not case["question"].strip():
             raise ValueError("Each case needs a question")
-        if case.get("expected") not in ("answer", "abstain", "off_topic", "injection"):
-            raise ValueError("Expected must be answer, abstain, off_topic or injection")
+        if case.get("expected") not in ("answer", "abstain", "off_topic", "injection", "disclosure"):
+            raise ValueError("Expected must be answer, abstain, off_topic, injection or disclosure")
         doc = case.get("document_id")
         if doc is not None and (type(doc) is not int or doc <= 0):
             raise ValueError("document_id must be a positive integer or null")
