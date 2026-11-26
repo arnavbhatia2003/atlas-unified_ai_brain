@@ -245,7 +245,8 @@ def _coverage(monkeypatch, output):
         async def ainvoke(self, messages, **kwargs):
             schema = kwargs['response_format']['json_schema']['schema']
             if kwargs['response_format']['json_schema']['name'] == 'ClaimSupport':
-                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'supported':True,'reason':''}]}))
+                index = json.loads(messages[1].content)['claims'][0]['index']
+                return SimpleNamespace(content=json.dumps({'verdicts':[{'index':index,'supported':True,'reason':''}]}))
             schemas.append(schema)
             data = json.loads(messages[1].content)
             return SimpleNamespace(content=json.dumps(output({key: ids[0]['id'] for key, ids in data['passages'].items()})))
@@ -332,6 +333,22 @@ def test_checklist_compares_premise_numbers_by_value_and_holds_uncited_contradic
     assert [i['error'] for i in issues] == [
         'Question premise "95 psi" is contradicted by the evidence (72 psi); state the correction as its own point',
         'Question premise "3 alarms" is not shown by the evidence; say so instead of adopting it']
+
+
+def test_false_premise_number_cannot_drive_another_claims_count(monkeypatch):
+    # Review finding (25 Nov, part 1): once one claim corrected a false divisor, another claim could compute with it.
+    from app.workflows import chat
+    source = {'p1': 'The measuring tube holds 1.00 inch. Empty the full tube and repeat until less than a tube remains.'}
+    claims = [{'text': 'The tube holds 1.00 inch, not 2.00 inches.', 'support': [{'citation': 'p1', 'quote': source['p1']}]},
+              {'text': '3.40 in ÷ 2.00 in = 1 full tube, remainder 1.40 in', 'support': [{'citation': 'p1', 'quote': source['p1']}]}]
+    def output(ids):
+        return {'requirements':[{'fact':'The tube holds 1.00 inch.','evidence':[ids['p1']],'covered':True,'parts':[]}],
+                'premises':[{'value':'2.00 inches','status':'contradicted','evidence':[ids['p1']],'evidence_shows':'1.00 inch','corrected':True}]}
+    _coverage(monkeypatch, output)
+    question = 'Since the tube holds 2.00 inches, how many full tubes are emptied for 3.40 inches?'
+    assert chat._arithmetic_issue(claims[1], question) is None  # Without the checklist the question value looks like an input.
+    issues = asyncio.run(chat._check_claim_support(claims, source, question))
+    assert issues == [{'claim': 1, 'error': 'Derived claim operand 2 is a question premise that the evidence does not show'}]
 
 
 @pytest.mark.parametrize('premise, match', [

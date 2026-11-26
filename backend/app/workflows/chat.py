@@ -242,8 +242,10 @@ def _compares(left, relation, right):
     return {'le':left<=right,'lt':left<right,'ge':left>=right,'gt':left>right}[relation]
 
 
-def _arithmetic_issue(claim: dict, question: str = '') -> str | None:
+def _arithmetic_issue(claim: dict, question: str = '', false_premises=frozenset()) -> str | None:
     """Recompute explicit arithmetic/comparisons in a derived claim; its operands must be in its cited spans or the question.
+
+    A question number in false_premises (a contradicted or unshown checklist premise) is an operand only if a cited span states it.
 
     A prose count of whole units, remainder, total, difference or conversion that its quotes do not state must come
     from an explicit expression the server recomputes. The isolated model check still judges units, conditions and
@@ -254,7 +256,7 @@ def _arithmetic_issue(claim: dict, question: str = '') -> str | None:
     quotes = ' '.join(s.get('quote', '') for s in claim['support'] if s.get('kind') != 'visual')
     quoted = {_number(n) for n in re.findall(_NUM, quotes)} | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', quotes.casefold()) if w in _COUNT_WORDS}
     # A hypothetical input the question supplies is a valid operand; the premise check handles stated facts.
-    stated = quoted | {_number(n) for n in re.findall(_NUM, question)}
+    stated = quoted | ({_number(n) for n in re.findall(_NUM, question)} - false_premises)
     operands, computed = [], set()
     for match in _DIVMOD.finditer(text):
         total, size, count, rest = (_number(match[i]) for i in range(1, 5))
@@ -311,6 +313,8 @@ def _arithmetic_issue(claim: dict, question: str = '') -> str | None:
             return f'Derived comparison "{match[0]}" is false when recomputed'
     if quotes:
         for value, has_unit in operands:
+            if value in false_premises and value not in quoted:
+                return f'Derived claim operand {float(value):g} is a question premise that the evidence does not show'
             if value not in stated and (has_unit or value.denominator != 1 or not 1 <= value <= 12):
                 return f'Derived claim operand {float(value):g} is not stated in its cited source spans'
         folded = ' '.join(quotes.casefold().split())
@@ -491,6 +495,7 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
     for index, claim in enumerate(claims):
         if problem := _arithmetic_issue(claim, question):
             issues.append({'claim':index,'error':problem})
+    recomputed = {issue['claim'] for issue in issues}
     known = {} if verdicts is None or reserved is not None else {i:verdicts[_claim_key(c)] for i,c in enumerate(claims) if _claim_key(c) in verdicts}
     requests,coverage=_prepare_claim_checks(claims,passages,question,visuals,skip=known,documents=documents)
     for index,(supported,reason) in known.items():
@@ -536,7 +541,7 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
             issues.append({'error': reason + requirement.fact + (' (missing part: ' + '; '.join(missing) + ')' if missing and claims else ''),
                 'source_fragments': [{'span_id': id, **(spans[id] if id in spans else visual_description(visuals[id]))} for id in dict.fromkeys(requirement.evidence)]})
         question_numbers = {_number(n) for n in re.findall(_NUM, question)}
-        ignored = []
+        ignored, false_numbers = [], set()
         for premise in checked.premises:
             numbers = {_number(n) for n in re.findall(_NUM, premise.value)}
             if not numbers or not numbers <= question_numbers:
@@ -547,6 +552,8 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
                 raise ValueError("Coverage check invented premise evidence")
             # The server cannot show an uncited contradiction, so the draft is held to the not-shown rule instead.
             status = 'not_shown' if premise.status == 'contradicted' and not premise.evidence else premise.status
+            if status != 'matches':
+                false_numbers |= numbers
             # An abstention does not adopt an unshown premise, but a contradicted one still needs its correction.
             if status == 'contradicted' and (not claims or not premise.corrected):
                 error = f'Question premise "{premise.value}" is contradicted by the evidence ({premise.evidence_shows}); state the correction as its own point'
@@ -556,6 +563,10 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
                 continue
             issues.append({'error': error, 'source_fragments': [{'span_id': id, **(spans[id] if id in spans else visual_description(visuals[id]))}
                                                                  for id in dict.fromkeys(premise.evidence)]})
+        # A corrected premise still must not drive another claim's arithmetic.
+        for index, claim in enumerate(claims):
+            if false_numbers and index not in recomputed and (problem := _arithmetic_issue(claim, question, frozenset(false_numbers))):
+                issues.append({'claim':index,'error':problem})
         # Retained so a later run can show which facts and parts the checklist listed and which premises it dropped.
         emit('coverage_checklist', 'Required-fact checklist reviewed', requirements=[
             {'fact': r.fact, 'covered': r.covered, 'parts': [p.model_dump() for p in r.parts]} for r in checked.requirements],
