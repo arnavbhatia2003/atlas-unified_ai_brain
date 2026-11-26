@@ -684,7 +684,9 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=N
                 pages = selected[start:start+1]
                 scans = set(parsed.raw.get("image_pages", [])).intersection(parsed.raw.get("empty_pages", []))
                 damaged = sorted(set(pages).intersection(set(parsed.raw.get("text_quality_pages", [])) | scans))
-                await _docling_pages(str(input_path), str(output_path), pages, force_ocr_pages=damaged)
+                from .telemetry import stage
+                async with stage(None, 'upload', 'page_extraction', pages[0], extractor='docling'):
+                    await _docling_pages(str(input_path), str(output_path), pages, force_ocr_pages=damaged)
                 batch = json.loads(output_path.read_text(encoding="utf-8"))
                 if "error_type" in batch:
                     import logging

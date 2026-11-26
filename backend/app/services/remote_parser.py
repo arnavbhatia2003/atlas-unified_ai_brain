@@ -142,7 +142,9 @@ async def parse_remote(pdf: bytes, pages: list[int], *, progress=None, runner: R
                            f" --pages {','.join(map(str, batch))} --output {shlex.quote(output)}")
                 job_error = None
                 try:
-                    await gh(["ssh", command], JOB_SECONDS, "job")
+                    from .telemetry import stage
+                    async with stage(None, 'upload', 'page_extraction', batch[0], extractor='remote_docling', pages=batch):
+                        await gh(["ssh", command], JOB_SECONDS, "job")
                 except RemoteParserUnavailable as exc:
                     job_error = exc  # A failed job usually still writes its manifest with the reason.
                 try:

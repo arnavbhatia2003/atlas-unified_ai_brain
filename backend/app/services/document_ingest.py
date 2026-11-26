@@ -26,6 +26,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from .telemetry import stage
 from .documents import (
     ParsedDocument,
     _docling_enabled,
@@ -172,7 +173,7 @@ class PgDocumentStore:
         from .evidence import index_version
         parsed.raw["index_version"] = index_version(parsed)
         parsed.raw.setdefault("asset_extraction", {"status": "pending" if self._extract_assets else "not_requested", "coverage": "none"})
-        async with self._pool.acquire() as conn, conn.transaction():
+        async with stage(None, 'upload', 'save', parsed.filename), self._pool.acquire() as conn, conn.transaction():
             parse_id = await conn.fetchval(
                 """
                 insert into document_parses
@@ -193,7 +194,8 @@ class PgDocumentStore:
                 # Original bytes can reach 50 MiB; keep a bounded write budget without slowing query failure.
                 timeout=60,
             )
-            await replace_document_chunks(conn, parse_id, parsed)
+            async with stage(None, 'upload', 'chunk', parsed.filename, chunks=len(parsed.chunks)):
+                await replace_document_chunks(conn, parse_id, parsed)
             return parse_id
 
     async def mark_processed(self, parse_id: int) -> None:
@@ -221,6 +223,11 @@ class PgDocumentStore:
             return None
         data = json.loads(row) if isinstance(row, str) else row
         return parsed_from_dict(data)
+
+
+async def _staged_parse(data: bytes, filename: str) -> ParsedDocument:
+    async with stage(None, 'upload', 'parse', filename):
+        return await parse_pdf_fast(data, filename)
 
 
 def _clean_system_name(filename: str) -> str:
@@ -413,8 +420,9 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                        else "Layout/OCR disabled; native text only. ")
                     + ("Asset extraction follows." if extract_assets else "Asset extraction not requested."),
             })
-            enriched = await parse_pdf(data, filename, progress=lambda step, message: progress.put_nowait(
-                {"step": step, "message": f"{filename}: {message}", "filename": filename, "parse_id": parse_id}))
+            async with stage(None, 'upload', 'page_extraction', filename):
+                enriched = await parse_pdf(data, filename, progress=lambda step, message: progress.put_nowait(
+                    {"step": step, "message": f"{filename}: {message}", "filename": filename, "parse_id": parse_id}))
             await _store.save_parse(system, enriched, None)
             parsed.__dict__.update(enriched.__dict__)
             if not parsed.chunks:
@@ -436,8 +444,9 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                     await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, json.dumps(parsed_to_dict(parsed)), timeout=60)
                 return
             try:
-                records, doc_type = await _extract_and_cache(pool, parsed)
-                stored = await _store_source_records(pool, system, records)
+                async with stage(None, 'upload', 'asset_extraction', filename):
+                    records, doc_type = await _extract_and_cache(pool, parsed)
+                    stored = await _store_source_records(pool, system, records)
             except Exception:
                 parsed.raw.setdefault("asset_extraction", {})["status"] = "error"
                 raise
@@ -448,7 +457,7 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
             state["records"] = stored if stored else len(records)
             state["doc_type"] = doc_type
 
-        task = asyncio.create_task(ingest_document(store, system, filename, data, parser=parse_pdf_fast, post_save=_post))
+        task = asyncio.create_task(ingest_document(store, system, filename, data, parser=_staged_parse, post_save=_post))
         notice = asyncio.create_task(progress.get())
         try:
             # Relay every progress event while parsing waits, e.g. on the remote parser.

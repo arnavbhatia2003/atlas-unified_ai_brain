@@ -35,6 +35,7 @@ from app.knowledge.identity import weight_of
 
 from .embeddings import build_similarity, get_embedding_client
 from .chat_budget import budgeted_workflow
+from .telemetry import stage
 from .persistence import _vector_literal, rebuild_projection, source_fingerprint
 
 _IDENTIFIER_ROLES = {FieldRole.ANCHOR}
@@ -239,7 +240,8 @@ async def _ingest_records(
 
     async with pool.acquire() as conn:
         try:
-            counts = await store_source_delta(conn, systems)
+            async with stage(None, 'sync', 'store_delta'):
+                counts = await store_source_delta(conn, systems)
         except ValueError as exc:
             yield {"step": "error", "message": str(exc)}
             return
@@ -294,10 +296,11 @@ async def _ingest_records(
         # 3. Discover + normalize per system over the full corpus.
         discoveries: dict[str, SchemaDiscoveryResult] = {}
         all_records: list[SourceRecord] = []
-        for system, raws in raw_by_system.items():
-            disc = discover_schema(raws)
-            discoveries[system] = disc
-            all_records.extend(normalize_records(system, raws, disc))
+        async with stage(None, 'sync', 'discover'):
+            for system, raws in raw_by_system.items():
+                disc = discover_schema(raws)
+                discoveries[system] = disc
+                all_records.extend(normalize_records(system, raws, disc))
         yield {
             "step": "normalize",
             "message": f"Normalized {len(all_records)} record(s) across "
@@ -368,12 +371,13 @@ async def _ingest_records(
             frozenset((r["record_a"], r["record_b"]))
             for r in dec_rows if r["kind"] == "separate"
         }
-        result: ResolutionResult = resolve(
-            all_records,
-            similarity=similarity,
-            forced_merge=forced_merge,
-            forced_separate=forced_separate,
-        )
+        async with stage(None, 'sync', 'resolve'):
+            result: ResolutionResult = resolve(
+                all_records,
+                similarity=similarity,
+                forced_merge=forced_merge,
+                forced_separate=forced_separate,
+            )
         previous = await conn.fetch("select a.unified_id,array_agg(s.record_id order by s.record_id) as members from asset_source_records a join source_records s on s.id=a.source_record_id group by a.unified_id")
         _retain_asset_ids(result.clusters, previous)
         yield {
@@ -402,7 +406,8 @@ async def _ingest_records(
         }
 
         # 6. Project + rebuild the derived graph (source_records preserved).
-        edges: list[Edge] = project_physical_graph(result)
+        async with stage(None, 'sync', 'project'):
+            edges: list[Edge] = project_physical_graph(result)
         yield {"step": "project", "message": f"Projected {len(edges)} physical edge(s)"}
 
         # Explicit asset-name fields (a registry's asset_name/name/title, or a
@@ -425,11 +430,13 @@ async def _ingest_records(
         member_to_cluster = {m: c.cluster_id for c in result.clusters for m in c.members}
         try:
             # Readers keep the previous graph until physical links, operations and dossiers all commit.
-            async with conn.transaction():
+            async with stage(None, 'sync', 'publish'), conn.transaction():
                 await rebuild_projection(conn, result, edges, discoveries, db_id, names)
-                op = await rebuild_operational_edges(conn, all_records, member_to_cluster, relation_by_system, raw_by_record)
+                async with stage(None, 'sync', 'operational_edges'):
+                    op = await rebuild_operational_edges(conn, all_records, member_to_cluster, relation_by_system, raw_by_record)
                 from app.workflows.retrieval import materialize_okf_bundles
-                n_emb = await materialize_okf_bundles(conn)
+                async with stage(None, 'sync', 'bundles'):
+                    n_emb = await materialize_okf_bundles(conn)
                 missing = await conn.fetchval("select count(*) from okf_documents where embedding is null")
                 await conn.execute("insert into graph_publication(id,source_sha256) values(1,$1) on conflict(id) do update set source_sha256=excluded.source_sha256,published_at=now()", source_fingerprint(rows))
         except Exception as exc:

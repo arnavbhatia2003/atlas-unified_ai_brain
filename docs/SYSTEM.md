@@ -106,6 +106,14 @@ Selected source text leaves the computer for those requests.
 Optional LangSmith tracing can also export prompts, evidence and answers. It is off in the example configuration.
 When enabled, a dispatched inference attempt has a separate child span with run/attempt IDs, provider/model/kind, terminal status, structured HTTP status and reported token counts. It has no input content or raw error text. It uses the chain type to avoid duplicate model token/cost aggregation. Attempt telemetry is best effort and cannot change ledger/inference outcomes. Unfinished spans close as operation_ended when their operation exits. The full retrieval/prompt lineage target remains open.
 
+**Tracing contract (WP-01).** `app/services/telemetry.py` owns the stage timeline. `stage(run_id, kind, name, item)` writes a start row and an end row to `run_stages`; the end row names its start row in `meta.start_id`. A missing run ID uses the active budget's run ID. Calls and tokens are the budget's change during the stage, so a parent stage includes its children. A telemetry write that fails or takes over 5 s is logged and skipped; it never raises into the work.
+- Upload stages: parse, save, chunk, page_extraction (per Docling page or remote batch, and per document), embed (per 50-passage batch), asset_extraction.
+- Sync stages: fetch, store_delta, discover, resolve, project, publish, with operational_edges and bundles inside publish. A connector sync is one budgeted run.
+- Chat stages: scope, route, guard, topic, ask (or the routed node), retrieve, rerank, draft, quote_copy, arithmetic, claim_check and completeness (one per model call), claim_verdicts, completeness_verdict, correction, publish or fail. Every RCA and compliance node is a stage.
+- One failure taxonomy, `ERROR_CLASSES`, serves the runtime, evaluate.py and the metrics API. `error_class(exc, stage)` maps raised exceptions; rejections that raise nothing (guard refusal, empty or degraded retrieval, claim and completeness rejections) set the class on their stage.
+- A run's first failed stage is its earliest failed end row. A guard refusal is recorded as a failed guard or topic stage.
+- `prompt_version(text)` is the first 12 hex characters of the template's SHA-256. Topic, draft and check stages record theirs. The chat, RCA and compliance LangSmith roots carry the run ID, kind, corpus fingerprint, module prompt versions and model chains.
+
 Two evidence paths serve different questions. Manual questions use document passages directly.
 Installed-asset questions use retained site records, reviewed identities and graph links.
 A graph link can connect evidence; it does not establish causation or turn a product description into a site observation.

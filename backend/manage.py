@@ -51,7 +51,7 @@ async def run(action, document_id=None, job_output=None):
                 print("Database schema applied. Existing records retained.")
                 return 0
             vector = await conn.fetchval("select exists(select 1 from pg_extension where extname='vector')")
-            tables = await conn.fetchval("select to_regclass('public.source_records') is not null and to_regclass('public.document_chunks') is not null")
+            tables = await conn.fetchval("select to_regclass('public.source_records') is not null and to_regclass('public.document_chunks') is not null and to_regclass('public.run_stages') is not null")
             budget_schema=await conn.fetchval("select count(*)=4 from information_schema.columns where table_schema='public' and table_name='chat_model_attempts' and ((column_name='pending' and data_type='boolean') or (column_name in ('provider','kind') and data_type='text') or (column_name='provider_retry_after' and data_type='double precision'))")
             print(f"Database reachable; pgvector={bool(vector)}; schema={bool(tables)}; chat_budget_schema={bool(budget_schema)}")
             if not budget_schema:

@@ -33,7 +33,9 @@ from app.db import get_pool
 from app.engine.graph.model import RelationType, asset_node
 from app.engine.graph.store import GraphStore
 from app.services.llm import get_answer_model, structured_output_kwargs, resilient, completion_exhausted, response_text as _text_of
-from app.services.chat_budget import budgeted_workflow
+from app.services.chat_budget import budget_run_id, budgeted_workflow
+from app.services.telemetry import corpus_fingerprint, prompt_version, staged_node
+from app.config import chat_chain, get_settings
 
 from .base import emit, sse
 from .resolve_mention import resolve_mention
@@ -466,10 +468,8 @@ def build_rca_graph(reasoner: Reasoner = _default_reason) -> Any:
         return "gather_evidence" if state.get("unified_id") else "assemble"
 
     g = StateGraph(RCAState)
-    g.add_node("resolve_asset", resolve_asset)
-    g.add_node("gather_evidence", gather_evidence)
-    g.add_node("reason", reason)
-    g.add_node("assemble", assemble)
+    for name, node in [("resolve_asset", resolve_asset), ("gather_evidence", gather_evidence), ("reason", reason), ("assemble", assemble)]:
+        g.add_node(name, staged_node("rca", name, node))
 
     g.add_edge(START, "resolve_asset")
     g.add_conditional_edges(
@@ -510,7 +510,9 @@ async def run_rca_events(
         }
         yield sse({"step": "start", "message": "Starting root-cause analysis"})
         final: dict[str, Any] | None = None
-        async for chunk in get_rca_graph().astream(state, stream_mode="custom"):
+        metadata = {'atlas_run_id': budget_run_id(), 'atlas_run_kind': 'rca', 'corpus_fingerprint': await corpus_fingerprint(conn),
+                    'prompt_versions': {'rca': prompt_version(_SYSTEM)}, 'answer_chain': [f"{m} ({p})" for p, m in chat_chain(get_settings(), 'answer')]}
+        async for chunk in get_rca_graph().astream(state, config={'run_name': 'Atlas RCA', 'metadata': metadata}, stream_mode="custom"):
             if chunk.get("step") == "complete":
                 final = chunk.get("result")
             yield sse(chunk)

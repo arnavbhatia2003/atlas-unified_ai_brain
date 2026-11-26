@@ -23,6 +23,7 @@ from app.config import get_settings
 from app.services.embeddings import get_embedding_client
 from app.services.persistence import _vector_literal
 from app.services.evidence import retrieval_text, text_hash
+from app.services.telemetry import stage
 
 
 class RetrievedRecord(BaseModel):
@@ -738,7 +739,8 @@ async def hybrid_search(
                 )
                 for rid in pool
             ]
-            reranked = await get_reranker(k).acompress_documents(documents=docs,query=query)
+            async with stage(None, 'chat', 'rerank'):
+                reranked = await get_reranker(k).acompress_documents(documents=docs,query=query)
             rr_ids = [d.metadata["rid"] for d in reranked if d.metadata.get("rid")]
             if rr_ids:
                 final_ids = rr_ids[:k]
@@ -965,7 +967,8 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                     from langchain_core.documents import Document
                     from app.services.llm import get_reranker
                     candidates = [Document(page_content=retrieval_text(r['text'],r['section']),metadata={'key':key(r)}) for r in rows]
-                    reranked = await get_reranker(k).acompress_documents(documents=candidates,query=query)
+                    async with stage(None, 'chat', 'rerank'):
+                        reranked = await get_reranker(k).acompress_documents(documents=candidates,query=query)
                     rows = [by_id[tuple(d.metadata['key'])] for d in reranked]
                     method = "pdf_hybrid_reranked"
                 except Exception as exc:

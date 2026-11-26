@@ -790,6 +790,22 @@ async def history_run(run_id: int) -> dict[str, Any]:
     return run or {"error": "not_found", "id": run_id}
 
 
+@router.get("/metrics/summary")
+async def metrics_summary(hours: int = Query(default=24, ge=1, le=720)) -> dict[str, Any]:
+    """Per-stage latency, status and error-class counts, provider errors, usage per run kind and cache hit rate."""
+    from app.services.telemetry import metrics_summary as summary
+    async with get_pool().acquire() as conn:
+        return await summary(conn, hours)
+
+
+@router.get("/runs/{run_id}/stages")
+async def run_stages(run_id: str) -> dict[str, Any]:
+    """One run's stage timeline and its first failed stage."""
+    from app.services.telemetry import run_timeline
+    async with get_pool().acquire() as conn:
+        return await run_timeline(conn, run_id)
+
+
 # --- AI workflows (streamed) ----------------------------------------------
 @router.post("/chat")
 async def chat(req: ChatRequest) -> StreamingResponse:

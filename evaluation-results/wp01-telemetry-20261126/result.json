@@ -1,0 +1,29 @@
+{
+  "wp": "WP-01",
+  "title": "Run telemetry and failure taxonomy",
+  "date": "2026-11-26",
+  "base_commit": "abf0997e53c1579fa6618048ae28b7fb9b9b002e",
+  "gate": "PASSED",
+  "first_failed_stage": null,
+  "gate_checks": {
+    "offline_upload_timeline": "tests/test_telemetry.py::test_offline_upload_produces_a_complete_timeline passed: every started row of the upload run has one end row (parse, save, chunk, page_extraction); no failed stage; first_failed_stage null. Native-text fixture site-register.pdf, DOCLING_ENABLED=false, embeddings disabled by the test conftest, so no embed stage ran.",
+    "offline_chat_timeline": "tests/test_telemetry.py::test_offline_chat_turn_produces_a_complete_timeline_and_metrics passed: one selected-document chat turn with the existing fake model double produced complete start/end pairs for scope, route, guard, topic, ask, retrieve, draft, quote_copy, arithmetic, claim_check, completeness, claim_verdicts, completeness_verdict and publish; the draft stage recorded 1 call and a 12-hex prompt version.",
+    "metrics_endpoint": "tests/test_telemetry.py::test_metrics_endpoint_aggregates_fixture_rows passed: on fixture rows the endpoint returned ended=3, p50=200 ms, p95=290 ms, status/error-class counts, provider 503 count 2 for the fixture model, 2 runs / 3 calls / 80 tokens for the fixture kind, and a cache hit rate. The chat gate test also found its draft, claim_check and completeness stages and a chat run with at least 3 calls in the summary."
+  },
+  "regressions": {
+    "file": "backend/tests/test_telemetry.py",
+    "count": 10,
+    "on_base_commit": "fail (collection error: app.services.telemetry does not exist at abf0997)",
+    "after": "10 passed"
+  },
+  "backend_suite": ["754 passed in 67.45s", "754 passed in 72.46s"],
+  "baseline_suite_before_change": "744 passed",
+  "frontend": "not changed; lint and build not run",
+  "live_calls": {"nvidia": 0, "google_genai": 0, "codespace_starts": 0},
+  "schema": "Additive run_stages table applied with manage.py init-db to the test database and to this checkout's local application database. No data migration.",
+  "known_limits": [
+    "Telemetry writes use the shared pool with a 5 s cap; a write that cannot get a connection in time is skipped and logged.",
+    "Stage calls/tokens are budget deltas, so a parent stage includes its children; per-kind run totals come from the ledger instead.",
+    "Overview answers record quote resolution inside _verify_overview_plan without a separate quote_copy end state for each point."
+  ]
+}

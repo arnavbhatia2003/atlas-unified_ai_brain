@@ -302,3 +302,13 @@ alter table chat_model_attempts add column if not exists kind text not null defa
 alter table chat_model_attempts add column if not exists provider_retry_after double precision;
 create index if not exists chat_model_attempts_model_time on chat_model_attempts(model,started_at);
 create index if not exists chat_model_attempts_provider_time on chat_model_attempts(provider,started_at);
+
+-- Stage timeline: one start row and one end row (meta.start_id) per stage. No prompts, sources or provider text.
+create table if not exists run_stages (
+    id bigserial primary key, run_id text not null, kind text not null, stage text not null, item text,
+    status text not null check(status in ('started','succeeded','failed','skipped','cached','waiting')),
+    error_class text, started_at timestamptz not null, ended_at timestamptz, duration_ms bigint,
+    calls integer, tokens bigint, cache_hit boolean not null default false, meta jsonb not null default '{}'::jsonb
+);
+create index if not exists run_stages_run on run_stages(run_id);
+create index if not exists run_stages_stage_time on run_stages(stage,started_at);

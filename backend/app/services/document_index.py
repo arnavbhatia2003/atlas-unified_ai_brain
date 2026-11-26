@@ -123,8 +123,13 @@ async def index_document_embeddings(pool, document_id):
             where id=$1 and parsed ? 'raw' and parsed->'raw'->>'semantic_index' is distinct from $2""", document_id, status, timeout=60)
         return status
     # Bound each batch; the shared provider limiter also applies to these calls.
+    from app.services.telemetry import stage
     for start in range(0, len(rows), 50):
-        if not await embed(rows[start:start+50]):
+        async with stage(None, 'upload', 'embed', f'{document_id}:{start}') as timeline:
+            embedded = await embed(rows[start:start+50])
+            if not embedded:
+                timeline.update(status='failed', error_class='provider_unavailable')
+        if not embedded:
             async with pool.acquire() as conn:
                 return await record(conn, "incomplete")
     async with pool.acquire() as conn:

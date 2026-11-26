@@ -64,6 +64,24 @@ def grade(case, result):
     return {"automatic_checks_pass": all(checks.values()), "checks": checks, "used_citations": used, "human_review_required": True}
 
 
+def first_failed_stage(client, events):
+    """The backend's recorded first failed stage and its taxonomy class; never inferred from answer text."""
+    from app.services.telemetry import ERROR_CLASSES
+    run_id = next((e['run_id'] for e in events if isinstance(e, dict) and e.get('run_id')), None)
+    if not run_id:
+        return {'first_failed_stage': None, 'stage_timeline': 'no_run_id'}
+    try:
+        response = client.get(f'/api/runs/{run_id}/stages')
+        response.raise_for_status()
+        first = response.json()['first_failed_stage']
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return {'first_failed_stage': None, 'stage_timeline': 'unavailable'}
+    if not first:
+        return {'first_failed_stage': None, 'failure_class': None}
+    return {'first_failed_stage': first.get('stage'),
+            'failure_class': first.get('error_class') if first.get('error_class') in ERROR_CLASSES else 'internal_error'}
+
+
 def turn_call_reservation(health):
     """Calls to reserve per case: the running backend's CHAT_MAX_MODEL_CALLS, never the runner's own environment."""
     value = ((health.get('checks') or {}).get('api') or {}).get('turn_limits', {}).get('max_model_calls')
@@ -278,6 +296,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
                 item["fallback_answer"] = any(g.get("fallbacks") for g in generations)
             except Exception as exc:
                 item.update({"automatic_checks_pass": False, "error_type": type(exc).__name__, "human_review_required": True})
+            item.update(first_failed_stage(client, events))
             item.update({"seconds": round(time.perf_counter() - started, 3), "events": events})
             report["cases"].append(item)
             save()

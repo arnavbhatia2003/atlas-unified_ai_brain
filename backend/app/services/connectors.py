@@ -22,6 +22,8 @@ from typing import Any
 from app.db import get_pool
 
 from . import pipeline
+from .chat_budget import budgeted_workflow
+from .telemetry import stage
 
 
 def _http_get_json(url: str) -> Any:
@@ -158,6 +160,7 @@ async def delete_connector(connector_id: int) -> AsyncIterator[dict[str, Any]]:
         yield ev
 
 
+@budgeted_workflow()  # One run ID for the fetch and the nested graph publication.
 async def sync_connector(
     connector_id: int, override_payload: Any = None
 ) -> AsyncIterator[dict[str, Any]]:
@@ -182,11 +185,12 @@ async def sync_connector(
     await _set_status(connector_id, "syncing")
 
     try:
-        if row["kind"] == "api" and row["endpoint"]:
-            data = await asyncio.to_thread(_http_get_json, row["endpoint"])
-        else:
-            data = row["payload"]
-        records = _coerce_records(data)
+        async with stage(None, 'sync', 'fetch', name):
+            if row["kind"] == "api" and row["endpoint"]:
+                data = await asyncio.to_thread(_http_get_json, row["endpoint"])
+            else:
+                data = row["payload"]
+            records = _coerce_records(data)
     except Exception as exc:  # noqa: BLE001 - surface fetch failure to the stream
         await _set_status(connector_id, "error")
         yield {"step": "error", "message": f"Fetch failed: {exc}"}

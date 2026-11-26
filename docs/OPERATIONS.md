@@ -243,6 +243,12 @@ The app buffers generated answers until validation. When the provider delivers o
 The interface labels the observed first output as including waiting. It includes client admission, retries and local waiting, not isolated provider TTFT. The historical model_ttft_seconds field name remains for compatibility. Validated-answer delivery also includes evidence checks.
 Use reported generation time, token usage and the real trace to inspect execution; response speed alone does not establish quality.
 
+### Stage metrics
+
+Apply the additive `run_stages` table with `backend/manage.py init-db` before restarting an existing installation; `manage.py check` reports schema=False until then.
+- `GET /api/metrics/summary?hours=24` (1 to 720 hours) is read-only SQL over `run_stages` and `chat_model_attempts`. It returns per-stage p50 and p95 duration, counts by stage, status and error class, failed provider attempts by model and HTTP status, runs, calls and tokens per run kind, and the cache hit rate.
+- `GET /api/runs/{run_id}/stages` returns one run's timeline and its first failed stage. evaluate.py records that stage and its taxonomy class per case as `first_failed_stage` and `failure_class`.
+
 ### Planned trace and release record
 
 Status: per-attempt lineage is implemented and three actual attempts were read back on 4 November, including two 503 failures. Complete retrieval lineage, cost accounting, successful-workflow coverage and other failure classes still need verification or instrumentation.
