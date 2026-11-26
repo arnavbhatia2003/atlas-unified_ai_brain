@@ -1,0 +1,16 @@
+{
+  "checked_utc": "2026-11-26T07:37:28.165674+00:00",
+  "database_is_app_db_port_5433_loopback": true,
+  "google": {
+    "gemini-3.5-flash-lite": {
+      "since_pacific_midnight": 0,
+      "last_24h": 0,
+      "cooling_429": false
+    },
+    "gemini-4-hydrogen": {
+      "since_pacific_midnight": 0,
+      "last_24h": 0,
+      "cooling_429": false
+    }
+  }
+}
