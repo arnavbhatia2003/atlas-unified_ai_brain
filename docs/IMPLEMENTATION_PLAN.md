@@ -913,7 +913,7 @@ Update a row only with a commit and retained evidence.
 | 03 | Durable run framework | Done | 1432d54 | evaluation-results/wp03-durable-runs-20261126/ |
 | 04 | Durable chat, RCA, compliance and conversations | Done | d7fd978 | evaluation-results/wp04-durable-answers-20261126/ |
 | 05 | Frontend background experience and truthful copy | Done | f0c07c5, 32a53a3 | evaluation-results/wp05-background-ui-20261126/ |
-| 06 | Provider lifecycle and waiting | Not started | | |
+| 06 | Provider lifecycle and waiting | Done | 6724ac5 | evaluation-results/wp06-provider-lifecycle-20261128/ |
 | 07 | Ingestion robustness | Not started | | |
 | 08 | Page router and extraction bake-off | Not started | | |
 | 09 | Extraction integration and visual evidence | Not started | | |
