@@ -298,6 +298,7 @@ alter table runs add column if not exists pause_requested boolean not null defau
 alter table runs add column if not exists cancel_requested boolean not null default false;
 alter table runs add column if not exists parent_id text;
 alter table runs add column if not exists idempotency_key text unique;
+alter table runs add column if not exists waiting_since timestamptz;
 do $$ begin
     if not exists(select 1 from pg_constraint where conname='runs_status_check' and conrelid='runs'::regclass) then
         alter table runs drop constraint if exists document_jobs_status_check;

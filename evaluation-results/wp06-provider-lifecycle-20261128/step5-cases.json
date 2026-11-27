@@ -1,0 +1,56 @@
+[
+  {
+    "id": "procedure-conditions",
+    "question": "For the fictional training controller, state the preparation, update steps and abort condition in order. Include the package condition and final verification.",
+    "passages": {
+      "TRAINING:p1": "Training fixture only. Before updating, record the current firmware identifier and disconnect output loads. Keep the controller on its external supply throughout the update.",
+      "TRAINING:p2": "Use a signed package matching controller model R3. Enter maintenance mode, transfer the package, then verify the displayed checksum. If the checksum differs, abort and retain the previous firmware."
+    },
+    "phrase_groups": [
+      [
+        "current firmware"
+      ],
+      [
+        "output loads"
+      ],
+      [
+        "external supply"
+      ],
+      [
+        "signed"
+      ],
+      [
+        "R3"
+      ],
+      [
+        "maintenance"
+      ],
+      [
+        "transfer"
+      ],
+      [
+        "checksum"
+      ],
+      [
+        "abort"
+      ],
+      [
+        "previous firmware"
+      ]
+    ],
+    "required_citations": [
+      "TRAINING:p1",
+      "TRAINING:p2"
+    ],
+    "expected": "answer"
+  },
+  {
+    "id": "diagram-direction",
+    "kind": "vision",
+    "question": "Follow the arrows. Which component flows directly into FILTER-27? Return only its exact identifier as the JSON answer.",
+    "image": "flow.png",
+    "expected_value": "PUMP-13",
+    "provenance": "Original synthetic flow diagram generated for development screening; no real equipment or private source.",
+    "expected": "answer"
+  }
+]

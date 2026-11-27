@@ -1562,7 +1562,7 @@ def test_overview_correction_gets_a_new_plan_with_the_same_turn_cap(monkeypatch,
 
 
 @pytest.mark.parametrize('drop_visual',[False,True])
-def test_combined_overview_preserves_visuals_and_releases_unused_model_role(monkeypatch,review_environment,drop_visual):
+def test_combined_overview_preserves_visuals_and_checks_in_the_fast_role(monkeypatch,review_environment,drop_visual):
     from langchain_google_genai import ChatGoogleGenerativeAI
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatResult,ChatGeneration
@@ -1595,7 +1595,8 @@ def test_combined_overview_preserves_visuals_and_releases_unused_model_role(monk
                 assert bool(files)==expected_visual
                 if files:
                     assert len(files)==1 and files[0]['base64']==page['data'] and files[0]['mime_type']==page['mime_type']
-                assert self.model==(config.chat_model if expected_visual else config.chat_fast_model)
+                # WP-06: page checks use the fast role (Flash-Lite passed the page probe); rewrites are answer text.
+                assert self.model==(config.chat_model if name=='rewrite' else config.chat_fast_model)
                 seen.append(name)
                 return ChatResult(generations=[ChatGeneration(message=AIMessage(content=json.dumps(result),usage_metadata={'input_tokens':80,'output_tokens':20,'total_tokens':100}))])
             monkeypatch.setattr(ChatGoogleGenerativeAI,'_agenerate',generate)
@@ -1611,9 +1612,9 @@ def test_combined_overview_preserves_visuals_and_releases_unused_model_role(monk
             assert [s['span_id'] for s in claims[0]['support']]==([native] if drop_visual else [native,page['id']])
             async with pool.acquire() as conn:
                 rows=await conn.fetch('select status,actual_tokens,pending from chat_model_attempts where model=any($1::text[])',[config.chat_model,config.chat_fast_model])
-            assert len(rows)==4
+            # One role per check now, so no second role is reserved and released.
+            assert len(rows)==3
             assert sum(r['status']=='succeeded' and r['actual_tokens']==100 and not r['pending'] for r in rows)==3
-            assert sum(r['status']=='cancelled' and r['actual_tokens']==0 and r['pending'] for r in rows)==1
     asyncio.run(run())
 
 

@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
-VISUAL_MODELS = "nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-3.6-flash,gemini-3.8-flash,gemini-4-hydrogen"
+VISUAL_MODELS = "nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-4-hydrogen,gemini-3.5-flash-lite,gemini-3.6-flash"
 
 
 class Settings(BaseSettings):
@@ -89,16 +89,23 @@ class Settings(BaseSettings):
 
     # Ordered provider:model chains. The answer role writes grounded answers; the fast
     # role routes and checks evidence. Later members run only after an availability failure.
+    # Ultra is last and text only (user decision, 26 Nov 2026; evaluation-results/stack-selection-20261126/ultra-thinking-on.json).
     chat_model_chain: str = Field(
-        default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,google_genai:gemini-4-hydrogen",
+        default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,google_genai:gemini-4-hydrogen,nvidia:nvidia/nemotron-3-ultra-550b-a55b",
         alias="CHAT_MODEL_CHAIN")
     chat_fast_model_chain: str = Field(
         default="nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,google_genai:gemini-3.5-flash-lite",
         alias="CHAT_FAST_MODEL_CHAIN")
+    # NVIDIA members sent with enable_thinking=true; other nvidia/nemotron-3* members send false. Answer role only.
+    chat_nvidia_thinking_models: str = Field(default="nvidia/nemotron-3-ultra-550b-a55b", alias="CHAT_NVIDIA_THINKING_MODELS")
+    # An answer run waits in place this long for model capacity, with a countdown, before it becomes a waiting run.
+    chat_max_wait_seconds: int = Field(default=120, ge=0, le=600, alias="CHAT_MAX_WAIT_SECONDS")
     # Models with a validated original-page (PDF/image) input route; others are skipped for visual evidence.
     # Super VL: diagram-direction probe passed 14 Nov 2026, evaluation-results/workflow-20261114-fixes/vision-probe/super-vl-01.json.
     # gemini-4-hydrogen: same probe through the app's Gemini file block passed 25 Nov 2026 (PUMP-13),
     # evaluation-results/remaining-fixes-20261125/vision-probe/hydrogen-png-02.json; its PDF-page variant got HTTP 503, unmeasured.
+    # gemini-3.5-flash-lite (7.4 s) and gemini-3.6-flash (59.4 s): same probe passed 28 Nov 2026,
+    # evaluation-results/wp06-provider-lifecycle-20261128/visual-gemini-01.json. Ultra is text only and never listed.
     chat_visual_models: str = Field(default=VISUAL_MODELS, alias="CHAT_VISUAL_MODELS")
     # Time to a response (first chunk when streaming) before a non-final chain member is abandoned.
     # 30 s: none of 478 successful Super VL ledger replies took longer (max 27.3 s); 68 took over 15 s.
@@ -115,6 +122,8 @@ class Settings(BaseSettings):
                 raise ValueError("Model chains need at least one unique provider:model member")
             if any(p == "fake" for p, _ in members) and not fake_models_allowed(self):
                 raise ValueError("fake: models need ATLAS_ALLOW_FAKE_MODELS=true and ATLAS_ACCESS_MODE=local")
+        if any(model in thinking_models(self) for _, model in parse_chain(self.chat_fast_model_chain)):
+            raise ValueError("CHAT_NVIDIA_THINKING_MODELS are answer-role members; remove them from CHAT_FAST_MODEL_CHAIN")
         return self
 
     @property
@@ -184,6 +193,10 @@ def has_fallback(settings, model: str) -> bool:
 
 def visual_models(settings) -> set[str]:
     return {m.strip() for m in getattr(settings, "chat_visual_models", VISUAL_MODELS).split(",") if m.strip()}
+
+
+def thinking_models(settings) -> set[str]:
+    return {m.strip() for m in (getattr(settings, "chat_nvidia_thinking_models", "") or "").split(",") if m.strip()}
 
 
 def gemini_daily_limit(settings, model: str) -> int:

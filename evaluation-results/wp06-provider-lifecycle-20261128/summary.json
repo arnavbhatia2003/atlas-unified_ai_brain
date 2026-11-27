@@ -1,0 +1,50 @@
+{
+  "wp": "WP-06 Provider lifecycle and waiting, with the Step 0 Ultra member",
+  "date_local": "2026-11-28",
+  "base_commit": "197e50e63fba4645ee6e067dd3e553ae9939d6f9",
+  "gate": "PASSED",
+  "gate_checks": {
+    "tests_pass": "backend suite 901 passed twice (backend-suite-run1.txt, backend-suite-run2.txt); frontend lint 0 errors (6 existing warnings, none in changed files) and build passed",
+    "probe_evidence_retained": ["visual-gemini-01.json", "step5-screen-01.json", "step5-page-image-01.json", "preflight-list-01.txt", "preflight-probe-01.txt"],
+    "5A_records_each_screen": "docs/IMPLEMENTATION_PLAN.md 5A: visual row, step-5-preview note and not-chosen row, gemini-3.6-flash row, gemini-3.8-flash row, steps 7 and 8 not run"
+  },
+  "new_regressions": {
+    "file": "backend/tests/test_provider_lifecycle.py",
+    "tests": 12,
+    "fail_on_base": 11,
+    "pass_on_base": ["test_a_wait_inside_parallel_source_checks_suspends_the_run (guards the BaseExceptionGroup change; RunWaiting was an Exception on the base commit, so it passed there by construction)"],
+    "source": "base-commit-regressions.txt (base tree exported with git archive, base conftest, new test file)"
+  },
+  "adjusted_existing_tests": {
+    "test_document_visuals.py": "three tests also patch get_fast_chat_model: page checks now run in the fast role",
+    "test_chat_budget.py": "combined overview test expects fast-role page checks and no second reserved role"
+  },
+  "live_calls": {
+    "nvidia_inference": {"total": 7, "cap": 12, "stepfun-ai/step-5-preview": 3, "nvidia/nemotron-3.5-super-vl-120b-a12b": 2, "nvidia/nemotron-3.5-rerank-8b": 1, "nvidia/nemotron-3.5-embed-1b": 1},
+    "gemini-3.5-flash-lite": {"total": 1, "cap": 4},
+    "gemini-3.6-flash": {"total": 1, "cap": 2},
+    "gemini-4-hydrogen": 0,
+    "nvidia/nemotron-3-ultra-550b-a55b": 0,
+    "free_list_requests": "manage.py preflight twice (NVIDIA and Gemini /models each run) and the SDK's NVIDIA model listing during the step-5 screen; no inference",
+    "http_429": 0,
+    "http_503": 0,
+    "groq": "not run: no Groq key added (step 8 condition)",
+    "ai_studio_gemma": "not run: Gemma 4 limits not sent (step 7 condition)",
+    "codespace": "not started"
+  },
+  "screens": {
+    "gemini-3.5-flash-lite diagram-direction": "PUMP-13, automatic pass, 7.4 s; listed in CHAT_VISUAL_MODELS and the visual fallback for checks",
+    "gemini-3.6-flash diagram-direction": "PUMP-13, automatic pass, 59.4 s; listed in CHAT_VISUAL_MODELS, in no chain",
+    "stepfun-ai/step-5-preview procedure-conditions": "automatic pass, first content 92.0 s, total 104.3 s",
+    "stepfun-ai/step-5-preview diagram-direction": "PUMP-13, automatic pass, 4.6 s",
+    "stepfun-ai/step-5-preview page-image": "PUMP-13 through the app's PDF-page path (page_image_probe.py), automatic pass, 7.4 s",
+    "step-5 decision": "not added: first content exceeded CHAT_FALLBACK_TIMEOUT_SECONDS (30 s) on the procedure case",
+    "note": "Automatic checks only; no LLM judge. An automatic pass is not a reviewed answer."
+  },
+  "preflight_probe": "Run with CHAT_MODEL_CHAIN and CHAT_FAST_MODEL_CHAIN set in the process environment to Super VL (and Flash-Lite for fast) so a fallback could not reach Hydrogen or Ultra. All four roles answered. The list check reports the reranker as missing because NVIDIA's /v1/models does not list retrieval models; that is the documented warning.",
+  "known_limits": [
+    "Hydrogen is no longer the last answer member, so it now has the 30 s fallback clock; earlier screens measured it at 37-88 s. A draft that reaches Ultra after two failed members may not fit CHAT_GENERATION_TIMEOUT_SECONDS (150 s).",
+    "An upload that waits mid-document resumes by content hash, so a document saved before the wait skips its remaining optional asset extraction; WP-07 adds stage cursors.",
+    "Retired members and rejected credentials stay process-local until restart, so an unknown-reset wait polls for up to 6 hours and then fails unless Atlas restarts with a fixed chain or key."
+  ]
+}

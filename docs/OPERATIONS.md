@@ -27,7 +27,9 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | AZURE_OPENAI_API_KEY / AZURE_OPENAI_ENDPOINT / AZURE_OPENAI_DEPLOYMENT | Opt-in Azure direct-API evaluation only. | Use the resource key, HTTPS inference base URL and exact deployment name. These do not change the NVIDIA application factory. |
 | INCEPTION_API_KEY | Opt-in Mercury direct-API evaluation only. | Confirm remaining free allowance; keep the key in backend/.env. This does not enable an application provider. |
 | CHAT_MODEL_CHAIN / CHAT_FAST_MODEL_CHAIN | Ordered `provider:model` lists for answers and for routing/checks. | Defaults are in app/config.py (SYSTEM.md, Model roles). Providers are `nvidia` or `google_genai`. They replace CHAT_PROVIDER, CHAT_MODEL and CHAT_FAST_MODEL, which are now ignored. |
-| CHAT_VISUAL_MODELS | Models verified for original-page input. | Default nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-3.6-flash,gemini-3.8-flash,gemini-4-hydrogen. Add a model only after a visual case passes. |
+| CHAT_VISUAL_MODELS | Models verified for original-page input. | Default nvidia/nemotron-3.5-super-vl-120b-a12b,gemini-4-hydrogen,gemini-3.5-flash-lite,gemini-3.6-flash (WP-06 probe, 28 November). Add a model only after a visual case passes. Never list a text-only model such as Ultra. |
+| CHAT_NVIDIA_THINKING_MODELS | NVIDIA answer members sent with thinking on. | Default nvidia/nemotron-3-ultra-550b-a55b. Other nvidia/nemotron-3* members send enable_thinking=false. Settings refuse these models in CHAT_FAST_MODEL_CHAIN. |
+| CHAT_MAX_WAIT_SECONDS | In-place wait for model capacity in an answer run. | Default 120. After it, the run becomes `waiting` and finishes in the background. Uploads wait in the background at once. |
 | CHAT_FALLBACK_TIMEOUT_SECONDS | Wait for a response before a non-final chain member is abandoned. | Default 30, from the ledger: no successful Super VL reply of 478 took longer than 27.3 s, and 68 took over 15 s (`evaluation-results/remaining-fixes-20261125/latency-01.json`). It counts only the dispatched provider call, not local admission. A 503 or timeout gets one same-model retry first. The last member is bounded only by the caller's deadline. |
 | EMBEDDING_MODEL / EMBEDDING_DIM | Vector model and stored vector size. | nvidia/nemotron-3.5-embed-1b, 2048 dimensions. After a model change, back up, then run `backend/.venv/Scripts/python.exe backend/manage.py reembed`. It embeds only missing or other-model passages, skips provider-rejected ones, stops at the first failed document and prints coverage; it exits 1 while passages are missing. Rerun it to resume; finished sub-batches are kept. It makes one NVIDIA call per 50-passage batch, so set NVIDIA_MAX_RPM/NVIDIA_MAX_RPD in its process env for a capped run. |
 | RERANK_MODEL | Hosted cross-encoder for hybrid retrieval. | nvidia/nemotron-3.5-rerank-8b. A failure keeps fused ranking with a warning and records its HTTP status in the ledger. |
@@ -84,6 +86,27 @@ An entry in the provider's model catalog does not prove that your account can ca
 On this account, the old nemotron-3-super-120b-a12b endpoint returned HTTP 404 during this audit.
 The current example uses nemotron-3.5-super-vl-120b-a12b after a successful live contract check.
 Provider access can change. Run check-model before the examination and after key rotation.
+
+### Model preflight (WP-06)
+
+Startup, then every six hours, compares every configured model with the providers' model lists. These GET requests are free and make no inference. `/api/health` (checks.models) and the Activity panel show missing members, members retired since startup (HTTP 404/410) and providers whose credential was rejected (HTTP 401/403). A rejected provider gets no further call until restart. The reranker is not in NVIDIA's /v1/models list, so it always shows as missing; that is a warning only.
+
+```powershell
+backend/.venv/Scripts/python.exe backend/manage.py preflight          # free list check
+backend/.venv/Scripts/python.exe backend/manage.py preflight --probe  # plus one tiny real call per role; spends quota
+```
+
+The probe sends one short message to the answer and fast chains and one rerank and one embedding call. Each attempt is recorded in the ledger. A chain fallback can add calls, so set CHAT_MODEL_CHAIN and CHAT_FAST_MODEL_CHAIN in the process environment when a capped probe must not reach a scarce member.
+
+### Model retirement procedure
+
+Chat members: a 404/410 member is skipped until restart. Remove it from the chain setting, add a screened replacement (EVALUATION.md, screening), then restart and run `manage.py preflight`.
+
+Embedding or reranker retirement: queries fall back to keyword search or RRF order with a warning, and `/api/health` raises a `model_retired` alert. Migrate as on 23–24 November:
+1. Choose the new model. The embedding target is `gemini-embedding-2` with `outputDimensionality` 2048. It sends every passage to Google's free tier, which needs the user's approval for non-public documents (5A rule 6).
+2. Back up the database (`pg_dump -Fc`, then `pg_restore --list`).
+3. Set EMBEDDING_MODEL (or RERANK_MODEL), restart, and run `manage.py reembed` until it exits 0.
+4. Check coverage: reembed prints covered, rejected and missing passage counts. Document pages also show semantic coverage.
 
 Open another terminal:
 
@@ -149,7 +172,7 @@ The rolling one-minute request guard uses admitted ledger rows across restarts. 
 
 An upload's stable job ID retains prior call/token usage across automatic restart recovery. The deadline applies per execution attempt, with the existing three-attempt recovery cap. Exhaustion/deadline failure retains job input and already saved originals/passages; inspect the job events before narrowing the batch, disabling optional embeddings or explicitly retrying. Explicit retry creates a linked new job, keeps the earlier failure and does not clear a provider cooldown. These defaults are conservative guards, not measured capacity for every long corpus. Budget notices are stored at the next ingest event or cleanup. Direct record publication (including connector sync/removal), RCA and compliance create operation guards when standalone and retain parent limits when nested. Idle startup makes no model/parser warm-up request, and Docling defaults to disabled; an already queued upload may still resume. Standalone diagnostics use explicit evaluation budgets. First-request cold latency remains unmeasured. No additional schema upgrade is required by this upload change.
 
-The ledger's 24-hour window is deliberately rolling; Google's project RPD reset is midnight Pacific. A structured 429 pauses Google's model or all NVIDIA models locally for that window because NVIDIA's account/model scope is unknown. SDK errors without structured status remain unknown; no error-text parsing or blanket retry is added. Do not clear counters, create keys or switch providers to evade an unknown cooldown. No paid fallback is enabled.
+The ledger's 24-hour window is deliberately rolling; Google's project RPD reset is midnight Pacific. A structured 429 pauses Google's model or all NVIDIA models locally (NVIDIA's account/model scope is unknown) until its Retry-After, or for that window when none was sent. Durable runs wait for the earliest resume time instead of failing (SYSTEM.md, Model roles). SDK errors without structured status remain unknown; no error-text parsing or blanket retry is added. Do not clear counters, create keys or switch providers to evade an unknown cooldown. No paid fallback is enabled.
 
 Visual token allowances are coarse admission estimates. A large PDF container is not treated as that many tokens; actual provider usage remains separate. An over-budget or timed-out request stops with a clear event and retains sources. A provider request cancelled locally may still consume quota. Use the retained attempt IDs and LangSmith trace to diagnose it. [Google token counting](https://ai.google.dev/gemini-api/docs/tokens) and [project rate limits](https://ai.google.dev/gemini-api/docs/rate-limits) describe the external contract; local counters cannot guarantee it.
 

@@ -373,8 +373,8 @@ async def _run_source_requests(requests, *, overview_attempt=None, reserved=None
         async with google_call_group(_source_specs(requests),reserved=reserved) as (reservations,seconds):
             async with asyncio.timeout(seconds), asyncio.TaskGroup() as group:
                 tasks = [group.create_task(invoke(slot,request,reservation)) for slot,(request,reservation) in enumerate(zip(requests,reservations))]
-    except ExceptionGroup as errors:
-        raise errors.exceptions[0] from None
+    except BaseExceptionGroup as errors:  # A RunWaiting (a BaseException) from any check suspends the run.
+        raise next((e for e in errors.exceptions if not isinstance(e, Exception)), errors.exceptions[0]) from None
     return [task.result() for task in tasks]
 
 
@@ -389,7 +389,8 @@ def _prepare_claim_checks(claims, passages, question, visuals, *, skip=(), docum
     def prepare(messages, name, schema, pages=()):
         if pages:
             messages[-1] = HumanMessage(content=[{'type':'text','text':messages[-1].content}, *visual_content(list(pages))])
-        requests.append((get_answer_model() if pages else get_fast_chat_model(),messages,structured_output_kwargs(name,schema),name))
+        # Checks are fast-role work; Flash-Lite passed the page-image probe on 28 Nov (WP-06), so page checks keep a visual fallback.
+        requests.append((get_fast_chat_model(),messages,structured_output_kwargs(name,schema),name))
         return len(requests)-1
 
     def check_one(index, claim):
@@ -743,7 +744,7 @@ async def _triage(message: str, *, document_id: int | None = None, document_ids:
             """, document_id)
             if row:
                 document_context = {field: (row[field] or "")[:limit] for field, limit in (("filename", 200), ("title", 200), ("excerpt", 1600))}
-        model = resilient(get_answer_model() if visuals else get_fast_chat_model())
+        model = resilient(get_fast_chat_model())
         settings = get_settings()
         # Every text attempt is bounded from dispatch. Each of the two fast members may use two attempts and one
         # jittered backoff, so a slow first member still leaves room for the fallback.
@@ -1142,9 +1143,9 @@ async def _stream_grounded_answer(system: str, human: str, citations: dict[str, 
             usage, content_chunks = {}, 0
             output_kwargs = structured_output_kwargs("ClaimAnswer", schema)
             settings = get_settings()
-            review_model = settings.chat_model if visuals else settings.chat_fast_model
+            review_model = settings.chat_fast_model  # Checks, with or without page images, are fast-role work (WP-06).
             # An answer needs >=1 claim check and the completeness check; an overview also rewrites >=1 point.
-            # shortcut: abstentions need only the completeness check and visual answers assume visual-role checks; refine with paired quota measurements.
+            # shortcut: abstentions need only the completeness check; refine with paired quota measurements.
             floor = (review_model,)*(3 if overview else 2) if question else ()
             async with (stage(None, 'chat', 'draft', state['attempt'], prompt=prompt_version(messages[0].content)),
                         keep_coverage_call(*floor), asyncio.timeout(settings.chat_generation_timeout_seconds)):

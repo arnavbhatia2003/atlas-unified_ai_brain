@@ -52,7 +52,7 @@ export interface ConnectorCreate {
 }
 
 export const api = {
-  health: (signal?: AbortSignal) => getJSON<{ checks: { docling: { state: string; ok: boolean; device: string; stage_batch_pages: number; threads: number } } }>('/api/health', signal),
+  health: (signal?: AbortSignal) => getJSON<{ checks: { docling: { state: string; ok: boolean; device: string; stage_batch_pages: number; threads: number }; models?: ModelPreflight } }>('/api/health', signal),
   overview: (signal?: AbortSignal) => getJSON<Overview>('/api/overview', signal),
   graph: (asset?: string, signal?: AbortSignal) =>
     getJSON<GraphData>(
@@ -191,6 +191,16 @@ export interface RunSummary {
 }
 
 export const LIVE_RUN = ['queued', 'running', 'waiting', 'paused']
+
+/** Model preflight in /api/health: list check plus retirements and rejected credentials seen since startup. */
+export interface ModelPreflight {
+  ok: boolean
+  checked: boolean
+  missing?: { role: string; provider: string; model: string }[]
+  unchecked?: Record<string, string>
+  retired?: { provider: string; model: string; status: number }[]
+  credential_rejected?: Record<string, number>
+}
 
 export interface ConversationSummary {
   id: string

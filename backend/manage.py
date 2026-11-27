@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from app.config import ENV_FILE, get_settings
 
 
-async def run(action, document_id=None, job_output=None):
+async def run(action, document_id=None, job_output=None, probe=False):
     load_dotenv(ENV_FILE)
     try:
         settings = get_settings()
@@ -43,6 +43,8 @@ async def run(action, document_id=None, job_output=None):
             return 0
         if action == 'reembed':
             return await reembed(settings)
+        if action == 'preflight':
+            return await preflight(probe)
         conn = await asyncpg.connect(settings.database_url, timeout=10)
         try:
             if action in ("init-db", "upgrade"):
@@ -72,6 +74,30 @@ async def run(action, document_id=None, job_output=None):
         # Connection errors can include credentials. Report the class, never the DSN.
         print(f"Readiness failed ({type(exc).__name__}). Check backend/.env and database status.")
         return 1
+
+
+async def preflight(probe):
+    """Free model-list check; --probe adds one tiny real call per role, recorded in the ledger."""
+    import json
+    from uuid import uuid4
+    from app.services.model_preflight import check_models, probe_roles, summary
+    try:
+        await check_models()
+    except Exception as exc:  # A whole missing role is reported, not raised.
+        print(f'Model preflight: {type(exc).__name__}')
+    print(json.dumps(summary(), indent=2))
+    if not probe:
+        return 0 if summary()['ok'] else 1
+    from app.db import close_pool, init_pool
+    from app.services.chat_budget import chat_budget
+    await init_pool()
+    try:
+        with chat_budget(f'preflight-probe-{uuid4()}', lambda *args, **kwargs: None):
+            results = await probe_roles()
+    finally:
+        await close_pool()
+    print(json.dumps(results, indent=2))
+    return 0 if all(r['ok'] for r in results) else 1
 
 
 async def reembed(settings):
@@ -113,10 +139,11 @@ async def reembed(settings):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "import-figure-hints", "reembed"))
+    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "import-figure-hints", "reembed", "preflight"))
     parser.add_argument('--document-id', type=int)
     parser.add_argument('--job-output', type=Path)
+    parser.add_argument('--probe', action='store_true', help='preflight: one tiny real call per role (can spend quota)')
     args = parser.parse_args()
     if args.action == 'import-figure-hints' and (args.document_id is None or not 1 <= args.document_id <= 2**63 - 1 or args.job_output is None):
         parser.error('import-figure-hints requires --document-id and --job-output')
-    raise SystemExit(asyncio.run(run(args.action, args.document_id, args.job_output)))
+    raise SystemExit(asyncio.run(run(args.action, args.document_id, args.job_output, args.probe)))

@@ -40,4 +40,5 @@ def no_hosted_models(monkeypatch):
         raise ConnectionError("Provider model lists disabled in unit tests")
     monkeypatch.setattr(model_preflight, "fetch_catalogue", no_catalogue)
     monkeypatch.setattr(llm, "_retired", {})  # Retirement is process-wide; each test starts clean.
+    monkeypatch.setattr(llm, "credential_rejected", {})
     monkeypatch.setattr(llm, "_RETRY_BACKOFF", (0.0, 0.0))  # The chain's retry pause; tests that measure it override this.

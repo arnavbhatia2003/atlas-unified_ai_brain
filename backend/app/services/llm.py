@@ -31,10 +31,11 @@ from langchain_core.runnables import Runnable
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_nvidia_ai_endpoints import ChatNVIDIA as _SDKChatNVIDIA, NVIDIARerank as _SDKReranker
 
-from app.config import chat_chain, get_settings, model_provider, visual_models
+from app.config import chat_chain, get_settings, model_provider, thinking_models, visual_models
 from app.services.rate_limit import get_rate_limiter, get_gemini_rate_limiter
 from app.services.chat_budget import (ModelUnavailable, admit_google_call, dispatch_timeout, fallback_pending, finish_google_call,
-                                      notify as budget_notify, nvidia_request, nvidia_request_in_thread, operation_seconds_left)
+                                      notify as budget_notify, nvidia_request, nvidia_request_in_thread, operation_seconds_left,
+                                      wait_for_capacity, waiting_enabled)
 
 logger = logging.getLogger(__name__)
 
@@ -129,7 +130,8 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
                 raise
             except Exception as error:
                 error.atlas_transport_attempts = attempt
-                await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'])
+                await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'],
+                                         retry_after=retry_after_seconds(getattr(getattr(error, 'response', None), 'headers', None)))
                 if attempt == last or not await self._wait_to_retry(error, run_manager):
                     _detach_async_error_response(error)
                     raise
@@ -155,7 +157,8 @@ class _GoogleChatModel(ChatGoogleGenerativeAI):
                 raise
             except Exception as error:
                 error.atlas_transport_attempts = attempt
-                await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'])
+                await finish_google_call(ledger_id, status='failed', provider_status=provider_error_metadata(error)['provider_status'],
+                                         retry_after=retry_after_seconds(getattr(getattr(error, 'response', None), 'headers', None)))
                 if delivered or attempt == last or not await self._wait_to_retry(error, run_manager):
                     _detach_async_error_response(error)
                     raise
@@ -271,7 +274,8 @@ def _build(model: str, temperature: float, max_tokens: int = 1024, *, thinking_l
         # This is a local budget, not a guarantee of NVIDIA's actual quota.
         rate_limiter=get_rate_limiter(),
         # Nemotron 3 uses a request parameter; the older textual prefix does not disable reasoning.
-        model_kwargs={"chat_template_kwargs": {"enable_thinking": False}} if _thinking(model, None, "nvidia") == "disabled" else {},
+        model_kwargs={"chat_template_kwargs": {"enable_thinking": _thinking(model, None, "nvidia") == "enabled"}}
+        if _thinking(model, None, "nvidia") != "provider_default" else {},
     )
 
 
@@ -279,6 +283,8 @@ def _thinking(model: str, level: str | None, provider: str | None = None) -> str
     """Thinking setting sent by _build; provider_default means no explicit request parameter."""
     if (provider or model_provider(get_settings(), model)) == "google_genai":
         return level or "provider_default"
+    if model in thinking_models(get_settings()):
+        return "enabled"
     return "disabled" if model.startswith("nvidia/nemotron-3") else "provider_default"
 
 
@@ -351,10 +357,22 @@ class ModelsRetired(RuntimeError):
 
 # (provider, model) -> HTTP status of a 404/410 answer; skipped for the process lifetime, never a quality outcome.
 _retired: dict[tuple[str, str], int] = {}
+# provider -> HTTP 401/403 status; admission sends that provider nothing more until restart (no retry storm).
+credential_rejected: dict[str, int] = {}
+
+
+def reject_credential(provider, status):
+    if provider not in credential_rejected:
+        credential_rejected[provider] = status
+        logger.warning('Provider %s rejected the configured credential (HTTP %s); no further calls until restart', provider, status)
+        budget_notify('credential_rejected', f'The {provider} credential was rejected (HTTP {status}); no further {provider} calls until restart',
+                      provider=provider, status=status)
 
 
 def _retire_if_gone(provider, model, error):
     status = provider_error_metadata(error)['provider_status']
+    if status in (401, 403):
+        reject_credential(provider, status)
     if status in (404, 410):
         _retired[provider, model] = status
         logger.warning('Model %s (%s) returned HTTP %s; skipped until restart', model, provider, status)
@@ -366,7 +384,7 @@ def fallback_reason(error: Exception) -> str | None:
     """Availability outcomes that allow the next chain member; quality and other errors return None."""
     status = provider_error_metadata(error)['provider_status']
     if status is not None:
-        return f'HTTP {status}' if status in (404, 410, 429, 503) else None
+        return f'HTTP {status}' if status in (401, 403, 404, 410, 429, 503) else None
     cause = error
     for _ in range(4):
         if isinstance(cause, (TimeoutError, httpx.TimeoutException)):
@@ -431,14 +449,51 @@ class ModelChain:
             self._clients[provider, model] = _build(model, self.temperature, self.limits.get(provider, 4096), thinking_level=self.thinking_level, provider=provider)
         return self._clients[provider, model]
 
+    def _live(self):
+        return [m for m in self.members if m not in _retired and m[0] not in credential_rejected]
+
+    async def _wait_for_capacity(self, messages, error):
+        """In a durable run, a chain with no capacity waits (D-13); other failures keep today's error."""
+        if not isinstance(error, (ModelUnavailable, ModelsRetired)) and provider_error_metadata(error)['provider_status'] not in (401, 403, 404, 410, 429):
+            return False
+        live = self._live()
+        if _has_visual_input(messages):
+            live = [m for m in live if m[1] in visual_models(get_settings())]
+        return await wait_for_capacity(self.role, live)
+
+    async def ainvoke(self, messages, **kwargs):
+        while True:
+            try:
+                return await self._ainvoke(messages, **kwargs)
+            except Exception as error:  # RunWaiting and cancellation are BaseExceptions and pass through.
+                if not await self._wait_for_capacity(messages, error):
+                    raise
+
+    async def astream(self, messages, **kwargs):
+        while True:
+            started = False
+            try:
+                async with aclosing(self._astream(messages, **kwargs)) as stream:
+                    async for chunk in stream:
+                        started = True
+                        yield chunk
+                return
+            except Exception as error:
+                # Only a chain that produced no output may wait and run again.
+                if started or not await self._wait_for_capacity(messages, error):
+                    raise
+
     def _eligible(self, messages):
         for provider, model in self.members:
             if (provider, model) in _retired:
                 budget_notify('model_skipped', f'{model} ({provider}) skipped: retired (HTTP {_retired[provider, model]})',
                               provider=provider, model=model, reason='retired', status=_retired[provider, model])
-        live = [m for m in self.members if m not in _retired]
+            elif provider in credential_rejected:
+                budget_notify('model_skipped', f'{model} ({provider}) skipped: credential rejected (HTTP {credential_rejected[provider]})',
+                              provider=provider, model=model, reason='credential_rejected', status=credential_rejected[provider])
+        live = self._live()
         if not live:
-            raise ModelsRetired(f'Every {self.role}-role model was reported permanently unavailable. Update the model chain and restart Atlas.')
+            raise ModelsRetired(f'Every {self.role}-role model was reported permanently unavailable or its credential was rejected. Update the model chain or key and restart Atlas.')
         if not _has_visual_input(messages):
             return live
         allowed = visual_models(get_settings())
@@ -477,16 +532,18 @@ class ModelChain:
         await asyncio.sleep(delay)
         return True
 
-    async def ainvoke(self, messages, *, bound_last=False, **kwargs):
+    async def _ainvoke(self, messages, *, bound_last=False, **kwargs):
         """bound_last also gives the final member the availability timeout (short routing checks)."""
         members = self._eligible(messages)
         timeout = get_settings().chat_fallback_timeout_seconds
+        # A waiting run also needs the last member's capacity refusal as ModelUnavailable, without blocking the operation.
+        waits = waiting_enabled()
         for index, (provider, model) in enumerate(members):
             last = index == len(members) - 1
             for attempt in (1, 2):
                 token = _single_attempt.set(True)
                 try:
-                    with fallback_pending(not last):
+                    with fallback_pending(not last or waits):
                         async with dispatch_timeout(None if last and not bound_last else timeout):
                             result = await self._client(provider, model).ainvoke(messages, **provider_kwargs(provider, kwargs))
                 except ModelUnavailable:
@@ -508,9 +565,10 @@ class ModelChain:
                     _single_attempt.reset(token)
                 return self._tag(result, provider, model, index, attempt)
 
-    async def astream(self, messages, **kwargs):
+    async def _astream(self, messages, **kwargs):
         members = self._eligible(messages)
         timeout = get_settings().chat_fallback_timeout_seconds
+        waits = waiting_enabled()
         for index, (provider, model) in enumerate(members):
             last = index == len(members) - 1
             for attempt in (1, 2):
@@ -518,7 +576,7 @@ class ModelChain:
                     # Context variables are reset before each yield so they cannot leak into the consumer.
                     token = _single_attempt.set(True)
                     try:
-                        with fallback_pending(not last):
+                        with fallback_pending(not last or waits):
                             async with dispatch_timeout(None if last else timeout):
                                 first = await anext(stream, None)
                     except ModelUnavailable:

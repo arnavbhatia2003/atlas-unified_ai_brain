@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-import { api, LIVE_RUN, type RunSummary } from '@/lib/api'
+import { api, LIVE_RUN, type ModelPreflight, type RunSummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const KIND_LABEL: Record<string, string> = {
@@ -26,20 +26,40 @@ function runLink(run: RunSummary): string {
   return `/workflows/documents?run=${run.id}`
 }
 
+/** Preflight warnings: models missing from provider lists, retired models and rejected credentials. */
+function modelWarnings(models: ModelPreflight | undefined): string[] {
+  if (!models || models.ok) return []
+  return [
+    ...(models.missing ?? []).map(m => `${m.model} missing from the ${m.provider} list (${m.role})`),
+    ...(models.retired ?? []).map(m => `${m.model} retired (HTTP ${m.status})`),
+    ...Object.entries(models.credential_rejected ?? {}).map(([p, s]) => `${p} credential rejected (HTTP ${s})`),
+    ...Object.entries(models.unchecked ?? {}).map(([p, e]) => `${p} model list unavailable (${e})`),
+  ]
+}
+
 /** Active runs by kind, with status and wait reason; each opens its page. Runs continue without this view. */
 function Activity({ collapsed }: { collapsed: boolean }) {
   const [runs, setRuns] = useState<RunSummary[] | null>(null)
+  const [warnings, setWarnings] = useState<string[]>([])
   useEffect(() => {
     const controller = new AbortController()
     const refresh = () => api.runs({}, controller.signal).then(r => setRuns(r.runs.filter(run => LIVE_RUN.includes(run.status)))).catch(() => setRuns(null))
+    const check = () => api.health(controller.signal).then(h => setWarnings(modelWarnings(h.checks.models))).catch(() => setWarnings([]))
     refresh()
+    check()
     const timer = setInterval(refresh, 5000)
-    return () => { clearInterval(timer); controller.abort() }
+    const healthTimer = setInterval(check, 60000)
+    return () => { clearInterval(timer); clearInterval(healthTimer); controller.abort() }
   }, [])
-  if (collapsed) return runs?.length ? <p className="text-center text-xs text-primary" title="Active runs">{runs.length}</p> : null
+  if (collapsed) return runs?.length || warnings.length ? <p className="text-center text-xs text-primary" title="Active runs and model warnings">{(runs?.length ?? 0) + warnings.length}</p> : null
   return (
     <section aria-label="Active runs" className="px-3 text-xs">
       <p className="pb-1 text-[10px] font-medium uppercase tracking-[0.24em] text-muted-foreground">Activity</p>
+      {warnings.length > 0 && (
+        <ul aria-label="Model warnings" className="mb-1 space-y-1 text-destructive">
+          {warnings.map(w => <li key={w}>{w}</li>)}
+        </ul>
+      )}
       {runs === null ? <p className="text-muted-foreground">Run status unavailable</p> : runs.length === 0 ? <p className="text-muted-foreground">No active runs</p> : (
         <ul className="space-y-1">
           {runs.slice(0, 6).map(run => (

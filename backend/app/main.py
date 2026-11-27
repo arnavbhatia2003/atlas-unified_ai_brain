@@ -49,11 +49,14 @@ async def lifespan(app: FastAPI):
             type(exc).__name__,
         )
         raise
+    import asyncio
     from .services.document_jobs import registry
     from .services.documents import close_docling_worker
+    refresher = None
     try:
-        from .services.model_preflight import check_models
+        from .services.model_preflight import check_models, refresh_every
         await check_models()
+        refresher = asyncio.create_task(refresh_every())
         from .services.document_index import initialize_document_index
         await initialize_document_index(get_pool())
         from .services.pipeline import initialize_source_revisions
@@ -61,6 +64,8 @@ async def lifespan(app: FastAPI):
         await registry.initialize(get_pool())
         yield
     finally:
+        if refresher:
+            refresher.cancel()
         try:
             await registry.close()
         finally:
@@ -154,7 +159,7 @@ async def health() -> JSONResponse:
                     "upload_worker": {"ok": registry.healthy},
                     "alerts": alerts,
                     # Readiness warning only: a listed model can still fail inference.
-                    "models": model_preflight.last_result,
+                    "models": model_preflight.summary(),
                 },
             },
         )

@@ -65,7 +65,8 @@ async def run_durable(row, emit_event, events) -> str:
     notices, failed = [], False
     def notify(step, message, **data):
         notices.append({'step': step, 'message': message, 'run_id': row['id'], **data})
-    with chat_budget(row['id'], notify, persistent=True) as allowance:
+    from app.config import get_settings
+    with chat_budget(row['id'], notify, persistent=True, max_wait=get_settings().chat_max_wait_seconds) as allowance:
         try:
             async with asyncio.timeout_at(allowance['deadline']), aclosing(events) as stream:
                 async for event in stream:

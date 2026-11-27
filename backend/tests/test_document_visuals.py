@@ -219,6 +219,7 @@ def test_visual_draft_and_isolated_reviewer_receive_original_bytes(monkeypatch):
                 data = {'requirements':[{'fact':'A diagram relation.','evidence':[packet['id']],'covered':True}]}
             return SimpleNamespace(content=json.dumps(data))
     monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())  # Page checks are fast-role work (WP-06).
     monkeypatch.setattr(chat,'emit',lambda step,message,**data:events.append({'step':step,**data}))
     answer = asyncio.run(chat._stream_grounded_answer('','','', question='What does the arrow show?',visuals={packet['id']:packet}))
     assert answer == ''  # Invalid text-evidence type must fail before inference.
@@ -243,6 +244,7 @@ def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wo
                 return SimpleNamespace(content=json.dumps({'verdicts':[{'index':0,'difference':'none','supported':True,'reason':'controlled'}]}))
             return SimpleNamespace(content=json.dumps({'requirements':[{'fact':'A relation.','evidence':[packet['id']],'covered':True}]}))
     monkeypatch.setattr(chat,'get_answer_model',lambda:Model())
+    monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
     monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)
     asyncio.run(chat._stream_grounded_answer('','',{}, question='What is below the item?',visuals={packet['id']:packet}))
     assert 'assumes a position, value or item that the sources contradict' in prompts['ClaimAnswer']
@@ -345,6 +347,7 @@ def test_rejected_visual_claim_fails_visibly_after_one_correction(monkeypatch):
                 data = {'requirements':[{'fact':'Flow direction','evidence':[cited['id']],'covered':True}]}
             return SimpleNamespace(content=json.dumps(data))
     monkeypatch.setattr(chat, 'get_answer_model', lambda: Model())
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model())
     monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step':step, 'message':message, **data}))
     answer = asyncio.run(chat._stream_grounded_answer('', '', {}, question='Which way does the arrow show flow?', visuals=pages))
     assert answer == ''

@@ -6,6 +6,7 @@ import base64
 import json
 import logging
 from contextlib import aclosing, suppress
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from uuid import uuid4
 import asyncpg
@@ -41,6 +42,7 @@ alter table runs add column if not exists pause_requested boolean not null defau
 alter table runs add column if not exists cancel_requested boolean not null default false;
 alter table runs add column if not exists parent_id text;
 alter table runs add column if not exists idempotency_key text unique;
+alter table runs add column if not exists waiting_since timestamptz;
 do $$ begin
     if not exists(select 1 from pg_constraint where conname='runs_status_check' and conrelid='runs'::regclass) then
         alter table runs drop constraint if exists document_jobs_status_check;
@@ -75,6 +77,8 @@ create index if not exists conversation_turns_conversation on conversation_turns
 """
 
 _LIVE = ('queued', 'running', 'waiting')
+UNKNOWN_POLL = timedelta(minutes=15)
+UNKNOWN_WAIT_LIMIT = timedelta(hours=6)
 _SUMMARY = """select j.id,j.kind,j.lane,j.label,j.status,j.wait_reason,j.parent_id,j.conversation_id,
     extract(epoch from j.resume_at)::float8 as resume_at,
     extract(epoch from j.started_at)::float8 as started_at,
@@ -97,8 +101,11 @@ class RunQueueFull(RuntimeError):
     pass
 
 
-class RunWaiting(Exception):
-    """Raised by a stage that must wait, such as a provider cooldown; the run continues at resume_at."""
+class RunWaiting(BaseException):
+    """Raised by a stage that must wait, such as a provider cooldown; the run continues at resume_at.
+
+    A BaseException, so node-level `except Exception` fallbacks cannot turn a wait into a degraded answer.
+    resume_at=None means the reset time is unknown: the run is polled every 15 minutes for up to 6 hours."""
     def __init__(self, resume_at, reason):
         super().__init__(reason)
         self.resume_at, self.reason = resume_at, reason
@@ -154,7 +161,8 @@ async def _ingest_documents(row, emit):
     items = [(i["system"], i["filename"], base64.b64decode(i["data"], validate=True)) for i in inputs]
     failed, finished = False, 0
     try:
-        with chat_budget(row['id'], notify, persistent=True) as allowance:
+        # Background runs wait without an in-place countdown when no model has capacity.
+        with chat_budget(row['id'], notify, persistent=True, max_wait=0) as allowance:
             async with (
                 asyncio.timeout_at(allowance['deadline']),
                 aclosing(ingest_documents_events(items, extract_assets=row['extract_assets'], force=row['force'])) as events,
@@ -362,11 +370,20 @@ class RunRegistry:
             await self._add(row['id'], {'step': 'paused', 'message': 'Paused after the current item; resume continues and skips saved documents'})
             status = 'paused'
         except RunWaiting as wait:
-            await self._add(row['id'], {'step': 'waiting', 'message': wait.reason, 'resume_at': wait.resume_at.timestamp()})
             async with self._pool.acquire() as conn:
-                await conn.execute("update runs set status='waiting',resume_at=$2,wait_reason=$3 where id=$1 and status='running'",
-                                   row['id'], wait.resume_at, wait.reason)
-            return
+                # Unknown resets keep their first wait time; a known reset clears it.
+                since = await conn.fetchval("""update runs set waiting_since=case when $2 then coalesce(waiting_since,now()) end
+                    where id=$1 returning extract(epoch from now()-waiting_since)::float8""", row['id'], wait.resume_at is None)
+            if since is not None and since >= UNKNOWN_WAIT_LIMIT.total_seconds():
+                await self._add(row['id'], {'step': 'error', 'message': f'{wait.reason}. No model capacity returned within 6 hours, so the run failed; inputs retained'})
+                status = 'error'
+            else:
+                resume_at = wait.resume_at or datetime.now(timezone.utc) + UNKNOWN_POLL
+                await self._add(row['id'], {'step': 'waiting', 'message': wait.reason, 'resume_at': resume_at.timestamp()})
+                async with self._pool.acquire() as conn:
+                    await conn.execute("update runs set status='waiting',resume_at=$2,wait_reason=$3 where id=$1 and status='running'",
+                                       row['id'], resume_at, wait.reason)
+                return
         except TimeoutError:
             await self._add(row['id'], {'step': 'error', 'message': 'Upload job reached its processing deadline; retained inputs and already saved originals remain available. Review the job before retrying explicitly.'})
             status = 'error'

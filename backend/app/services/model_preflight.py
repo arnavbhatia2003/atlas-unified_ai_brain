@@ -1,17 +1,21 @@
-"""Startup check of configured models against provider model lists; free GET requests, no inference.
+"""Startup and six-hourly check of configured models against provider model lists; free GET requests, no inference.
+probe_roles is the explicit exception: one tiny real call per role.
 
 Catalogue presence is not proof that inference works, and an absent list entry is a warning only.
 Startup stops only when every member of one role is absent from a list that covers its route.
 """
 
+import asyncio
 import logging
 import os
+import time
 
 import httpx
 
 from app.config import chat_chain, get_settings
 
 logger = logging.getLogger("uvicorn.error")
+REFRESH_SECONDS = 6 * 3600
 NVIDIA_MODELS_URL = "https://integrate.api.nvidia.com/v1/models"
 GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 last_result: dict = {"ok": False, "checked": False}
@@ -55,6 +59,9 @@ async def check_models(settings=None) -> dict:
             except Exception as exc:  # noqa: BLE001 - a list failure is a warning; never log provider text or keys
                 status = getattr(getattr(exc, "response", None), "status_code", None)
                 unchecked[provider] = type(exc).__name__ + (f" HTTP {status}" if status else "")
+                if status in (401, 403):
+                    from app.services.llm import reject_credential
+                    reject_credential(provider, status)
     missing = [{"role": role, "provider": p, "model": m} for role, members in roles.items()
                for p, m in members if p in catalogues and m not in catalogues[p]]
     # The reranker is served from ai.api.nvidia.com/v1/retrieval, which /v1/models does not cover: warn, never block.
@@ -68,3 +75,49 @@ async def check_models(settings=None) -> dict:
     if blocked:
         raise ModelRoleMissing(f"Every configured model is missing for role(s): {', '.join(blocked)}. Update the model settings before starting Atlas.")
     return last_result
+
+
+def summary() -> dict:
+    """The last list check plus what this process learned since: retired members and rejected credentials."""
+    from app.services.llm import _retired, credential_rejected
+    retired = [{"provider": p, "model": m, "status": s} for (p, m), s in _retired.items()]
+    return {**last_result, "ok": last_result.get("ok", False) and not retired and not credential_rejected,
+            "retired": retired, "credential_rejected": dict(credential_rejected)}
+
+
+async def refresh_every(seconds: float = REFRESH_SECONDS):
+    """Repeat the free list check while Atlas runs; a later failure is a health warning, never a shutdown."""
+    while True:
+        await asyncio.sleep(seconds)
+        try:
+            await check_models()
+        except Exception as exc:  # noqa: BLE001 - ModelRoleMissing and list failures stay visible in health
+            logger.warning("Model preflight refresh: %s", type(exc).__name__)
+
+
+async def probe_roles(settings=None) -> list[dict]:
+    """One tiny real call per role, only on explicit command (manage.py preflight --probe). It can spend quota."""
+    from langchain_core.documents import Document
+    from langchain_core.messages import HumanMessage
+    from app.services.embeddings import get_embedding_client
+    from app.services.llm import ModelChain, _LIMITS, get_reranker, provider_error_metadata
+    settings = settings or get_settings()
+    checks = {
+        "answer": lambda: ModelChain("answer", 0.0, _LIMITS, None).ainvoke([HumanMessage(content="Reply with the word OK.")], bound_last=True),
+        "fast": lambda: ModelChain("fast", 0.0, _LIMITS, None).ainvoke([HumanMessage(content="Reply with the word OK.")], bound_last=True),
+        "rerank": lambda: get_reranker(1).acompress_documents(documents=[Document(page_content="Pump"), Document(page_content="Valve")], query="valve"),
+    }
+    if settings.embeddings_enabled:
+        checks["embedding"] = lambda: asyncio.to_thread(get_embedding_client().embed_query, "valve")
+    results = []
+    for role, call in checks.items():
+        started = time.perf_counter()
+        try:
+            out = await call()
+            meta = getattr(out, "response_metadata", None) or {}
+            ok = out is not None and out != []
+            results.append({"role": role, "ok": ok, "model": meta.get("atlas_model"), "fallbacks": meta.get("atlas_fallbacks")})
+        except Exception as exc:  # noqa: BLE001 - report class and status only, never provider text
+            results.append({"role": role, "ok": False, "error_type": type(exc).__name__, "provider_status": provider_error_metadata(exc)["provider_status"]})
+        results[-1]["seconds"] = round(time.perf_counter() - started, 3)
+    return results

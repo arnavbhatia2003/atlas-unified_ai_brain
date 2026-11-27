@@ -79,17 +79,20 @@ def notify(step, message, **data):
         state['notify'](step, message, **data)
 
 
-def _budget_state(run_id, notify, persistent=False):
+def _budget_state(run_id, notify, persistent=False, max_wait=None):
     return {'run_id':str(run_id), 'calls':0, 'tokens':0, 'reservations':{}, 'notify':notify, 'blocked':False,
-                          'persistent':persistent,
+                          'persistent':persistent, 'max_wait':max_wait, 'waited':0.0,
                           'loop':asyncio.get_running_loop(),
                           'deadline':time.monotonic()+getattr(get_settings(),'chat_timeout_seconds',360)}
 
 
 @contextmanager
-def chat_budget(run_id, notify, *, persistent=False):
-    """Share operation caps; recovered upload jobs also retain prior run usage."""
-    state = _budget_state(run_id, notify, persistent)
+def chat_budget(run_id, notify, *, persistent=False, max_wait=None):
+    """Share operation caps; recovered upload jobs also retain prior run usage.
+
+    max_wait (seconds) gives a durable run waiting semantics when every chain member lacks capacity:
+    it waits in place up to max_wait, then raises RunWaiting. None keeps the immediate failure."""
+    state = _budget_state(run_id, notify, persistent, max_wait)
     token = _current.set(state)
     try:
         yield state
@@ -199,10 +202,24 @@ async def keep_coverage_call(*models):
         _coverage_model.reset(token)
 
 
+# A 429 cools its provider/model until the returned Retry-After, or for the rolling 24 hours when none was sent.
+_COOLING = ("provider_status=429 and (provider_retry_after is null"
+            " or coalesce(finished_at,started_at)+make_interval(secs=>provider_retry_after)>now())")
+_COUNTED = "(status!='cancelled' or actual_tokens is distinct from 0)"
+
+
+def _check_credential(state, provider, model):
+    """A provider that answered HTTP 401/403 gets no further call until restart; the operation stays open."""
+    from app.services.llm import credential_rejected
+    if provider in credential_rejected:
+        _skip_model(state, f'The {provider} credential was rejected (HTTP {credential_rejected[provider]}). No request was sent; replace the key and restart Atlas.', provider, model)
+
+
 async def _reserve_calls(requests, estimates=None, *, provider='google_genai', kind='chat'):
     if provider not in ('google_genai','nvidia') or kind not in ('chat','embedding','rerank'):
         raise ValueError('Unknown provider or inference kind')
     state = _current.get()
+    _check_credential(state, provider, requests[0][0])
     settings = get_settings()
     values=google_call_estimates(requests,provider=provider)
     planned = [{'model':request[0],'provider':provider,'kind':kind,'estimated':value,'used':False} for request,value in zip(requests,values)]
@@ -249,13 +266,13 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                     daily = getattr(settings, 'nvidia_max_rpd', 0) or None
                     if daily:
                         own, review_floor = planned, sum(model_provider(settings, m)=='nvidia' for m in floor)
-                usage = await conn.fetchrow("""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
-                    bool_or(provider_status=429) as cooling
+                usage = await conn.fetchrow(f"""select count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily,
+                    bool_or({_COOLING}) as cooling
                     from chat_model_attempts where provider=$2 and (model=$1 or $2='nvidia') and started_at > now()-interval '24 hours'""", model,provider)
                 if daily is not None and (daily <= 0 or usage['daily']+len(own)+review_floor > daily):
                     reason = 'The local rolling 24-hour allowance cannot fit the required calls. No new request was sent. Provider/project usage elsewhere is not known.'
                 elif usage['cooling']:
-                    reason = 'This provider/model returned HTTP 429 within the last 24 hours. Local admission is paused for that window; check the provider quota/cooldown. No new key was used.'
+                    reason = 'This provider/model returned HTTP 429. Local admission is paused until its Retry-After, or for 24 hours when none was sent; check the provider quota/cooldown. No new key was used.'
                 elif provider=='google_genai' and any(p['estimated']>settings.gemini_max_estimated_tpm for p in own):
                     reason = 'A required call exceeds the local estimated token-per-minute allowance. Select fewer passages/pages; no request from this plan was sent.'
                     model_level = False
@@ -373,6 +390,7 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
     if state is None:
         dispatch_started()
         return None  # Explicit standalone evaluations own a separate declared budget.
+    _check_credential(state, provider, model)
     p = _planned.get()
     if p is not None and (p['provider']!=provider or p['kind']!=kind or p['model']!=model):
         p=None  # A fallback model admits its own call; the unused ticket is released with its group.
@@ -389,19 +407,19 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
         while True:
             async with get_pool().acquire() as conn, conn.transaction():
                 await conn.execute('select pg_advisory_xact_lock(71920462)')
-                usage = await conn.fetchrow("""select
+                usage = await conn.fetchrow(f"""select
                     count(*) filter(where not pending and started_at>statement_timestamp()-interval '1 minute'
                         and id!=$2 and (status!='cancelled' or actual_tokens is distinct from 0)) as minute_calls,
                     coalesce(sum(coalesce(actual_tokens,reserved_tokens)) filter(where not pending
                         and started_at>statement_timestamp()-interval '1 minute' and id!=$2),0) as minute_tokens,
                     extract(epoch from min(started_at) filter(where not pending and started_at>statement_timestamp()-interval '1 minute' and id!=$2)
                         + interval '1 minute' - statement_timestamp()) as next_slot,
-                    bool_or(provider_status=429) as cooling from chat_model_attempts
+                    bool_or({_COOLING}) as cooling from chat_model_attempts
                     where provider=$3 and (model=$1 or $3='nvidia') and started_at>statement_timestamp()-interval '24 hours'""",model,p['id'],provider)
                 if time.monotonic()>=state['deadline']:
                     _reject(state,'The operation deadline has ended. No new provider request was sent.')
                 if usage['cooling'] and _fallback_pending.get():
-                    _skip_model(state,'This provider/model returned HTTP 429 within the last 24 hours. No request was sent; no new key was used.',provider,model)
+                    _skip_model(state,'This provider/model returned HTTP 429 and its cooldown has not ended. No request was sent; no new key was used.',provider,model)
                 if usage['cooling']:
                     _reject(state,'Reserved source call paused by a provider 429. No request was sent; retry later without changing keys.')
                 full = usage['minute_calls'] >= max(1, math.floor(rpm)) or (
@@ -488,10 +506,13 @@ async def finish_google_call(id, *, status, usage=None, provider_status=None, re
             state['tokens'] += tokens-reserved
     try:
         async with get_pool().acquire() as conn:
-            await conn.execute("update chat_model_attempts set status=$2,actual_tokens=$3,provider_status=$4,provider_retry_after=$5,finished_at=now() where id=$1",id,status,tokens,provider_status,retry_after)
+            provider = await conn.fetchval("update chat_model_attempts set status=$2,actual_tokens=$3,provider_status=$4,provider_retry_after=$5,finished_at=now() where id=$1 returning provider",id,status,tokens,provider_status,retry_after)
     except Exception:
         # Keep the durable reservation when usage recording fails; never free unknown spend.
         return
+    if provider_status in (401, 403) and provider:
+        from app.services.llm import reject_credential
+        reject_credential(provider, provider_status)
     if state:
         http_status = f' (provider HTTP {provider_status})' if provider_status is not None else ''
         wait = f'; Retry-After {retry_after:g}s' if retry_after is not None else ''
@@ -508,7 +529,7 @@ async def nvidia_request(model,messages,kwargs,output_limit=0,*,kind):
     except BaseException as error:
         from app.services.llm import provider_error_metadata, retry_after_seconds
         await finish_google_call(id,status='cancelled' if isinstance(error,asyncio.CancelledError) else 'failed',provider_status=provider_error_metadata(error)['provider_status'],
-                                 retry_after=retry_after_seconds(getattr(getattr(error,'response',None),'headers',None)))
+                                 retry_after=getattr(error,'atlas_retry_after',None) or retry_after_seconds(getattr(getattr(error,'response',None),'headers',None)))
         raise
     else:
         await finish_google_call(id,status='succeeded',usage=record.get('usage'))
@@ -549,6 +570,80 @@ def nvidia_request_in_thread(model,messages,kwargs,output_limit=0,*,kind):
         on_loop(request.__aexit__(None,None,None))
 
 
+async def capacity_resume_at(members):
+    """When the earliest member can be admitted again, from the ledger's 429 cooling and rolling daily rows.
+
+    ('ready', None): a member has no recorded blocker, so lack of capacity is not the cause.
+    ('known', time): the earliest end of a member's cooling or daily window. ('unknown', None): no live member remains."""
+    if not members:
+        return 'unknown', None
+    settings = get_settings()
+    ends = []
+    async with get_pool().acquire() as conn:
+        for provider, model in members:
+            where = "provider=$2 and (model=$1 or $2='nvidia') and started_at>now()-interval '24 hours'"
+            row = await conn.fetchrow(f"""select max(case when provider_retry_after is not null
+                    then coalesce(finished_at,started_at)+make_interval(secs=>provider_retry_after)
+                    else started_at+interval '24 hours' end) filter(where {_COOLING}) as cooling,
+                count(*) filter(where {_COUNTED}) as daily from chat_model_attempts where {where}""", model, provider)
+            blockers = [row['cooling']] if row['cooling'] else []
+            limit = gemini_daily_limit(settings, model) if provider == 'google_genai' else getattr(settings, 'nvidia_max_rpd', 0)
+            if limit and row['daily'] >= limit:
+                # The window falls below the cap once the oldest (daily - limit + 1) counted rows leave it.
+                blockers.append(await conn.fetchval(f"""select started_at+interval '24 hours' from chat_model_attempts
+                    where {where} and {_COUNTED} order by started_at offset $3 limit 1""", model, provider, row['daily']-limit))
+            if not blockers:
+                return 'ready', None
+            ends.append(max(blockers))
+    return 'known', min(ends)
+
+
+def waiting_enabled():
+    state = _current.get()
+    return state is not None and state.get('max_wait') is not None
+
+
+def _announce(step, message, **data):
+    """Stream immediately from a graph node; budget notices otherwise flush at the next workflow event."""
+    try:
+        from langgraph.config import get_stream_writer
+        writer = get_stream_writer()
+    except Exception:
+        writer = None
+    if writer:
+        writer({'step': step, 'message': message, **data})
+    else:
+        notify(step, message, **data)
+
+
+async def wait_for_capacity(role, members):
+    """Durable runs wait instead of failing when no chain member has capacity (D-13).
+
+    Returns True after an in-place wait (retry the chain now), raises RunWaiting for a later resume,
+    or returns False to keep the caller's error (no waiting semantics, or capacity is not the cause)."""
+    if not waiting_enabled():
+        return False
+    from datetime import datetime, timezone
+    from app.services.document_jobs import RunWaiting
+    state = _current.get()
+    kind, resume_at = await capacity_resume_at(members)
+    if kind == 'ready':
+        return False
+    if kind == 'unknown':
+        raise RunWaiting(None, f'Every {role}-role model is retired or its credential was rejected; the reset time is unknown')
+    reason = f'Every {role}-role model is cooling down or at its daily allowance'
+    # At least 1 s, so a disagreement between ledger and admission still uses up the in-place allowance.
+    seconds = max(1.0, (resume_at - datetime.now(timezone.utc)).total_seconds())
+    if seconds > state['max_wait'] - state['waited'] or seconds + get_settings().chat_fallback_timeout_seconds >= state['deadline'] - time.monotonic():
+        raise RunWaiting(resume_at, f'{reason}; the run continues in the background')
+    end = time.monotonic() + seconds
+    while (remaining := end - time.monotonic()) > 0:
+        _announce('waiting', f'{reason}; retrying in {math.ceil(remaining)} s', resume_at=resume_at.timestamp(), seconds=math.ceil(remaining))
+        await asyncio.sleep(min(15, remaining))
+    state['waited'] += seconds
+    return True
+
+
 async def operational_alerts(conn):
     """Rolling 24-hour upload/provider failures and local Google quota pressure; no prompts or keys."""
     settings = get_settings()
@@ -556,13 +651,20 @@ async def operational_alerts(conn):
         """select count(*) as count, (array_agg(id order by coalesce(finished_at,started_at) desc))[1] as latest
            from runs where lane='ingest' and status='error' and coalesce(finished_at,started_at) > now()-interval '24 hours'
            having count(*)>0""")]
-    for r in await conn.fetch("""select provider, model, count(*) filter(where status='failed') as failed,
-            coalesce(bool_or(provider_status=429),false) as cooling,
+    for r in await conn.fetch(f"""select provider, model, count(*) filter(where status='failed') as failed,
+            coalesce(bool_or({_COOLING}),false) as cooling,
+            (array_agg(provider_status order by id desc) filter(where provider_status in (401,403,404,410)))[1] as gone,
+            (array_agg(kind order by id desc) filter(where provider_status in (404,410)))[1] as gone_kind,
             count(*) filter(where status!='cancelled' or actual_tokens is distinct from 0) as daily
             from chat_model_attempts where started_at > now()-interval '24 hours' group by provider, model order by provider, model"""):
         where = {'provider':r['provider'],'model':r['model']}
         if r['cooling']:
             alerts.append({'kind':'provider_cooldown',**where})
+        # Embedding and reranker retirement fall back to keyword search / RRF order; this alert names the migration need.
+        if r['gone'] in (404, 410):
+            alerts.append({'kind':'model_retired',**where,'status':r['gone'],'inference_kind':r['gone_kind']})
+        elif r['gone'] in (401, 403):
+            alerts.append({'kind':'credential_rejected',**where,'status':r['gone']})
         if r['failed']:
             alerts.append({'kind':'provider_failures',**where,'count':r['failed']})
         limit = gemini_daily_limit(settings, r['model'])
