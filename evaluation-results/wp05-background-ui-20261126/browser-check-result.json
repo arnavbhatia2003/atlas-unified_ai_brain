@@ -1,0 +1,40 @@
+{
+  "result": "PASSED",
+  "steps": [
+    {
+      "step": "upload, navigate away and back",
+      "run": "1488d02d33404d0e9116d5cf69fe11f2",
+      "status": "done"
+    },
+    {
+      "step": "ask, navigate away and back",
+      "conversation": "dbffa705-e2c8-4153-bad6-36cd1725ffd4",
+      "runs": [
+        "done"
+      ]
+    },
+    {
+      "step": "refresh mid-answer",
+      "runs": [
+        "done",
+        "done"
+      ],
+      "assistant_turns": 2
+    },
+    {
+      "step": "stop",
+      "last_run": "cancelled"
+    },
+    {
+      "step": "retry",
+      "last_run": "done",
+      "linked_to": true
+    },
+    {
+      "step": "two tabs",
+      "user_turns": 4,
+      "assistant_turns": 4,
+      "runs": 5
+    }
+  ]
+}

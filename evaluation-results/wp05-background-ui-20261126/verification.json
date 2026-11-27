@@ -1,0 +1,34 @@
+{
+  "wp": "WP-05",
+  "title": "Frontend background experience and truthful copy",
+  "base_commit": "7a271faa19c3300996824a678445932e9e8c729a",
+  "date": "2026-11-26",
+  "gate": "PASSED",
+  "gate_criteria": "lint and build pass; the browser script passes; screenshots are kept in the evidence folder",
+  "first_failed_stage": null,
+  "frontend": {"lint": "0 errors, 6 warnings (react-hooks/set-state-in-effect; the same pattern already warned in NodeInspector, WorkflowViews and useAsync)", "build": "passed"},
+  "backend_suite": {"run1": "889 passed", "run2": "889 passed", "at_base": "886 passed (WP-04 commit)"},
+  "new_regressions": {
+    "file": "backend/tests/test_background_ui.py",
+    "count": 3,
+    "on_base": "3 failed: no CORS expose header for X-Atlas-Run-Id, no indexed_passages in /api/documents, no fake-model delay (base-failure.txt)",
+    "after": "3 passed"
+  },
+  "browser_check": {
+    "script": "browser-check.js (playwright-cli run-code)",
+    "result": "browser-check-result.json: PASSED",
+    "setup": "backend on 127.0.0.1:8011 with fake: chains, ATLAS_FAKE_MODEL_DELAY_SECONDS=3, embeddings off, tracing off, empty provider keys, separate atlas_browser database in the test container; frontend preview on 127.0.0.1:5180",
+    "attempts": "3 runs; runs 1 and 2 failed on script selectors and on the run ID read after upload (the page now opens the latest run's log on return); run 3 passed",
+    "screenshots": ["01-upload-after-return.png", "02-activity-while-answering.png", "03-answer-after-return.png", "04-reattached-after-refresh.png", "05-stopped.png", "06-retried.png", "07-first-tab.png", "07-second-tab.png"],
+    "limits": "The 2 KB fixture PDF finished ingesting within seconds, so the navigate-away step mostly observed a finished run whose log replayed. RCA and compliance reattach is implemented but was not in the plan's browser script and was not browser-checked."
+  },
+  "scenarios": {
+    "B01": "upload, navigate to Home, return: the run is listed done and its log replays",
+    "B04": "streamRun reconnects up to 5 times from the last event ID (code; not network-dropped in the browser)",
+    "B09": "answer kept running while on Home; the Activity panel listed it; the answer showed on return",
+    "B10": "a reload mid-answer reattached to the same run (Stop shown again, then the answer)",
+    "B12": "two tabs followed the same run; the conversation has 4 user and 4 assistant turns"
+  },
+  "copy_changes": "Landing and Home: removed 'Enterprise knowledge intelligence deployed in production', 'Vercel production edge CDN', 'Real-time deterministic evidence dispatch', 'refuses to hallucinate', invented connector latencies, a fake 60 FPS figure and a 'green-computing compliant' claim; added the dated 24 Nov 2026 sealed result (2 of 9 passed, 0 critical errors, 7 false abstentions, docs/AUDIT.md) and the known limits",
+  "live_calls": {"nvidia_inference": 0, "google": 0, "other": 0, "note": "each browser-check backend startup made one unauthenticated NVIDIA /v1/models list request (model preflight, no key, no inference)"}
+}

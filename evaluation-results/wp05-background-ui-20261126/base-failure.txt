@@ -1,0 +1,11 @@
+Base 7a271fa (backend/app and backend/tests via git archive), same venv and ATLAS_TEST_DATABASE_URL, plus the new tests/test_background_ui.py:
+E       KeyError: 'access-control-expose-headers'
+E               KeyError: 'indexed_passages'
+E       assert (11917.4188411 - 11917.4170661) >= 0.2
+E        +  where 11917.4188411 = <built-in function perf_counter>()
+E        +    where <built-in function perf_counter> = time.perf_counter
+FAILED tests/test_background_ui.py::test_browser_can_read_run_headers_and_follow_a_retried_turn
+FAILED tests/test_background_ui.py::test_document_list_reports_keyword_and_semantic_coverage
+FAILED tests/test_background_ui.py::test_fake_model_delay_makes_a_turn_slow_enough_to_interrupt
+3 failed in 7.72s
+After WP-05: 3 passed.
