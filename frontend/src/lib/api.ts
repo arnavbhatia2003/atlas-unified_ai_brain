@@ -95,15 +95,16 @@ export const api = {
     sendJSON<IngestJob>('POST', '/api/documents/ingest-path', { path, extract_assets }),
   reprocessDocument: (id: number, extract_assets = false) =>
     sendJSON<IngestJob>('POST', `/api/documents/${id}/reprocess`, { extract_assets }),
-  documentJobs: (signal?: AbortSignal) =>
-    getJSON<{ jobs: IngestJobSummary[]; running: boolean }>(
-      '/api/documents/jobs',
-      signal,
-    ),
-  cancelDocumentJob: (jobId: string) =>
-    sendJSON<{ ok: boolean }>('POST', `/api/documents/jobs/${jobId}/cancel`),
-  retryDocumentJob: (jobId: string) =>
-    sendJSON<IngestJob>('POST', `/api/documents/jobs/${jobId}/retry`),
+  runs: (filters: { lane?: 'ingest' | 'answer'; kind?: string } = {}, signal?: AbortSignal) =>
+    getJSON<{ runs: RunSummary[] }>(`/api/runs?${new URLSearchParams(filters)}`, signal),
+  run: (id: string, signal?: AbortSignal) => getJSON<RunSummary>(`/api/runs/${id}`, signal),
+  runControl: (id: string, action: 'cancel' | 'pause' | 'resume') =>
+    sendJSON<{ ok: boolean }>('POST', `/api/runs/${id}/${action}`),
+  retryRun: (id: string) => sendJSON<IngestJob>('POST', `/api/runs/${id}/retry`),
+  conversations: (signal?: AbortSignal) =>
+    getJSON<{ conversations: ConversationSummary[] }>('/api/conversations', signal),
+  conversation: (id: string, signal?: AbortSignal) =>
+    getJSON<Conversation>(`/api/conversations/${id}`, signal),
   history: (kind?: 'rca' | 'compliance', signal?: AbortSignal) =>
     getJSON<HistoryItem[]>(`/api/history${kind ? `?kind=${kind}` : ''}`, signal),
   historyRun: (id: number, signal?: AbortSignal) =>
@@ -128,11 +129,13 @@ async function* readSSE(res: Response, label: string): AsyncGenerator<WorkflowEv
         const frame = buffer.slice(0, sep)
         buffer = buffer.slice(sep + 2)
         const dataLine = frame.split('\n').find((l) => l.startsWith('data:'))
+        const idLine = frame.split('\n').find((l) => l.startsWith('id:'))
         if (!dataLine) continue
         const json = dataLine.slice(5).trim()
         if (json) {
           try {
-            yield JSON.parse(json) as WorkflowEvent
+            // _id is the run event ID; a reconnect resumes after the last one seen.
+            yield { ...(JSON.parse(json) as WorkflowEvent), ...(idLine ? { _id: Number(idLine.slice(3).trim()) } : {}) }
           } catch {
             // ignore malformed frame
           }
@@ -170,16 +173,73 @@ export interface IngestJob {
   error?: string
 }
 
-export interface IngestJobSummary {
+export interface RunSummary {
   id: string
   kind: string
+  lane: 'ingest' | 'answer'
   label: string
-  status: string // running | done | error | cancelled
+  status: 'queued' | 'running' | 'waiting' | 'paused' | 'done' | 'error' | 'cancelled'
+  wait_reason: string | null
+  resume_at: number | null
+  parent_id: string | null
+  conversation_id: string | null
   started_at: number
   finished_at: number | null
   event_count: number
-  last_message: string
+  last_message: string | null
   retryable: boolean
+}
+
+export const LIVE_RUN = ['queued', 'running', 'waiting', 'paused']
+
+export interface ConversationSummary {
+  id: string
+  title: string
+  scope: { document_id?: number | null; document_ids?: number[] | null } | null
+  updated_at: string
+}
+
+export interface Conversation extends ConversationSummary {
+  turns: { id: number; role: 'user' | 'assistant'; content: string; run_id: string | null; result: unknown; run_status: string | null }[]
+  runs: { id: string; status: string; parent_id: string | null }[]
+}
+
+/** Start an answer-lane run (chat, RCA, compliance). Returns its IDs; follow it with streamRun.
+ *  The POST's own tail is dropped: a run never depends on the request that created it. */
+export async function startAnswerRun(path: string, body: unknown): Promise<{ runId: string; conversationId: string | null }> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null)
+    throw new Error(typeof detail?.detail === 'string' ? detail.detail : `POST ${path} failed: ${res.status}`)
+  }
+  const runId = res.headers.get('X-Atlas-Run-Id')
+  res.body?.cancel().catch(() => undefined)
+  if (!runId) throw new Error('The server did not name the run it started')
+  return { runId, conversationId: res.headers.get('X-Atlas-Conversation-Id') }
+}
+
+/** Follow a run: replay its events after `after`, then the live tail. It reconnects after a dropped
+ *  connection from the last event ID and ends with the `_end` event. Aborting only detaches. */
+export async function* streamRun(runId: string, signal?: AbortSignal, after = 0): AsyncGenerator<WorkflowEvent> {
+  let cursor = after
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(`${API_URL}/api/runs/${runId}/stream?after=${cursor}`, { headers: { Accept: 'text/event-stream' }, signal })
+      for await (const ev of readSSE(res, `GET /api/runs/${runId}/stream`)) {
+        if (typeof ev._id === 'number') cursor = ev._id
+        yield ev
+        if (ev.step === '_end') return
+      }
+    } catch (e) {
+      if (signal?.aborted) throw e
+    }
+    if (attempt >= 5) throw new Error('Lost the run status connection. The run continues on the server; reopen it to check.')
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+  }
 }
 
 /** Upload PDFs (multipart) and START a background ingest job. Returns the job id
@@ -204,15 +264,3 @@ export async function startDocumentUpload(files: File[], extractAssets = false):
   return (await res.json()) as IngestJob
 }
 
-/** Tail a background ingest job's status (GET SSE). Reconnect-safe: replays the
- *  buffered log then follows the live tail. */
-export async function* streamJob(
-  jobId: string,
-  signal?: AbortSignal,
-): AsyncGenerator<WorkflowEvent> {
-  const res = await fetch(`${API_URL}/api/documents/jobs/${jobId}/stream`, {
-    headers: { Accept: 'text/event-stream' },
-    signal,
-  })
-  yield* readSSE(res, `GET /api/documents/jobs/${jobId}/stream`)
-}

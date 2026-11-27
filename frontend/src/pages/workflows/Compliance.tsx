@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, History, Loader2, Play, ShieldAlert, ShieldCheck } from 'lucide-react'
 
@@ -7,9 +7,9 @@ import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { streamWorkflow } from '@/lib/api'
+import { useAnswerRun } from '@/lib/useAnswerRun'
 import { cn } from '@/lib/utils'
-import type { ComplianceResult, WorkflowEvent } from '@/lib/types'
+import type { ComplianceResult } from '@/lib/types'
 
 const POSTURE: Record<
   string,
@@ -24,44 +24,15 @@ export function Compliance() {
   const [rule, setRule] = useState('')
   const [asset, setAsset] = useState('')
   const [question, setQuestion] = useState('')
-  const [streaming, setStreaming] = useState(false)
-  const [status, setStatus] = useState('')
-  const [result, setResult] = useState<ComplianceResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const abortRef = useRef<AbortController | null>(null)
+  const runState = useAnswerRun('compliance')
+  const { streaming, status, error } = runState
+  const result = (runState.result as ComplianceResult | undefined) ?? null
 
-  async function run() {
+  function run() {
     if ((!rule.trim() && !asset.trim()) || streaming) return
-    setStreaming(true)
-    setResult(null)
-    setError(null)
-    setStatus('Starting compliance analysis')
-    const controller = new AbortController()
-    abortRef.current = controller
-    try {
-      for await (const ev of streamWorkflow(
-        '/api/compliance',
-        {
-          question: question.trim(),
-          rule: rule.trim() || null,
-          asset: asset.trim() || null,
-        },
-        controller.signal,
-      ) as AsyncGenerator<WorkflowEvent>) {
-        if (ev.step === 'complete') setResult((ev.result as ComplianceResult) ?? null)
-        if (ev.message) setStatus(ev.message)
-      }
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) {
-        setError(e instanceof Error ? e.message : 'Request failed')
-      }
-    } finally {
-      setStreaming(false)
-      abortRef.current = null
-    }
+    runState.start({ question: question.trim(), rule: rule.trim() || null, asset: asset.trim() || null })
   }
-
   const narrative = result?.narrative
   const posture = POSTURE[narrative?.posture ?? 'unknown'] ?? POSTURE.unknown
   const atRisk = result?.at_risk_assets ?? []
@@ -88,7 +59,8 @@ export function Compliance() {
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           Start from a rule or an asset. The at-risk list is computed from
-          records, not written by the model. Every clause traces back to evidence.
+          records, not written by the model. It checks recorded obligations only and is not a legal
+          certification. The review runs in the background; you can leave this page and return.
         </p>
       </div>
 

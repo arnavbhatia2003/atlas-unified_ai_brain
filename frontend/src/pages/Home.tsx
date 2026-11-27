@@ -42,7 +42,7 @@ export function Home() {
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
           {hasData
-            ? 'A short operational summary — not a telemetry wall. Everything traces back to a source.'
+            ? 'Counts come from the database. Answers cite uploaded or synced records; check each citation before acting on it.'
             : 'No evidence has been ingested yet. Start by adding a source system.'}
         </p>
       </div>
@@ -133,13 +133,13 @@ export function Home() {
               to="/workflows/rca"
               icon={<Radio className="size-4" />}
               title="Root-cause analysis"
-              desc="Score hypotheses against evidence, preserve open questions."
+              desc="Hypotheses from linked failure evidence, with open questions kept. Not verified causes."
             />
             <WorkflowLink
               to="/workflows/compliance"
               icon={<ShieldCheck className="size-4" />}
               title="Compliance review"
-              desc="Trace each clause back to a source record."
+              desc="Check recorded obligations against work orders. Not a legal certification."
             />
             <WorkflowLink
               to="/connectors"

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   FileText,
   FolderUp,
-  Loader2,
+  Pause,
+  Play,
   RefreshCw,
   Square,
   Upload,
@@ -14,11 +15,9 @@ import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { api, startDocumentUpload, streamJob } from '@/lib/api'
+import { LIVE_RUN, api, startDocumentUpload, streamRun, type RunSummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { DocumentParse } from '@/lib/types'
-
-const JOB_KEY = 'atlas.ingestJobId'
 
 interface LogLine {
   step: string
@@ -28,34 +27,40 @@ interface LogLine {
 
 function toneFor(step: string): LogLine['tone'] {
   if (step === 'extracted' || step === 'complete' || step === 'done') return 'good'
-  if (step === 'skip') return 'warn'
+  if (step === 'skip' || step === 'waiting' || step === 'paused') return 'warn'
   if (step === 'doc_error' || step === 'error' || step === 'cancelled') return 'bad'
   return 'info'
 }
 
 function statusTone(status: string): 'verified' | 'review' | 'critical' | 'neutral' {
-  if (status === 'processed') return 'verified'
-  if (status === 'error') return 'critical'
-  if (status === 'parsed') return 'review'
+  if (status === 'processed' || status === 'done') return 'verified'
+  if (status === 'error' || status === 'cancelled') return 'critical'
+  if (status === 'parsed' || status === 'waiting' || status === 'paused') return 'review'
   return 'neutral'
 }
 
+/** "searchable by keyword; semantic index 312 of 469" from the stored passage counts. */
+function availability(d: DocumentParse): string {
+  if (d.indexed_passages === undefined) return `Semantic search: ${d.semantic_index ?? 'status unavailable'}`
+  if (!d.indexed_passages) return 'Not searchable yet'
+  return `Searchable by keyword; semantic index ${d.embedded_passages ?? 0} of ${d.indexed_passages}`
+}
+
 export function Documents() {
+  const [params, setParams] = useSearchParams()
   const [extractAssets, setExtractAssets] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [folder, setFolder] = useState('')
-  const [streaming, setStreaming] = useState(false)
+  const [runs, setRuns] = useState<RunSummary[]>([])
   const [log, setLog] = useState<LogLine[]>([])
-  const [status, setStatus] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [jobAction, setJobAction] = useState<{ id: string; mode: 'retry' | 'reconnect' } | null>(null)
   const [docs, setDocs] = useState<DocumentParse[]>([])
   const [docsLoading, setDocsLoading] = useState(true)
   const [docsError, setDocsError] = useState<string | null>(null)
   const [ocr, setOcr] = useState<Awaited<ReturnType<typeof api.health>>['checks']['docling'] | null>(null)
-  const jobIdRef = useRef<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const logEndRef = useRef<HTMLDivElement>(null)
+  const selected = params.get('run')
 
   async function refreshDocs() {
     setDocsLoading(true)
@@ -69,6 +74,16 @@ export function Documents() {
     }
   }
 
+  async function refreshRuns() {
+    try {
+      const found = (await api.runs({ lane: 'ingest' })).runs
+      setRuns(found)
+      return found
+    } catch {
+      return null
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     const refresh = () => api.health(controller.signal).then(h => setOcr(h.checks.docling)).catch(() => setOcr(null))
@@ -77,132 +92,69 @@ export function Documents() {
     return () => { clearInterval(timer); controller.abort() }
   }, [])
 
-  // Subscribe (or re-subscribe) to a background job's status stream. The stream
-  // replays the full buffered log then follows the live tail, so returning to
-  // this page after navigating away shows the job still running.
-  async function subscribe(jobId: string) {
-    // detach any previous subscription (does NOT stop the server job)
+  // Runs continue on the server; this page only polls their status and follows one log.
+  useEffect(() => {
+    refreshDocs()
+    refreshRuns().then(found => {
+      // On return, show a live run's log, else the latest run's.
+      const shown = found?.find(r => LIVE_RUN.includes(r.status)) ?? found?.[0]
+      if (!params.get('run') && shown) setParams({ run: shown.id }, { replace: true })
+    })
+    const timer = setInterval(refreshRuns, 3000)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!selected) return
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
-    jobIdRef.current = jobId
-    localStorage.setItem(JOB_KEY, jobId)
-    setStreaming(true)
-    setError(null)
-    setJobAction(null)
     setLog([])
-    setStatus('Connecting to ingestion job…')
-    try {
-      let terminal = ''
-      for await (const ev of streamJob(jobId, controller.signal)) {
-        const step = String(ev.step || 'status')
-        if (step === 'heartbeat') continue
-        if (step === '_end') { terminal = String(ev.status); break }
-        const msg = ev.message || ''
-        if (msg) setStatus(msg)
-        if (step === 'searchable' || step === 'saved') refreshDocs()
-        setLog((prev) => [...prev, { step, message: msg, tone: toneFor(step) }])
-      }
-      if (!['done', 'error', 'cancelled'].includes(terminal)) {
-        throw new Error('Status connection ended before the job finished. Reconnect to check its progress; do not upload it again.')
-      }
-      setStatus(terminal === 'done' ? 'Ingestion finished. Review extraction warnings below.' : terminal === 'error' ? 'Ingestion failed. Saved inputs are available for retry.' : 'Ingestion cancelled. Saved inputs are available for retry.')
-      if (terminal !== 'done') {
-        setError(terminal === 'error' ? 'One or more documents failed. Inspect the log and retry the saved inputs after fixing the cause.' : 'Ingestion was cancelled.')
-        setJobAction({ id: jobId, mode: 'retry' })
-      }
-      localStorage.removeItem(JOB_KEY)
-      jobIdRef.current = null
-      setStreaming(false)
-      refreshDocs()
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return // detached
-      setError(e instanceof Error ? e.message : 'Lost connection to the job')
-      setJobAction({ id: jobId, mode: 'reconnect' })
-      setStreaming(false)
-    }
-  }
-
-  useEffect(() => {
-    refreshDocs()
-    // Resume a job still running from a previous visit (localStorage or server).
     ;(async () => {
-      let jid = localStorage.getItem(JOB_KEY)
       try {
-        const { jobs } = await api.documentJobs()
-        if (!jid) {
-          jid = jobs.find((j) => j.status === 'running' || j.status === 'queued')?.id ?? null
-          if (!jid && jobs[0]?.retryable) {
-            setJobAction({ id: jobs[0].id, mode: 'retry' })
-            setError(jobs[0].last_message || 'A previous ingestion did not complete. Its saved inputs are available for retry.')
-          }
+        for await (const ev of streamRun(selected, controller.signal)) {
+          const step = String(ev.step || 'status')
+          if (step === 'heartbeat') continue
+          if (step === '_end') { refreshDocs(); refreshRuns(); break }
+          if (step === 'searchable' || step === 'saved') refreshDocs()
+          const until = step === 'waiting' && typeof ev.resume_at === 'number' ? ` (resumes at ${new Date(ev.resume_at * 1000).toLocaleTimeString()})` : ''
+          setLog(prev => [...prev, { step, message: `${ev.message || step}${until}`, tone: toneFor(step) }])
         }
-      } catch {
-        // A saved job can still reconnect when the listing endpoint is unavailable.
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Lost connection to the run')
       }
-      if (jid) subscribe(jid)
     })()
-    // On unmount, detach the viewer only — the job keeps running server-side.
-    return () => abortRef.current?.abort()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    // Leaving the page detaches the viewer only.
+    return () => controller.abort()
+  }, [selected])
 
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [log])
 
-  async function runUpload() {
-    if (!files.length || streaming) return
-    try {
-      const job = await startDocumentUpload(files, extractAssets)
-      if (job.job_id) subscribe(job.job_id)
-      else setError(job.error || 'Could not start ingestion')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed')
-    }
+  function started(job: { job_id?: string; error?: string }) {
+    if (job.job_id) {
+      setParams({ run: job.job_id })
+      refreshRuns()
+    } else setError(job.error || 'Could not start ingestion')
   }
 
-  async function runFolder() {
-    if (!folder.trim() || streaming) return
+  async function act(action: () => Promise<unknown>, failure: string) {
+    setError(null)
     try {
-      const job = await api.startIngestPath(folder.trim(), extractAssets)
-      if (job.job_id) subscribe(job.job_id)
-      else setError(job.error || 'Could not start ingestion')
+      await action()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Ingestion failed')
+      setError(e instanceof Error ? e.message : failure)
     }
+    refreshRuns()
   }
 
-  async function stopJob() {
-    const jid = jobIdRef.current
-    if (jid) {
-      try {
-        await api.cancelDocumentJob(jid)
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not cancel the job; it may still be running')
-      }
-    }
-  }
-
-  async function recoverJob() {
-    if (!jobAction || streaming) return
-    if (jobAction.mode === 'reconnect') { await subscribe(jobAction.id); return }
-    try {
-      const job = await api.retryDocumentJob(jobAction.id)
-      if (job.job_id) await subscribe(job.job_id)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not retry the saved inputs')
-    }
-  }
-
-  async function reprocess(id: number) {
-    try {
-      const job = await api.reprocessDocument(id, extractAssets)
-      if (job.job_id) subscribe(job.job_id)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not reprocess PDF')
-    }
-  }
+  const runUpload = () => act(async () => { started(await startDocumentUpload(files, extractAssets)); setFiles([]) }, 'Upload failed')
+  const runFolder = () => act(async () => started(await api.startIngestPath(folder.trim(), extractAssets)), 'Ingestion failed')
+  const reprocess = (id: number) => act(async () => started(await api.reprocessDocument(id, extractAssets)), 'Could not reprocess PDF')
+  const retry = (id: string) => act(async () => started(await api.retryRun(id)), 'Could not retry the saved inputs')
+  const control = (id: string, action: 'cancel' | 'pause' | 'resume') => act(() => api.runControl(id, action), `Could not ${action} the run`)
 
   return (
     <>
@@ -213,7 +165,7 @@ export function Documents() {
             Back to Workflows
           </Link>
         </Button>
-        <Button variant="outline" size="sm" onClick={refreshDocs}>
+        <Button variant="outline" size="sm" onClick={() => { refreshDocs(); refreshRuns() }}>
           <RefreshCw />
           Refresh
         </Button>
@@ -237,7 +189,7 @@ export function Documents() {
         <div className="px-5">
           <h2 className="text-base font-semibold">Upload PDFs or images</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Up to eight PDF, PNG or JPEG files: 50 MB each, 100 MB total. Original-page visual questions are experimental; handwriting is unvalidated. Image upload limit: 20 megapixels; visual input limit: 16 megapixels.
+            Up to eight PDF, PNG or JPEG files: 50 MB each, 100 MB total. Uploads queue and run one at a time in the background; you can leave this page. Original-page visual questions are experimental; handwriting is unvalidated. Image upload limit: 20 megapixels; visual input limit: 16 megapixels.
           </p>
         </div>
         <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-center">
@@ -245,7 +197,6 @@ export function Documents() {
             className={cn(
               'flex flex-1 cursor-pointer items-center gap-3 rounded-xl border border-dashed',
               'border-border px-4 py-3 text-sm transition-colors hover:border-primary/40',
-              streaming && 'pointer-events-none opacity-60',
             )}
           >
             <Upload className="size-4 text-muted-foreground" />
@@ -259,19 +210,18 @@ export function Documents() {
               accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"
               multiple
               className="hidden"
-              disabled={streaming}
               onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
             />
           </label>
-          <Button onClick={runUpload} disabled={streaming || files.length === 0}>
-            {streaming ? <Loader2 className="animate-spin" /> : <Upload />}
+          <Button onClick={runUpload} disabled={files.length === 0}>
+            <Upload />
             Ingest {files.length || ''} document{files.length === 1 ? '' : 's'}
           </Button>
         </div>
       </Card>
 
       <label className="mb-6 flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={extractAssets} disabled={streaming} onChange={(e) => setExtractAssets(e.target.checked)} />
+        <input type="checkbox" checked={extractAssets} onChange={(e) => setExtractAssets(e.target.checked)} />
         Extract installed assets and build the graph (slower; up to 24 narrative passages sampled). Manuals and reference PDFs work for questions without asset extraction.
       </label>
       {/* Folder path (local dev) */}
@@ -290,12 +240,11 @@ export function Documents() {
               value={folder}
               onChange={(e) => setFolder(e.target.value)}
               placeholder="C:\\path\\to\\pdfs"
-              disabled={streaming}
               className="font-mono text-xs"
             />
           </label>
-          <Button variant="outline" onClick={runFolder} disabled={streaming || !folder.trim()}>
-            {streaming ? <Loader2 className="animate-spin" /> : <FolderUp />}
+          <Button variant="outline" onClick={runFolder} disabled={!folder.trim()}>
+            <FolderUp />
             Ingest folder
           </Button>
         </div>
@@ -303,41 +252,44 @@ export function Documents() {
 
       {error && (
         <Card className="mb-6 py-4">
-          <p className="px-5 text-sm text-critical">{error}</p>
+          <p role="alert" className="px-5 text-sm text-critical">{error}</p>
         </Card>
       )}
-      {jobAction && !streaming && (
-        <Button variant="outline" className="mb-4" onClick={recoverJob}>
-          <RefreshCw />
-          {jobAction.mode === 'retry' ? 'Retry saved inputs' : 'Reconnect to ingestion job'}
-        </Button>
-      )}
 
-      {/* Live status */}
-      {(streaming || log.length > 0) && (
-        <Card className="mb-6 py-5">
-          <div className="flex items-center justify-between px-5">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold">Ingestion status</h2>
-              {status && (
-                <span className="flex items-center gap-1.5 text-xs font-medium text-primary">
-                  <StatusDot className={streaming ? 'motion-safe:animate-pulse' : ''} />
-                  {status}
-                </span>
-              )}
-            </div>
-            {streaming && (
-              <Button variant="outline" size="sm" onClick={stopJob}>
-                <Square className="fill-current" />
-                Stop
-              </Button>
-            )}
+      {/* Upload runs: queue, status, wait reasons and controls */}
+      <Card className="mb-6 py-5">
+        <h2 className="px-5 text-base font-semibold">Upload runs</h2>
+        {runs.length === 0 ? <p className="px-5 pt-3 text-sm text-muted-foreground">No upload runs yet.</p> : (
+          <div className="mt-3 divide-y divide-border/60">
+            {runs.slice(0, 10).map(run => (
+              <div key={run.id} className={cn('flex flex-wrap items-center gap-2 px-5 py-3', run.id === selected && 'bg-secondary')}>
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="truncate text-sm font-medium">{run.label}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {run.last_message || 'Queued'}
+                    {run.status === 'waiting' && run.wait_reason ? ` · waiting: ${run.wait_reason}` : ''}
+                    {run.status === 'waiting' && run.resume_at ? ` until ${new Date(run.resume_at * 1000).toLocaleTimeString()}` : ''}
+                  </p>
+                </div>
+                <Badge variant={statusTone(run.status)}>{run.status}</Badge>
+                <Button variant="ghost" size="sm" onClick={() => setParams({ run: run.id })}>Log</Button>
+                {['queued', 'running', 'waiting'].includes(run.status) && <Button variant="outline" size="sm" onClick={() => control(run.id, 'pause')}><Pause />Pause</Button>}
+                {run.status === 'paused' && <Button variant="outline" size="sm" onClick={() => control(run.id, 'resume')}><Play />Resume</Button>}
+                {LIVE_RUN.includes(run.status) && <Button variant="outline" size="sm" onClick={() => control(run.id, 'cancel')}><Square className="fill-current" />Cancel</Button>}
+                {run.retryable && <Button variant="outline" size="sm" onClick={() => retry(run.id)}><RefreshCw />Retry</Button>}
+              </div>
+            ))}
           </div>
-          {streaming && (
-            <p className="px-5 pt-1 text-xs text-muted-foreground">
-              Running in the background — safe to leave this page.
-            </p>
-          )}
+        )}
+      </Card>
+
+      {/* Selected run log */}
+      {selected && (
+        <Card className="mb-6 py-5">
+          <div className="flex items-center gap-2 px-5">
+            <h2 className="text-base font-semibold">Run log</h2>
+            <span className="font-mono text-xs text-muted-foreground">{selected}</span>
+          </div>
           <div className="mt-3 max-h-72 overflow-auto px-5">
             <ul className="space-y-1.5">
               {log.map((l, i) => (
@@ -400,12 +352,12 @@ export function Documents() {
                     {d.unreadable_pages?.length ? ` · unreadable pages: ${d.unreadable_pages.join(', ')}` : ''}
                   </p>
                   <p className="text-xs text-muted-foreground">{d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.sampled_passages !== undefined ? ` (${d.extraction.sampled_passages}/${d.extraction.eligible_passages} passages sampled)` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
-                  <p className="text-xs text-muted-foreground">Semantic search: {d.semantic_index ?? 'status unavailable'}</p>
+                  <p className="text-xs text-muted-foreground">{availability(d)}</p>
                   {d.parse_warnings?.map((warning) => <p key={warning} className="text-xs text-critical">{warning}</p>)}
                   {!!d.text_quality_pages?.length && <p className="text-xs text-critical">Check source text on pages {d.text_quality_pages.join(', ')}.</p>}
                 </div>
                 <Button variant="outline" size="sm" asChild><Link to={`/ask?document=${d.id}`}>Ask document</Link></Button>
-                <Button variant="outline" size="sm" disabled={streaming} onClick={() => reprocess(d.id)}>Reprocess</Button>
+                <Button variant="outline" size="sm" onClick={() => reprocess(d.id)}>Reprocess</Button>
                 <Badge variant={d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'review' : statusTone(d.status)}>
                   {d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'processed · review warnings' : d.status}
                 </Badge>

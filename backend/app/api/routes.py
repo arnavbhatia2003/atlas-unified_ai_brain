@@ -90,7 +90,8 @@ class ChatRequest(BaseModel):
     document_ids: list[_DocumentID] | None = Field(default=None, min_length=1, max_length=8)
     visual_pages: list[VisualPageSelection] = Field(default_factory=list, max_length=4)
     intent: Literal["ask", "rca", "compliance", "asset_lookup", "overview"] | None = None
-    # Ignored: history comes from the stored conversation turns. Remove once the UI stops sending it (WP-05).
+    # Ignored: history comes from the stored conversation turns. The UI stopped sending it in WP-05;
+    # evaluate.py still sends case history, so remove the field when evaluation uses conversations.
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
     conversation_id: str | None = Field(default=None, pattern=_UUID)
 
@@ -391,8 +392,10 @@ async def list_documents() -> list[dict[str, Any]]:
             "status, error, parsed_at, processed_at, parsed->'raw'->'unreadable_pages' as unreadable_pages, "
             "parsed->'raw'->'parse_warnings' as parse_warnings, parsed->'raw'->'text_quality_pages' as text_quality_pages, "
             "jsonb_array_length(coalesce(parsed->'chunks','[]'::jsonb)) as passages, "
-            "parsed->'raw'->'asset_extraction' as extraction, parsed->'raw'->>'semantic_index' as semantic_index from document_parses "
-            "order by parsed_at desc, id desc"
+            "parsed->'raw'->'asset_extraction' as extraction, parsed->'raw'->>'semantic_index' as semantic_index, "
+            "(select count(*) from document_chunks c where c.document_id=document_parses.id) as indexed_passages, "
+            "(select count(*) from document_chunks c where c.document_id=document_parses.id and c.embedding is not null) as embedded_passages "
+            "from document_parses order by parsed_at desc, id desc"
         )
     out: list[dict[str, Any]] = []
     for r in rows:
@@ -412,6 +415,9 @@ async def list_documents() -> list[dict[str, Any]]:
                 "text_quality_pages": json.loads(r["text_quality_pages"]) if isinstance(r["text_quality_pages"], str) else r["text_quality_pages"] or [],
                 "extraction": json.loads(r["extraction"]) if isinstance(r["extraction"], str) else r["extraction"],
                 "semantic_index": r['semantic_index'] or 'not indexed',
+                # Keyword search covers every indexed passage; semantic search covers the embedded ones.
+                "indexed_passages": r['indexed_passages'],
+                "embedded_passages": r['embedded_passages'],
                 "unreadable_pages": json.loads(r["unreadable_pages"]) if isinstance(r["unreadable_pages"], str) else r["unreadable_pages"] or [],
                 "error": r["error"],
                 "parsed_at": r["parsed_at"].isoformat() if r["parsed_at"] else None,
@@ -907,7 +913,7 @@ async def _answer_run(kind, label, request, idempotency_key, conversation=None):
 async def chat(req: ChatRequest, request: Request, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
     """Chatbot: one chat_turn run per message, streaming its status + answer. History is server-side."""
     _admit_turn(request)
-    # req.history is accepted but ignored until the UI stops sending it (WP-05); the server reads stored turns.
+    # req.history is accepted but ignored; the server reads stored turns.
     body = {'message': req.message, 'intent': req.intent, 'document_id': req.document_id, 'document_ids': req.document_ids,
             'visual_pages': [page.model_dump() for page in req.visual_pages]}
     scope = {'document_id': req.document_id, 'document_ids': req.document_ids}
@@ -945,8 +951,11 @@ async def conversation_get(conversation_id: Annotated[str, Path(pattern=_UUID)])
             raise HTTPException(404, "Conversation not found")
         turns = await conn.fetch("""select t.id,t.role,t.content,t.run_id,t.result,t.created_at,r.status as run_status
             from conversation_turns t left join runs r on r.id=t.run_id where t.conversation_id=$1::uuid order by t.id""", conversation_id)
+        # Retries are linked runs without a new user turn; parent_id lets a client follow a turn to its latest run.
+        runs = await conn.fetch("select id,status,parent_id from runs where conversation_id=$1 order by started_at", conversation_id)
     return {**dict(found), 'scope': json.loads(found['scope']) if found['scope'] else None,
-            'turns': [{**dict(t), 'result': json.loads(t['result']) if t['result'] else None} for t in turns]}
+            'turns': [{**dict(t), 'result': json.loads(t['result']) if t['result'] else None} for t in turns],
+            'runs': [dict(r) for r in runs]}
 
 
 @router.post("/conversations/{conversation_id}/archive")

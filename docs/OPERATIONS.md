@@ -167,6 +167,15 @@ Import and sync site records through Connectors before testing asset graphs, RCA
 A manual alone does not establish an installed asset or an observed failure.
 The preview serves the local build; use the deployment section for a hosted release.
 
+### Browser check with the test provider
+
+The WP-05 script `evaluation-results/wp05-background-ui-20261126/browser-check.js` covers upload, navigating away and back, asking, a refresh mid-answer, Stop, Retry and two tabs on one conversation. It makes no model call.
+1. Create a separate `atlas_browser` database in the test container, then run `manage.py init-db` and `manage.py upgrade` with DATABASE_URL pointing at it. Do not use the application database.
+2. Start the backend on 127.0.0.1:8011 with `ATLAS_ALLOW_FAKE_MODELS=true`, `ATLAS_ACCESS_MODE=local`, `CHAT_MODEL_CHAIN=fake:test-answer`, `CHAT_FAST_MODEL_CHAIN=fake:test-fast`, `EMBEDDINGS_ENABLED=false`, tracing off, empty NVIDIA and Gemini keys, `FRONTEND_ORIGIN=http://127.0.0.1:5180` and `ATLAS_FAKE_MODEL_DELAY_SECONDS=3`. The delay keeps a turn running long enough to refresh or stop it. Startup still lists NVIDIA models once, without a key.
+3. Build the frontend with `VITE_API_URL=http://127.0.0.1:8011` and run the preview on 127.0.0.1:5180.
+4. Run `playwright-cli open`, then `playwright-cli --raw run-code --filename=browser-check.js`. It returns each step's observed run statuses and saves screenshots next to the script.
+5. Rebuild the frontend without VITE_API_URL afterwards.
+
 ## Import data
 
 - Manuals: Workflows → Documents. Upload PDF, PNG or JPEG; then select that document in Ask Copilot.
@@ -258,7 +267,9 @@ Run `backend/manage.py upgrade` before restarting an existing installation. It r
 - `POST /api/runs/{id}/cancel` stops a queued, waiting, paused or running run; a running run's task is cancelled. `/pause` pauses a queued or waiting run now, and a running run after its current item. `/resume` continues a paused run without counting a new attempt; saved documents are skipped by content hash. `/retry` creates a linked new run (parent_id) from retained input.
 - A stage that raises `RunWaiting(resume_at, reason)` sets the run to waiting and emits a `waiting` event; the worker continues it at resume_at.
 - Upload, server-path, reprocess and retry requests accept an `Idempotency-Key` header (1–200 printable ASCII characters). A repeat with the same key returns the same run.
-- The `/api/documents/jobs` endpoints remain aliases for ingest-lane runs until the UI switches.
+- The UI uses `/api/runs` since WP-05. The `/api/documents/jobs` endpoints remain aliases for ingest-lane runs.
+- The UI follows every run through `/api/runs/{id}/stream?after=`. Leaving a page detaches the viewer; the run continues. The sidebar Activity panel lists queued, running, waiting and paused runs and opens each one.
+- `GET /api/conversations/{id}` also returns the conversation's runs with `parent_id`, so a retried turn resolves to its latest run.
 
 ### Planned trace and release record
 

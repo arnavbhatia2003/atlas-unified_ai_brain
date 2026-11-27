@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, ChevronDown, History, Loader2, Maximize2, Square } from 'lucide-react'
+import { ArrowRight, ChevronDown, History, Loader2, Maximize2, RefreshCw, Square } from 'lucide-react'
 
 import {
   ComplianceReportView,
@@ -11,7 +11,7 @@ import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
-import { API_URL, api, streamWorkflow } from '@/lib/api'
+import { API_URL, LIVE_RUN, api, startAnswerRun, streamRun, type ConversationSummary } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 import type { ChatResult, Citation, ComplianceResult, RcaResult } from '@/lib/types'
@@ -58,11 +58,25 @@ export function AskCopilot() {
     return {document_id: Number(match?.[1]), page: Number(match?.[2])}
   }) ?? []
   const invalidPages = visualRaw !== null && (visualPages.length > 4 || new Set(visualPages.map(item => `${item.document_id}:${item.page}`)).size !== visualPages.length || visualPages.some(item => !ids.includes(item.document_id) || !Number.isSafeInteger(item.page) || item.page < 1 || item.page > 1000))
+  const conversationId = params.get('conversation')
   function choose(next: number[]) {
     setPickerOpen(true)
     setParams(next.length ? { [next.length === 1 ? 'document' : 'documents']: [...next].sort((a,b) => a-b).join(',') } : {})
   }
+  // Opening a conversation restores its stored scope, then the chat loads its turns.
+  function openConversation(id: string, scope: ConversationSummary['scope']) {
+    const selected = scope?.document_ids ?? (scope?.document_id ? [scope.document_id] : [])
+    setParams(selected.length ? { [selected.length === 1 ? 'document' : 'documents']: selected.join(','), conversation: id } : { source: 'all', conversation: id })
+  }
+  useEffect(() => {
+    if (!conversationId || raw !== null || allSources) return
+    const loading = new AbortController()
+    api.conversation(conversationId, loading.signal).then(found => openConversation(found.id, found.scope)).catch(() => undefined)
+    return () => loading.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId])
   return <>
+    <ConversationList current={conversationId} onOpen={openConversation} />
     <details className="mb-4 border border-border p-3 text-sm" open={pickerOpen} onToggle={event => setPickerOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer">{invalid ? 'Invalid source selection' : ids.length ? `${ids.length} selected manual(s)` : allSources ? 'All sources and asset records' : 'Choose manuals before asking'}</summary>
       <p className="my-2 text-muted-foreground">Choose up to eight manuals. Questions use only these files. Changing the selection starts a new conversation.</p>
@@ -81,12 +95,29 @@ export function AskCopilot() {
     </details>
     {!invalid && ids.length > 0 && documents.data && <VisualPagePicker key={`${ids.join(',')}:${visualRaw}`} documents={documents.data.filter(doc => ids.includes(doc.id))} pages={visualPages} onApply={pages => {
       const next = new URLSearchParams(params)
+      next.delete('conversation')
       if (pages.length) next.set('pages', pages.map(item => `${item.document_id}:${item.page}`).join(','))
       else next.delete('pages')
       setParams(next)
     }} />}
-    {invalid || invalidPages ? <p role="alert" className="text-destructive">Invalid manual or physical-page selection. Correct the selection before asking; it was not changed to All sources.</p> : (ids.length > 0 || allSources) && <DocumentChat key={`${ids.join(',') || 'all'}:${visualRaw ?? ''}`} documentId={ids.length === 1 ? ids[0] : undefined} documentIds={ids.length > 1 ? ids : undefined} visualPages={visualPages} />}
+    {invalid || invalidPages ? <p role="alert" className="text-destructive">Invalid manual or physical-page selection. Correct the selection before asking; it was not changed to All sources.</p> : (ids.length > 0 || allSources) && <DocumentChat key={`${ids.join(',') || 'all'}:${visualRaw ?? ''}:${conversationId ?? ''}`} documentId={ids.length === 1 ? ids[0] : undefined} documentIds={ids.length > 1 ? ids : undefined} visualPages={visualPages}
+      conversationId={conversationId} />}
   </>
+}
+
+function ConversationList({ current, onOpen }: { current: string | null; onOpen: (id: string, scope: ConversationSummary['scope']) => void }) {
+  const list = useAsync(api.conversations)
+  return <details className="mb-4 border border-border p-3 text-sm">
+    <summary className="cursor-pointer">Conversations · {list.data?.conversations.length ?? '…'}</summary>
+    {list.error && <p role="alert" className="text-destructive">{list.error}</p>}
+    <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+      {list.data?.conversations.map(c => <li key={c.id}>
+        <button className={cn('text-left underline-offset-2 hover:underline', c.id === current && 'font-semibold')} onClick={() => onOpen(c.id, c.scope)}>
+          {c.title || 'Untitled'} · {new Date(c.updated_at).toLocaleString()}
+        </button>
+      </li>)}
+    </ul>
+  </details>
 }
 
 function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; filename:string; page_count:number; sha256:string}[]; pages:VisualPage[]; onApply:(pages:VisualPage[]) => void}) {
@@ -158,15 +189,50 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
   </details>
 }
 
-function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: number; documentIds?: number[]; visualPages:VisualPage[] }) {
+function DocumentChat({ documentId, documentIds, visualPages, conversationId }: { documentId?: number; documentIds?: number[]; visualPages:VisualPage[]; conversationId: string | null }) {
+  const [, setParams] = useSearchParams()
   const [input, setInput] = useState('')
   const [turns, setTurns] = useState<Turn[]>([])
+  const [loadError, setLoadError] = useState('')
   // A routed RCA/Compliance result opens as a workflow window over the chat.
   const [workflow, setWorkflow] = useState<ChatResult | null>(null)
   const [historyKind, setHistoryKind] = useState<'rca' | 'compliance' | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
+  // Unmounting detaches the viewer only; the run continues on the server.
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  // Load the stored turns; a turn whose run is still live reattaches to it.
+  useEffect(() => {
+    if (!conversationId) return
+    const loading = new AbortController()
+    api.conversation(conversationId, loading.signal).then(conv => {
+      const latest = (runId: string | null) => {
+        let current = runId
+        for (let child; current && (child = conv.runs.find(r => r.parent_id === current)); ) current = child.id
+        return current
+      }
+      const loaded: Turn[] = []
+      let live: { aId: string; runId: string } | null = null
+      for (const turn of conv.turns.filter(t => t.role === 'user')) {
+        const runId = latest(turn.run_id)
+        const reply = conv.turns.find(t => t.role === 'assistant' && t.run_id === runId)
+        const status = conv.runs.find(r => r.id === runId)?.status ?? 'missing'
+        const aId = uid()
+        const result = (reply?.result as ChatResult | null) ?? null
+        loaded.push({ role: 'user', id: uid(), text: turn.content }, {
+          role: 'assistant', id: aId, activity: [], runId, tracing: false, model: '', answer: reply?.content ?? '', result,
+          status: 'Reconnecting to the running answer', streaming: !reply && LIVE_RUN.includes(status),
+          error: reply || LIVE_RUN.includes(status) ? null : `This turn did not finish (run ${status}). Retry starts a new run.`,
+        })
+        if (!reply && LIVE_RUN.includes(status) && runId) live = { aId, runId }
+      }
+      setTurns(loaded)
+      if (live) follow(live.aId, live.runId)
+    }).catch(e => { if (!loading.signal.aborted) setLoadError(e instanceof Error ? e.message : 'Could not load the conversation') })
+    return () => loading.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId])
 
   const streaming = turns.some((t) => t.role === 'assistant' && t.streaming)
   const hasThread = turns.length > 0
@@ -214,44 +280,78 @@ function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: n
         streaming: true,
       },
     ])
+    try {
+      const started = await startAnswerRun('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages: visualPages, conversation_id: conversationId ?? undefined })
+      patchAssistant(aId, t => ({ ...t, runId: started.runId }))
+      // The URL names the conversation, so a refresh or another tab reattaches to this run.
+      if (started.conversationId && started.conversationId !== conversationId) {
+        setParams(current => { const next = new URLSearchParams(current); next.set('conversation', started.conversationId as string); return next }, { replace: true })
+        return
+      }
+      await follow(aId, started.runId)
+    } catch (e) {
+      patchAssistant(aId, (t) => ({ ...t, streaming: false, error: e instanceof Error ? e.message : 'Request failed' }))
+    }
+  }
+
+  /** Follow one run's events; a later mount or another tab can follow the same run. */
+  async function follow(aId: string, runId: string) {
+    abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
     let completed = false
+    let failure = ''
     try {
-      const history = turns
-        .filter(t => t.role === 'user' || (!t.error && t.answer && ['llm', 'computed', 'conversation'].includes(t.result?.answer_mode ?? '')))
-        .slice(-6)
-        .map(t => ({ role: t.role, content: (t.role === 'user' ? t.text : t.answer).slice(0, 2000) }))
-      for await (const ev of streamWorkflow('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages:visualPages, history }, controller.signal)) {
+      for await (const ev of streamRun(runId, controller.signal)) {
         if (ev.step === 'start') {
-          patchAssistant(aId, t => ({...t, runId: String(ev.run_id ?? ''), tracing: ev.tracing_enabled === true, model: Array.isArray(ev.answer_chain) ? `Answer models in order: ${ev.answer_chain.join(' → ')} · text review ${(Array.isArray(ev.review_chain) ? ev.review_chain : []).join(' → ')}` : `${ev.provider ?? 'unknown provider'} · answer ${ev.answer_model ?? 'unknown'} · text review ${ev.review_model ?? 'unknown'}`, activity:ev.message ? [...t.activity,ev.message] : t.activity}))
+          patchAssistant(aId, t => ({...t, runId, tracing: ev.tracing_enabled === true, model: Array.isArray(ev.answer_chain) ? `Answer models in order: ${ev.answer_chain.join(' → ')} · text review ${(Array.isArray(ev.review_chain) ? ev.review_chain : []).join(' → ')}` : `${ev.provider ?? 'unknown provider'} · answer ${ev.answer_model ?? 'unknown'} · text review ${ev.review_model ?? 'unknown'}`, activity:ev.message ? [...t.activity,ev.message] : t.activity}))
         } else if (ev.step === 'token') {
           patchAssistant(aId, t => ({...t, answer: t.answer + (ev.text ?? '')}))
         } else if (ev.step === 'error') {
-          throw new Error(ev.message || 'The workflow failed')
-        } else if (ev.step === 'complete') {
+          failure = ev.message || 'The workflow failed'
+        } else if (ev.step === 'complete' || ev.step === 'recovered_result') {
           completed = true
           const r = (ev.result as ChatResult) ?? null
           patchAssistant(aId, (t) => ({ ...t, result: r, answer: r?.answer || t.answer }))
           if (r && (r.intent === 'rca' || r.intent === 'compliance')) setWorkflow(r)
-        } else if (ev.message) {
+        } else if (ev.step === 'waiting') {
+          const until = typeof ev.resume_at === 'number' ? ` · resumes at ${new Date(ev.resume_at * 1000).toLocaleTimeString()}` : ''
+          patchAssistant(aId, (t) => ({ ...t, status: `${ev.message ?? 'Waiting'}${until}`, activity: [...t.activity, `${ev.message ?? 'Waiting'}${until}`] }))
+        } else if (ev.step === '_end') {
+          if (!completed) failure ||= ev.status === 'cancelled' ? 'Stopped. Retry starts a new run.' : `The run ended (${String(ev.status)}) without an answer. Retry starts a new run.`
+        } else if (ev.message && ev.step !== 'heartbeat') {
           patchAssistant(aId, (t) => ({ ...t, status: ev.message as string, activity: [...t.activity, ev.message as string] }))
         }
       }
-      if (!completed) throw new Error("The connection ended before an answer was completed. Please retry.")
-    } catch (e) {
-      const msg = controller.signal.aborted
-        ? 'Request interrupted. You can ask again.'
-        : e instanceof Error ? e.message : 'Request failed'
-      patchAssistant(aId, (t) => ({ ...t, error: msg }))
-    } finally {
+      if (failure) patchAssistant(aId, (t) => ({ ...t, error: failure }))
       patchAssistant(aId, (t) => ({ ...t, streaming: false }))
-      abortRef.current = null
+    } catch (e) {
+      if (controller.signal.aborted) return // Detached; the run continues.
+      patchAssistant(aId, (t) => ({ ...t, streaming: false, error: e instanceof Error ? e.message : 'Lost the run status connection' }))
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null
     }
   }
 
-  function interrupt() {
-    abortRef.current?.abort()
+  async function stop(turn: AssistantTurn) {
+    if (!turn.runId) return
+    try {
+      await api.runControl(turn.runId, 'cancel')
+    } catch (e) {
+      patchAssistant(turn.id, (t) => ({ ...t, error: e instanceof Error ? e.message : 'Could not stop the run; it may still be running' }))
+    }
+  }
+
+  async function retry(turn: AssistantTurn) {
+    if (!turn.runId) return
+    try {
+      const next = await api.retryRun(turn.runId)
+      if (!next.job_id) throw new Error('The run could not be retried')
+      patchAssistant(turn.id, (t) => ({ ...t, runId: next.job_id as string, error: null, answer: '', result: null, activity: [], status: 'Retrying', streaming: true }))
+      await follow(turn.id, next.job_id)
+    } catch (e) {
+      patchAssistant(turn.id, (t) => ({ ...t, error: e instanceof Error ? e.message : 'Retry failed' }))
+    }
   }
 
   const composer = (
@@ -266,6 +366,7 @@ function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: n
   return (
     <>
       {(documentId || documentIds) && <p className="mb-3 text-sm text-muted-foreground">Document evidence is scoped to {(documentIds ?? [documentId]).join(', ')}. <Link className="underline" to="/ask?source=all">All sources and asset workflows</Link></p>}
+      {loadError && <p role="alert" className="mb-3 text-sm text-critical">{loadError}</p>}
       {!hasThread ? (
         // Empty state: centered composer + quick questions (Claude-style).
         <div className="flex min-h-[62svh] flex-col items-center justify-center">
@@ -300,7 +401,8 @@ function DocumentChat({ documentId, documentIds, visualPages }: { documentId?: n
                   <AssistantMessage
                     key={t.id}
                     turn={t}
-                    onInterrupt={interrupt}
+                    onStop={() => stop(t)}
+                    onRetry={() => retry(t)}
                     onOpenWorkflow={setWorkflow}
                     onHistory={setHistoryKind}
                   />
@@ -411,12 +513,14 @@ function UserBubble({ text }: { text: string }) {
 /** Assistant message — left-aligned card-surface bubble with rich content. */
 function AssistantMessage({
   turn,
-  onInterrupt,
+  onStop,
+  onRetry,
   onOpenWorkflow,
   onHistory,
 }: {
   turn: AssistantTurn
-  onInterrupt: () => void
+  onStop: () => void
+  onRetry: () => void
   onOpenWorkflow: (r: ChatResult) => void
   onHistory: (k: 'rca' | 'compliance') => void
 }) {
@@ -424,7 +528,9 @@ function AssistantMessage({
   return (
     <div className="flex justify-start">
       <div className="w-full max-w-[90%] space-y-3 rounded-2xl rounded-bl-md border border-border/60 bg-card px-4 py-3 shadow-soft md:max-w-[85%]">
+        {result?.test_model && <p role="status" className="border border-critical px-2 py-1 text-xs font-semibold text-critical">Test model, not a real answer</p>}
         {turn.model && <p className="break-words text-xs text-muted-foreground">{turn.model}</p>}
+        {!turn.streaming && [...(result?.retrieval_warnings ?? []), ...(result?.parsing_warnings ?? [])].map(warning => <p key={warning} className="text-xs text-critical">{warning}</p>)}
         {turn.activity.length > 0 && <details open={turn.streaming} className="border border-border p-3 text-xs text-muted-foreground">
           <summary className="cursor-pointer">Tool activity & evidence checks</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-4">{turn.activity.map((line,i) => <li key={i}>{line}</li>)}</ol>
@@ -459,9 +565,15 @@ function AssistantMessage({
         </p>}
 
         {turn.streaming && (
-          <Button variant="outline" size="sm" onClick={onInterrupt}>
+          <Button variant="outline" size="sm" onClick={onStop} disabled={!turn.runId}>
             <Square className="fill-current" />
-            Interrupt
+            Stop
+          </Button>
+        )}
+        {!turn.streaming && turn.error && turn.runId && (
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            <RefreshCw />
+            Retry
           </Button>
         )}
 

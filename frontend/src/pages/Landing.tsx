@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
 import type { Overview } from '@/lib/types'
@@ -117,7 +117,7 @@ function Nav({ clock }: { clock: string }) {
       <div className="nav__meta">
         <span className="status">
           <i aria-hidden />
-          <span>BRAIN.ONLINE</span>
+          <span>LOCAL DEMONSTRATOR</span>
         </span>
         <span className="clock" aria-hidden>
           {clock}
@@ -215,7 +215,7 @@ const MQ_ITEMS = [
   'SINGLE POSTGRESQL ENGINE',
   'ANSI SQL:1999 RECURSIVE CTES',
   'NVIDIA NEMOTRON-3 2048-DIM',
-  'DOCLING TABLEFORMER SHA-256',
+  'SHA-256 CUSTODY OF ORIGINALS',
   'DETERMINISTIC SQL COMPLIANCE',
   'OCR REQUIRES THE FULL BACKEND',
 ]
@@ -242,7 +242,7 @@ function Marquee() {
 }
 
 const CAPS = [
-  { idx: '01', h: '[ INGESTION ]', p: 'Docling visual layout analysis + TableFormer PDF parsing. Two-Phase Chain-of-Custody with SHA-256 boundary persistence.', stat: 'DURABLE CUSTODY HASH' },
+  { idx: '01', h: '[ INGESTION ]', p: 'Native PDF text locally. Docling layout and OCR run only in the remote Codespace parser, which is not yet an upload integration. Every original is kept with its SHA-256 hash.', stat: 'DURABLE CUSTODY HASH' },
   { idx: '02', h: '[ DISCOVERY ]', p: 'Autonomous Tri-Signal Voting (Pattern ≥0.80, Cardinality ≥0.80, Semantics ≥0.80) with sequential ID arithmetic guards.', stat: 'INFERRED SCHEMA NEEDS REVIEW' },
   { idx: '03', h: '[ RESOLUTION ]', p: 'Physics-weighted Union-Find clustering (Serial w=0.95, MAC w=0.90) with Transitive Bridge-Conflict Guard (×0.40 penalty).', stat: 'MATCH QUALITY REQUIRES EVALUATION' },
   { idx: '04', h: '[ GRAPH CTE ]', p: 'Dual-Layer Knowledge Graph projected into PostgreSQL. Multi-hop traversal via ANSI SQL:1999 Recursive CTEs.', stat: 'BOUNDED SQL TRAVERSAL' },
@@ -287,9 +287,9 @@ const SYSROWS = [
     num: 'AT-01',
     unit: '[ UNIT / AT-01 ] — REASONING COPILOT',
     h: 'ASK COPILOT',
-    desc: 'Bounded LangGraph state-machine router streaming token deltas over Server-Sent Events (SSE). Bypasses LLM on structured lookups; enforces verified citations on every answer.',
+    desc: 'Bounded LangGraph state-machine router streaming run status over Server-Sent Events (SSE). Answers show only after validation and keep running if the page closes. Bypasses the LLM on structured lookups. Each quote is checked against its cited passage; a valid quote does not prove the answer follows from it.',
     specs: [
-      ['ROUTING', 'DETERMINISTIC FSM'],
+      ['ROUTING', 'MODEL TOPIC CHECK + RULES'],
       ['REASONER', 'NEMOTRON-3 SUPER'],
       ['LATENCY', 'DOCUMENT / LOAD DEPENDENT'],
       ['CITATIONS', 'SOURCE HANDLES CHECKED'],
@@ -300,7 +300,7 @@ const SYSROWS = [
     num: 'AT-02',
     unit: '[ UNIT / AT-02 ] — MULTI-HOP CAUSAL REASONING',
     h: 'DIAGNOSTIC RCA AGENT',
-    desc: '4-stage causal investigation traversing upstream DEPENDS_ON physical links. Enforces a Failure Anomaly Gate that refuses to hallucinate diagnoses for healthy machines.',
+    desc: '4-stage causal investigation traversing upstream DEPENDS_ON physical links. Returns no diagnosis when no failure evidence is linked. Hypotheses are not verified causes.',
     specs: [
       ['TRAVERSAL', 'UPSTREAM SQL CTE'],
       ['HOPS', 'MAX 6 HOPS'],
@@ -317,7 +317,7 @@ const SYSROWS = [
     specs: [
       ['ENGINE', 'D3-FORCE-3D CANVAS'],
       ['LAYERS', 'PHYSICAL + OPS'],
-      ['FRAME RATE', '60 FPS'],
+      ['FRAME RATE', 'NOT MEASURED'],
       ['POWER UX', 'LOW-POWER PAUSE'],
     ],
     to: '/graph',
@@ -382,13 +382,13 @@ function Telemetry() {
   </section>
 }
 
+// What each connector path does today; no latency figure is claimed.
 const REGIONS = [
-  { idx: 'C-01', name: 'SAP PM / ERP', nodes: 'EQUIPMENT & WORK ORDERS', geo: 'REST / RFC API', lat: 9 },
-  { idx: 'C-02', name: 'IBM MAXIMO', nodes: 'MAINTENANCE & ASSET TAGS', geo: 'OSLC JSON API', lat: 11 },
-  { idx: 'C-03', name: 'SCADA / HISTORIAN', nodes: 'ALARM & TELEMETRY STREAMS', geo: 'OPC-UA / MQTT', lat: 14 },
-  { idx: 'C-04', name: 'CISCO CMDB', nodes: 'MAC & TOPOLOGY LINKS', geo: 'RESTCONF', lat: 19 },
-  { idx: 'C-05', name: 'DOCLING PDF PARSER', nodes: 'P&ID DRAWINGS & MANUALS', geo: 'TABLEFORMER FAST', lat: 33 },
-  { idx: 'C-06', name: 'OSHA / PESO AUDIT', nodes: 'STATUTORY SAFETY RULES', geo: 'SQL ANTI-JOIN', lat: 41 },
+  { idx: 'C-01', name: 'RECORD FILE IMPORT', nodes: 'JSON, CSV OR XLSX REGISTERS', geo: 'REVIEW, THEN SYNC', status: 'IMPLEMENTED' },
+  { idx: 'C-02', name: 'PUBLIC JSON API', nodes: 'HTTP GET, 5 MB RESPONSE CAP', geo: 'NO VENDOR LOGIN', status: 'IMPLEMENTED' },
+  { idx: 'C-03', name: 'PDF / IMAGE UPLOAD', nodes: 'MANUALS AND SCANS', geo: 'NATIVE TEXT', status: 'IMPLEMENTED' },
+  { idx: 'C-04', name: 'REMOTE DOCLING OCR', nodes: 'LAYOUT, TABLES, OCR', geo: 'STUDENT CODESPACE', status: 'NOT IN UPLOADS YET' },
+  { idx: 'C-05', name: 'SAP PM, MAXIMO, SCADA', nodes: 'VENDOR SYSTEMS', geo: 'EXPORT TO FILE', status: 'NO ADAPTER' },
 ]
 
 function Connectors() {
@@ -422,7 +422,7 @@ function Connectors() {
             <span className="region__name">{r.name}</span>
             <span className="region__nodes">{r.nodes}</span>
             <span className="region__geo">{r.geo}</span>
-            <span className="region__lat">{r.lat} MS</span>
+            <span className="region__lat">{r.status}</span>
             <span className="region__arrow" aria-hidden>
               &gt;&gt;
             </span>
@@ -453,12 +453,12 @@ const TIERS = [
     tag: 'TIER / B',
     h: '[ HYBRID CLOUD ]',
     price: 'DEPLOYMENT OPTION',
-    unit: 'SUPABASE + RAILWAY + VERCEL',
+    unit: 'NOT DEPLOYED OR VALIDATED',
     rows: [
       ['DATA TIER', 'SUPABASE POSTGRESQL 16'],
       ['APP TIER', 'FASTAPI DOCKERIZED (RAILWAY)'],
-      ['UI TIER', 'VERCEL PRODUCTION EDGE CDN'],
-      ['MODELS', 'NVIDIA NIM FREE TIER (35 RPM)'],
+      ['UI TIER', 'STATIC VITE BUILD'],
+      ['MODELS', 'NVIDIA NIM + GEMINI FREE TIERS'],
     ],
     to: '/ask',
     cta: 'OPEN COPILOT',
@@ -528,6 +528,7 @@ const BENCH = [
   ['TEST-03', 'DOCUMENT QA', 'PAGE CITATIONS AND MISSING-EVIDENCE FALLBACK — BOUNDED PDF RETRIEVAL'],
   ['TEST-04', 'LIMITATION', 'INDUSTRIAL ACCURACY AND CROSS-SECTOR GENERALIZATION ARE NOT ESTABLISHED'],
   ['TEST-05', 'COMPLIANCE', 'RULE AND PERIOD MATCHING — DECISION SUPPORT REQUIRES HUMAN REVIEW'],
+  ['TEST-06', '24 NOV 2026', 'SEALED HOLDOUT RUN: 2 OF 9 CASES PASSED, 0 CRITICAL ERRORS, 7 FALSE ABSTENTIONS'],
 ]
 
 function Dispatches() {
@@ -543,7 +544,7 @@ function Dispatches() {
           DISPATCHES
         </h2>
         <p data-reveal style={{ ['--d' as string]: '0.12s' }}>
-          VERIFIED EVALUATION SUITE AUDIT RESULTS (EVAL_SUITE.PY). HONEST OBJECTIVE SIGNALS.
+          CHECK TYPES IN THE OFFLINE SUITE, AND THE LATEST SEALED RUN. DATED RESULTS ARE IN DOCS/AUDIT.MD.
         </p>
       </header>
       <ol className="news">
@@ -595,8 +596,8 @@ function Operate() {
           <em>BRAIN</em>
         </h2>
         <p data-reveal style={{ ['--d' as string]: '0.12s' }}>
-          ENTERPRISE KNOWLEDGE INTELLIGENCE DEPLOYED IN PRODUCTION. QUERY ASSETS, TRACE UPSTREAM
-          FAILURES, AND AUDIT REGULATORY RISK IN REAL TIME.
+          LOCAL DEMONSTRATOR WITH HOSTED FREE-TIER MODELS. ON 24 NOV 2026 IT PASSED 2 OF 9 SEALED CASES WITH 0 CRITICAL ERRORS.
+          RCA GIVES HYPOTHESES; COMPLIANCE CHECKS RECORDED OBLIGATIONS AND CERTIFIES NOTHING.
         </p>
         <div data-reveal style={{ ['--d' as string]: '0.18s' }}>
           <Link className="btn btn--red" to="/ask">
@@ -613,7 +614,7 @@ function Operate() {
 }
 
 function Footer() {
-  const [sent, setSent] = useState(false)
+  const navigate = useNavigate()
   return (
     <footer>
       <div className="foot-grid gridlines">
@@ -629,8 +630,8 @@ function Footer() {
             </span>
           </span>
           <p>
-            ATLAS INDUSTRIAL KNOWLEDGE INTELLIGENCE PLATFORM. GREEN-COMPUTING COMPLIANT ASSET
-            REASONING SUBSTRATE.
+            ATLAS ANSWERS FROM UPLOADED OR SYNCED RECORDS ONLY. IT HAS NO WEB SEARCH.
+            HANDWRITING READING IS UNVALIDATED.
           </p>
           <div className="barcode" aria-hidden />
         </div>
@@ -664,12 +665,12 @@ function Footer() {
               <Link to="/review">REVIEW QUEUE</Link>
             </li>
             <li>
-              <Link to="/workflows/documents">DOCLING PDF INGEST</Link>
+              <Link to="/workflows/documents">DOCUMENT INGEST</Link>
             </li>
           </ul>
         </div>
         <div className="foot-col">
-          <h4>// STANDARDS</h4>
+          <h4>// REFERENCED STANDARDS (NO CONFORMANCE CLAIM)</h4>
           <ul>
             <li>
               <a href="#manifesto">ISO 14224 (RELIABILITY)</a>
@@ -691,16 +692,13 @@ function Footer() {
             className="news-form"
             onSubmit={(e) => {
               e.preventDefault()
-              setSent(true)
-              setTimeout(() => setSent(false), 2200)
+              navigate('/ask?source=all')
             }}
           >
             <input type="text" placeholder="QUERY ASSET / SERIAL..." aria-label="Query Asset" required />
-            <button type="submit" className={sent ? 'sent' : undefined}>
-              {sent ? 'OK' : '→'}
-            </button>
+            <button type="submit">→</button>
           </form>
-          <p className="news-note">REAL-TIME DETERMINISTIC EVIDENCE DISPATCH.</p>
+          <p className="news-note">OPENS ASK COPILOT OVER ALL SOURCES.</p>
         </div>
       </div>
       <div className="foot-bottom">

@@ -104,6 +104,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The browser reads the run and conversation a POST created, then follows /api/runs/{id}/stream.
+    expose_headers=["X-Atlas-Run-Id", "X-Atlas-Conversation-Id"],
 )
 
 # NOTE: this FastAPI build's include_router() fails to attach this prefixed

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, History, Loader2, Play, Square } from 'lucide-react'
 
@@ -7,9 +7,9 @@ import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { streamWorkflow } from '@/lib/api'
+import { useAnswerRun } from '@/lib/useAnswerRun'
 import { cn } from '@/lib/utils'
-import type { Hypothesis, RcaResult, WorkflowEvent } from '@/lib/types'
+import type { Hypothesis, RcaResult } from '@/lib/types'
 
 const STAGES = ['resolve', 'gather', 'reason', 'complete'] as const
 const STAGE_LABEL: Record<string, string> = {
@@ -28,45 +28,16 @@ function confidenceTone(c: number): 'verified' | 'review' | 'neutral' {
 export function Rca() {
   const [asset, setAsset] = useState('')
   const [question, setQuestion] = useState('')
-  const [streaming, setStreaming] = useState(false)
-  const [reached, setReached] = useState<Set<string>>(new Set())
-  const [status, setStatus] = useState('')
-  const [result, setResult] = useState<RcaResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const abortRef = useRef<AbortController | null>(null)
+  const run = useAnswerRun('rca')
+  const { streaming, status, error } = run
+  const result = (run.result as RcaResult | undefined) ?? null
+  const reached = new Set(run.events.map(e => e.step).filter(step => STAGES.includes(step as never)))
 
-  async function run() {
+  function start() {
     if (!asset.trim() || streaming) return
-    setStreaming(true)
-    setResult(null)
-    setError(null)
-    setReached(new Set())
-    setStatus('Starting root-cause analysis')
-    const controller = new AbortController()
-    abortRef.current = controller
-    try {
-      for await (const ev of streamWorkflow(
-        '/api/rca',
-        { question: question.trim(), asset: asset.trim() },
-        controller.signal,
-      ) as AsyncGenerator<WorkflowEvent>) {
-        if (ev.step && STAGES.includes(ev.step as never)) {
-          setReached((prev) => new Set(prev).add(ev.step))
-        }
-        if (ev.step === 'complete') setResult((ev.result as RcaResult) ?? null)
-        if (ev.message) setStatus(ev.message)
-      }
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) {
-        setError(e instanceof Error ? e.message : 'Request failed')
-      }
-    } finally {
-      setStreaming(false)
-      abortRef.current = null
-    }
+    run.start({ question: question.trim(), asset: asset.trim() })
   }
-
   const report = result?.report
   const hypotheses = report?.hypotheses ?? []
 
@@ -121,7 +92,7 @@ export function Rca() {
               disabled={streaming}
             />
           </label>
-          <Button onClick={run} disabled={streaming || !asset.trim()}>
+          <Button onClick={start} disabled={streaming || !asset.trim()}>
             {streaming ? <Loader2 className="animate-spin" /> : <Play />}
             Run analysis
           </Button>
@@ -214,7 +185,7 @@ export function Rca() {
             <div className="flex items-center justify-between px-5">
               <h2 className="text-base font-semibold">Causal synthesis</h2>
               {streaming && (
-                <Button variant="outline" size="sm" onClick={() => abortRef.current?.abort()}>
+                <Button variant="outline" size="sm" onClick={run.stop}>
                   <Square className="fill-current" />
                   Stop
                 </Button>

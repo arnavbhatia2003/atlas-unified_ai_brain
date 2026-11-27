@@ -13,7 +13,50 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+import { api, LIVE_RUN, type RunSummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
+
+const KIND_LABEL: Record<string, string> = {
+  chat_turn: 'Answer', rca: 'RCA', compliance: 'Compliance', document_ingest: 'Upload', document_reprocess: 'Reprocess',
+}
+
+function runLink(run: RunSummary): string {
+  if (run.kind === 'chat_turn') return run.conversation_id ? `/ask?conversation=${run.conversation_id}` : '/ask'
+  if (run.kind === 'rca' || run.kind === 'compliance') return `/workflows/${run.kind}?run=${run.id}`
+  return `/workflows/documents?run=${run.id}`
+}
+
+/** Active runs by kind, with status and wait reason; each opens its page. Runs continue without this view. */
+function Activity({ collapsed }: { collapsed: boolean }) {
+  const [runs, setRuns] = useState<RunSummary[] | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const refresh = () => api.runs({}, controller.signal).then(r => setRuns(r.runs.filter(run => LIVE_RUN.includes(run.status)))).catch(() => setRuns(null))
+    refresh()
+    const timer = setInterval(refresh, 5000)
+    return () => { clearInterval(timer); controller.abort() }
+  }, [])
+  if (collapsed) return runs?.length ? <p className="text-center text-xs text-primary" title="Active runs">{runs.length}</p> : null
+  return (
+    <section aria-label="Active runs" className="px-3 text-xs">
+      <p className="pb-1 text-[10px] font-medium uppercase tracking-[0.24em] text-muted-foreground">Activity</p>
+      {runs === null ? <p className="text-muted-foreground">Run status unavailable</p> : runs.length === 0 ? <p className="text-muted-foreground">No active runs</p> : (
+        <ul className="space-y-1">
+          {runs.slice(0, 6).map(run => (
+            <li key={run.id}>
+              <Link to={runLink(run)} className="block hover:text-primary">
+                <span className="font-medium">{KIND_LABEL[run.kind] ?? run.kind}</span> · {run.status}
+                {run.wait_reason && run.status === 'waiting' ? ` · ${run.wait_reason}` : ''}
+                {run.resume_at && run.status === 'waiting' ? ` until ${new Date(run.resume_at * 1000).toLocaleTimeString()}` : ''}
+                <span className="block truncate text-muted-foreground">{run.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 interface NavItem {
   to: string
@@ -163,6 +206,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
 
+        <Activity collapsed={collapsed} />
+
         {/* Back to the public landing page */}
         <div className="mt-auto flex flex-col gap-1">
           <Link
@@ -182,6 +227,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex items-center border-b border-border bg-background px-4 py-3 md:hidden">
         <Brand />
+        <details className="ml-auto">
+          <summary className="cursor-pointer text-xs uppercase">Activity</summary>
+          <div className="absolute right-2 mt-2 w-64 border border-border bg-card py-2"><Activity collapsed={false} /></div>
+        </details>
       </header>
 
       {/* Main content — margin follows the sidebar width via the CSS var */}

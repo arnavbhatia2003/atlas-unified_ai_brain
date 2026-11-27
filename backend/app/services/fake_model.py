@@ -5,7 +5,9 @@ real offered span IDs), True for booleans and one item per list. It proves plumb
 """
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 
 from langchain_core.messages import AIMessage, AIMessageChunk
 
@@ -41,6 +43,11 @@ def fake_output(kwargs) -> str:
     return json.dumps(_fill(schema, schema.get('$defs', {}))) if schema else FIXTURE_TEXT
 
 
+async def _delay():
+    # Browser checks need a turn slow enough to refresh, navigate away or stop mid-answer.
+    await asyncio.sleep(float(os.environ.get('ATLAS_FAKE_MODEL_DELAY_SECONDS') or 0))
+
+
 class FakeChatModel:
     """ModelChain client interface only: ainvoke and astream."""
 
@@ -51,7 +58,9 @@ class FakeChatModel:
         return {'finish_reason': 'stop', 'atlas_test_model': True}
 
     async def ainvoke(self, messages, **kwargs):
+        await _delay()
         return AIMessage(content=fake_output(kwargs), response_metadata=self._metadata())
 
     async def astream(self, messages, **kwargs):
+        await _delay()
         yield AIMessageChunk(content=fake_output(kwargs), response_metadata=self._metadata())

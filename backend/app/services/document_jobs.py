@@ -75,7 +75,7 @@ create index if not exists conversation_turns_conversation on conversation_turns
 """
 
 _LIVE = ('queued', 'running', 'waiting')
-_SUMMARY = """select j.id,j.kind,j.lane,j.label,j.status,j.wait_reason,j.parent_id,
+_SUMMARY = """select j.id,j.kind,j.lane,j.label,j.status,j.wait_reason,j.parent_id,j.conversation_id,
     extract(epoch from j.resume_at)::float8 as resume_at,
     extract(epoch from j.started_at)::float8 as started_at,
     extract(epoch from j.finished_at)::float8 as finished_at,

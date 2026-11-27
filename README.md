@@ -64,6 +64,7 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
 Open http://localhost:5173. Upload manuals in Workflows → Documents. Import JSON, CSV or XLSX records in Connectors, review them, then sync.
+Uploads, answers, RCA and compliance run in the background. You can leave a page or refresh; the sidebar Activity panel lists active runs and reopens them. Ask Copilot keeps conversations, with Stop and Retry on each turn.
 The API connector accepts a public JSON GET response. It does not implement vendor authentication or pagination.
 PDF questions do not require installed-asset extraction. The experimental Gemini original-page path can inspect explicitly selected scans and diagrams without Docling. Remote OCR integration and full visual-answer acceptance remain incomplete; keep Docling disabled on this laptop.
 
