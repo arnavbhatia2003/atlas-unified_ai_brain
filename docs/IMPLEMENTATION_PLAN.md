@@ -910,7 +910,7 @@ Update a row only with a commit and retained evidence.
 | 02 | Close the guardrail holes | Done | 60db46e | evaluation-results/wp02-guardrails-20261126/ |
 | 03 | Durable run framework | Done | 1432d54 | evaluation-results/wp03-durable-runs-20261126/ |
 | 04 | Durable chat, RCA, compliance and conversations | Done | d7fd978 | evaluation-results/wp04-durable-answers-20261126/ |
-| 05 | Frontend background experience and truthful copy | Not started | | |
+| 05 | Frontend background experience and truthful copy | Done | f0c07c5, 32a53a3 | evaluation-results/wp05-background-ui-20261126/ |
 | 06 | Provider lifecycle and waiting | Not started | | |
 | 07 | Ingestion robustness | Not started | | |
 | 08 | Page router and extraction bake-off | Not started | | |
