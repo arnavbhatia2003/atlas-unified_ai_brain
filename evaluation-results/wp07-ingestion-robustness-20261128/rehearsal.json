@@ -1,0 +1,178 @@
+{
+  "gate": "PASSED",
+  "run_status": "done",
+  "elapsed_seconds": 31.8,
+  "documents": [
+    {
+      "file": "pico-datasheet.pdf",
+      "bytes": 18176869,
+      "status": "processed",
+      "page_count": 31,
+      "semantic_index": "ready",
+      "passages": 53,
+      "embedded": 53,
+      "original_bytes": 18176869,
+      "original_hash_ok": true,
+      "inline_original": false
+    },
+    {
+      "file": "atmega328p-datasheet.pdf",
+      "bytes": 8585103,
+      "status": "processed",
+      "page_count": 294,
+      "semantic_index": "ready",
+      "passages": 675,
+      "embedded": 675,
+      "original_bytes": 8585103,
+      "original_hash_ok": true,
+      "inline_original": false
+    },
+    {
+      "file": "nwsm-10-1315.pdf",
+      "bytes": 6833266,
+      "status": "processed",
+      "page_count": 137,
+      "semantic_index": "ready",
+      "passages": 266,
+      "embedded": 266,
+      "original_bytes": 6833266,
+      "original_hash_ok": true,
+      "inline_original": false
+    },
+    {
+      "file": "nist-sp811-2008.pdf",
+      "bytes": 2027518,
+      "status": "processed",
+      "page_count": 90,
+      "semantic_index": "ready",
+      "passages": 287,
+      "embedded": 287,
+      "original_bytes": 2027518,
+      "original_hash_ok": true,
+      "inline_original": false
+    },
+    {
+      "file": "ti-msp430g2553-datasheet.pdf",
+      "bytes": 2003760,
+      "status": "processed",
+      "page_count": 87,
+      "semantic_index": "ready",
+      "passages": 145,
+      "embedded": 145,
+      "original_bytes": 2003760,
+      "original_hash_ok": true,
+      "inline_original": false
+    },
+    {
+      "file": "ti-xtr117-rev-e.pdf",
+      "bytes": 1487826,
+      "status": "processed",
+      "page_count": 27,
+      "semantic_index": "ready",
+      "passages": 44,
+      "embedded": 44,
+      "original_bytes": 1487826,
+      "original_hash_ok": true,
+      "inline_original": false
+    },
+    {
+      "file": "ti-lm35.pdf",
+      "bytes": 1416820,
+      "status": "processed",
+      "page_count": 38,
+      "semantic_index": "ready",
+      "passages": 64,
+      "embedded": 64,
+      "original_bytes": 1416820,
+      "original_hash_ok": true,
+      "inline_original": false
+    },
+    {
+      "file": "esp32-datasheet.pdf",
+      "bytes": 989523,
+      "status": "processed",
+      "page_count": 78,
+      "semantic_index": "ready",
+      "passages": 132,
+      "embedded": 132,
+      "original_bytes": 989523,
+      "original_hash_ok": true,
+      "inline_original": false
+    }
+  ],
+  "total_bytes": 41520685,
+  "total_passages": 1666,
+  "total_embedded": 1666,
+  "run_items": [
+    {
+      "item_key": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    },
+    {
+      "item_key": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    },
+    {
+      "item_key": "757ff485227493b9fcc0c2c96c4dea9de020e1d8b2b11e2aa4f9ee8b25aa89eb",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    },
+    {
+      "item_key": "788dd8f0bcb0ec06e40c300690266742532a7e760a93be57764b77ed0ef3482f",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    },
+    {
+      "item_key": "a7917e6b47528c9dcab06837a49d452e582751335797db879f1cf2d17cd29adf",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    },
+    {
+      "item_key": "a9eaa2a79e39d64962190079491bfd3c0f3a2898f1a781d8ffc5962add767ac0",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    },
+    {
+      "item_key": "f1e9b04d320c721872558e32805282c09e90454ec24973fcf69cd3f706ef5c22",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    },
+    {
+      "item_key": "fb84858d0b12c695a12b13f0c74b962d81210247d440c7a24c0ed23dfabfdfaf",
+      "stage": "done",
+      "status": "done",
+      "cursor": null
+    }
+  ],
+  "event_steps": {
+    "start": 1,
+    "parse": 8,
+    "searchable": 8,
+    "embedding": 37,
+    "extracted": 8,
+    "done": 1
+  },
+  "ledger_rows": 0,
+  "peak_backend_rss_mb": 307.5,
+  "baseline_rss_mb": 85.4,
+  "min_system_available_mb": 2551.8,
+  "hosted_calls": {
+    "nvidia": 0,
+    "google_genai": 0
+  },
+  "settings": {
+    "embedding_model": "fake:rehearsal",
+    "docling": false,
+    "asset_extraction": false,
+    "database": "ATLAS_TEST_DATABASE_URL"
+  }
+}

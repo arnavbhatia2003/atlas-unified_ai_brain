@@ -196,10 +196,10 @@ def test_upload_job_shows_remote_wait_and_keeps_native_text(monkeypatch, state):
             events = [event async for event in ingest_documents_events([(system, "mixed.pdf", data)])]
             steps = [event["step"] for event in events]
             async with pool.acquire() as conn:
-                row = await conn.fetchrow("select status,parsed from document_parses where system=$1", system)
+                row = await conn.fetchrow("select id,status,parsed from document_parses where system=$1", system)
                 pages = {r["page"] for r in await conn.fetch("select page from document_chunks where document_id=(select id from document_parses where system=$1)", system)}
-            parsed = json.loads(row["parsed"])
-            assert base64.b64decode(parsed["raw"]["original_pdf_b64"]) == data
+                original = await conn.fetchval("select bytes from document_originals where document_id=$1", row["id"])
+            assert bytes(original) == data and "original_pdf_b64" not in json.loads(row["parsed"])["raw"]
             if state == "Available":
                 assert steps.index("searchable") < steps.index("waiting_remote_parser") < steps.index("extracted")
                 assert row["status"] == "processed" and pages == {1, 2} and steps[-1] == "done"

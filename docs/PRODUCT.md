@@ -11,7 +11,7 @@ Atlas must keep that distinction while it combines evidence.
 The primary user is a student or teacher who tests uploaded manuals.
 A secondary user reviews possible asset matches, failures and recorded maintenance obligations.
 The supported operating load is one trusted user, one backend process and one ingestion job at a time.
-Each upload accepts at most eight manuals, 50 MiB per file and 100 MiB total. A failed or cancelled upload can be retried explicitly from retained input; the previous attempt is retained.
+Each upload accepts at most eight manuals, 50 MiB per file and 100 MiB total, with up to 1,000 pages per PDF and 20 megapixels per image. An encrypted, corrupt or over-limit file fails with its reason while the other files continue. A saved document is searchable by keyword at once and shows its semantic coverage as n of m passages. A provider outage, rate limit or budget refusal pauses the upload, which resumes from its last completed step. A failed or cancelled upload can be retried explicitly from retained input; the previous attempt is retained.
 
 ## Required behavior
 

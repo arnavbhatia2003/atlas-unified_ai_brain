@@ -1,4 +1,4 @@
-"""Indexed PDF passages; source bytes remain in the custody record."""
+"""Indexed PDF passages; uploaded bytes live in document_originals."""
 import json
 
 from .evidence import chunk_metadata, retrieval_text
@@ -17,6 +17,10 @@ create index if not exists document_chunks_tsv_idx on document_chunks using gin(
 alter table document_chunks add column if not exists embedding vector(2048);
 alter table document_chunks add column if not exists embedding_model text;
 alter table document_chunks add column if not exists evidence jsonb not null default '{}';
+create table if not exists document_originals (
+    document_id bigint primary key references document_parses(id) on delete cascade,
+    sha256 text not null, mime text not null, size bigint not null, bytes bytea not null
+);
 """
 
 
@@ -60,11 +64,26 @@ STALE_EMBEDDING = "(embedding is null or embedding_model is distinct from $2) an
 REJECTION_WARNING = "Semantic index: "
 
 
-async def index_document_embeddings(pool, document_id):
+async def _wait_for_embeddings(pool, document_id, record, model, reason, *, refused):
+    """In a durable run, HTTP 429/503, a timeout or a budget refusal suspends the run; saved batches are kept."""
+    from datetime import datetime, timedelta, timezone
+    from app.services.chat_budget import capacity_resume_at
+    from app.services.document_jobs import RunWaiting
+    async with pool.acquire() as conn:
+        await record(conn, "incomplete")
+    kind, resume_at = await capacity_resume_at([('nvidia', model)])
+    if kind != 'known':
+        # A refused budget has no known reset (polled, failing after 6 h); a transient outage retries in a minute.
+        resume_at = None if refused else datetime.now(timezone.utc) + timedelta(seconds=60)
+    raise RunWaiting(resume_at, f'Semantic indexing paused ({reason}); saved passages remain searchable by keyword')
+
+
+async def index_document_embeddings(pool, document_id, progress=None):
     """Index current passages after the native text has become searchable.
 
     Returns ready, ready_except_rejected (some passages rejected by the provider, recorded
     in evidence and parse_warnings) or incomplete (a service failure; rerun to resume).
+    Inside a waiting-enabled budget a failure raises RunWaiting instead. progress(embedded, total) follows each batch.
     """
     import asyncio
     from app.config import get_settings
@@ -123,15 +142,28 @@ async def index_document_embeddings(pool, document_id):
             where id=$1 and parsed ? 'raw' and parsed->'raw'->>'semantic_index' is distinct from $2""", document_id, status, timeout=60)
         return status
     # Bound each batch; the shared provider limiter also applies to these calls.
+    from app.services.chat_budget import ChatBudgetExceeded, waiting_enabled
     from app.services.telemetry import stage
     for start in range(0, len(rows), 50):
         async with stage(None, 'upload', 'embed', f'{document_id}:{start}') as timeline:
-            embedded = await embed(rows[start:start+50])
+            try:
+                embedded = await embed(rows[start:start+50])
+            except ChatBudgetExceeded as error:
+                if not waiting_enabled():
+                    raise
+                await _wait_for_embeddings(pool, document_id, record, model, str(error), refused=True)
             if not embedded:
                 timeline.update(status='failed', error_class='provider_unavailable')
+                if waiting_enabled():
+                    await _wait_for_embeddings(pool, document_id, record, model, 'the embedding service failed or timed out', refused=False)
         if not embedded:
             async with pool.acquire() as conn:
                 return await record(conn, "incomplete")
+        if progress:
+            async with pool.acquire() as conn:
+                covered = await conn.fetchrow("""select count(*) filter (where embedding is not null and embedding_model=$2) as embedded,
+                    count(*) as total from document_chunks where document_id=$1""", document_id, model)
+            await progress(covered['embedded'], covered['total'])
     async with pool.acquire() as conn:
         async with conn.transaction():
             missing = await conn.fetchval(f"select exists(select 1 from document_chunks where document_id=$1 and {STALE_EMBEDDING})", document_id, model)

@@ -53,8 +53,20 @@ class EmbeddingClient:
     def available(self) -> bool:
         return time.monotonic() >= self._retry_at
 
+    @property
+    def _fake(self) -> bool:
+        return self.model.startswith("fake:")
+
     def _embedder_or_load(self):
         if self._embedder is None:
+            if self._fake:
+                # Test-only provider (D-16): deterministic vectors for offline rehearsals, never a real index.
+                from app.config import fake_models_allowed
+                from langchain_core.embeddings import DeterministicFakeEmbedding
+                if not fake_models_allowed(get_settings()):
+                    raise ValueError("fake: models need ATLAS_ALLOW_FAKE_MODELS=true and ATLAS_ACCESS_MODE=local")
+                self._embedder = DeterministicFakeEmbedding(size=2048)
+                return self._embedder
             from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
 
             self._embedder = NVIDIAEmbeddings(model=self.model)
@@ -76,8 +88,11 @@ class EmbeddingClient:
             batch_size = getattr(embedder, "max_batch_size", 50)
             vectors = []
             for start in range(0, len(texts), batch_size):
-                get_rate_limiter().acquire(blocking=True)
                 batch=texts[start:start+batch_size]
+                if self._fake:  # No provider, so no pacing or ledger row.
+                    vectors.extend(embedder.embed_documents(batch))
+                    continue
+                get_rate_limiter().acquire(blocking=True)
                 with nvidia_request_in_thread(self.model,[],{'passages':batch},kind='embedding'):
                     vectors.extend(_with_http_status(embedder, embedder.embed_documents, batch))
             return vectors
@@ -104,6 +119,8 @@ class EmbeddingClient:
         try:
             from app.services.rate_limit import get_rate_limiter
 
+            if self._fake:
+                return self._embedder_or_load().embed_query(text)
             get_rate_limiter().acquire(blocking=True)
             with nvidia_request_in_thread(self.model,[],{'query':text},kind='embedding'):
                 embedder = self._embedder_or_load()

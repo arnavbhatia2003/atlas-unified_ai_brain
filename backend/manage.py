@@ -54,13 +54,20 @@ async def run(action, document_id=None, job_output=None, probe=False):
                 from app.services.checkpoints import setup_checkpoints
                 await asyncio.to_thread(setup_checkpoints, settings.database_url)
                 print("Database schema and graph checkpoint tables applied. Existing records retained.")
-                return 0
+                # Back up first (OPERATIONS.md): originals move from parse JSON to document_originals, hash-checked.
+                from app.services.document_ingest import migrate_originals
+                moved = await migrate_originals(conn)
+                print(f"Originals moved to document_originals: {moved['moved']}; hash mismatches kept in place: {moved['hash_mismatch']}.")
+                return 1 if moved['hash_mismatch'] else 0
             vector = await conn.fetchval("select exists(select 1 from pg_extension where extname='vector')")
             tables = await conn.fetchval("select to_regclass('public.source_records') is not null and to_regclass('public.document_chunks') is not null and to_regclass('public.run_stages') is not null")
-            budget_schema=await conn.fetchval("select count(*)=4 from information_schema.columns where table_schema='public' and table_name='chat_model_attempts' and ((column_name='pending' and data_type='boolean') or (column_name in ('provider','kind') and data_type='text') or (column_name='provider_retry_after' and data_type='double precision'))")
-            print(f"Database reachable; pgvector={bool(vector)}; schema={bool(tables)}; chat_budget_schema={bool(budget_schema)}")
+            budget_schema=await conn.fetchval("select count(*)=5 from information_schema.columns where table_schema='public' and table_name='chat_model_attempts' and ((column_name='pending' and data_type='boolean') or (column_name in ('provider','kind','item') and data_type='text') or (column_name='provider_retry_after' and data_type='double precision'))")
+            originals = await conn.fetchval("select to_regclass('public.document_originals') is not null")
+            legacy = await conn.fetchval("select count(*) from document_parses where parsed->'raw' ?| array['original_pdf_b64','original_image_b64']") if tables else 0
+            budget_schema = budget_schema and originals and not legacy
+            print(f"Database reachable; pgvector={bool(vector)}; schema={bool(tables)}; chat_budget_schema={bool(budget_schema)}; parses_with_inline_originals={legacy}")
             if not budget_schema:
-                print('Apply the retained-data schema upgrade with backend/manage.py init-db, then restart the backend.')
+                print('Back up the database, apply the retained-data upgrade with backend/manage.py upgrade, then restart the backend.')
         finally:
             await conn.close()
         key = os.getenv("NVIDIA_API_KEY", "").strip()

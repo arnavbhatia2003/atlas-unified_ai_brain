@@ -157,23 +157,34 @@ async def _ingest_documents(row, emit):
     notices = []
     def notify(step, message, **data):
         notices.append({'step': step, 'message': message, **data})
+    from app.config import get_settings
+    from .remote_parser import JOB_SECONDS
     inputs = json.loads(row["inputs"])
     items = [(i["system"], i["filename"], base64.b64decode(i["data"], validate=True)) for i in inputs]
     failed, finished = False, 0
+    stall = getattr(get_settings(), 'upload_stall_seconds', 600)
+    loop, watchdog = asyncio.get_running_loop(), None
     try:
-        # Background runs wait without an in-place countdown when no model has capacity.
-        with chat_budget(row['id'], notify, persistent=True, max_wait=0) as allowance:
+        # Stage budgets are per document (WP-07); this guard covers only work outside them, such as graph publication.
+        # Its deadline only stays finite: the stall watchdog below bounds progress. Background runs wait without a countdown.
+        with chat_budget(row['id'], notify, persistent=True, max_wait=0, timeout=UNKNOWN_WAIT_LIMIT.total_seconds()):
             async with (
-                asyncio.timeout_at(allowance['deadline']),
-                aclosing(ingest_documents_events(items, extract_assets=row['extract_assets'], force=row['force'])) as events,
+                asyncio.timeout(stall) as watchdog,
+                aclosing(ingest_documents_events(items, extract_assets=row['extract_assets'], force=row['force'], run_id=row['id'])) as events,
             ):
                 async for event in events:
                     while notices:
                         await emit(notices.pop(0))
                     failed |= event.get("step") in ("error", "doc_error")
-                    # A resumed run re-reads its input; documents already saved are skipped by content hash.
+                    # A resumed run re-reads its input and continues each document from its run_items cursor.
                     finished += event.get("step") in ("skip", "doc_error", "extracted")
                     await emit(event, pausable=event.get("step") in ("skip", "doc_error", "extracted") and finished < len(items))
+                    # A remote Docling batch reports once, then may run for up to JOB_SECONDS.
+                    watchdog.reschedule(loop.time() + stall + (JOB_SECONDS if event.get('step') == 'waiting_remote_parser' else 0))
+    except TimeoutError:
+        if watchdog is None or not watchdog.expired():
+            raise
+        raise RunWaiting(None, f'No upload progress for {stall} s; the run continues from its last completed step') from None
     finally:
         while notices:
             await emit(notices.pop(0))

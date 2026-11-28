@@ -79,20 +79,22 @@ def notify(step, message, **data):
         state['notify'](step, message, **data)
 
 
-def _budget_state(run_id, notify, persistent=False, max_wait=None):
+def _budget_state(run_id, notify, persistent=False, max_wait=None, max_calls=None, max_tokens=None, timeout=None, item=None):
     return {'run_id':str(run_id), 'calls':0, 'tokens':0, 'reservations':{}, 'notify':notify, 'blocked':False,
-                          'persistent':persistent, 'max_wait':max_wait, 'waited':0.0,
+                          'persistent':persistent, 'max_wait':max_wait, 'waited':0.0, 'item':item,
+                          'max_calls':max_calls, 'max_tokens':max_tokens,
                           'loop':asyncio.get_running_loop(),
-                          'deadline':time.monotonic()+getattr(get_settings(),'chat_timeout_seconds',360)}
+                          'deadline':time.monotonic()+(timeout or getattr(get_settings(),'chat_timeout_seconds',360))}
 
 
 @contextmanager
-def chat_budget(run_id, notify, *, persistent=False, max_wait=None):
+def chat_budget(run_id, notify, *, persistent=False, max_wait=None, max_calls=None, max_tokens=None, timeout=None, item=None):
     """Share operation caps; recovered upload jobs also retain prior run usage.
 
     max_wait (seconds) gives a durable run waiting semantics when every chain member lacks capacity:
-    it waits in place up to max_wait, then raises RunWaiting. None keeps the immediate failure."""
-    state = _budget_state(run_id, notify, persistent, max_wait)
+    it waits in place up to max_wait, then raises RunWaiting. None keeps the immediate failure.
+    max_calls, max_tokens and timeout replace the CHAT_* caps; item scopes retained usage to one upload stage."""
+    state = _budget_state(run_id, notify, persistent, max_wait, max_calls, max_tokens, timeout, item)
     token = _current.set(state)
     try:
         yield state
@@ -229,13 +231,15 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
         for p,value in zip(planned,estimates):
             p['estimated']=value
     reason = None
+    max_calls = state.get('max_calls') or settings.chat_max_model_calls
+    max_tokens = state.get('max_tokens') or settings.chat_max_estimated_tokens
     floor = _coverage_model.get() or ()
     required_calls = len(planned) + len(floor)
     if time.monotonic()>=state['deadline']:
         reason='The operation deadline has ended. No new provider request was sent.'
-    elif floor and state['calls']+required_calls>settings.chat_max_model_calls:
+    elif floor and state['calls']+required_calls>max_calls:
         reason='The remaining model-call budget cannot fit a draft and its minimum mandatory claim and completeness checks. No new request was sent.'
-    elif state['blocked'] or state['calls']+len(planned) > settings.chat_max_model_calls or state['tokens']+sum(p['estimated'] for p in planned) > settings.chat_max_estimated_tokens:
+    elif state['blocked'] or state['calls']+len(planned) > max_calls or state['tokens']+sum(p['estimated'] for p in planned) > max_tokens:
         reason = 'This operation reached its local model-call or estimated-token budget. Reduce the requested work; no new request was sent.'
     if reason is None:
         # Reserve turn capacity before yielding to concurrent admission tasks.
@@ -245,8 +249,8 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
             await conn.execute('select pg_advisory_xact_lock(71920462)')
             if state['persistent']:
                 previous=await conn.fetchrow("""select count(*) as calls,coalesce(sum(coalesce(actual_tokens,reserved_tokens)),0) as tokens
-                    from chat_model_attempts where run_id=$1 and (status!='cancelled' or actual_tokens is distinct from 0)""",state['run_id'])
-                if previous['calls']+required_calls>settings.chat_max_model_calls or previous['tokens']+sum(p['estimated'] for p in planned)>settings.chat_max_estimated_tokens:
+                    from chat_model_attempts where run_id=$1 and item is not distinct from $2 and (status!='cancelled' or actual_tokens is distinct from 0)""",state['run_id'],state.get('item'))
+                if previous['calls']+required_calls>max_calls or previous['tokens']+sum(p['estimated'] for p in planned)>max_tokens:
                     reason='This upload job reached its retained model-call or estimated-token budget. Automatic recovery does not reset prior usage; inputs remain available for review and explicit retry.'
             models = dict.fromkeys(p['model'] for p in planned)
             if provider == 'google_genai':
@@ -280,7 +284,7 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                     break
             if reason is None:
                 for p in planned:
-                    p['id'] = await conn.fetchval("insert into chat_model_attempts(run_id,model,reserved_tokens,pending,provider,kind) values($1,$2,$3,true,$4,$5) returning id",state['run_id'],p['model'],p['estimated'],provider,kind)
+                    p['id'] = await conn.fetchval("insert into chat_model_attempts(run_id,model,reserved_tokens,pending,provider,kind,item) values($1,$2,$3,true,$4,$5,$6) returning id",state['run_id'],p['model'],p['estimated'],provider,kind,state.get('item'))
         if reason is None:
             state['reservations'].update({p['id']:p['estimated'] for p in planned})
             return planned
@@ -436,7 +440,7 @@ async def _admit_call(model,messages,kwargs,output_limit,*,provider='google_gena
             await asyncio.sleep(wait)
         if time.monotonic()>=state['deadline']:
             _reject(state,'The operation deadline has ended. No new provider request was sent.')
-        if state['tokens']-p['estimated']+estimated>settings.chat_max_estimated_tokens:
+        if state['tokens']-p['estimated']+estimated>(state.get('max_tokens') or settings.chat_max_estimated_tokens):
             _reject(state,'Reported usage leaves insufficient room in this operation’s estimated-token budget. No new request was sent; narrow the question or upload.')
         state['tokens']+=estimated-p['estimated']
         state['reservations'][p['id']]=estimated

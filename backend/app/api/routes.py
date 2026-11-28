@@ -184,6 +184,9 @@ async def ingest(req: IngestRequest) -> StreamingResponse:
 
 
 async def _start_document_job(kind, label, items, **options):
+    from app.services.document_ingest import disk_low
+    if reason := disk_low():
+        raise HTTPException(507, reason)
     try:
         return await job_registry.start(kind, label, items, **options)
     except RunQueueFull as exc:
@@ -443,23 +446,16 @@ async def document_figure_pages(
 
 @router.get("/documents/{document_id}/file")
 async def document_file(document_id: int, sha256: str | None = Query(default=None, pattern=r'^[a-f0-9]{64}$')) -> Response:
-    import base64
-    import binascii
     from app.services.documents import sha256_of
     pool = get_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow("""select sha256,parsed->'raw'->>'source_mime' as mime,
-            coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64') as original
-            from document_parses where id=$1""", document_id)
+        row = await conn.fetchrow("""select p.sha256,o.mime,o.bytes as original
+            from document_parses p left join document_originals o on o.document_id=p.id where p.id=$1""", document_id)
     if row and sha256 is not None and sha256 != row['sha256']:
         raise HTTPException(409, 'The cited source revision changed; refresh the evidence before opening this page')
-    raw = row['original'] if row else None
-    if not raw:
+    data = row['original'] if row else None
+    if not data:
         raise HTTPException(404, "Original file unavailable; re-upload the document")
-    try:
-        data = base64.b64decode(raw, validate=True)
-    except (ValueError, binascii.Error) as exc:
-        raise HTTPException(409, 'Saved original failed its integrity check; re-upload the document') from exc
     if sha256_of(data) != row['sha256']:
         raise HTTPException(409, 'Saved original failed its integrity check; re-upload the document')
     mime = row['mime'] if row['mime'] in ('image/png','image/jpeg') else 'application/pdf'
@@ -472,12 +468,12 @@ class ReprocessRequest(BaseModel):
 
 @router.post("/documents/{document_id}/reprocess")
 async def reprocess_document(document_id: int, req: ReprocessRequest, idempotency_key: _IdempotencyKey = None) -> dict[str, Any]:
-    import base64
     async with get_pool().acquire() as conn:
-        row = await conn.fetchrow("select system,filename,coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64') as original from document_parses where id=$1", document_id)
+        row = await conn.fetchrow("""select p.system,p.filename,o.bytes as original
+            from document_parses p left join document_originals o on o.document_id=p.id where p.id=$1""", document_id)
     if row is None or not row["original"]:
         raise HTTPException(404, "Original PDF unavailable; re-upload to reprocess")
-    items = [(row["system"], row["filename"], base64.b64decode(row["original"], validate=True))]
+    items = [(row["system"], row["filename"], bytes(row["original"]))]
     return await _start_document_job("document_reprocess", row["filename"], items, extract_assets=req.extract_assets, force=True, idempotency_key=idempotency_key)
 
 

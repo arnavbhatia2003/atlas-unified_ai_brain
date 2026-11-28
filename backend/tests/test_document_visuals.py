@@ -27,12 +27,11 @@ class Source:
         self.reads = 0
 
     async def fetchrow(self, *args):
-        return {'sha256':self.sha, 'page_count':self.pages, 'mime':self.mime,
-                'encoded_size':len(base64.b64encode(self.data)), 'original':base64.b64encode(self.data).decode()}
+        return {'sha256':self.sha, 'page_count':self.pages, 'mime':self.mime, 'size':len(self.data)}
 
     async def fetchval(self, *args):
         self.reads += 1
-        return base64.b64encode(self.data).decode()
+        return self.data
 
 
 @pytest.fixture(autouse=True)
@@ -384,14 +383,11 @@ def test_original_link_serves_same_hashed_upload_bytes(monkeypatch, mime):
         monkeypatch.setattr(routes,'get_pool',lambda:pool)
         data = uuid4().bytes
         sha = digest(data)
-        raw = {'source_mime':mime,'original_pdf_b64':base64.b64encode(data).decode()}
-        if mime.startswith('image/'):
-            raw['original_image_b64'] = raw['original_pdf_b64']
-            raw['original_pdf_b64'] = base64.b64encode(b'converted-view').decode()
         id = None
         try:
             async with pool.acquire() as conn:
-                id = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed) values('original-test','source',$1,$2) returning id",sha,json.dumps({'raw':raw}))
+                id = await conn.fetchval("insert into document_parses(system,filename,sha256,parsed) values('original-test','source',$1,$2) returning id",sha,json.dumps({'raw':{}}))
+                await conn.execute("insert into document_originals(document_id,sha256,mime,size,bytes) values($1,$2,$3,$4,$5)",id,sha,mime,len(data),data)
             response = await routes.document_file(id,sha)
             assert response.body == data and response.media_type == mime
             async with pool.acquire() as conn:

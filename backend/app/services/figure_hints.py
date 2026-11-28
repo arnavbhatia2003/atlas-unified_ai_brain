@@ -86,7 +86,7 @@ async def store_figure_hints(conn, document_id: int, source_sha256: str, hints: 
     async with conn.transaction():
         saved = await conn.fetchval("""
             select id from document_parses
-            where id=$1 and sha256=$2 and page_count >= $3 and parsed->'raw' ? 'original_pdf_b64'
+            where id=$1 and sha256=$2 and page_count >= $3 and exists(select 1 from document_originals o where o.document_id=document_parses.id)
             for update
         """, document_id, source_sha256, max(hints))
         if saved is None:

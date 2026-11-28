@@ -145,6 +145,12 @@ async def health() -> JSONResponse:
             alerts = {"ok": not items, "items": items}
         except Exception as exc:  # noqa: BLE001 - alert failure must not hide database health
             alerts = {"ok": False, "error_type": type(exc).__name__}
+        try:
+            from .services.document_ingest import storage_status
+            async with get_pool().acquire() as conn:
+                storage = await storage_status(conn)
+        except Exception as exc:  # noqa: BLE001 - a size query failure must not hide database health
+            storage = {"ok": False, "error_type": type(exc).__name__}
         return JSONResponse(
             status_code=200 if registry.healthy else 503,
             content={
@@ -157,6 +163,7 @@ async def health() -> JSONResponse:
                     "database": {"ok": True, **db},
                     "docling": ocr,
                     "upload_worker": {"ok": registry.healthy},
+                    "storage": storage,
                     "alerts": alerts,
                     # Readiness warning only: a listed model can still fail inference.
                     "models": model_preflight.summary(),

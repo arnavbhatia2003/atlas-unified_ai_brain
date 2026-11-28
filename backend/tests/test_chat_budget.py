@@ -431,10 +431,13 @@ async def _collect_events(events):
     return [event async for event in events]
 
 
-def test_upload_job_deadline_closes_processing_and_retains_input(monkeypatch,upload_environment):
+def test_upload_job_stall_closes_processing_waits_and_retains_input(monkeypatch,upload_environment):
+    # WP-07: the stall watchdog replaced the single job deadline; a stalled upload waits instead of failing.
+    from app import config as app_config
     from app.services import document_ingest
     async def run():
-        async with upload_environment(chat_timeout_seconds=0.05) as (registry,row,pool,config):
+        async with upload_environment() as (registry,row,pool,config):
+            monkeypatch.setattr(app_config,'get_settings',lambda:SimpleNamespace(upload_stall_seconds=0.05))
             closed=[]
             async def ingest(items,**options):
                 try:
@@ -445,10 +448,9 @@ def test_upload_job_deadline_closes_processing_and_retains_input(monkeypatch,upl
             monkeypatch.setattr(document_ingest,'ingest_documents_events',ingest)
             await asyncio.wait_for(registry._run(row),3)
             async with pool.acquire() as conn:
-                job=await conn.fetchrow('select status,inputs from runs where id=$1',row['id'])
-                events=[json.loads(r['event']) for r in await conn.fetch('select event from run_events where job_id=$1',row['id'])]
-            assert closed==[True] and job['status']=='error' and job['inputs']==row['inputs']
-            assert any('processing deadline' in e.get('message','') for e in events)
+                job=await conn.fetchrow('select status,inputs,wait_reason from runs where id=$1',row['id'])
+            assert closed==[True] and job['status']=='waiting' and job['inputs']==row['inputs']
+            assert 'No upload progress' in job['wait_reason']
     asyncio.run(run())
 
 
@@ -498,7 +500,7 @@ def test_document_type_fallback_does_not_swallow_budget_rejection(monkeypatch):
         asyncio.run(doc_extract.classify_doc_type(SimpleNamespace(markdown='Controlled source',title='Source')))
 
 
-def test_native_pdf_custody_survives_upload_embedding_budget_rejection(monkeypatch,upload_environment):
+def test_native_pdf_custody_and_per_document_embedding_budgets(monkeypatch,upload_environment):
     import base64
     from pathlib import Path
     from app import db,config as app_config
@@ -525,6 +527,8 @@ def test_native_pdf_custody_survives_upload_embedding_budget_rejection(monkeypat
             async with pool.acquire() as conn:
                 row=await conn.fetchrow('update runs set inputs=$2::jsonb where id=$1 returning *',row['id'],inputs)
             try:
+                # WP-07: each document has its own embedding budget, so the job's CHAT_MAX_MODEL_CALLS=1 no longer
+                # stops the second document. Budget refusal itself is tested in test_ingestion_robustness.py.
                 await registry._run(row)
                 async with pool.acquire() as conn:
                     job=await conn.fetchrow('select status,inputs from runs where id=$1',row['id'])
@@ -532,12 +536,13 @@ def test_native_pdf_custody_survives_upload_embedding_budget_rejection(monkeypat
                         saved=await conn.fetchrow('select id,status,parsed from document_parses where sha256=$1',sha256_of(data))
                         parsed=json.loads(saved['parsed'])
                         chunks=await conn.fetch('select text,embedding from document_chunks where document_id=$1',saved['id'])
-                        assert saved['status']==('processed' if i==0 else 'error')
-                        assert base64.b64decode(parsed['raw']['original_pdf_b64'])==data
-                        assert chunks and all(c['text'].strip() for c in chunks)
-                        assert all((c['embedding'] is not None)==(i==0) for c in chunks)
-                assert job['status']=='error' and job['inputs']==row['inputs']
-                assert len(calls)==1
+                        assert saved['status']=='processed'
+                        assert 'original_pdf_b64' not in parsed['raw']
+                        assert bytes(await conn.fetchval('select bytes from document_originals where document_id=$1',saved['id']))==data
+                        assert chunks and all(c['text'].strip() and c['embedding'] is not None for c in chunks)
+                        assert await conn.fetchval('select count(*) from chat_model_attempts where run_id=$1 and item=$2',row['id'],'embed:'+sha256_of(data))==len(chunks)
+                assert job['status']=='done'
+                assert len(calls)==2
             finally:
                 async with pool.acquire() as conn:
                     await conn.execute('delete from document_parses where system=any($1::text[])',[name for name,data in sources])

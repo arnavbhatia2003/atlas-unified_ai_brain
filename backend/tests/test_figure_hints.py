@@ -65,9 +65,10 @@ def test_figure_hints_are_scoped_and_keep_native_evidence(exported_job):
         transaction = conn.transaction()
         await transaction.start()
         try:
-            raw = {'original_pdf_b64': base64.b64encode((directory / 'source.pdf').read_bytes()).decode()}
-            native = {'raw': raw, 'chunks': [{'index': 0, 'page': 1, 'text': 'Native evidence'}]}
+            source = (directory / 'source.pdf').read_bytes()
+            native = {'raw': {}, 'chunks': [{'index': 0, 'page': 1, 'text': 'Native evidence'}]}
             doc = await conn.fetchval("insert into document_parses(system,filename,sha256,page_count,parsed) values('fixture','manual.pdf',$1,2,$2) returning id", sha, json.dumps(native))
+            await conn.execute("insert into document_originals(document_id,sha256,mime,size,bytes) values($1,$2,'application/pdf',$3,$4)", doc, sha, len(source), source)
             assert not await store_figure_hints(conn, doc, '0' * 64, hints)
             assert not await store_figure_hints(conn, doc, sha, {3: hints[2]})
             assert await store_figure_hints(conn, doc, sha, {1: hints[1]})

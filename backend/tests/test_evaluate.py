@@ -323,7 +323,7 @@ def test_readiness_requires_the_retained_data_budget_upgrade(monkeypatch,capsys,
     import asyncio
     import manage
     class Conn:
-        async def fetchval(self,sql): return upgraded if 'information_schema.columns' in sql else True
+        async def fetchval(self,sql): return upgraded if 'information_schema.columns' in sql else (0 if upgraded else 2) if 'original_pdf_b64' in sql else True
         async def close(self): pass
     async def connect(*args,**kwargs): return Conn()
     monkeypatch.setattr(manage.asyncpg,'connect',connect)
@@ -332,7 +332,8 @@ def test_readiness_requires_the_retained_data_budget_upgrade(monkeypatch,capsys,
     monkeypatch.setenv('NVIDIA_API_KEY','controlled-test-value')
     assert asyncio.run(manage.run('check'))==(0 if upgraded else 1)
     output=capsys.readouterr().out
-    assert ('init-db' in output) is not upgraded
+    assert ('manage.py upgrade' in output) is not upgraded
+    assert ('parses_with_inline_originals=0' in output) is upgraded
     assert 'controlled-test-value' not in output
 
 

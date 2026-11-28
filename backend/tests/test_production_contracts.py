@@ -35,10 +35,10 @@ def test_native_upload_progress_does_not_advertise_disabled_ocr(monkeypatch):
             assert all('then Docling' not in message and 'may still be running' not in message for message in progress)
             assert events[-1]['step'] == 'done'
             async with pool.acquire() as conn:
-                row = await conn.fetchrow('select status,parsed from document_parses where system=$1', system)
+                row = await conn.fetchrow('select id,status,parsed from document_parses where system=$1', system)
                 assert row['status'] == 'processed'
                 parsed = json.loads(row['parsed'])
-                assert base64.b64decode(parsed['raw']['original_pdf_b64']) == data and parsed['chunks']
+                assert bytes(await conn.fetchval('select bytes from document_originals where document_id=$1', row['id'])) == data and parsed['chunks']
         finally:
             async with pool.acquire() as conn:
                 await conn.execute('delete from document_parses where system=$1', system)
@@ -681,7 +681,10 @@ def test_failed_upload_retry_retains_old_job_and_replays_saved_inputs(monkeypatc
             ids.append(second['job_id'])
             assert ids[0] != ids[1]
             assert (await _events(registry.stream(ids[1])))[-1]['status'] == 'done'
-            assert calls[0] == calls[1]
+            # The retry replays the same input and options; only its run ID (for stage cursors) is new.
+            assert [(items, {k: v for k, v in options.items() if k != 'run_id'}) for items, options in calls[:1]] == \
+                   [(items, {k: v for k, v in options.items() if k != 'run_id'}) for items, options in calls[1:]]
+            assert [options['run_id'] for _, options in calls] == ids
             assert (await registry.get(ids[0]))['status'] == 'error'
             with pytest.raises(JobBusy): await registry.retry(ids[1])
             assert await registry.retry('missing-job') is None

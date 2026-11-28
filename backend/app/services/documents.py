@@ -12,6 +12,7 @@ import base64
 import hashlib
 import os
 import re
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -362,12 +363,22 @@ def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False
     empty_pages = []
     text_quality_pages = []
     idx = 0
-    pdf = pdfium.PdfDocument(data)
+    try:
+        pdf = pdfium.PdfDocument(data)
+    except pdfium.PdfiumError as exc:
+        if "password" in str(exc).lower():
+            raise ValueError("The PDF is password-protected (encrypted); remove the password and upload it again") from None
+        raise ValueError("The file is not a readable PDF (corrupt or truncated)") from None
     try:
         page_count = len(pdf)
         if page_count > 1000:
-            raise ValueError("PDF exceeds the 1,000-page limit")
+            raise ValueError(f"The PDF has {page_count:,} pages; the limit is 1,000 pages per PDF")
+        # Native parse limit (WP-07): max(60 s, 2 s per page).
+        limit = max(60, 2 * page_count)
+        deadline = time.monotonic() + limit
         for pno in range(page_count):
+            if time.monotonic() > deadline:
+                raise ValueError(f"Native text extraction exceeded {limit} s at page {pno + 1}; the file may be damaged")
             page = pdf[pno]
             try:
                 if any(page.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE])):
@@ -411,7 +422,7 @@ def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False
         sections=[],
         tables=[],
         chunks=chunks,
-        # shortcut: bounded PDFs live in JSON for byte recovery; move bytes to object storage for larger corpora.
+        # In-memory copy for the durable save; stored_json moves it to document_originals.
         raw={"parser_version": PARSER_VERSION, "parser": "pypdfium2-text", "pages": page_count, "image_pages": image_pages, "empty_pages": empty_pages, "text_quality_pages": text_quality_pages, "unreadable_pages": empty_pages, "original_pdf_b64": base64.b64encode(data).decode("ascii")},
     )
 
@@ -590,9 +601,15 @@ def _source_pdf(data: bytes) -> tuple[bytes, dict[str, Any]]:
         return data, {}
     import io
     from PIL import Image, ImageOps
-    with Image.open(io.BytesIO(data)) as image:
-        if image.format not in {'PNG','JPEG'} or image.width*image.height > 20_000_000:
-            raise ValueError('Only PNG/JPEG images up to 20 megapixels are supported')
+    try:
+        image = Image.open(io.BytesIO(data))
+    except (OSError, Image.DecompressionBombError):
+        raise ValueError('The file is not a readable PNG/JPEG image (corrupt, truncated or over 20 megapixels)') from None
+    with image:
+        if image.format not in {'PNG','JPEG'}:
+            raise ValueError('Only PNG/JPEG images are supported')
+        if image.width*image.height > 20_000_000:
+            raise ValueError(f'The image has {image.width*image.height/1e6:.1f} megapixels; the limit is 20 megapixels')
         mime = 'image/png' if image.format == 'PNG' else 'image/jpeg'
         output = io.BytesIO()
         upright = ImageOps.exif_transpose(image).convert('RGBA')

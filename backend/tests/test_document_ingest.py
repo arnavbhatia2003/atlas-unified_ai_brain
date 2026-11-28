@@ -190,7 +190,7 @@ def test_custody_writes_have_a_bounded_large_file_budget_and_atomic_index(monkey
             return 47
         async def execute(self,sql,*args,timeout):
             assert timeout==60
-            assert args[1]=='JVBERi1vcmlnaW5hbA=='
+            assert 'document_originals' in sql and args[3]==b'%PDF-original'
             calls.append('original')
     class Pool:
         def acquire(self):return Conn()
@@ -201,7 +201,8 @@ def test_custody_writes_have_a_bounded_large_file_budget_and_atomic_index(monkey
     async def run():
         store=PgDocumentStore(Pool())
         assert await store.save_parse('test',_mk_parsed('arbitrary-source'),None)==47
-        await store.save_original('arbitrary-source',b'%PDF-original')
+        from app.services.documents import sha256_of
+        await store.save_original(sha256_of(b'%PDF-original'),b'%PDF-original')
     asyncio.run(run())
     assert calls[:2]==['save','index']
     assert 'original' in calls

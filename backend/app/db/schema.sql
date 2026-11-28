@@ -181,6 +181,12 @@ create table if not exists document_parses (
 create index if not exists document_parses_system_idx on document_parses (system);
 create index if not exists document_parses_status_idx on document_parses (status);
 
+-- Uploaded bytes (D-12), outside the parse JSON so list and status queries stay small.
+create table if not exists document_originals (
+    document_id bigint primary key references document_parses(id) on delete cascade,
+    sha256 text not null, mime text not null, size bigint not null, bytes bytea not null
+);
+
 create table if not exists document_figure_hints (
     document_id bigint not null references document_parses(id) on delete cascade,
     page int not null check (page between 1 and 1000),
@@ -349,6 +355,8 @@ alter table chat_model_attempts add column if not exists pending boolean not nul
 alter table chat_model_attempts add column if not exists provider text not null default 'google_genai';
 alter table chat_model_attempts add column if not exists kind text not null default 'chat';
 alter table chat_model_attempts add column if not exists provider_retry_after double precision;
+-- Per-document upload stage budgets (WP-07): the stage and document a retained reservation belongs to.
+alter table chat_model_attempts add column if not exists item text;
 create index if not exists chat_model_attempts_model_time on chat_model_attempts(model,started_at);
 create index if not exists chat_model_attempts_provider_time on chat_model_attempts(provider,started_at);
 

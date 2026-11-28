@@ -106,16 +106,14 @@ async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[i
     for id in dict.fromkeys(pair[0] for pair in pairs):
         pages = sorted(page for selected_id, page in pairs if selected_id == id)
         row = await conn.fetchrow("""
-            select sha256,page_count,parsed->'raw'->>'source_mime' as mime,
-                   octet_length(coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64')) as encoded_size
-            from document_parses where id=$1
+            select p.sha256,p.page_count,o.mime,o.size
+            from document_parses p left join document_originals o on o.document_id=p.id where p.id=$1
         """, id)
-        if not row or max(pages) > row['page_count'] or not row['encoded_size']:
+        if not row or max(pages) > row['page_count'] or not row['size']:
             raise VisualEvidenceError('A selected physical page or its original bytes are unavailable.')
-        if row['encoded_size'] > (_FILE_BYTES+2)//3*4 or psutil.virtual_memory().available < 512*1024**2 + row['encoded_size']*3:
+        if row['size'] > _FILE_BYTES or psutil.virtual_memory().available < 512*1024**2 + row['size']*4:
             raise VisualEvidenceError('Insufficient memory or source size exceeds the page-preparation limit.')
-        encoded = await conn.fetchval("select coalesce(parsed->'raw'->>'original_image_b64',parsed->'raw'->>'original_pdf_b64') from document_parses where id=$1", id)
-        data = base64.b64decode(encoded, validate=True)
+        data = bytes(await conn.fetchval("select bytes from document_originals where document_id=$1", id))
         if _digest(data) != row['sha256']:
             raise VisualEvidenceError('Original source hash changed. Re-upload or review the saved source.')
         if row['mime'] in ('image/png','image/jpeg'):
@@ -134,7 +132,7 @@ async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[i
             if b'%PDF-' not in data[:1024]:
                 raise VisualEvidenceError('Original PDF signature is invalid.')
             items = await _pdf_pages(data, pages)
-        del data, encoded
+        del data
         for item in items:
             content = base64.b64decode(item['data'], validate=True)
             total += len(content)
