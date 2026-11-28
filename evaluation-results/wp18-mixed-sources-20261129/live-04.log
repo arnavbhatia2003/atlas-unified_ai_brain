@@ -1,0 +1,5 @@
+k10-record-fact PASS
+mixed-range-by-tag FAIL
+mixed-supply-by-serial FAIL
+manual-model-not-installed PASS
+{"passed": 2, "calls": {"nvidia": 17, "google_genai": 0, "ledger": [{"provider": "nvidia", "status": "succeeded", "provider_status": null, "n": 17}]}, "database_preserved": true}

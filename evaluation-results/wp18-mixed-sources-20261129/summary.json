@@ -1,29 +1,120 @@
 {
-  "wp": "WP-18",
-  "date": "2026-11-29",
-  "gate": "K10 and the mixed record-and-manual development cases pass live once, with each failure's first failed stage recorded",
-  "gate_result": "FAILED after one focused fix attempt: 2 of 4 cases pass (K10 and one mixed case)",
-  "cases": "backend/tests/fixtures/mixed_sources/cases.json (4 development cases, synthetic records, public TI LM35 datasheet SNIS159H, authored before any live run)",
-  "harness": "backend/eval_mixed_sources.py (records ingested in one rolled-back transaction; database_preserved true in live-02 and live-03)",
-  "runs": [
-    {"file": "live-01.json", "result": "invalid setup: the process connected to the test database (atlas_tests, 1435 test documents, no LM35 datasheet), so no case is scored. K10 completed; the harness then stopped with KeyError on the manual's filename. Cause not found: a probe launched the same way reached the application database. The harness now refuses to run when DATABASE_URL is set in the process or the database is the test database.",
-     "calls": {"nvidia": 17, "google_genai": 0}, "ledger": "ledger-test-db-live-01.txt"},
-    {"file": "live-02.json", "code": "per-field passages, before the fix", "passed": 2, "of": 4, "calls": {"nvidia": 38, "google_genai": 0},
-     "failures": [
-       {"case": "mixed-supply-by-serial", "first_failed_answer_stage": "arithmetic (deterministic literal gate, claim_rejected)",
-        "detail": "The draft named tag TT-4472 but cited only the serial and model fields; the correction repeated the same claim."},
-       {"case": "manual-model-not-installed", "first_failed_answer_stage": "completeness_verdict (completeness_rejected)",
-        "detail": "The draft abstained correctly. The completeness check required 'the serial of the installed LM35A' and cited SN-58213, an LM35D record field shown without its record. The correction abstained again; excerpts were shown."}]},
-    {"file": "live-03.json", "code": "focused fix: checks see every field of a cited record; the draft is told to select each record field it states", "passed": 2, "of": 4, "calls": {"nvidia": 21, "google_genai": 0},
-     "failures": [
-       {"case": "mixed-supply-by-serial", "first_failed_answer_stage": "arithmetic (deterministic literal gate, claim_rejected)",
-        "detail": "A point citing only manual passages applied the 4 V to 30 V range to 'LM35CA', a model name the cited manual spans do not contain. The correction repeated it."},
-       {"case": "manual-model-not-installed", "first_failed_answer_stage": "completeness_verdict (completeness_rejected)",
-        "detail": "The draft abstained. The completeness check again listed 'serial number of the installed LM35A' as missing (citing SN-58213) and marked the premise LM35A contradicted. The correction returned claims with answerable=false (contract_invalid, quote_copy stage); excerpts were shown."}]}
-  ],
-  "first_failed_stage_note": "Every case, passing or not, first records retrieve/retrieval_degraded: the application corpus's PDF semantic index covers 5637 of 5828 passages. That stage is listed in each report's first_failed_stage; the answer-path stage above is the first stage after it (run_stages).",
-  "resolution": "resolve_mention resolved no asset in live runs: the synthetic serials and tags are probable anchors, which have no confirmation path (WP-17), so records were found by hybrid search. The offline regression covers the resolved path.",
-  "calls_total": {"nvidia": 76, "google_genai": 0, "nvidia_cap_stated": 60, "nvidia_cap_raised_under_approval_1": 120, "google_cap": 20, "http_429": 0},
-  "offline": {"suite_run1": "974 passed", "suite_run2": "974 passed", "regressions_on_base": "test_mixed_sources.py fails to import on base (record_fields absent)",
-              "frontend_lint": "0 errors, 6 existing warnings", "frontend_build": "passed"}
+ "wp": "WP-18",
+ "date": "2026-11-29",
+ "gate": "K10 and the mixed record-and-manual development cases pass live once, with each failure's first failed stage recorded",
+ "gate_result": "FAILED after the parent-approved second fix round: 2 of 4 cases pass in live-04 (K10 and manual-model-not-installed)",
+ "cases": "backend/tests/fixtures/mixed_sources/cases.json (4 development cases, synthetic records, public TI LM35 datasheet SNIS159H, authored before any live run)",
+ "harness": "backend/eval_mixed_sources.py (records ingested in one rolled-back transaction; database_preserved true in live-02 and live-03)",
+ "runs": [
+  {
+   "file": "live-01.json",
+   "result": "invalid setup: the process connected to the test database (atlas_tests, 1435 test documents, no LM35 datasheet), so no case is scored. K10 completed; the harness then stopped with KeyError on the manual's filename. Cause not found: a probe launched the same way reached the application database. The harness now refuses to run when DATABASE_URL is set in the process or the database is the test database.",
+   "calls": {
+    "nvidia": 17,
+    "google_genai": 0
+   },
+   "ledger": "ledger-test-db-live-01.txt"
+  },
+  {
+   "file": "live-02.json",
+   "code": "per-field passages, before the fix",
+   "passed": 2,
+   "of": 4,
+   "calls": {
+    "nvidia": 38,
+    "google_genai": 0
+   },
+   "failures": [
+    {
+     "case": "mixed-supply-by-serial",
+     "first_failed_answer_stage": "arithmetic (deterministic literal gate, claim_rejected)",
+     "detail": "The draft named tag TT-4472 but cited only the serial and model fields; the correction repeated the same claim."
+    },
+    {
+     "case": "manual-model-not-installed",
+     "first_failed_answer_stage": "completeness_verdict (completeness_rejected)",
+     "detail": "The draft abstained correctly. The completeness check required 'the serial of the installed LM35A' and cited SN-58213, an LM35D record field shown without its record. The correction abstained again; excerpts were shown."
+    }
+   ]
+  },
+  {
+   "file": "live-03.json",
+   "code": "focused fix: checks see every field of a cited record; the draft is told to select each record field it states",
+   "passed": 2,
+   "of": 4,
+   "calls": {
+    "nvidia": 21,
+    "google_genai": 0
+   },
+   "failures": [
+    {
+     "case": "mixed-supply-by-serial",
+     "first_failed_answer_stage": "arithmetic (deterministic literal gate, claim_rejected)",
+     "detail": "A point citing only manual passages applied the 4 V to 30 V range to 'LM35CA', a model name the cited manual spans do not contain. The correction repeated it."
+    },
+    {
+     "case": "manual-model-not-installed",
+     "first_failed_answer_stage": "completeness_verdict (completeness_rejected)",
+     "detail": "The draft abstained. The completeness check again listed 'serial number of the installed LM35A' as missing (citing SN-58213) and marked the premise LM35A contradicted. The correction returned claims with answerable=false (contract_invalid, quote_copy stage); excerpts were shown."
+    }
+   ]
+  },
+  {
+   "file": "live-04.json",
+   "code": "round 2: completeness rubric v2 and a server rule (an abstention is not failed by records of other variants; a record carrying the exact named identifier still fails it); the draft may name a model in a document point only when its cited document spans name it",
+   "passed": 2,
+   "of": 4,
+   "calls": {
+    "nvidia": 17,
+    "google_genai": 0
+   },
+   "passes": [
+    "k10-record-fact",
+    "manual-model-not-installed (correct abstention, now accepted)"
+   ],
+   "failures": [
+    {
+     "case": "mixed-supply-by-serial",
+     "first_failed_answer_stage": "arithmetic (deterministic literal gate, claim_rejected)",
+     "detail": "Unchanged: a manual-only point again named LM35CA, which its cited manual spans do not contain; the correction repeated it. The gate correctly blocked it and was not loosened."
+    },
+    {
+     "case": "mixed-range-by-tag",
+     "first_failed_answer_stage": "none in the pipeline; automatic grading (source_pages)",
+     "detail": "The answer cited only PDF:102:p6:c13, whose table conditions state 0 C <= TJ <= 100 C for the LM35D. The case's page group [4, 5, 7, 8] omits page 6. The label is kept unchanged, so the case fails; a human reviewer may judge the answer supported."
+    }
+   ]
+  }
+ ],
+ "first_failed_stage_note": "Every case, passing or not, first records retrieve/retrieval_degraded: the application corpus's PDF semantic index covers 5637 of 5828 passages. That stage is listed in each report's first_failed_stage; the answer-path stage above is the first stage after it (run_stages).",
+ "resolution": "resolve_mention resolved no asset in live runs: the synthetic serials and tags are probable anchors, which have no confirmation path (WP-17), so records were found by hybrid search. The offline regression covers the resolved path.",
+ "calls_total": {
+  "nvidia": 93,
+  "google_genai": 0,
+  "nvidia_cap_stated": 60,
+  "nvidia_cap_raised_under_approval_1": 120,
+  "google_cap": 20,
+  "http_429": 0
+ },
+ "offline": {
+  "suite_run1": "974 passed",
+  "suite_run2": "974 passed",
+  "regressions_on_base": "test_mixed_sources.py fails to import on base (record_fields absent)",
+  "frontend_lint": "0 errors, 6 existing warnings",
+  "frontend_build": "passed",
+  "round2_suite_run1": "977 passed",
+  "round2_suite_run2": "977 passed",
+  "round2_regressions_on_base": "test_abstention_passes_when_only_other_variants_are_recorded fails on 5a5c553; the guard tests (matching record still fails) pass on both",
+  "round2_frontend": "unchanged in round 2; not rerun"
+ },
+ "parent_decision": "29 November: option (b), one more fix round within the 120 NVIDIA cap; completeness rubric v2 narrowly; literal gate unchanged; re-run the 4 cases once; replay the WP-13 verdict set offline. If the gate still fails, record it and continue to WP-19, which notes that its grounding builds on WP-18's partial result.",
+ "verdict_set_replay": {
+  "file": "verdict-set-replay.json",
+  "script": "replay_verdict_set.py",
+  "items": 120,
+  "gate_changed": 0,
+  "new_false_accepts": 0,
+  "pipeline_false_accepts": "6, the same 6 as WP-13",
+  "completeness_v2_exemptions_on_document_evidence": 0
+ }
 }

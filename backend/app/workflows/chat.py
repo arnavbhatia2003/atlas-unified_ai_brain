@@ -615,6 +615,22 @@ def _apply_claim_verdicts(claims, results, known, issues, verdicts, reserved, vi
     return decided
 
 
+def _absent_record_identifier(fact, evidence, question, spans) -> bool:
+    """Completeness v2 (WP-18): whether an empty answer's requirement or premise rests only on records of other assets.
+
+    True when every cited span is a record field (record#field), the fact names an identifier the question names, and
+    no retrieved record field carries that identifier exactly (case and separators kept). A record that does carry it
+    keeps the requirement, so an abstention then still fails.
+    """
+    cited = [spans.get(id) for id in evidence]
+    if not cited or any(s is None or '#' not in s['citation'] for s in cited):
+        return False
+    tokens = lambda text: {t.rstrip('.:-_') for t in _ID_TOKEN.findall(text) if re.search('[A-Z]', t)}
+    named = tokens(fact) & tokens(question)
+    records = ' '.join(s['quote'] for s in spans.values() if '#' in s['citation'])
+    return bool(named) and not any(re.search(rf'(?<![\w-]){re.escape(t)}(?![\w-])', records) for t in named)
+
+
 def _apply_coverage(claims, results, coverage, question, visuals, recomputed, issues):
     if coverage is not None:
         slot,spans = coverage
@@ -626,6 +642,8 @@ def _apply_coverage(claims, results, coverage, question, visuals, recomputed, is
             if any(id not in spans and id not in visuals for id in requirement.evidence):
                 raise ValueError("Coverage check invented or misplaced omission evidence")
             missing = [part.text for part in requirement.parts if not part.covered]
+            if not claims and _absent_record_identifier(requirement.fact, requirement.evidence, question, spans):
+                continue  # Completeness v2: a different variant's record cannot fail an abstention about the named asset.
             if not claims or not requirement.covered or missing:
                 reason = 'Missing required fact: '
             elif any(id in visuals and visuals[id]['citation'] not in reviewed_pages for id in requirement.evidence):
@@ -645,7 +663,8 @@ def _apply_coverage(claims, results, coverage, question, visuals, recomputed, is
             if any(id not in spans and id not in visuals for id in premise.evidence):
                 raise ValueError("Coverage check invented premise evidence")
             # The server cannot show an uncited contradiction, so the draft is held to the not-shown rule instead.
-            status = 'not_shown' if premise.status == 'contradicted' and not premise.evidence else premise.status
+            status = 'not_shown' if premise.status == 'contradicted' and (not premise.evidence or not claims and
+                _absent_record_identifier(premise.value, premise.evidence, question, spans)) else premise.status
             if status != 'matches':
                 false_numbers |= numbers
             # An abstention does not adopt an unshown premise, but a contradicted one still needs its correction.

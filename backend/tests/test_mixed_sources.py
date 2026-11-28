@@ -126,6 +126,47 @@ def test_checks_see_the_whole_cited_record_but_not_other_records():
     assert sorted(coverage) == ["PDF:7:p3:c1", "S:r1", "S:r2"] and [s["text"] for s in coverage["S:r1"]] == ["asset_tag: TT-1", "model: TX-9"]
 
 
+def _abstention_issues(models, question="What is the serial number of the installed LM35A sensor?", premise=True):
+    """Apply a completeness verdict to an empty answer (an abstention) over records of the given models."""
+    from app.services.evidence import evidence_spans
+    passages = {"PDF:7:p3:c1": "The LM35A is rated from -55 to 150 degrees."}
+    for n, model in enumerate(models):
+        passages.update(record_fields(f"S:r{n}", {"serial_number": f"SN-{n}", "model": model}))
+    spans = evidence_spans(passages)
+    by = {(s["citation"]): id for id, s in spans.items()}
+    record_evidence = [by["S:r0#serial_number"], by["S:r0#model"]]
+    verdict = {"requirements": [{"fact": "The serial number of the installed LM35A sensor", "evidence": record_evidence,
+                                 "covered": False, "parts": []}],
+               "premises": [{"value": "LM35A", "status": "contradicted", "evidence_shows": "records list another model",
+                             "evidence": [by["S:r0#model"]], "corrected": True}] if premise else []}
+    issues = []
+    chat._apply_coverage([], [verdict], (0, spans), question, {}, set(), issues)
+    return issues
+
+
+def test_abstention_passes_when_only_other_variants_are_recorded():
+    # Completeness v2: LM35D and LM35CA records cannot demand a serial for an LM35A, nor contradict its premise.
+    assert _abstention_issues(["LM35D", "LM35CA"]) == []
+    assert "Atlas completeness rubric v2." in rubrics.COMPLETENESS and chat.PROMPT_VERSIONS["completeness"].startswith("completeness.v2.")
+
+
+def test_abstention_still_fails_when_a_record_carries_the_named_model():
+    issues = _abstention_issues(["LM35A"])
+    assert any(i["error"].startswith("Missing required fact") for i in issues)
+    assert any("contradicted" in i["error"] for i in issues)
+    # Another record holding the exact identifier keeps the requirement too, even when the checker cites a different one.
+    assert any(i["error"].startswith("Missing required fact") for i in _abstention_issues(["LM35D", "LM35A"], premise=False))
+
+
+def test_document_evidence_keeps_the_requirement_for_an_abstention():
+    from app.services.evidence import evidence_spans
+    spans = evidence_spans({"PDF:7:p3:c1": "The LM35A is rated from -55 to 150 degrees."})
+    verdict = {"requirements": [{"fact": "The LM35A rating", "evidence": list(spans), "covered": False, "parts": []}], "premises": []}
+    issues = []
+    chat._apply_coverage([], [verdict], (0, spans), "What is the LM35A rating?", {}, set(), issues)
+    assert issues and issues[0]["error"].startswith("Missing required fact")
+
+
 def test_grader_accepts_record_field_citations_of_retrieved_records():
     from evaluate import grade
     result = {"answer": "The record says TX-9. [S:r1#model] The manual says 0 to 100. [PDF:7:p3:c1]", "answer_mode": "llm",
