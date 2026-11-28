@@ -147,6 +147,9 @@ export interface Citation {
   similarity: number | null
   source_sha256?: string
   physical_page?: number
+  page?: number
+  source_kind?: 'native' | 'ocr' | 'transcription' | 'table'
+  auto_attached?: boolean
 }
 
 export interface OverviewAsset {

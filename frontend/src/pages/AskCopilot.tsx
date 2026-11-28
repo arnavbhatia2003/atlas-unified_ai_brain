@@ -697,6 +697,7 @@ function AssessmentDetails({ result }: { result: ChatResult }) {
                   {claim.support.map((support, supportIndex) => (
                     <blockquote key={supportIndex} className="border-l-2 border-border pl-3 text-muted-foreground">
                       <p className="whitespace-pre-wrap">{support.kind === 'visual' ? `Original visual evidence · physical page ${support.physical_page}. The model reviewed the page; this is not a literal text quote.` : support.quote}</p>
+                      {derivedLabel(citations.find(c => c.id === support.citation)) && <p className="text-xs">{derivedLabel(citations.find(c => c.id === support.citation))}</p>}
                       {support.citation.startsWith('PDF:') ? (
                         <a className="text-xs underline" target="_blank" rel="noreferrer" href={sourceUrl(support.citation, support.source_sha256 ?? citations.find(c => c.id === support.citation)?.source_sha256)}>{support.citation}</a>
                       ) : <span className="text-xs">{support.citation}</span>}
@@ -757,6 +758,15 @@ function normalizeCitations(c: ChatResult['citations']): Citation[] {
       ? { id: item, unified_id: null, system: '', similarity: 0 }
       : item,
   )
+}
+
+const DERIVED_LABELS = { ocr: 'Machine reading (OCR)', transcription: 'Machine transcription', table: 'Machine table reading' }
+
+/** Derived evidence is labelled as derived (WP-09), for example "Machine transcription of page 2". */
+function derivedLabel(citation?: Citation): string {
+  if (citation?.auto_attached) return `Page image of physical page ${citation.physical_page}, attached because a retrieved passage came from a scanned or figure page`
+  const kind = citation?.source_kind
+  return kind && kind !== 'native' ? `${DERIVED_LABELS[kind]} of page ${citation.page}; check the page image` : ''
 }
 
 function sourceUrl(citation: string, hash?: string): string {

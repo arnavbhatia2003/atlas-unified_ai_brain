@@ -29,10 +29,13 @@ def index_version(parsed: ParsedDocument) -> str:
 
 
 def chunk_metadata(parsed: ParsedDocument, chunk) -> dict:
+    classes = parsed.raw.get("page_classes") or []
+    # page_classes lists pages in order, so a chunk's class is at page - 1.
+    page_class = classes[chunk.page - 1].get("class") if chunk.page and chunk.page <= len(classes) and classes[chunk.page - 1].get("page") == chunk.page else None
     return {"source_sha256": parsed.sha256, "index_version": parsed.raw["index_version"],
             "parser_version": parsed.raw.get("parser_version", PARSER_VERSION), "parser": parsed.parser,
             "text_sha256": text_hash(chunk.text), "kind": chunk.kind, "provenance": chunk.provenance,
-            "retrieval_context": chunk.section}
+            "retrieval_context": chunk.section, "source_kind": getattr(chunk, "source_kind", "native"), "page_class": page_class}
 
 
 def retrieval_text(text: str, context: str = "") -> str:

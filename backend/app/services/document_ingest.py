@@ -441,8 +441,10 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
     failed = 0
     processed_ids = []
     layout_enabled = _docling_enabled()
+    from app.config import get_settings
     from .remote_parser import configured_codespace
     remote = configured_codespace()
+    hosted = getattr(get_settings(), "document_extraction_enabled", False) and not layout_enabled
 
     for system, filename, data in items:
         sha = sha256_of(data)
@@ -464,7 +466,9 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
             "message": f"Reading {filename}: " + (
                 "native text first, then Docling layout, tables and OCR"
                 if layout_enabled else f"native text; scanned pages go to remote parser Codespace {remote}"
-                if remote else "native text only; Layout/OCR disabled"
+                + ("; other scanned, table, figure and OCR-layer pages go to the hosted page reader" if hosted else "")
+                if remote else "native text; scanned, table, figure and OCR-layer pages go to the hosted page reader"
+                if hosted else "native text only; Layout/OCR disabled"
             ),
             "filename": filename,
         }
@@ -485,12 +489,19 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                     "parse_id": parse_id,
                     "message": f"{filename}: original saved; {len(parsed.chunks)} native passages available for questions. "
                         + ("Layout/OCR processing follows. " if layout_enabled else "Scanned pages, if any, go to the remote parser. " if remote
+                           else "Hosted page reading follows for scanned, table, figure and OCR-layer pages. " if hosted
                            else "Layout/OCR disabled; native text only. ")
                         + ("Asset extraction follows." if extract_assets else "Asset extraction not requested."),
                 })
-                async with stage(None, 'upload', 'page_extraction', filename):
-                    enriched = await parse_pdf(data, filename, progress=lambda step, message: progress.put_nowait(
-                        {"step": step, "message": f"{filename}: {message}", "filename": filename, "parse_id": parse_id}))
+                from .documents import _HOSTED_CLASSES
+                from .page_extraction import CALLS_PER_PAGE
+                pages = sum(p.get("class") in _HOSTED_CLASSES for p in parsed.raw.get("page_classes", []))
+                # Page-reader budget (WP-09): the worst case per hosted page, retained across restarts like embeddings.
+                with chat_budget(budget_id, notify, persistent=True, max_wait=0 if run_id else None, max_calls=max(1, pages * CALLS_PER_PAGE),
+                                 max_tokens=math.inf, timeout=stage_seconds, item=f"extract:{sha}"):
+                    async with stage(None, 'upload', 'page_extraction', filename):
+                        enriched = await parse_pdf(data, filename, document_id=parse_id, progress=lambda step, message: progress.put_nowait(
+                            {"step": step, "message": f"{filename}: {message}", "filename": filename, "parse_id": parse_id}))
                 await _store.save_parse(system, enriched, None)
                 parsed.__dict__.update(enriched.__dict__)
                 if not parsed.chunks:

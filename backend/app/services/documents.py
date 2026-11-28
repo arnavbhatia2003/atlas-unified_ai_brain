@@ -72,6 +72,7 @@ class DocChunk:
     section: str  # heading path, e.g. "Findings > Root cause"
     kind: str = "text"
     provenance: list[dict[str, Any]] = field(default_factory=list)
+    source_kind: str = "native"  # native, ocr, transcription or table (WP-09); derived text is labelled as derived
 
 
 @dataclass
@@ -682,12 +683,14 @@ async def _remote_scans(parsed: ParsedDocument, data: bytes, scans: list[int], p
     from . import remote_parser
     try:
         result = await remote_parser.parse_remote(data, scans, progress=progress)
-        remote = [DocChunk(**c) for c in result["chunks"]]
+        remote = [DocChunk(**{**c, "source_kind": "ocr"}) for c in result["chunks"]]
         tables = [DocTable(**t) for t in result["tables"]]
     except (TypeError, ValueError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) else "Remote parser result has an unexpected structure"
-        raise ValueError(f"{reason}. Scanned page(s) {', '.join(map(str, scans))} were not read; the original and native text "
-                         "for other pages are saved. Retry this job when the remote parser is available.") from None
+        # An offline Codespace stays distinguishable, so the upload can fall back or wait (B06).
+        error = remote_parser.RemoteParserUnavailable if isinstance(exc, remote_parser.RemoteParserUnavailable) else ValueError
+        raise error(f"{reason}. Scanned page(s) {', '.join(map(str, scans))} were not read; the original and native text "
+                    "for other pages are saved. Retry this job when the remote parser is available.") from None
     parsed.chunks = sorted(parsed.chunks + remote, key=lambda c: (c.page or 0, c.index))
     for i, chunk in enumerate(parsed.chunks):
         chunk.index = i
@@ -716,7 +719,144 @@ def _warn_blank(parsed: ParsedDocument) -> None:
         parsed.raw["parse_warnings"].append("Blank page(s) skipped: " + ", ".join(map(str, parsed.raw["blank_pages"])))
 
 
-async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=None) -> ParsedDocument:
+# Page classes the hosted readers serve (D-05), with the source_kind of their reading.
+_HOSTED_CLASSES = {"scanned": "ocr", "ocr_layer": "ocr", "table_heavy": "table", "native_figures": "ocr"}
+_NUMBER_TOKEN = re.compile(r"\w*\d\w*")
+
+
+def _pages(pages) -> str:
+    """'1-3, 7' for warnings that name many pages."""
+    runs: list[list[int]] = []
+    for page in sorted(set(pages)):
+        if runs and page == runs[-1][1] + 1:
+            runs[-1][1] = page
+        else:
+            runs.append([page, page])
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in runs)
+
+
+def _reading_chunks(text: str, page: int, source_kind: str, reading: dict) -> list[DocChunk]:
+    """Page-bounded windows over the stored extraction text, so every quote is an exact slice of that text."""
+    out, start = [], 0
+    while start < len(text):
+        piece = text[start:start + _CHUNK_CHARS]
+        if piece.strip():
+            out.append(DocChunk(index=0, text=piece.strip(), page=page, section="", source_kind=source_kind, provenance=[{
+                "page_no": page, "charspan": [start, start + len(piece)], "origin": source_kind, "extraction_id": reading["id"],
+                "extractor": reading["extractor"], "model": reading["model"]}]))
+        if start + _CHUNK_CHARS >= len(text):
+            break
+        start += _CHUNK_CHARS - _CHUNK_OVERLAP
+    return out
+
+
+async def _hosted_pages(parsed: ParsedDocument, data: bytes, progress, *, document_id=None, skip=frozenset(), remote_failure=None) -> None:
+    """Read scanned, table, figure and OCR-layer pages with the 5A chains; native text stays the source elsewhere.
+
+    An unavailable reader leaves its pages pending: a durable run waits (RunWaiting) and resumes from the stored
+    readings; other callers keep the native text and a warning naming the pages.
+    """
+    from app.config import get_settings
+    from . import page_extraction as px
+    from .chat_budget import capacity_resume_at, waiting_enabled
+    from .telemetry import stage
+    classes = {p["page"]: p for p in parsed.raw.get("page_classes", [])}
+    targets = [page for page, info in classes.items() if info["class"] in _HOSTED_CLASSES and page not in skip]
+    transcribe = getattr(get_settings(), "document_transcription_enabled", False)
+    readings: dict[int, list[dict]] = {}
+    digests: dict[int, str] = {}
+    pending, rejected, refused = set(), set(), False
+    for page in targets:
+        kind = classes[page]["class"]
+        if progress:
+            progress("page_extraction", f"Reading page {page} ({kind.replace('_', ' ')}) with the hosted page reader")
+        png = await asyncio.to_thread(px.render, data, page)
+        digests[page] = px.sha256(png)
+        chains = [px.text_chain(two_pass=kind in ("scanned", "table_heavy"))] + ([px.transcription_chain()] if transcribe and kind == "scanned" else [])
+        async with stage(None, "upload", "page_extraction", page, extractor="hosted", page_class=kind) as timeline:
+            for chain in chains:
+                try:
+                    reading = await px.read(data, page, png, chain, document_id=document_id)
+                    readings.setdefault(page, []).append(reading)
+                except px.Unavailable as error:
+                    pending.add(page)
+                    refused = refused or error.refused
+                    timeline.update(status="failed", error_class="extraction_unavailable")
+                    break
+                except px.Rejected:
+                    rejected.add(page)
+                    timeline.update(status="failed", error_class="parse_failed")
+            timeline["cache_hit"] = page in readings and all(r["reused"] for r in readings[page])
+    if pending and waiting_enabled():
+        from datetime import datetime, timedelta, timezone
+        from .document_jobs import RunWaiting
+        state, resume_at = await capacity_resume_at([("nvidia", px.PARSE_MODEL)])
+        if state != "known":
+            # A refused budget has no known reset; a transient outage retries in a minute.
+            resume_at = None if refused else datetime.now(timezone.utc) + timedelta(seconds=60)
+        raise RunWaiting(resume_at, f"Page extraction paused: page(s) {_pages(pending)} wait for the page reader; "
+                         "native text and pages already read stay saved")
+    warnings = parsed.raw.setdefault("parse_warnings", [])
+    if remote_failure:
+        warnings.append(f"Remote Docling unavailable ({remote_failure}); scanned pages were read by the hosted page reader")
+    new_chunks, disagreements = [], {}
+    for page, found in readings.items():
+        kind = classes[page]["class"]
+        native = "\n".join(c.text for c in parsed.chunks if c.page == page)
+        for reading in found:
+            source_kind = "transcription" if reading["extractor"] == "transcription" else _HOSTED_CLASSES[kind]
+            new_chunks.extend(_reading_chunks(reading["text"], page, source_kind, reading))
+            warnings.extend(f"Page {page}: {warning}" for warning in reading["warnings"])
+        if kind == "ocr_layer" and native:
+            # Both readings are kept: the existing layer is stored beside the machine reading, which is preferred (WP-08).
+            await px.save(document_id, page, digests[page], "ocr_layer", "pdf-text-layer", {}, {"text": native})
+            differ = set(_NUMBER_TOKEN.findall(native)) ^ set(_NUMBER_TOKEN.findall(found[0]["text"]))
+            if differ:
+                disagreements[page] = sorted(differ)[:10]
+    # The machine reading replaces an existing OCR layer; scanned pages had no native text.
+    replaced = {page for page in readings if classes[page]["class"] in ("scanned", "ocr_layer")}
+    for chunk in parsed.chunks:
+        if classes.get(chunk.page, {}).get("class") == "ocr_layer":
+            chunk.source_kind = "ocr"  # A layer kept for an unread page is still machine-read text.
+    kept = [c for c in parsed.chunks if c.page not in replaced]
+    parsed.chunks = sorted(kept + new_chunks, key=lambda c: (c.page or 0, c.source_kind != "native"))
+    for i, chunk in enumerate(parsed.chunks):
+        chunk.index = i
+    parsed.markdown = "\n\n".join(c.text for c in parsed.chunks)
+    parsed.parser = parsed.parser if "remote" in parsed.parser else "pypdfium2+hosted"
+    parsed.raw["extractions"] = {str(page): [{k: r[k] for k in ("id", "extractor", "model", "reused")} for r in found] for page, found in readings.items()}
+    read = {page for page, found in readings.items() if found}
+    parsed.raw["ocr_pages"] = sorted(set(parsed.raw.get("ocr_pages", [])) | {p for p in read if classes[p]["class"] in ("scanned", "ocr_layer")})
+    parsed.raw["unreadable_pages"] = sorted(set(parsed.raw.get("unreadable_pages", [])) - read)
+    parsed.raw["ocr_layer_disagreements"] = {str(p): v for p, v in disagreements.items()}
+    machine = sorted(p for p in read if classes[p]["class"] in ("scanned", "ocr_layer"))
+    if machine:
+        warnings.append(f"Page(s) {_pages(machine)}: machine-read text, check the page image")
+    if disagreements:
+        warnings.append(f"Page(s) {_pages(disagreements)}: the existing OCR layer and the machine reading disagree on numbers or codes; "
+                        "the machine reading is used, check the page image")
+    figures = [p for p in targets if classes[p]["class"] == "native_figures"]
+    if figures:
+        warnings.append(f"Page(s) {_pages(figures)}: figure content is visual; answers attach the page image")
+    scanned = [p for p in targets if classes[p]["class"] == "scanned"]
+    if scanned and not transcribe:
+        warnings.append(f"Page(s) {_pages(scanned)}: handwriting, if any, is not transcribed and stays visual evidence")
+    if pending:
+        warnings.append(f"Page(s) {_pages(pending)} were not fully read: the page reader was unavailable; reprocess to retry")
+    if rejected:
+        warnings.append(f"Page(s) {_pages(rejected)}: the page reader rejected the page image; its content is visual only")
+    rotated = [p for p in targets if classes[p].get("rotation")]
+    if rotated:
+        warnings.append(f"Page(s) {_pages(rotated)} are rotated in the PDF and were read upright; content turned inside a scan is not detected")
+    if "remote" not in parsed.parser:  # _remote_scans already added these.
+        if parsed.raw.get("unreadable_pages"):
+            warnings.append("Some pages yielded no native or machine-read text; inspect the originals")
+        if parsed.raw.get("text_quality_pages"):
+            warnings.append("Some extracted text has undecodable or control glyphs; inspect the original pages")
+        _warn_blank(parsed)
+
+
+async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=None, document_id=None) -> ParsedDocument:
     """Parse layout and tables for every page, independently of asset extraction."""
     import json
     import tempfile
@@ -729,11 +869,33 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=N
         parsed.sha256 = sha256_of(original)
         parsed.raw.update(source)
     scans = sorted(set(parsed.raw.get("image_pages", [])).intersection(parsed.raw.get("empty_pages", [])))
-    from .remote_parser import configured_codespace
+    from app.config import get_settings
+    from .remote_parser import RemoteParserUnavailable, configured_codespace
+    hosted = getattr(get_settings(), "document_extraction_enabled", False) and not _docling_enabled()  # Test doubles may omit it.
+    remote_failure = None
     if not _docling_enabled() and scans and configured_codespace():
-        await _remote_scans(parsed, data, scans, progress)
+        try:
+            # Optional Docling, preferred for typed scans while the user keeps the Codespace running (WP-08 decision).
+            await _remote_scans(parsed, data, scans, progress)
+        except RemoteParserUnavailable as exc:
+            if hosted:
+                remote_failure = str(exc).split(". Scanned page")[0]
+            else:
+                from .chat_budget import waiting_enabled
+                if waiting_enabled():
+                    from .document_jobs import RunWaiting
+                    raise RunWaiting(None, f"Remote parser offline: {exc}") from None
+                raise
+        else:
+            if hosted:
+                await _hosted_pages(parsed, data, progress, document_id=document_id, skip=frozenset(scans))
+            if not parsed.chunks:
+                raise ValueError("No readable text found after remote OCR. Blank pages, handwriting or diagrams may need manual transcription.")
+            return parsed
+    if hosted:
+        await _hosted_pages(parsed, data, progress, document_id=document_id, remote_failure=remote_failure)
         if not parsed.chunks:
-            raise ValueError("No readable text found after remote OCR. Blank pages, handwriting or diagrams may need manual transcription.")
+            raise ValueError("No readable text found after page extraction; the page images stay available as visual evidence.")
         return parsed
     if not _docling_enabled():
         parsed.raw["parse_warnings"] = ["Layout, table structure and OCR unavailable; native text only"]
@@ -782,6 +944,9 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=N
             parsed.raw["docling_documents"] = enriched["documents"]
             parsed.raw["layout_pages"] = selected
             parsed.raw["ocr_pages"] = sorted(set(parsed.raw.get("image_pages", []) + parsed.raw.get("text_quality_pages", [])))
+            for chunk in replacement:
+                if chunk.page in scans or chunk.page in parsed.raw.get("text_quality_pages", []):
+                    chunk.source_kind = "ocr"
             parsed.raw["unreadable_pages"] = sorted(set(selected) - replaced_pages - set(parsed.raw.get("blank_pages", [])))
             parsed.raw["text_quality_pages"] = sorted({c.page for c in parsed.chunks if _BAD_GLYPHS.search(c.text) and c.page})
             parsed.raw["parse_warnings"] = []
@@ -858,6 +1023,7 @@ def parsed_from_dict(d: dict[str, Any]) -> ParsedDocument:
                 section=c.get("section", ""),
                 kind=c.get("kind", "text"),
                 provenance=list(c.get("provenance", []) or []),
+                source_kind=c.get("source_kind", "native"),
             )
             for i, c in enumerate(d.get("chunks") or [])
         ],

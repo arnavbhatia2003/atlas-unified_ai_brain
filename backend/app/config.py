@@ -115,6 +115,12 @@ class Settings(BaseSettings):
     # 30 s: none of 478 successful Super VL ledger replies took longer (max 27.3 s); 68 took over 15 s.
     chat_fallback_timeout_seconds: float = Field(default=30, gt=0, le=120, alias="CHAT_FALLBACK_TIMEOUT_SECONDS")
 
+    # Hosted page readers (D-05, WP-09): scanned, table, figure and OCR-layer pages go to two-pass Parse, then OCR v2.
+    document_extraction_enabled: bool = Field(default=True, alias="DOCUMENT_EXTRACTION_ENABLED")
+    # Gemini handwriting transcription of scanned pages (Hydrogen, then Flash-Lite). Google's free tier may use inputs
+    # (5A rule 6), so enable it only for public or synthetic documents unless the user approves others.
+    document_transcription_enabled: bool = Field(default=False, alias="DOCUMENT_TRANSCRIPTION_ENABLED")
+
     # Test-only provider (D-16): fake: chain members run only with this switch in local access mode.
     allow_fake_models: bool = Field(default=False, alias="ATLAS_ALLOW_FAKE_MODELS")
 

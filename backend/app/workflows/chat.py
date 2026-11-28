@@ -378,12 +378,20 @@ async def _run_source_requests(requests, *, overview_attempt=None, reserved=None
     return [task.result() for task in tasks]
 
 
+def _claim_visuals(claim, visuals):
+    """Original pages a claim's check receives: pages it cites, plus auto-attached pages of passages it cites (D-05)."""
+    by_citation = {page['citation']: page for page in visuals.values()}
+    explicit = sorted({s['citation'] for s in claim['support'] if s.get('kind') == 'visual'})
+    text = {s['citation'] for s in claim['support'] if s.get('kind') != 'visual'}
+    auto = sorted(p['citation'] for p in visuals.values() if p.get('auto_attached') and text & set(p.get('cited_by', ())))
+    return [by_citation[citation] for citation in dict.fromkeys(explicit + auto) if citation in by_citation]
+
+
 def _prepare_claim_checks(claims, passages, question, visuals, *, skip=(), documents=None):
     """skip: claim indexes whose isolated verdict is already known for identical text and evidence."""
     if not claims and not question:
         return [],None
     visuals = visuals or {}
-    visual_by_citation = {page['citation']:page for page in visuals.values()}
     requests = []
 
     def prepare(messages, name, schema, pages=()):
@@ -398,7 +406,7 @@ def _prepare_claim_checks(claims, passages, question, visuals, *, skip=(), docum
         schema["$defs"]["_ClaimVerdict"]["properties"]["index"]["enum"] = [index]
         schema["properties"]["verdicts"]["minItems"] = schema["properties"]["verdicts"]["maxItems"] = 1
         own = {key: passages[key] for key in sorted({s['citation'] for s in claim['support'] if s.get('kind') != 'visual'})}
-        own_visuals = [visual_by_citation[key] for key in sorted({s['citation'] for s in claim['support'] if s.get('kind') == 'visual'})]
+        own_visuals = _claim_visuals(claim, visuals)
         verdict = schema["$defs"]["_ClaimVerdict"]
         if own_visuals:
             verdict["properties"]["difference"] = {"type": "string", "enum": list(_VISUAL_DIFFERENCES)}
@@ -520,7 +528,7 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
     results = await _run_source_requests(requests,reserved=reserved)
     before = len(issues)
     async with stage(None, 'chat', 'claim_verdicts') as timeline:
-        _apply_claim_verdicts(claims, results, known, issues, verdicts, reserved)
+        _apply_claim_verdicts(claims, results, known, issues, verdicts, reserved, visuals)
         if len(issues) > before:
             timeline.update(status='failed', error_class='claim_rejected')
     if coverage is not None:
@@ -532,13 +540,13 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
     return issues
 
 
-def _apply_claim_verdicts(claims, results, known, issues, verdicts, reserved):
+def _apply_claim_verdicts(claims, results, known, issues, verdicts, reserved, visuals=None):
     for slot,index in enumerate(i for i in range(len(claims)) if i not in known):
         checked = _ClaimChecks.model_validate(results[slot]).verdicts
         if len(checked) != 1 or checked[0].index != index:
             raise ValueError('Source-support check omitted or duplicated a claim')
         verdict = checked[0]
-        if any(s.get('kind') == 'visual' for s in claims[index]['support']):
+        if _claim_visuals(claims[index], visuals or {}):
             # Spatial and factual differences always fail; only a reported non-spatial wording difference passes.
             supported = verdict.difference == 'wording_only' or (verdict.difference == 'none' and verdict.supported)
             reason = f"Original-page difference {verdict.difference}: {verdict.reason}"
@@ -556,7 +564,7 @@ def _apply_coverage(claims, results, coverage, question, visuals, recomputed, is
         checked = _CoverageChecks.model_validate(results[slot])
         if claims and not checked.requirements:
             raise ValueError("Required-fact checklist was empty for a nonempty answer")
-        reviewed_pages = {support['citation'] for claim in claims for support in claim['support'] if support.get('kind') == 'visual'}
+        reviewed_pages = {page['citation'] for claim in claims for page in _claim_visuals(claim, visuals)}
         for requirement in checked.requirements:
             if any(id not in spans and id not in visuals for id in requirement.evidence):
                 raise ValueError("Coverage check invented or misplaced omission evidence")
@@ -1370,6 +1378,43 @@ async def _visuals(state: ChatState) -> dict[str, dict]:
     return await prepare_visual_pages(state['conn'], state['visual_pages'], selected)
 
 
+_AUTO_VISUAL_CLASSES = {'scanned', 'ocr_layer', 'native_figures'}
+
+
+async def _auto_visuals(conn, records, visuals: dict[str, dict]) -> dict[str, dict]:
+    """Visual auto-attach (WP-09 step 5): page images of retrieved scanned, OCR-layer and figure pages, in retrieval
+    order, within the four-page turn bound shared with user-selected pages. They go to the draft and to the checks of
+    claims that cite a passage from the same page."""
+    from app.services.document_visuals import MAX_VISUAL_PAGES
+    have = {(page['document_id'], page['physical_page']) for page in visuals.values()}
+    cited: dict[tuple[int, int], list[str]] = {}
+    for record in records:
+        raw = record.raw
+        if raw.get('document_id') is None or not raw.get('page') or (
+                raw.get('source_kind') not in ('ocr', 'transcription') and raw.get('page_class') not in _AUTO_VISUAL_CLASSES):
+            continue
+        key = (raw['document_id'], raw['page'])
+        if key not in have:
+            cited.setdefault(key, []).append(record.citation)
+    pages = list(cited)[:max(0, MAX_VISUAL_PAGES - len(visuals))]
+    if not pages:
+        return visuals
+    settings = get_settings()
+    if not any(model in visual_models(settings) for _, model in chat_chain(settings, 'answer')):
+        emit('visual_skipped', 'Page images of the retrieved scanned or figure pages were not attached: no answer model has a validated page-image route')
+        return visuals
+    try:
+        extra = await prepare_visual_pages(conn, [{'document_id': d, 'page': p} for d, p in pages], list({d for d, _ in pages}))
+    except VisualEvidenceError as error:
+        emit('visual_skipped', f'Page images of the retrieved scanned or figure pages were not attached: {error}')
+        return visuals
+    for packet in extra.values():
+        packet.update(auto_attached=True, cited_by=cited[(packet['document_id'], packet['physical_page'])])
+    emit('visual_sources', f'Attached {len(extra)} page image(s) of retrieved scanned, OCR-layer or figure pages',
+         sources=[visual_description(page) for page in extra.values()])
+    return {**visuals, **extra}
+
+
 def build_chat_graph(checkpointer=None) -> Any:
     async def route(state: ChatState) -> dict[str, Any]:
         msg = normalize_input(state.get("message", ""))
@@ -1562,6 +1607,7 @@ def build_chat_graph(checkpointer=None) -> Any:
         selected = bool(document_id or document_ids)
         found = state.get('retrieval') or await _retrieve(state)
         records = [RetrievedRecord(**r) for r in found['records']]
+        visuals = await _auto_visuals(conn, records, visuals)
         incomplete, unreadable, facts_d = found['incomplete'], found['unreadable'], found['facts']
         parsing_warnings, retrieval_warnings = found['parsing_warnings'], found['retrieval_warnings']
         cited_records = [r.citation for r in records] + (

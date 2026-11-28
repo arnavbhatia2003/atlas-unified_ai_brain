@@ -368,4 +368,14 @@ create table if not exists run_stages (
     calls integer, tokens bigint, cache_hit boolean not null default false, meta jsonb not null default '{}'::jsonb
 );
 create index if not exists run_stages_run on run_stages(run_id);
+
+-- One machine reading per page image, extractor, version and settings (D-05, WP-09); reprocessing reuses it.
+create table if not exists page_extractions (
+    id bigserial primary key, document_id bigint references document_parses(id) on delete set null, page int not null,
+    page_image_sha256 text not null, extractor text not null, model text not null, version text not null,
+    settings_hash text not null, text text not null, layout jsonb not null default '[]'::jsonb,
+    tables jsonb not null default '[]'::jsonb, confidence double precision, warnings jsonb not null default '[]'::jsonb,
+    created_at timestamptz not null default now(),
+    unique (page_image_sha256, extractor, version, settings_hash)
+);
 create index if not exists run_stages_stage_time on run_stages(stage,started_at);

@@ -218,7 +218,7 @@ def _check_credential(state, provider, model):
 
 
 async def _reserve_calls(requests, estimates=None, *, provider='google_genai', kind='chat'):
-    if provider not in ('google_genai','nvidia') or kind not in ('chat','embedding','rerank'):
+    if provider not in ('google_genai','nvidia') or kind not in ('chat','embedding','rerank','parse','ocr','transcription'):
         raise ValueError('Unknown provider or inference kind')
     state = _current.get()
     _check_credential(state, provider, requests[0][0])
