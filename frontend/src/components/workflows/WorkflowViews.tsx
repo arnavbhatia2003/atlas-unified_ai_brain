@@ -43,7 +43,7 @@ export function RcaReportView({ result }: { result: RcaResult }) {
       {hypotheses.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
-            Hypotheses for review · scores are heuristics, not probabilities
+            Hypotheses, not a diagnosis
           </p>
           <div className="divide-y divide-border/60 rounded-xl border border-border/60">
             {hypotheses.map((h, i) => (
@@ -66,17 +66,38 @@ export function RcaReportView({ result }: { result: RcaResult }) {
   )
 }
 
-function HypothesisRow({ h }: { h: Hypothesis }) {
+/** One hypothesis: its cause, heuristic score and claims, each checked against its cited source or labelled inference. */
+export function HypothesisRow({ h }: { h: Hypothesis }) {
   const tone = confidenceTone(h.confidence)
   return (
     <div className="px-4 py-3">
       <div className="flex items-start justify-between gap-3">
         <h4 className="text-sm font-semibold">{h.cause}</h4>
-        <Badge variant={tone === 'neutral' ? 'neutral' : tone} className="font-mono">
-          {h.confidence.toFixed(2)}
+        <Badge
+          variant={tone === 'neutral' ? 'neutral' : tone}
+          className="font-mono"
+          title="Heuristic score, not a probability"
+        >
+          {h.confidence.toFixed(2)} · heuristic score, not a probability
         </Badge>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">{h.explanation}</p>
+      {h.explanation && <p className="mt-1 text-sm text-muted-foreground">{h.explanation}</p>}
+      {h.claims && h.claims.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {h.claims.map((c, i) => (
+            <li key={i} className="text-sm">
+              <Badge variant={c.status === 'supported' ? 'verified' : 'review'} className="mr-1.5">
+                {c.status === 'supported' ? 'Checked against source' : 'Inference'}
+              </Badge>
+              {c.text}{' '}
+              <span className="font-mono text-xs text-muted-foreground">
+                {[...new Set(c.support.map((s) => s.citation))].map((s) => `[${s}]`).join(' ')}
+              </span>
+              {c.reason && <p className="text-xs text-muted-foreground">{c.reason}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
       {h.evidence.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {h.evidence.map((e, i) => (

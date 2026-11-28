@@ -7,13 +7,17 @@ A controlled 4-stage graph over the operational knowledge graph:
 - resolve_asset:  canonical mention resolution (no LLM). Unknown -> stop, flagged.
 - gather_evidence: recursive-CTE walk (Asset->Failure->Cause->Rule) + facts +
                    neighborhood. Pure SQL, no LLM.
-- reason:         exactly ONE structured LLM call producing ranked hypotheses with
-                  cited evidence + confidence + contradictions. Skipped entirely
+- reason:         ONE structured LLM call producing ranked hypotheses made of
+                  claims that select evidence-span IDs (record fields and passages
+                  of manuals that name the asset's identifiers). Each claim then
+                  passes the chat deterministic gate and isolated model check; a
+                  failed claim is labelled "inference" (WP-19). Skipped entirely
                   when the graph holds no failure evidence (grounding: say so
                   plainly instead of inventing a cause).
 - assemble:       finalize the grounded result (+ evidence provenance).
 
-Cost per run: ~1 LLM call (0 if no failure evidence). Per-stage SSE status via
+Cost per run: one draft, one check per claim and one manual search (0 calls if no
+failure evidence). Per-stage SSE status via
 ``emit``. The LLM reasoner is injectable so tests can assert structure without
 depending on model wording.
 """
@@ -22,6 +26,7 @@ from __future__ import annotations
 
 import json
 import operator
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, aclosing
 from typing import Annotated, Any, TypedDict
@@ -41,7 +46,8 @@ from app.config import chat_chain, get_settings, uses_fake_models
 from .base import emit, pooled, run_durable, sse
 from . import rubrics
 from .resolve_mention import resolve_mention
-from .retrieval import asset_facts, graph_neighborhood, save_workflow_run
+from .retrieval import (_identifier_patterns, _loads, asset_facts, asset_records, document_search, graph_neighborhood,
+                        record_fields, save_workflow_run)
 
 _graph_store = GraphStore()
 
@@ -87,23 +93,71 @@ async def _upstream_failures(conn: Any, uid: str) -> list[dict[str, Any]]:
     return out
 
 
+_DOCUMENT_PASSAGES = 6
+
+
+async def _evidence_passages(conn: Any, uid: str, chain: list[dict[str, Any]], upstream: list[dict[str, Any]],
+                             question: str) -> dict[str, str]:
+    """WP-19 evidence: quotable fields of the asset's records and of each cited failure, work-order and upstream
+    record, plus passages from manuals linked to the asset. A manual is linked when its text names an identifier
+    (a token with an upper-case letter and a digit, case and separators kept) from the asset's own record fields."""
+    items = [r.get("metadata") or {} for r in chain
+             if r.get("relation_type") in (RelationType.HAS_FAILURE.value, RelationType.HAS_WORK_ORDER.value)] + list(upstream)
+    cited = list(dict.fromkeys(str(m["citation"]) for m in items if m.get("citation")))
+    passages: dict[str, str] = {}
+    own: dict[str, str] = {}
+    for record in await asset_records(conn, uid, k=20):
+        own.update(record.raw["record_fields"])
+    for r in await conn.fetch("select record_id, raw_json from source_records where record_id = any($1::text[])", cited):
+        passages.update(record_fields(r["record_id"], _loads(r["raw_json"])))
+    passages.update(own)
+    values = " ".join(t for key, text in own.items() if not key.endswith("#record_id")
+                      for t in text.split(": ", 1)[-1].split() if re.search("[A-Z]", t))
+    patterns = list(_identifier_patterns(values).values())
+    documents = [r["document_id"] for r in await conn.fetch(
+        "select document_id from document_chunks where text ~ any($1::text[]) group by document_id "
+        "order by count(*) desc, document_id limit 8", patterns)] if patterns else []
+    if documents:
+        query = " ".join([question, *(str(m.get(k) or "") for m in items for k in ("component", "observation"))]).strip()
+        found = await document_search(conn, query or "failure", document_ids=documents, k=_DOCUMENT_PASSAGES)
+        # A short manual comes back whole; keep the passages sharing most query words (stable order otherwise).
+        terms = set(re.findall(r"[a-z0-9]{4,}", query.casefold()))
+        for r in sorted(found, key=lambda r: -sum(t in r.text.casefold() for t in terms))[:_DOCUMENT_PASSAGES]:
+            passages[r.citation] = r.text
+    return passages
+
+
+def _passages(evidence: dict[str, Any]) -> dict[str, str]:
+    """Quotable evidence: stored record fields and manual passages. A cited record whose fields were not found is
+    quotable by the verbatim source text its operational edge carries."""
+    passages = dict(evidence.get("passages") or {})
+    for group in ("observed_failures", "maintenance_history", "upstream_failures"):
+        for item in evidence.get(group) or []:
+            cite, detail = str(item.get("citation") or ""), str(item.get("detail") or "")
+            if cite and detail and cite not in passages and not any(k.startswith(cite + "#") for k in passages):
+                passages[cite] = detail
+    return passages
+
+
+def _source_of(citation: str) -> str:
+    """The record ID of a record-field citation, or the passage citation itself."""
+    return citation.rpartition("#")[0] if "#" in citation and not citation.startswith("PDF:") else citation
+
+
 # --- structured LLM output -------------------------------------------------
+class RCAClaim(BaseModel):
+    text: str = Field(min_length=1, max_length=600, description="one statement the selected spans state")
+    evidence: list[str] = Field(min_length=1, max_length=6, description="evidence-span IDs that state this claim")
+
+
 class Hypothesis(BaseModel):
-    cause: str = Field(description="the candidate root cause")
-    explanation: str = Field(description="why the evidence supports this cause")
-    evidence: list[str] = Field(
-        default_factory=list, description="citation ids (e.g. node/record ids) used"
-    )
+    cause: str = Field(min_length=1, max_length=300, description="the candidate root cause")
+    claims: list[RCAClaim] = Field(min_length=1, max_length=6)
     confidence: float = Field(ge=0, le=1, description="0..1 heuristic strength given ONLY the evidence; not a probability")
 
 
 class RCAReport(BaseModel):
-    summary: str
-    hypotheses: list[Hypothesis] = Field(default_factory=list)
-    contradictions: list[str] = Field(
-        default_factory=list, description="conflicting/unresolved evidence, stated explicitly"
-    )
-    unresolved: list[str] = Field(default_factory=list)
+    hypotheses: list[Hypothesis] = Field(min_length=1, max_length=5)
 
 
 _SYSTEM = rubrics.RCA
@@ -161,10 +215,8 @@ def _format_evidence(evidence: dict[str, Any]) -> str:
 _JSON_SHAPE = (
     '\n\nRespond with ONLY a JSON object (no prose, no markdown fences) of exactly '
     'this shape:\n'
-    '{"summary": "one-paragraph synthesis", '
-    '"hypotheses": [{"cause": "the root cause", "explanation": "why the observed '
-    'symptoms point to it", "evidence": ["citation id(s)"], "confidence": 0.0-1.0}], '
-    '"contradictions": ["..."], "unresolved": ["..."]}'
+    '{"hypotheses": [{"cause": "the candidate root cause", "claims": [{"text": "one '
+    'statement the selected spans state", "evidence": ["span ID(s)"]}], "confidence": 0.0-1.0}]}'
 )
 
 
@@ -177,6 +229,7 @@ def _known_citations(evidence: dict[str, Any]) -> set[str]:
     for row in evidence.get("causal_chain") or []:
         for key in ("source_id", "target_id"):
             if row.get(key): known.add(str(row[key]))
+    known |= {_source_of(c) for c in evidence.get("passages") or {}}
     return known
 
 
@@ -239,19 +292,37 @@ def _calibrate_confidence(
     return report
 
 
+def _manual(evidence: dict[str, Any], error_type: str | None) -> dict[str, Any]:
+    failures = evidence.get("observed_failures") or []
+    return {
+        "generation_mode": "manual_evidence", "error_type": error_type,
+        "summary": (
+            "A checked analysis could not be produced this run; the observed "
+            "failures are listed below for manual review."
+        ),
+        "hypotheses": [],
+        "contradictions": [],
+        "unresolved": [
+            f"[{f.get('citation')}] {f.get('detail') or f.get('observation')}"
+            for f in failures
+        ],
+    }
+
+
 async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, Any]:
-    # Request constrained JSON, then apply the workflow's evidence checks.
+    """One draft: hypotheses made of claims that select evidence-span IDs. The server copies each span's literal quote."""
+    from app.services.evidence import evidence_spans
     # An empty question is NOT an assertion that the asset failed; it simply asks
     # to diagnose whatever failures are linked (this node only runs when failure
     # evidence exists — otherwise RCA says so and skips the LLM).
     q = question.strip() or "Infer the most likely root cause of each observed failure."
-    human = f"{_format_evidence(evidence)}\n\nTask: {q}{_JSON_SHAPE}"
-    known = _known_citations(evidence)
+    spans = evidence_spans(_passages(evidence))
+    if not spans:
+        return _manual(evidence, "NoEvidenceSpans")
+    listing = json.dumps([{"id": id, "source": s["citation"], "text": s["quote"]} for id, s in spans.items()], ensure_ascii=False)
+    human = f"{_format_evidence(evidence)}\n\nEvidence spans (claims cite only these IDs):\n{listing}\n\nTask: {q}{_JSON_SHAPE}"
     schema = RCAReport.model_json_schema()
-    if known:
-        schema["$defs"]["Hypothesis"]["properties"]["evidence"]["items"]["enum"] = sorted(known)
-    data: dict[str, Any] | None = None
-    error_type = None
+    schema["$defs"]["RCAClaim"]["properties"]["evidence"]["items"]["enum"] = sorted(spans)
     try:
         model = resilient(get_answer_model())
         raw = await model.ainvoke(
@@ -260,30 +331,43 @@ async def _default_reason(question: str, evidence: dict[str, Any]) -> dict[str, 
         )
         if completion_exhausted(raw):
             raise ValueError("Truncated workflow output")
-        data = RCAReport.model_validate_json(_text_of(raw)).model_dump()
-        for hypothesis in data["hypotheses"]:
-            ids = hypothesis["evidence"]
-            if not ids or any(c not in known for c in ids):
-                data = None
-                raise ValueError("Hypothesis has no valid evidence citation")
-    except Exception as exc:
-        error_type = type(exc).__name__
-    if not data:
-        failures = evidence.get("observed_failures") or []
-        return {
-            "generation_mode": "manual_evidence", "error_type": error_type,
-            "summary": (
-                "A structured analysis could not be produced this run; the observed "
-                "failures are listed below for manual review."
-            ),
-            "hypotheses": [],
-            "contradictions": [],
-            "unresolved": [
-                f"[{f.get('citation')}] {f.get('detail') or f.get('observation')}"
-                for f in failures
-            ],
-        }
-    return {**data, "generation_mode": "llm"}
+        data = RCAReport.model_validate_json(_text_of(raw))
+        hypotheses = [{"cause": h.cause, "confidence": h.confidence, "claims": [
+            {"text": c.text, "evidence": list(dict.fromkeys(c.evidence)),
+             "support": [{"citation": spans[id]["citation"], "quote": spans[id]["quote"]} for id in dict.fromkeys(c.evidence)]}
+            for c in h.claims]} for h in data.hypotheses]
+    except Exception as exc:  # An unknown span ID is a KeyError: the draft is not shown.
+        return _manual(evidence, type(exc).__name__)
+    return {"generation_mode": "llm", "hypotheses": hypotheses, "contradictions": [], "unresolved": []}
+
+
+async def _check_hypotheses(report: dict[str, Any], evidence: dict[str, Any]) -> dict[str, Any]:
+    """D-14: every claim runs the chat deterministic gate and isolated model support check. A claim that fails, or
+    that joins an asset record and a manual in one statement, stays visible labelled "inference"."""
+    from . import chat
+    claims = [c for h in report.get("hypotheses") or [] for c in h.get("claims") or []]
+    if not claims:
+        return report
+    passages = _passages(evidence)
+    mixed = {n for n, c in enumerate(claims) if len({s["citation"].startswith("PDF:") for s in c["support"]}) > 1}
+    checked = [n for n in range(len(claims)) if n not in mixed]
+    try:
+        issues = await chat._check_claim_support([{"text": claims[n]["text"], "support": claims[n]["support"]} for n in checked], passages)
+    except Exception as exc:  # Unchecked text is never shown; a RunWaiting (BaseException) still suspends the run.
+        return _manual(evidence, type(exc).__name__)
+    errors = {checked[i["claim"]]: i["error"] for i in issues}
+    errors |= dict.fromkeys(mixed, "Joins an asset record and a manual in one statement; the link between them is inference")
+    for n, claim in enumerate(claims):
+        claim["status"] = "inference" if n in errors else "supported"
+        if n in errors:
+            claim["reason"] = errors[n]
+    for h in report["hypotheses"]:
+        h["evidence"] = sorted({_source_of(s["citation"]) for c in h["claims"] if c["status"] == "supported" for s in c["support"]})
+    supported = sum(c["status"] == "supported" for c in claims)
+    report["sources"] = {s["citation"]: passages[s["citation"]] for c in claims for s in c["support"]}
+    report["summary"] = (f"{len(report['hypotheses'])} hypothesis(es) for review, not a diagnosis. {supported} of {len(claims)} "
+                         "claims passed the source checks; the rest are labelled inference.")
+    return report
 
 
 # --- graph state -----------------------------------------------------------
@@ -298,6 +382,7 @@ class RCAState(TypedDict, total=False):
     neighborhood: list[dict[str, Any]]
     upstream: list[dict[str, Any]]
     has_failure_evidence: bool
+    passages: dict[str, str]
     report: dict[str, Any] | None
     stages: Annotated[list[str], operator.add]
     result: dict[str, Any] | None
@@ -333,6 +418,8 @@ def build_rca_graph(reasoner: Reasoner = _default_reason, checkpointer=None) -> 
         has_failure = any(
             row["relation_type"] in _FAILURE_RELATIONS for row in chain
         )
+        # Record fields and manual passages; no search (so no model call) without failure evidence.
+        passages = await _evidence_passages(conn, uid, chain, upstream, state.get("question") or "") if has_failure else {}
         emit(
             "gather",
             f"Gathering evidence: {len(chain)} causal-chain hop(s), "
@@ -347,6 +434,7 @@ def build_rca_graph(reasoner: Reasoner = _default_reason, checkpointer=None) -> 
             "neighborhood": neighborhood,
             "upstream": upstream,
             "has_failure_evidence": has_failure,
+            "passages": passages,
         }
 
     async def reason(state: RCAState) -> dict[str, Any]:
@@ -407,8 +495,10 @@ def build_rca_graph(reasoner: Reasoner = _default_reason, checkpointer=None) -> 
             # Full walk kept for any seeded/extracted failure->cause->rule links
             # (rendered when present) and for downstream/structural consumers.
             "causal_chain": state.get("chain") or [],
+            "passages": state.get("passages") or {},
         }
         report = await reasoner(state.get("question", ""), evidence)
+        report = await _check_hypotheses(report, evidence)
         # Bound heuristic scores by available evidence; they are not calibrated probabilities.
         report = _calibrate_confidence(report, evidence)
         emit(
@@ -420,16 +510,17 @@ def build_rca_graph(reasoner: Reasoner = _default_reason, checkpointer=None) -> 
     async def assemble(state: RCAState) -> dict[str, Any]:
         uid = state.get("unified_id")
         if uid is None:
+            resolution = state.get("resolution") or {}
+            candidates = [f"{m.get('asset_name') or m['unified_id']} ({m['unified_id']})" for m in resolution.get("matches") or []]
+            ask = (" Which asset did you mean? Candidates: " + "; ".join(candidates[:5]) if candidates
+                   else " Check the tag, serial number or name and try again.")
             result = {
                 "resolved": False,
                 "asset": None,
-                "resolution": state.get("resolution"),
+                "resolution": resolution,
                 "report": None,
                 "evidence_from": "index",
-                "message": (
-                    state.get("resolution", {}).get("reason")
-                    or "Could not resolve the asset from available evidence."
-                ),
+                "message": (resolution.get("reason") or "Could not resolve the asset from available evidence.") + ask,
             }
         else:
             result = {

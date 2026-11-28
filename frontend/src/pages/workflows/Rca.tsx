@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, History, Loader2, Play, Square } from 'lucide-react'
 
-import { HistoryDialog } from '@/components/workflows/WorkflowViews'
+import { HistoryDialog, HypothesisRow } from '@/components/workflows/WorkflowViews'
 import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { useAnswerRun } from '@/lib/useAnswerRun'
 import { cn } from '@/lib/utils'
-import type { Hypothesis, RcaResult } from '@/lib/types'
+import type { RcaResult } from '@/lib/types'
 
 const STAGES = ['resolve', 'gather', 'reason', 'complete'] as const
 const STAGE_LABEL: Record<string, string> = {
@@ -17,12 +17,6 @@ const STAGE_LABEL: Record<string, string> = {
   gather: 'Evidence assembly',
   reason: 'Hypothesis scoring',
   complete: 'Final chain',
-}
-
-function confidenceTone(c: number): 'verified' | 'review' | 'neutral' {
-  if (c >= 0.7) return 'verified'
-  if (c >= 0.4) return 'review'
-  return 'neutral'
 }
 
 export function Rca() {
@@ -154,7 +148,7 @@ export function Rca() {
           {/* Hypotheses */}
           <Card className="py-5">
             <div className="flex items-center justify-between px-5">
-              <h2 className="text-base font-semibold">Evidence-backed hypotheses</h2>
+              <h2 className="text-base font-semibold">Hypotheses, not a diagnosis</h2>
               {streaming && (
                 <span className="flex items-center gap-1.5 text-xs font-medium text-primary">
                   <StatusDot className="motion-safe:animate-pulse" />
@@ -223,30 +217,6 @@ export function Rca() {
         </div>
       )}
     </>
-  )
-}
-
-function HypothesisRow({ h }: { h: Hypothesis }) {
-  const tone = confidenceTone(h.confidence)
-  return (
-    <div className="px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="text-sm font-semibold">{h.cause}</h3>
-        <Badge variant={tone === 'neutral' ? 'neutral' : tone} className="font-mono">
-          {h.confidence.toFixed(2)}
-        </Badge>
-      </div>
-      <p className="mt-1 text-sm text-muted-foreground">{h.explanation}</p>
-      {h.evidence.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {h.evidence.map((e, i) => (
-            <Badge key={i} variant="linked" className="font-mono">
-              {e}
-            </Badge>
-          ))}
-        </div>
-      )}
-    </div>
   )
 }
 

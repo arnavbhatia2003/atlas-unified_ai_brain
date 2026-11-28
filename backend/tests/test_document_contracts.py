@@ -406,9 +406,9 @@ def test_rca_cannot_accept_a_fabricated_model_citation(monkeypatch):
     from app.workflows import rca
     class Model:
         async def ainvoke(self, *args, **kwargs):
-            allowed = kwargs["response_format"]["json_schema"]["schema"]["$defs"]["Hypothesis"]["properties"]["evidence"]["items"]["enum"]
-            assert allowed == ["INC-1"]
-            return SimpleNamespace(content=json.dumps({"summary":"Alarm", "hypotheses":[{"cause":"Imbalance", "explanation":"Possible", "evidence":["FAKE-1"], "confidence":0.6}], "contradictions":[], "unresolved":[]}))
+            allowed = kwargs["response_format"]["json_schema"]["schema"]["$defs"]["RCAClaim"]["properties"]["evidence"]["items"]["enum"]
+            assert len(allowed) == 1 and allowed[0].startswith("E")  # The one span of INC-1's text.
+            return SimpleNamespace(content=json.dumps({"hypotheses":[{"cause":"Imbalance", "claims":[{"text":"Alarm", "evidence":["FAKE-1"]}], "confidence":0.6}]}))
     monkeypatch.setattr(rca, "get_answer_model", lambda:Model())
     monkeypatch.setattr(rca, "resilient", lambda m:m)
     result=asyncio.run(rca._default_reason("Analyze", {"observed_failures":[{"citation":"INC-1", "detail":"Alarm"}]}))

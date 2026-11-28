@@ -200,9 +200,17 @@ export interface AssetFacts {
   source_records: string[]
 }
 
+export interface RcaClaim {
+  text: string
+  support: { citation: string; quote: string }[]
+  status?: 'supported' | 'inference'
+  reason?: string
+}
+
 export interface Hypothesis {
   cause: string
-  explanation: string
+  explanation?: string // reports stored before WP-19
+  claims?: RcaClaim[]
   evidence: string[]
   confidence: number
 }
@@ -210,6 +218,7 @@ export interface Hypothesis {
 export interface RcaReport {
   generation_mode?: 'llm' | 'manual_evidence' | 'no_evidence'
   summary: string
+  sources?: Record<string, string>
   hypotheses: Hypothesis[]
   contradictions: string[]
   unresolved: string[]
