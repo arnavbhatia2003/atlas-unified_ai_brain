@@ -1,0 +1,12 @@
+﻿
+=================================== ERRORS ====================================
+________________ ERROR collecting tests/test_mixed_sources.py _________________
+ImportError while importing test module 
+'C:\Users\there\Downloads\atlas\backend\tests\test_mixed_sources.py'.
+E   ImportError: cannot import name 'record_fields' from 'app.workflows.retrieval' 
+(C:\Users\there\Downloads\atlas\backend\app\workflows\retrieval.py)
+ERROR tests/test_mixed_sources.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 3.70s
+
+

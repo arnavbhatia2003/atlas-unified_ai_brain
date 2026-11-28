@@ -666,6 +666,42 @@ def record_passage(semantic_text: str | None, raw: dict[str, Any]) -> str:
     return (semantic_text or "") + "\n" + json.dumps(quotable_record(raw), ensure_ascii=False, sort_keys=True)
 
 
+def record_fields(record_id: str, raw: dict[str, Any]) -> dict[str, str]:
+    """Record-field spans (WP-18): one quotable passage per stored source field, keyed `record_id#field`.
+
+    The text is the field name and its stored value, so a quote is checked against that field alone; the joined
+    semantic text and model-written fields (G5) are never quotable. Document citations never contain '#'.
+    """
+    from app.services.doc_extract import quotable_record
+    fields = quotable_record(raw) if isinstance(raw, dict) else {}
+    return {f"{record_id}#{field}": f"{field}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True)}"
+            for field, value in fields.items() if value is not None and value != ""}
+
+
+def _record_evidence(r: Any, *, similarity: float = 0.0, retrieval_method: str = "hybrid_rrf", patterns: dict[str, str] | None = None,
+                     **raw_extra: Any) -> RetrievedRecord:
+    from app.services.doc_extract import derived_fields
+    raw = _loads(r["raw_json"])
+    return RetrievedRecord(
+        citation=r["record_id"], unified_id=r["unified_id"], system=r["system"], text=record_passage(r["semantic_text"], raw),
+        similarity=round(similarity, 4),
+        raw={"source_record": raw, "source_revision_sha256": text_hash(json.dumps(raw, sort_keys=True, ensure_ascii=False)),
+             "retrieval_method": retrieval_method, "evidence_kind": "record", "record_fields": record_fields(r["record_id"], raw),
+             "derived_fields_not_quotable": derived_fields(raw),
+             "matched_identifiers": _matched_identifiers(record_passage(r["semantic_text"], raw), patterns or {}), **raw_extra},
+    )
+
+
+async def asset_records(conn: asyncpg.Connection, unified_id: str, k: int = 8) -> list[RetrievedRecord]:
+    """The source records linked to one resolved canonical asset, as record-field evidence (WP-18)."""
+    rows = await conn.fetch("""
+        select sr.record_id, sr.system, sr.semantic_text, sr.raw_json, asr.unified_id
+        from asset_source_records asr join source_records sr on sr.id = asr.source_record_id
+        where asr.unified_id = $1 order by sr.id limit $2
+    """, unified_id, k)
+    return [_record_evidence(r, similarity=1.0, retrieval_method="resolved_asset") for r in rows]
+
+
 def _matched_identifiers(text: str, patterns: dict[str, str]) -> list[str]:
     return [token for token, pattern in patterns.items() if re.search(pattern, text)]
 
@@ -794,23 +830,10 @@ async def hybrid_search(
     # Keep literal candidates in a bounded reservation after reranking.
     final_ids = _literal_first([*final_ids, *pool], exact_ids, k)
 
-    out: list[RetrievedRecord] = []
-    for rid in final_ids:
-        r = rec_by_id[rid]
-        from app.services.doc_extract import derived_fields
-        raw = _loads(r["raw_json"])
-        out.append(
-            RetrievedRecord(
-                citation=r["record_id"], unified_id=r["unified_id"],
-                system=r["system"], text=record_passage(r["semantic_text"], raw),
-                similarity=round(sim_by_id.get(rid, 0.0), 4),
-                raw={"source_record": raw, "source_revision_sha256":text_hash(json.dumps(raw, sort_keys=True, ensure_ascii=False)), "retrieval_method": "hybrid_rrf",
-                     "derived_fields_not_quotable": derived_fields(raw),
-                     "matched_identifiers": _matched_identifiers(record_passage(r["semantic_text"], raw), patterns),
-                     "vector_search_used": literal is not None, "reranker_used": reranker_used,
-                     "retrieval_warnings": retrieval_warnings},
-            )
-        )
+    out: list[RetrievedRecord] = [
+        _record_evidence(rec_by_id[rid], similarity=sim_by_id.get(rid, 0.0), patterns=patterns,
+                         vector_search_used=literal is not None, reranker_used=reranker_used, retrieval_warnings=retrieval_warnings)
+        for rid in final_ids]
     # Append the single most relevant OKF bundle as consolidated context.
     if bundle_rows:
         b = bundle_rows[0]

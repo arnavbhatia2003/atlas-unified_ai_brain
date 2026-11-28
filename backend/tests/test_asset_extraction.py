@@ -98,7 +98,7 @@ def test_asset_lookup_passages_exclude_model_written_fields(monkeypatch):
             await conn.execute("insert into asset_source_records(unified_id,source_record_id,confidence,method) values($1,$2,1,'anchor')", uid, sid)
             state = await build_chat_graph().ainvoke({"conn": conn, "message": f"show me {serial}", "intent": "asset_lookup", "stages": []})
             assert state["result"]["intent"] == "asset_lookup"
-            assert "seal leak" in seen["__wp17:m1"] and CANARY not in seen["__wp17:m1"]
+            assert "seal leak" in seen["__wp17:m1#description"] and not any(CANARY in text for text in seen.values())
         finally:
             await transaction.rollback()
             await conn.close()

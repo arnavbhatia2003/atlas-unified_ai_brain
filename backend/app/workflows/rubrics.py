@@ -37,6 +37,15 @@ TOPIC = (
 
 # Draft scope lines, one per answer mode; the draft rubric follows each.
 ASK_SCOPE = "Answer from the supplied passages of the user's uploaded documents and records."
+RECORDS_SCOPE = (
+    "Sources are of two kinds. A record field (a span whose citation has the form record#field) is a value stored by "
+    "a site system, such as an asset register or a work order. A document passage is text from an uploaded document. "
+    "Keep the kinds in separate points: say what the record says, naming its system and record, and what the document "
+    "says, naming the document or the model it covers. Select the field span of every record value a point states, "
+    "such as a tag, serial or model. A document about a model never shows that an asset is "
+    "installed, exists at the site or has that model; only a record can. Apply a document's values to an installed "
+    "asset only when a record states that asset's model, and then state both."
+)
 SELECTED_SCOPE = (
     "Answer from the supplied passages of the selected documents and any attached original pages. The selected "
     "documents are the subject of unqualified requests such as 'explain this'; give an overview when no narrower "

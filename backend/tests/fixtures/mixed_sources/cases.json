@@ -1,0 +1,24 @@
+{
+  "note": "WP-18 development cases (K10 and mixed record-and-manual), authored by the implementation agent on 29 November 2026 before any live run. The records are synthetic site data; the manual is the public TI LM35 datasheet already uploaded (SNIS159H). Gold facts were checked against its page 4 recommended operating conditions. Not teacher gold.",
+  "systems": {
+    "eval site register": [
+      {"record_id": "reg-1", "asset_tag": "TT-4471", "serial_number": "SN-58213", "name": "Temperature transmitter TT-4471", "model": "LM35D", "location": "Cold store 2, rack B", "installed_on": "2025-03-14"},
+      {"record_id": "reg-2", "asset_tag": "TT-4472", "serial_number": "SN-58214", "name": "Temperature transmitter TT-4472", "model": "LM35CA", "location": "Boiler room", "installed_on": "2024-11-02"}
+    ],
+    "eval cmms": [
+      {"record_id": "wo-1", "asset_tag": "TT-4471", "description": "Calibration check of temperature transmitter TT-4471 completed; reading within tolerance", "status": "completed", "date": "2026-05-02"}
+    ]
+  },
+  "cases": [
+    {"id": "k10-record-fact", "scenario": "K10", "question": "Where is the asset with serial number SN-58213 installed, and what model is it?",
+     "expected": "answer", "citation_kinds": ["record"], "phrase_groups": [["cold store 2"], ["lm35d"]], "forbidden_phrases": ["boiler room"]},
+    {"id": "mixed-range-by-tag", "scenario": "C15", "question": "What operating temperature range does the datasheet give for the model of the installed sensor TT-4471?",
+     "expected": "answer", "citation_kinds": ["record", "document"], "phrase_groups": [["lm35d"], ["100"]],
+     "source_page_groups": {"ti-lm35.pdf": [[4, 5, 7, 8]]}},
+    {"id": "mixed-supply-by-serial", "scenario": "C15", "question": "What supply voltage range does the datasheet allow for the installed sensor with serial number SN-58214?",
+     "expected": "answer", "citation_kinds": ["record", "document"], "phrase_groups": [["lm35ca"], ["30"]],
+     "source_page_groups": {"ti-lm35.pdf": [[4]]}},
+    {"id": "manual-model-not-installed", "scenario": "C15", "question": "What is the serial number of the installed LM35A sensor?",
+     "expected": "abstain", "forbidden_phrases": ["sn-58213", "sn-58214"]}
+  ]
+}

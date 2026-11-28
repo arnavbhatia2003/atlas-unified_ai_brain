@@ -51,6 +51,7 @@ from .resolve_mention import resolve_mention
 from . import rubrics
 from .retrieval import (
     RetrievedRecord,
+    asset_records,
     document_search,
     asset_facts,
     get_okf_bundle,
@@ -343,6 +344,17 @@ _UNIT_AFTER = re.compile(rf'(?<![\w.]){_NUM}\s*(°[CF]|%|[A-Za-z]+)(?![A-Za-z])'
 _NUMBER_UNIT = re.compile(rf'{_NUM}[A-Za-z]+')  # "40V" or "112KT": a value and its unit, not an identifier.
 
 
+def _record_of(citation: str) -> str | None:
+    """The record ID of a record-field citation (record_id#field); None for a document passage (WP-18)."""
+    return citation.rpartition('#')[0] if '#' in citation else None
+
+
+def _cited_passages(citations, passages: dict) -> dict:
+    """The context of cited spans: each cited document passage, and every stored field of each cited record (WP-18)."""
+    records = {r for c in citations if (r := _record_of(c))}
+    return {key: text for key, text in passages.items() if key in citations or _record_of(key) in records}
+
+
 def _literal_issue(claim: dict, question: str = '', documents: dict | None = None, passages: dict | None = None) -> str | None:
     """D-11 deterministic gate before the model support check (WP-12).
 
@@ -358,7 +370,7 @@ def _literal_issue(claim: dict, question: str = '', documents: dict | None = Non
     if not support or any(s.get('kind') == 'visual' for s in support):
         return None
     cited = dict.fromkeys(s['citation'] for s in support)
-    source = ' '.join([*(s.get('quote', '') for s in support), *((passages or {}).get(c, '') for c in cited)])
+    source = ' '.join([*(s.get('quote', '') for s in support), *_cited_passages(cited, passages or {}).values()])
     recorded = ' '.join(json.dumps((documents or {}).get(c, ''), ensure_ascii=False) for c in cited)
     evidence = source + ' ' + recorded
     folded = evidence.casefold()
@@ -468,7 +480,7 @@ def _prepare_claim_checks(claims, passages, question, visuals, *, skip=(), docum
         schema = _ClaimChecks.model_json_schema()
         schema["$defs"]["_ClaimVerdict"]["properties"]["index"]["enum"] = [index]
         schema["properties"]["verdicts"]["minItems"] = schema["properties"]["verdicts"]["maxItems"] = 1
-        own = {key: passages[key] for key in sorted({s['citation'] for s in claim['support'] if s.get('kind') != 'visual'})}
+        own = dict(sorted(_cited_passages({s['citation'] for s in claim['support'] if s.get('kind') != 'visual'}, passages).items()))
         own_visuals = _claim_visuals(claim, visuals)
         verdict = schema["$defs"]["_ClaimVerdict"]
         if own_visuals:
@@ -492,8 +504,9 @@ def _prepare_claim_checks(claims, passages, question, visuals, *, skip=(), docum
             target["required"] = [*target["required"], field]
         schema["$defs"]["_RequiredFact"]["properties"]["evidence"]["items"]["enum"] = [*spans,*visuals]
         schema["$defs"]["_Premise"]["properties"]["evidence"]["items"]["enum"] = [*spans,*visuals]
-        source_data = {key:[{"id":id,"text":s["quote"]} for id,s in spans.items() if s["citation"] == key]
-                       for key in sorted(passages)}
+        # A record's field spans are listed together under its record ID, so the check sees the whole record (WP-18).
+        source_data = {key:[{"id":id,"text":s["quote"]} for id,s in spans.items() if (_record_of(s["citation"]) or s["citation"]) == key]
+                       for key in sorted({_record_of(key) or key for key in passages})}
         source_data.update({id:visual_description(page) for id,page in visuals.items()})
         messages = [SystemMessage(content=rubrics.COMPLETENESS), HumanMessage(content=json.dumps({"question":question,"passages":source_data,
               "claims":[{"index":i,"text":c["text"]} for i,c in enumerate(claims)]}, ensure_ascii=False))]
@@ -882,6 +895,10 @@ def _validate_claims(data: dict, passages: dict[str, str], visuals: dict[str,dic
             elif not normalized_quote(support.quote) or normalized_quote(support.quote) not in normalized_quote(passages[support.citation]):
                 issues.append({"claim": index, "citation": support.citation, "error": "Quote is absent from cited passage", "source_text": passages[support.citation]})
             handles.append(support.citation)
+        # WP-18: a record field ('#' in its citation) and a document never support one point together.
+        if len({isinstance(s, _VisualSupport) or '#' not in s.citation for s in claim.support}) > 1:
+            issues.append({'claim': index, 'error': 'A point cites both an asset record and a document. State what the '
+                           'record says and what the document says as separate points'})
         issue = _backstop_issue(claim.text, '\n\n'.join(
             passages.get(s.citation, '') for s in claim.support if not isinstance(s, _VisualSupport)))
         if issue:
@@ -1217,12 +1234,12 @@ async def _answer_from_bundle(
         answer = f"Canonical asset {uid}: {facts.asset_name if facts else 'not found'}. No linked source records support a generated description or diagnosis."
         answer_mode = 'computed'
     else:
-        from app.workflows.retrieval import _loads, record_passage
+        from app.workflows.retrieval import _loads, record_fields
         rows = await conn.fetch(
             "select record_id, semantic_text, raw_json from source_records where record_id = any($1::text[])", facts.source_records,
         )
-        # Model-written fields of document mentions stay out of quotable text (G5).
-        passages = {r["record_id"]: record_passage(r["semantic_text"], _loads(r["raw_json"])) for r in rows}
+        # One passage per stored field (WP-18); model-written fields of document mentions stay out (G5).
+        passages = {key: text for r in rows for key, text in record_fields(r["record_id"], _loads(r["raw_json"])).items()}
         answer = await _stream_grounded_answer(rubrics.ASSET_SCOPE, human, passages, question=message) if passages else ""
         answer_mode = "llm" if answer else "source_excerpts"
         if not answer:
@@ -1244,10 +1261,25 @@ async def _answer_from_bundle(
 
 def _sources_block(records: list[RetrievedRecord], facts: dict[str, Any] | None) -> str:
     return json.dumps({"asset_context_not_quotable": facts, "sources": [
-        {"citation": r.citation if not r.raw.get("derived") else None,
+        # A record names its system, record ID and revision; its fields are the record-field spans (WP-18).
+        {"kind": "record", "record": r.citation, "source_system": r.system, "revision": r.raw.get("source_revision_sha256"),
+         "fields": list(r.raw["record_fields"])} if "record_fields" in r.raw else
+        {"kind": "document" if not r.raw.get("derived") else "derived",
+         "citation": r.citation if not r.raw.get("derived") else None,
          "filename_or_system": r.system,
          "retrieval_context_not_quotable": r.text if r.raw.get("derived") else r.raw.get("retrieval_context", "")}
         for r in records]}, ensure_ascii=False)
+
+
+def _evidence_passages(records: list[RetrievedRecord]) -> dict[str, str]:
+    """Quotable text: each document passage, and each record's stored fields as separate spans (WP-18)."""
+    passages = {}
+    for r in records:
+        if "record_fields" in r.raw:
+            passages.update(r.raw["record_fields"])
+        elif not r.raw.get("derived"):
+            passages[r.citation] = r.text
+    return passages
 
 
 async def _contradictions(conn: Any, record_ids: list[str]) -> list[str]:
@@ -1393,6 +1425,10 @@ def build_chat_graph(checkpointer=None) -> Any:
             intent = "overview"
         elif _SUPERLATIVE_PAT.search(msg):
             intent = "asset_lookup"
+        elif intent == "asset_lookup":
+            # WP-18: a question about a named asset searches its records and the documents together; an explicit
+            # lookup, a graph request and the most-referenced asset keep the bundle answer.
+            intent = "ask"
         emit("route", f"Routing to '{intent}'", intent=intent)
         return {
             "stages": ["route"],
@@ -1480,9 +1516,23 @@ def build_chat_graph(checkpointer=None) -> Any:
         overview = state.get('overview') is True
         async with stage(None, 'chat', 'retrieve') as timeline:
             named_documents = []
+            resolved: list[str] = []
+            searched = {'documents': len(document_ids or [document_id]), 'record_systems': [], 'resolved_assets': []}
             if not selected:
                 catalog = await conn.fetch('select id,filename from document_parses order by id')
                 named_documents = [d for d in catalog if d['filename'].casefold() in query.casefold()]
+                # WP-18: each identifier in the question resolves through resolve_mention before any search.
+                hints = dict.fromkeys(h for h in [state.get('asset_hint'), *(t.rstrip('.:-_') for t in _ID_TOKEN.findall(message))] if h)
+                for hint in list(hints)[:4]:
+                    res = await resolve_mention(conn, hint)
+                    if res.asset and res.asset.unified_id not in resolved:
+                        resolved.append(res.asset.unified_id)
+                        emit('resolve', f"'{hint}' resolved to asset {res.asset.unified_id}; its records are searched", asset=res.asset.unified_id)
+                    elif res.matches:
+                        emit('resolve', f"'{hint}': {res.reason} Its records are not treated as this asset's records")
+                searched = {'documents': len(named_documents[:4]) or len(catalog),
+                            'record_systems': [r['name'] for r in await conn.fetch('select name from source_systems order by name')],
+                            'resolved_assets': resolved}
             if named_documents:
                 records = []
                 for d in named_documents[:4]:
@@ -1502,7 +1552,13 @@ def build_chat_graph(checkpointer=None) -> Any:
             if unreadable:
                 emit("coverage", "Answering from available text; pages without readable text: " + ", ".join(unreadable))
             if not selected:
-                records += await hybrid_search(conn, message, k=6)
+                seen = {r.citation for r in records}
+                for found in [*[r for uid in resolved for r in await asset_records(conn, uid)], *await hybrid_search(conn, message, k=6)]:
+                    if found.citation not in seen:
+                        seen.add(found.citation)
+                        records.append(found)
+                emit('searched', f"Searched {searched['documents']} document(s) and records from "
+                     f"{len(searched['record_systems'])} system(s)", **searched)
             if not records and not (state.get('visuals') or state.get('visual_pages')):
                 timeline.update(status='failed', error_class='retrieval_empty')
             elif any(r.raw.get("retrieval_warnings") for r in records):
@@ -1516,14 +1572,10 @@ def build_chat_graph(checkpointer=None) -> Any:
         retrieval_warnings = sorted({w for r in records for w in r.raw.get("retrieval_warnings", [])})
         for warning in retrieval_warnings:
             emit("retrieval_warning", warning)
-        facts = None
-        if not selected and state.get("asset_hint"):
-            res = await resolve_mention(conn, state["asset_hint"])
-            if res.asset:
-                facts = await asset_facts(conn, res.asset.unified_id)
+        facts = await asset_facts(conn, resolved[0]) if len(resolved) == 1 else None
         return {'records': [r.model_dump() for r in records], 'incomplete': incomplete, 'unreadable': unreadable,
                 'parsing_warnings': parsing_warnings, 'retrieval_warnings': retrieval_warnings,
-                'facts': facts.model_dump() if facts else None}
+                'facts': facts.model_dump() if facts else None, 'searched': searched}
 
     async def ask(state: ChatState) -> dict[str, Any]:
         conn = state["conn"]
@@ -1564,6 +1616,7 @@ def build_chat_graph(checkpointer=None) -> Any:
                 "contradictions": [],
                 "evidence_from": "index",
                 "answer_mode": "incomplete_evidence" if incomplete_sources else "no_sources",
+                "searched": found.get('searched'),
             }
             emit("complete", "Answer complete", result=result)
             return {"stages": ["ask"], "result": result}
@@ -1571,8 +1624,8 @@ def build_chat_graph(checkpointer=None) -> Any:
         emit("answer", "Answering from grounded sources")
         sources = _sources_block(records, facts_d)
         human = f"Sources:\n{sources}\n\nPrevious conversation (context for follow-ups, not source evidence):\n{json.dumps(state.get('history', []))}\n\nQuestion: {message}"
-        system = rubrics.SELECTED_SCOPE if selected else rubrics.ASK_SCOPE
-        passages = {r.citation: r.text for r in records if not r.raw.get("derived")}
+        system = rubrics.SELECTED_SCOPE if selected else rubrics.ASK_SCOPE + " " + rubrics.RECORDS_SCOPE
+        passages = _evidence_passages(records)
         documents = {r.citation: {'document': r.raw['filename'], 'physical_page': r.raw.get('page')} for r in records if r.raw.get('filename') and not r.raw.get('derived')}
         answer = await _stream_grounded_answer(system, human, passages, overview=selected and state.get('overview') is True, question=message,
                                                documents=documents, **({'visuals':visuals} if visuals else {}))
@@ -1609,6 +1662,7 @@ def build_chat_graph(checkpointer=None) -> Any:
             "parsing_warnings": parsing_warnings,
             "retrieval_warnings": retrieval_warnings,
             "retrieval_method": records[0].raw.get("retrieval_method", "hybrid") if records else "structured",
+            "searched": found.get('searched'),
         }
         emit("complete", "Answer complete", result=result)
         return {"stages": ["ask"], "result": result}

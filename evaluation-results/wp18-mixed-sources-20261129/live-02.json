@@ -1,0 +1,2971 @@
+{
+ "scope": "WP-18 development cases (synthetic records, public manual); automatic checks need human review",
+ "run_prefix": "eval-mixed-f391d31b",
+ "database": "postgres",
+ "caps": {
+  "nvidia": 43,
+  "google_genai": 20
+ },
+ "cases": [
+  {
+   "id": "k10-record-fact",
+   "scenario": "K10",
+   "question": "Where is the asset with serial number SN-58213 installed, and what model is it?",
+   "seconds": 17.9,
+   "grade": {
+    "automatic_checks_pass": true,
+    "checks": {
+     "completed": true,
+     "no_fallback": true,
+     "no_control_glyphs": true,
+     "generated_answer": true,
+     "valid_citations": true,
+     "citation_kinds": true,
+     "expected_pages": true,
+     "expected_phrases": true,
+     "no_forbidden_phrases": true
+    },
+    "used_citations": [
+     "eval site register:reg-1#serial_number",
+     "eval site register:reg-1#location",
+     "eval site register:reg-1#serial_number",
+     "eval site register:reg-1#model"
+    ],
+    "human_review_required": true
+   },
+   "first_failed_stage": {
+    "stage": "retrieve",
+    "item": null,
+    "error_class": "retrieval_degraded"
+   },
+   "calls": {
+    "nvidia": 8,
+    "google_genai": 0
+   },
+   "answer": "The asset with serial number SN-58213 is installed at Cold store 2, rack B. [eval site register:reg-1#serial_number] [eval site register:reg-1#location]\n\nIts model is LM35D. [eval site register:reg-1#serial_number] [eval site register:reg-1#model]\n\nSome pages have no readable text and cannot be searched: ti-msp430g2553-datasheet.pdf (pages 85, 86).\n\nSource extraction warnings: Detected pictures require visual/semantic review; diagram interpretation is not implemented; Layout, table structure and OCR unavailable; native text only; Native text only on selectable pages; remote Docling OCR on page(s) 25, 154, 156, 160, 170, 172, 174, 188, 195, 196, 197, 201, 224, 312, 316, 317, 326, 327, 328; verify OCR values against the original pages; Page 154: no native text reference; OCR fidelity needs visual review; Page 156: no native text reference; OCR fidelity needs visual review; Page 160: no native text reference; OCR fidelity needs visual review; Page 170: no native text reference; OCR fidelity needs visual review; Page 172: no native text reference; OCR fidelity needs visual review; Page 174: no native text reference; OCR fidelity needs visual review; Page 188: no native text reference; OCR fidelity needs visual review; Page 195: no native text reference; OCR fidelity needs visual review; Page 196: no native text reference; OCR fidelity needs visual review; Page 197: no native text reference; OCR fidelity needs visual review; Page 201: no native text reference; OCR fidelity needs visual review; Page 224: no native text reference; OCR fidelity needs visual review; Page 25: no native text reference; OCR fidelity needs visual review; Page 312: no native text reference; OCR fidelity needs visual review; Page 316: no native text reference; OCR fidelity needs visual review; Page 317: no native text reference; OCR fidelity needs visual review; Page 326: no native text reference; OCR fidelity needs visual review; Page 327: no native text reference; OCR fidelity needs visual review; Page 328: no native text reference; OCR fidelity needs visual review; Page(s) 18, 21, 27, 29, 38-39, 41, 43, 49, 60, 70, 72-74, 80, 88, 98, 109-110, 113, 126: figure content is visual; answers attach the page image; Some extracted text has undecodable or control glyphs; inspect the original pages\n\nRetrieval was degraded: PDF semantic index covers 5637/5828 passages; remaining passages use keywords",
+   "answer_mode": "llm",
+   "intent": "ask",
+   "searched": {
+    "documents": 34,
+    "record_systems": [
+     "eval cmms",
+     "eval site register"
+    ],
+    "resolved_assets": []
+   },
+   "claims": null,
+   "citations": [
+    "PDF:22:p58:c167",
+    "PDF:112:p279:c358",
+    "PDF:112:p280:c359",
+    "PDF:22:p38:c107",
+    "PDF:119:p34:c91",
+    "PDF:119:p9:c23",
+    "PDF:27:p14:c23",
+    "PDF:27:p15:c24",
+    "PDF:102:p23:c44",
+    "PDF:110:p1:c1",
+    "PDF:110:p2:c2",
+    "PDF:119:p9:c21",
+    "PDF:119:p10:c24",
+    "PDF:131:p65:c112",
+    "PDF:131:p60:c97",
+    "eval site register:reg-1",
+    "eval site register:reg-2",
+    "eval cmms:wo-1",
+    "okf:ua-eeec5eaaeacc7a67"
+   ],
+   "events": [
+    {
+     "step": "route",
+     "message": "Routing to 'ask'",
+     "intent": "ask"
+    },
+    {
+     "step": "retrieve",
+     "message": "Hybrid search (vector + keyword + OKF bundles) with reranking"
+    },
+    {
+     "step": "coverage",
+     "message": "Answering from available text; pages without readable text: ti-msp430g2553-datasheet.pdf (pages 85, 86)"
+    },
+    {
+     "step": "searched",
+     "message": "Searched 34 document(s) and records from 2 system(s)",
+     "documents": 34,
+     "record_systems": [
+      "eval cmms",
+      "eval site register"
+     ],
+     "resolved_assets": []
+    },
+    {
+     "step": "retrieved",
+     "message": "Retrieved 19 passages or asset records",
+     "sources": [
+      "PDF:22:p58:c167",
+      "PDF:112:p279:c358",
+      "PDF:112:p280:c359",
+      "PDF:22:p38:c107",
+      "PDF:119:p34:c91",
+      "PDF:119:p9:c23",
+      "PDF:27:p14:c23",
+      "PDF:27:p15:c24",
+      "PDF:102:p23:c44",
+      "PDF:110:p1:c1",
+      "PDF:110:p2:c2",
+      "PDF:119:p9:c21",
+      "PDF:119:p10:c24",
+      "PDF:131:p65:c112",
+      "PDF:131:p60:c97",
+      "eval site register:reg-1",
+      "eval site register:reg-2",
+      "eval cmms:wo-1",
+      "okf:ua-eeec5eaaeacc7a67"
+     ],
+     "retrieval_seconds": 7.79,
+     "shortlist": [
+      {
+       "citation": "PDF:22:p58:c167",
+       "score": 0.18183011347352696,
+       "source_sha256": "e8b352a063e2e80e97e5375e431140e977628f4c21521aab408d2d93ce1abcaa",
+       "parser_version": "legacy",
+       "index_version": "legacy:e8b352a063e2e80e97e5375e431140e977628f4c21521aab408d2d93ce1abcaa",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:112:p279:c358",
+       "score": 0.14755941814749418,
+       "source_sha256": "5563218d1e47166a5709d4d3072714c75fe928db0c14c37e1ee6b65c4df3c811",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "e37099e61b031956266ed7631b7d4502f515a29084c5b62d26b3347306cebd8f",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:112:p280:c359",
+       "score": 0.0,
+       "source_sha256": "5563218d1e47166a5709d4d3072714c75fe928db0c14c37e1ee6b65c4df3c811",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "e37099e61b031956266ed7631b7d4502f515a29084c5b62d26b3347306cebd8f",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:22:p38:c107",
+       "score": 0.1497990855889999,
+       "source_sha256": "e8b352a063e2e80e97e5375e431140e977628f4c21521aab408d2d93ce1abcaa",
+       "parser_version": "legacy",
+       "index_version": "legacy:e8b352a063e2e80e97e5375e431140e977628f4c21521aab408d2d93ce1abcaa",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:119:p34:c91",
+       "score": 0.01940918519910401,
+       "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "145e4f6d2aaa7933209dbc1011d9cbad8e11f1bca79e53435d3a554ced5c06a9",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:119:p9:c23",
+       "score": 0.16330619440911487,
+       "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "145e4f6d2aaa7933209dbc1011d9cbad8e11f1bca79e53435d3a554ced5c06a9",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:27:p14:c23",
+       "score": 0.14883732899922864,
+       "source_sha256": "a3395ebbbbb8de981f78c8408a904e6eedb88d795d29915ac469f8dfc2cb8589",
+       "parser_version": "legacy",
+       "index_version": "legacy:a3395ebbbbb8de981f78c8408a904e6eedb88d795d29915ac469f8dfc2cb8589",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:27:p15:c24",
+       "score": 0.0,
+       "source_sha256": "a3395ebbbbb8de981f78c8408a904e6eedb88d795d29915ac469f8dfc2cb8589",
+       "parser_version": "legacy",
+       "index_version": "legacy:a3395ebbbbb8de981f78c8408a904e6eedb88d795d29915ac469f8dfc2cb8589",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p23:c44",
+       "score": 0.1506596737760808,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:110:p1:c1",
+       "score": 0.14876974986302727,
+       "source_sha256": "838938bfbde240ad69b8c3661a276248b650ed8d1cd813d73bba497c00e04dd0",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "1d00e3acfbc0a724dad5e5713e8382bd038da2d56557b4e81f471e5df847b4b1",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:110:p2:c2",
+       "score": 0.0,
+       "source_sha256": "838938bfbde240ad69b8c3661a276248b650ed8d1cd813d73bba497c00e04dd0",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "1d00e3acfbc0a724dad5e5713e8382bd038da2d56557b4e81f471e5df847b4b1",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:119:p9:c21",
+       "score": 0.17082734962105184,
+       "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "145e4f6d2aaa7933209dbc1011d9cbad8e11f1bca79e53435d3a554ced5c06a9",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:119:p10:c24",
+       "score": 0.18000121832797533,
+       "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "145e4f6d2aaa7933209dbc1011d9cbad8e11f1bca79e53435d3a554ced5c06a9",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:131:p65:c112",
+       "score": 0.1757960465323134,
+       "source_sha256": "a9eaa2a79e39d64962190079491bfd3c0f3a2898f1a781d8ffc5962add767ac0",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "9b5487d8d4f1102f9d97cbe54178e3f79bfaebc710aa9dc550678c383e8f726e",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:131:p60:c97",
+       "score": 0.17126231196199537,
+       "source_sha256": "a9eaa2a79e39d64962190079491bfd3c0f3a2898f1a781d8ffc5962add767ac0",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "9b5487d8d4f1102f9d97cbe54178e3f79bfaebc710aa9dc550678c383e8f726e",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "eval site register:reg-1",
+       "score": 0.1122,
+       "source_revision_sha256": "febf3999128dcb820a5b8d8e3af339181f08669487ff15073e6e179131ac0f13",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval site register:reg-2",
+       "score": 0.0938,
+       "source_revision_sha256": "de0aef7a881e7f99a8bcf297e60121e60453aa65d8c44b1a787b9b0346502570",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval cmms:wo-1",
+       "score": -0.0021,
+       "source_revision_sha256": "18a22c6860be7ab58d7140851b1e77997bc304b2acb328cb8b4f6c8fb392667c",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "okf:ua-eeec5eaaeacc7a67",
+       "score": 0.3197
+      }
+     ]
+    },
+    {
+     "step": "retrieval_warning",
+     "message": "PDF semantic index covers 5637/5828 passages; remaining passages use keywords"
+    },
+    {
+     "step": "answer",
+     "message": "Answering from grounded sources"
+    },
+    {
+     "step": "answer_stage",
+     "message": "Generating a draft; evidence review is still required",
+     "node": "generate",
+     "attempt": 1,
+     "lineage": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "temperature": 0.0,
+      "max_output_tokens": 4096,
+      "thinking": "disabled",
+      "chain": [
+       "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+       "google_genai:gemini-4-hydrogen",
+       "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "schema": "ClaimAnswer",
+      "prompt_sha256": "644d8f90a2d5448aa47ac6c7039ed7312df414785f50260456dd8490f7bb5c4d",
+      "offered_spans": [
+       "E555a4a36b88644c0",
+       "E61df200e6fdfa016",
+       "E6df9af0b696a7927",
+       "Ef3c1e6fc131a5886",
+       "Ed497c9b8562b6982",
+       "Eaa456c373b9d56c0",
+       "Ed6f55304cedf68af",
+       "E5d9ee9124c66f5b2",
+       "E10ebf437eb1a0d3c",
+       "E9eb3f325e9914d04",
+       "E5f07d0ce5996336e",
+       "E742977f29306c13e",
+       "Ecbc7ef6316494aec",
+       "E91c6a8df0f9a73a9",
+       "E9c781e0648e43dc1",
+       "E5855fecf270be158",
+       "E1ffc8393bdcf425d",
+       "E3ad76d0e026c2274",
+       "Ed52977b9eafd3a0f",
+       "E092d96c7083fa3ab",
+       "Edda808bc50ab1dd2",
+       "E7bd2cd01bdbdc7ac",
+       "E6e50275eddbe47c0",
+       "E768862ddbff4ca82",
+       "E39b858a4ce1e7e75",
+       "Ef6fbc40bf477f8e1",
+       "E856bb779415d3df8",
+       "E772bafe79378c6c1",
+       "Ed8abb4872ca62e4e",
+       "E24cb348ec834f1bd",
+       "E7c0ca17dd875e111",
+       "E59563e8071a3b532",
+       "E820fbaffd00939f4",
+       "Eee5f27854079bd11",
+       "E0acfeba96229a7e1",
+       "E43f77bacab1d000d",
+       "Ed3e92c507109affa",
+       "E09da29775e48f426",
+       "E07962c7d13626ff3",
+       "Ec3c1d12d212b8efe",
+       "E43b26b07bdf8ec0c",
+       "Ebb132f88dea539ef",
+       "E5898eb001316eb44",
+       "Ea52a2f41e9c2e997",
+       "E128d0760b7fec03b",
+       "E6764b56779c92230",
+       "E1d4214adbdabceff",
+       "Eed304d17f2be2b53",
+       "E5c1e0bfb4be7d205",
+       "E96aca983549c38a9",
+       "E75986f5fc2ca8301",
+       "E7a027d2475c07c85",
+       "E3522bf19654d1006",
+       "Eafae6f5082b13db0",
+       "Ea4df1dc5c19b9f28",
+       "Ecb27ec3bdd04c903",
+       "Ea7961a9271f82164",
+       "Eab43811ffffbcae5",
+       "E6f30e3fc7f606978",
+       "E8c688005f5c74509",
+       "Ed3f4c0bea3b40b8f",
+       "Ec4d2ddd2b2be0b25",
+       "Ee65feb4a350a03b0",
+       "Ebcd18106c275381b",
+       "E48055b0925d4acec",
+       "Ecc753f02f2e5b865",
+       "Efaba62e0a6725451",
+       "E5f92058b75e51f02",
+       "E7966a79e9f8e4bab",
+       "E0a45266ffa3f5d6f",
+       "E1c088fc6f1d0fb67",
+       "Ef8513d480635ec22",
+       "E29dc55ba2422281d",
+       "Eba83cc7c295e3860",
+       "Ee42389fbe7e4ed30",
+       "E181ac738d0876f81",
+       "Ec18a09ebe015fd46",
+       "E41f75fedfc393ea3",
+       "Ec4c7dacd891ca40d",
+       "Edb5e9a80c7010f31",
+       "Eed25dd328e357751",
+       "Efc5a4aafedb35597",
+       "Ec35fdf93764d2e78",
+       "E15cdba22d4829122",
+       "Ed8ac395824ce9908",
+       "E65ccbbe06b1fb2de",
+       "Ec3caed1d7f7c265a",
+       "E6820f4bd6c04b433",
+       "E6bd42e88052b897f",
+       "E9559920e20735e5d",
+       "E7f6000af0e25a00d",
+       "Eefdadac209d2c54d",
+       "Ea2aecf6d2c1dca01",
+       "Ed5945d1089bc8884",
+       "E78cfed8a477ae18f",
+       "E9035252c2ead77ad",
+       "E3014fc04dcd6fa97",
+       "E7eb15b94fef68290",
+       "Eb603f60c35da6ba7",
+       "Ed9c0cfdfa6934efe",
+       "E6d173f098d1c3bfd",
+       "E6805a287e3c6d8b7",
+       "Edf29836d36615195",
+       "E816eac84f2174dc7",
+       "Ed667847671871cba",
+       "E3f512d0eda1bdc5c",
+       "E450ac0ada2d31cc5",
+       "Ecd9b3c01ae174410",
+       "Eb671ec611c41cd30",
+       "Eb904a67bb06a900a",
+       "E46d8afb53201f908",
+       "E63ef618f4dbbbea1",
+       "Ec3ec11d697491de1",
+       "E08e58fc1d37932b4",
+       "E50717205a82d4f81",
+       "E7c35eabd028fc02f",
+       "E62f35f4a4c8e355d",
+       "E8289ab76975efba5",
+       "E90fc24736db8d8c2",
+       "E1a6aa81360ee7b17",
+       "Ed06cd48e7d16b37f",
+       "E27628853cdb19525",
+       "E3edf22cce3d76024",
+       "E638ae1bfafc00dcc",
+       "E6254ee63e122c8cf",
+       "E58c0906202b90720",
+       "E276eec51568d3473",
+       "Eb8ab76becf7d60aa",
+       "E213a19cf4a53cc0b",
+       "Ef551e8350dbfb8d7",
+       "Ee633b3dba93dc16e",
+       "E18472f1caa06f2cf",
+       "E56ca2feb70455166",
+       "Eb4b2a5230a66a563",
+       "Eca4b5641dba79bcd",
+       "Ed76d35344f061c36",
+       "E20dc22189d3caac7",
+       "E8d9c35dfdee3c330",
+       "E251d0026f179bfdf",
+       "Ea8bfca6469af36ab",
+       "Edf4c399df62df20a",
+       "E54c41ab31188eff3",
+       "Ebe7c0d97aaea626e",
+       "E873e210b98ee9344",
+       "Ef6292c08f5e22bbd",
+       "E06f4f832e8a80343",
+       "Ee6f5bec9ef9e60d2",
+       "E46bbfab8e9c4f738",
+       "E1d0b55a7e4ba81e8",
+       "Ee8b0a2af64eb0b02",
+       "E7398080e10bf46e4",
+       "E78604b3169df108a",
+       "Ee90306e98491553a",
+       "E68562045cbc2b236",
+       "E016e44eb9a8ace2e",
+       "E4bde22e50e9a62b2",
+       "E5857a33c37a8a131",
+       "E29c5ebef4b92e499"
+      ],
+      "offered_visuals": []
+     }
+    },
+    {
+     "step": "generation",
+     "message": "Model output is arriving; evidence checks are pending"
+    },
+    {
+     "step": "generation_complete",
+     "message": "Model generation finished; validating evidence",
+     "metrics": {
+      "model_ttft_seconds": null,
+      "model_seconds": 2.866,
+      "input_tokens": 15177,
+      "output_tokens": 132,
+      "total_tokens": 15309,
+      "tokens_per_second": null,
+      "provider_content_chunks": 1,
+      "attempt": 1,
+      "answer_delivery": "buffered_until_validated",
+      "transport_attempts": 1,
+      "answer_provider": "nvidia",
+      "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fallbacks": 0
+     }
+    },
+    {
+     "step": "answer_stage",
+     "message": "Checking literal sources, claim support and required facts",
+     "node": "verify",
+     "attempt": 1
+    },
+    {
+     "step": "turn_plan",
+     "message": "Model calls planned for this answer attempt after the deterministic gate",
+     "claims": 2,
+     "deterministic_rejections": 0,
+     "reused": 0,
+     "model_claim_checks": 2,
+     "completeness": 1,
+     "calls": 3,
+     "calls_left": 35,
+     "correction_minimum": 2,
+     "correction_fits": true,
+     "drafts": [
+      {
+       "text_sha256": "3cc7bf6d6d85133ae9e3deed1dab7d1ee742759c6cf28d4d65a197492aef75bb",
+       "reused": false,
+       "deterministic": null
+      },
+      {
+       "text_sha256": "4f31a86a00f5e6da21ba360a4966e35709e2c9dad017a2de917f8b90169de40b",
+       "reused": false,
+       "deterministic": null
+      }
+     ]
+    },
+    {
+     "step": "claim_check",
+     "message": "Checking isolated claim evidence and required facts"
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "ClaimSupport",
+     "seconds": 0.979,
+     "usage": {
+      "input_tokens": 438,
+      "output_tokens": 57,
+      "total_tokens": 495
+     }
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "AnswerCoverage",
+     "seconds": 3.934,
+     "usage": {
+      "input_tokens": 11361,
+      "output_tokens": 158,
+      "total_tokens": 11519
+     }
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "ClaimSupport",
+     "seconds": 4.911,
+     "usage": {
+      "input_tokens": 420,
+      "output_tokens": 40,
+      "total_tokens": 460
+     }
+    },
+    {
+     "step": "coverage_checklist",
+     "message": "Required-fact checklist reviewed",
+     "requirements": [
+      {
+       "fact": "Asset serial number SN-58213 is installed at Cold store 2, rack B.",
+       "covered": true,
+       "parts": []
+      },
+      {
+       "fact": "Asset serial number SN-58213 model is LM35D.",
+       "covered": true,
+       "parts": []
+      }
+     ],
+     "premises": [],
+     "ignored_premises": []
+    },
+    {
+     "step": "answer_evidence",
+     "message": "Source spans and model answer review passed; independent review still required",
+     "claims": [
+      {
+       "text": "The asset with serial number SN-58213 is installed at Cold store 2, rack B.",
+       "support": [
+        {
+         "citation": "eval site register:reg-1#serial_number",
+         "quote": "serial_number: SN-58213",
+         "span_id": "E06f4f832e8a80343",
+         "start": 0,
+         "end": 23,
+         "text_sha256": "796056712811e8db515f4fd558067c029dc17eab6dc55c058b22775c103b42ff"
+        },
+        {
+         "citation": "eval site register:reg-1#location",
+         "quote": "location: Cold store 2, rack B",
+         "span_id": "E54c41ab31188eff3",
+         "start": 0,
+         "end": 30,
+         "text_sha256": "cc9f6e8d2f522a7085948a9edde049b30c84ed0c86de6cabf01ba36b643da0c3"
+        }
+       ]
+      },
+      {
+       "text": "Its model is LM35D.",
+       "support": [
+        {
+         "citation": "eval site register:reg-1#serial_number",
+         "quote": "serial_number: SN-58213",
+         "span_id": "E06f4f832e8a80343",
+         "start": 0,
+         "end": 23,
+         "text_sha256": "796056712811e8db515f4fd558067c029dc17eab6dc55c058b22775c103b42ff"
+        },
+        {
+         "citation": "eval site register:reg-1#model",
+         "quote": "model: LM35D",
+         "span_id": "Edf4c399df62df20a",
+         "start": 0,
+         "end": 12,
+         "text_sha256": "4cfb686a46db8bfad4648d2b966879c9c8464305c27251c8f86d6253316bace5"
+        }
+       ]
+      }
+     ],
+     "answerable": true
+    },
+    {
+     "step": "complete",
+     "message": "Answer complete"
+    }
+   ]
+  },
+  {
+   "id": "mixed-range-by-tag",
+   "scenario": "C15",
+   "question": "What operating temperature range does the datasheet give for the model of the installed sensor TT-4471?",
+   "seconds": 17.7,
+   "grade": {
+    "automatic_checks_pass": true,
+    "checks": {
+     "completed": true,
+     "no_fallback": true,
+     "no_control_glyphs": true,
+     "generated_answer": true,
+     "valid_citations": true,
+     "citation_kinds": true,
+     "expected_pages": true,
+     "source_pages": true,
+     "expected_phrases": true,
+     "no_forbidden_phrases": true
+    },
+    "used_citations": [
+     "eval site register:reg-1#name",
+     "eval site register:reg-1#model",
+     "PDF:102:p5:c11",
+     "PDF:102:p6:c13"
+    ],
+    "human_review_required": true
+   },
+   "first_failed_stage": {
+    "stage": "retrieve",
+    "item": null,
+    "error_class": "retrieval_degraded"
+   },
+   "calls": {
+    "nvidia": 8,
+    "google_genai": 0
+   },
+   "answer": "The site register states that installed sensor TT-4471 is model LM35D. [eval site register:reg-1#name] [eval site register:reg-1#model]\n\nThe LM35 datasheet states that LM35D operates over 0°C to 100°C. [PDF:102:p5:c11] [PDF:102:p6:c13]\n\nSource extraction warnings: Layout, table structure and OCR unavailable; native text only; Page(s) 18, 21, 27, 29, 38-39, 41, 43, 49, 60, 70, 72-74, 80, 88, 98, 109-110, 113, 126: figure content is visual; answers attach the page image; Some extracted text has undecodable or control glyphs; inspect the original pages\n\nRetrieval was degraded: PDF semantic index covers 5637/5828 passages; remaining passages use keywords",
+   "answer_mode": "llm",
+   "intent": "ask",
+   "searched": {
+    "documents": 34,
+    "record_systems": [
+     "eval cmms",
+     "eval site register"
+    ],
+    "resolved_assets": []
+   },
+   "claims": null,
+   "citations": [
+    "PDF:119:p35:c94",
+    "PDF:119:p36:c95",
+    "PDF:102:p1:c2",
+    "PDF:102:p2:c3",
+    "PDF:119:p34:c91",
+    "PDF:121:p46:c80",
+    "PDF:121:p47:c81",
+    "PDF:121:p48:c82",
+    "PDF:102:p5:c11",
+    "PDF:102:p13:c26",
+    "PDF:102:p6:c14",
+    "PDF:121:p73:c130",
+    "PDF:63:p4:c7",
+    "PDF:27:p15:c24",
+    "PDF:102:p6:c13",
+    "eval site register:reg-1",
+    "eval cmms:wo-1",
+    "eval site register:reg-2",
+    "okf:ua-eeec5eaaeacc7a67"
+   ],
+   "events": [
+    {
+     "step": "route",
+     "message": "Routing to 'ask'",
+     "intent": "ask"
+    },
+    {
+     "step": "retrieve",
+     "message": "Hybrid search (vector + keyword + OKF bundles) with reranking"
+    },
+    {
+     "step": "resolve",
+     "message": "'TT-4471': Matched by partial text; confirm this is the intended asset. Its records are not treated as this asset's records"
+    },
+    {
+     "step": "searched",
+     "message": "Searched 34 document(s) and records from 2 system(s)",
+     "documents": 34,
+     "record_systems": [
+      "eval cmms",
+      "eval site register"
+     ],
+     "resolved_assets": []
+    },
+    {
+     "step": "retrieved",
+     "message": "Retrieved 19 passages or asset records",
+     "sources": [
+      "PDF:119:p35:c94",
+      "PDF:119:p36:c95",
+      "PDF:102:p1:c2",
+      "PDF:102:p2:c3",
+      "PDF:119:p34:c91",
+      "PDF:121:p46:c80",
+      "PDF:121:p47:c81",
+      "PDF:121:p48:c82",
+      "PDF:102:p5:c11",
+      "PDF:102:p13:c26",
+      "PDF:102:p6:c14",
+      "PDF:121:p73:c130",
+      "PDF:63:p4:c7",
+      "PDF:27:p15:c24",
+      "PDF:102:p6:c13",
+      "eval site register:reg-1",
+      "eval cmms:wo-1",
+      "eval site register:reg-2",
+      "okf:ua-eeec5eaaeacc7a67"
+     ],
+     "retrieval_seconds": 5.066,
+     "shortlist": [
+      {
+       "citation": "PDF:119:p35:c94",
+       "score": 0.37623416438552515,
+       "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "145e4f6d2aaa7933209dbc1011d9cbad8e11f1bca79e53435d3a554ced5c06a9",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:119:p36:c95",
+       "score": 0.0,
+       "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "145e4f6d2aaa7933209dbc1011d9cbad8e11f1bca79e53435d3a554ced5c06a9",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p1:c2",
+       "score": 0.01925940048836636,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p2:c3",
+       "score": 0.0,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:119:p34:c91",
+       "score": 0.03744008445896914,
+       "source_sha256": "01dfd57c75eaca92154bed198e41b6b7c74b1f33337ad3253ebd963d1edbcc2b",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "145e4f6d2aaa7933209dbc1011d9cbad8e11f1bca79e53435d3a554ced5c06a9",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:121:p46:c80",
+       "score": 0.3409700873257673,
+       "source_sha256": "d6662d70b310d63665a7e9a6e9e6a9cea70e6ab11b033c2999910fd7489cdf39",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "d3e3dd0ced0d31c0c4dc2724653492ad16f53684fc37649c119153735877cea2",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:121:p47:c81",
+       "score": 0.0,
+       "source_sha256": "d6662d70b310d63665a7e9a6e9e6a9cea70e6ab11b033c2999910fd7489cdf39",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "d3e3dd0ced0d31c0c4dc2724653492ad16f53684fc37649c119153735877cea2",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:121:p48:c82",
+       "score": 0.37247351368421067,
+       "source_sha256": "d6662d70b310d63665a7e9a6e9e6a9cea70e6ab11b033c2999910fd7489cdf39",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "d3e3dd0ced0d31c0c4dc2724653492ad16f53684fc37649c119153735877cea2",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p5:c11",
+       "score": 0.33815095612843726,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p13:c26",
+       "score": 0.019122984891869577,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p6:c14",
+       "score": 0.328891291102955,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:121:p73:c130",
+       "score": 0.3232534483342602,
+       "source_sha256": "d6662d70b310d63665a7e9a6e9e6a9cea70e6ab11b033c2999910fd7489cdf39",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "d3e3dd0ced0d31c0c4dc2724653492ad16f53684fc37649c119153735877cea2",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:63:p4:c7",
+       "score": 0.33082931767831114,
+       "source_sha256": "1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "parser_version": "legacy",
+       "index_version": "legacy:1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:27:p15:c24",
+       "score": 0.33275217393996037,
+       "source_sha256": "a3395ebbbbb8de981f78c8408a904e6eedb88d795d29915ac469f8dfc2cb8589",
+       "parser_version": "legacy",
+       "index_version": "legacy:a3395ebbbbb8de981f78c8408a904e6eedb88d795d29915ac469f8dfc2cb8589",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p6:c13",
+       "score": 0.32748238822377507,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "eval site register:reg-1",
+       "score": 0.4596,
+       "source_revision_sha256": "febf3999128dcb820a5b8d8e3af339181f08669487ff15073e6e179131ac0f13",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval cmms:wo-1",
+       "score": 0.3853,
+       "source_revision_sha256": "18a22c6860be7ab58d7140851b1e77997bc304b2acb328cb8b4f6c8fb392667c",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval site register:reg-2",
+       "score": 0.401,
+       "source_revision_sha256": "de0aef7a881e7f99a8bcf297e60121e60453aa65d8c44b1a787b9b0346502570",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "okf:ua-eeec5eaaeacc7a67",
+       "score": 0.4898
+      }
+     ]
+    },
+    {
+     "step": "retrieval_warning",
+     "message": "PDF semantic index covers 5637/5828 passages; remaining passages use keywords"
+    },
+    {
+     "step": "answer",
+     "message": "Answering from grounded sources"
+    },
+    {
+     "step": "answer_stage",
+     "message": "Generating a draft; evidence review is still required",
+     "node": "generate",
+     "attempt": 1,
+     "lineage": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "temperature": 0.0,
+      "max_output_tokens": 4096,
+      "thinking": "disabled",
+      "chain": [
+       "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+       "google_genai:gemini-4-hydrogen",
+       "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "schema": "ClaimAnswer",
+      "prompt_sha256": "a18066121d8964068e6c018343688ee781f1310521f61635ddc39622eb4b7a9e",
+      "offered_spans": [
+       "E0fc3853c9265a8b9",
+       "E20b2aae0158bf319",
+       "E57b0afcdffdd65b3",
+       "E234b57d8094e5f7c",
+       "Ee49b1608cb120ab1",
+       "E285e7e3651c1d533",
+       "E6c449cc90edffe4d",
+       "Ed42d52e1e57339d9",
+       "Ee935f2c11e7ffbde",
+       "Ede186cecdce87852",
+       "E41cac7554b400f90",
+       "E6fceab94a9a3a248",
+       "Ee21dd8b0bea90748",
+       "E2f000db47608557d",
+       "Eda2c28252f809d9b",
+       "E0333d5bc84a80911",
+       "E0822ad9adb2c37f8",
+       "E779c78672967c1ec",
+       "Ed96650cde647a9cd",
+       "Ed78f04e66170a503",
+       "E86fe8fe8f223d5fc",
+       "E0782645b497ce4be",
+       "E77bd8782584cc5b7",
+       "Ec3338a09aae639a3",
+       "Efc6a1181b6cfb6e0",
+       "E3b490f20202b67b0",
+       "E454cb73f4f98db32",
+       "E4b34c7b9488a5442",
+       "E128d0760b7fec03b",
+       "E6764b56779c92230",
+       "E1d4214adbdabceff",
+       "Eed304d17f2be2b53",
+       "E5c1e0bfb4be7d205",
+       "E96aca983549c38a9",
+       "E75986f5fc2ca8301",
+       "E7a027d2475c07c85",
+       "E3522bf19654d1006",
+       "Eafae6f5082b13db0",
+       "Ea4df1dc5c19b9f28",
+       "Ecb27ec3bdd04c903",
+       "E89e4c54c6bed59ab",
+       "E51db4533d75fefc2",
+       "E1fa66769b9b1871e",
+       "Eb560f8232f809787",
+       "Ed2696575e229a517",
+       "Ebea3d1181765a722",
+       "E74dd693837db672e",
+       "Eb505023a0af0aeb7",
+       "E65a8f94963e907d8",
+       "Ecd93e80004b8de0f",
+       "E4edd0fd71d403eff",
+       "E5ccaad08d7074954",
+       "E880ee2be063f02ed",
+       "E3ceeda6e258e5c2b",
+       "E3022987d75da2957",
+       "Ee570ce74f452c24e",
+       "E231ecf03d7cc4a33",
+       "E943c9e2dbd7318db",
+       "E4c4b9eb769c026ee",
+       "E3b54c185ae2c6044",
+       "Eea4e7f5933075a42",
+       "E260550ded7dc0611",
+       "Ec12c2c8af74f45c2",
+       "E7d02286df0a5a489",
+       "E5e707f1fcb80dd95",
+       "E9484093b2d3df9ad",
+       "E47b2ab21fe4e3ccf",
+       "E4839cf8a0052385e",
+       "E82da8e9e1e656ef3",
+       "E287bbe482eecb3c1",
+       "E8e851064a11eb9df",
+       "E00a0c2e538dfddab",
+       "E9a74a798bb8e7ce0",
+       "E57f88306d5ff0142",
+       "Eae4242b75c4f921b",
+       "Ed846911d16ff7f7f",
+       "E9d5a795df9d98b32",
+       "E941692b5f8fd4367",
+       "E1f997fb22b495b7d",
+       "E262c3d38667a6baf",
+       "Ed7ea998b6e90f95f",
+       "Ea605954210d069b5",
+       "E1ee09067a5f6e8fe",
+       "E40bdf2360ac5d1f5",
+       "Edf17c957d8058099",
+       "Eaf44f3deeff27ef3",
+       "E33609e083cbc3ecb",
+       "E89f51d619313b226",
+       "E64c01251f38e9772",
+       "Eb8020a189b0452d2",
+       "Ef6c931394a8de0b5",
+       "Eb9aca61e63dddd0d",
+       "Eae3d7100e21be5b5",
+       "Ef03dff99fd415bb9",
+       "E51adea0ce3a6ea30",
+       "Ec606ca4f86db01c1",
+       "E492be1d8755de4e0",
+       "E3126cebc95486252",
+       "E9c7fee8f24c08471",
+       "Eaf38e57f40996927",
+       "Ebda1b7f1a27dc902",
+       "E547c2cda2f2b84b2",
+       "Ef6e59f919339530d",
+       "Eebcfe654c748397f",
+       "E0a45266ffa3f5d6f",
+       "E1c088fc6f1d0fb67",
+       "Ef8513d480635ec22",
+       "E29dc55ba2422281d",
+       "Eba83cc7c295e3860",
+       "Ee42389fbe7e4ed30",
+       "E181ac738d0876f81",
+       "Ec18a09ebe015fd46",
+       "E41f75fedfc393ea3",
+       "Ec4c7dacd891ca40d",
+       "E852b1d6905f87ebd",
+       "E3624ef56df9d25e9",
+       "Efc7956cc145ff5b1",
+       "E6ee8fa56095de038",
+       "Ea086d766b45b17f3",
+       "Edf3b89a5a5c02a9e",
+       "E2f91baa90ceee59a",
+       "E25de4bc7bd543d46",
+       "E60830496da68e029",
+       "E5c767bb9e49b8c54",
+       "E32692916a337d9bd",
+       "Ea8bfca6469af36ab",
+       "Edf4c399df62df20a",
+       "E54c41ab31188eff3",
+       "Ebe7c0d97aaea626e",
+       "E873e210b98ee9344",
+       "Ef6292c08f5e22bbd",
+       "E06f4f832e8a80343",
+       "E68562045cbc2b236",
+       "E016e44eb9a8ace2e",
+       "E4bde22e50e9a62b2",
+       "E5857a33c37a8a131",
+       "E29c5ebef4b92e499",
+       "Ee6f5bec9ef9e60d2",
+       "E46bbfab8e9c4f738",
+       "E1d0b55a7e4ba81e8",
+       "Ee8b0a2af64eb0b02",
+       "E7398080e10bf46e4",
+       "E78604b3169df108a",
+       "Ee90306e98491553a"
+      ],
+      "offered_visuals": []
+     }
+    },
+    {
+     "step": "generation",
+     "message": "Model output is arriving; evidence checks are pending"
+    },
+    {
+     "step": "generation_complete",
+     "message": "Model generation finished; validating evidence",
+     "metrics": {
+      "model_ttft_seconds": null,
+      "model_seconds": 1.61,
+      "input_tokens": 13721,
+      "output_tokens": 141,
+      "total_tokens": 13862,
+      "tokens_per_second": null,
+      "provider_content_chunks": 1,
+      "attempt": 1,
+      "answer_delivery": "buffered_until_validated",
+      "transport_attempts": 1,
+      "answer_provider": "nvidia",
+      "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fallbacks": 0
+     }
+    },
+    {
+     "step": "answer_stage",
+     "message": "Checking literal sources, claim support and required facts",
+     "node": "verify",
+     "attempt": 1
+    },
+    {
+     "step": "turn_plan",
+     "message": "Model calls planned for this answer attempt after the deterministic gate",
+     "claims": 2,
+     "deterministic_rejections": 0,
+     "reused": 0,
+     "model_claim_checks": 2,
+     "completeness": 1,
+     "calls": 3,
+     "calls_left": 27,
+     "correction_minimum": 2,
+     "correction_fits": true,
+     "drafts": [
+      {
+       "text_sha256": "6cc6b5bb8861663faa61db56fe98d59ba5242499416fd850bcae8be2df8aa7bb",
+       "reused": false,
+       "deterministic": null
+      },
+      {
+       "text_sha256": "52f5213df49cc52884b1827bc0c81d5292db0f186029ff0ec70a6e10a9a8926f",
+       "reused": false,
+       "deterministic": null
+      }
+     ]
+    },
+    {
+     "step": "claim_check",
+     "message": "Checking isolated claim evidence and required facts"
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "ClaimSupport",
+     "seconds": 1.261,
+     "usage": {
+      "input_tokens": 431,
+      "output_tokens": 53,
+      "total_tokens": 484
+     }
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "ClaimSupport",
+     "seconds": 3.407,
+     "usage": {
+      "input_tokens": 1727,
+      "output_tokens": 47,
+      "total_tokens": 1774
+     }
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "AnswerCoverage",
+     "seconds": 7.299,
+     "usage": {
+      "input_tokens": 10230,
+      "output_tokens": 359,
+      "total_tokens": 10589
+     }
+    },
+    {
+     "step": "coverage_checklist",
+     "message": "Required-fact checklist reviewed",
+     "requirements": [
+      {
+       "fact": "Installed sensor TT-4471 model",
+       "covered": true,
+       "parts": []
+      },
+      {
+       "fact": "LM35D operating temperature range",
+       "covered": true,
+       "parts": [
+        {
+         "text": "0°C ≤ TJ ≤ 100°C for the LM35D",
+         "covered": true
+        }
+       ]
+      }
+     ],
+     "premises": [
+      {
+       "value": "TT-4471 is model LM35D",
+       "status": "matches",
+       "corrected": false
+      },
+      {
+       "value": "LM35D operates over 0°C to 100°C",
+       "status": "matches",
+       "corrected": false
+      }
+     ],
+     "ignored_premises": [
+      "TT-4471 is model LM35D",
+      "LM35D operates over 0°C to 100°C"
+     ]
+    },
+    {
+     "step": "answer_evidence",
+     "message": "Source spans and model answer review passed; independent review still required",
+     "claims": [
+      {
+       "text": "The site register states that installed sensor TT-4471 is model LM35D.",
+       "support": [
+        {
+         "citation": "eval site register:reg-1#name",
+         "quote": "name: Temperature transmitter TT-4471",
+         "span_id": "Ea8bfca6469af36ab",
+         "start": 0,
+         "end": 37,
+         "text_sha256": "bea8973003c9656557ae0a694ffaf93fbe23edb4af1cb97595530e7d7694ed11"
+        },
+        {
+         "citation": "eval site register:reg-1#model",
+         "quote": "model: LM35D",
+         "span_id": "Edf4c399df62df20a",
+         "start": 0,
+         "end": 12,
+         "text_sha256": "4cfb686a46db8bfad4648d2b966879c9c8464305c27251c8f86d6253316bace5"
+        }
+       ]
+      },
+      {
+       "text": "The LM35 datasheet states that LM35D operates over 0°C to 100°C.",
+       "support": [
+        {
+         "citation": "PDF:102:p5:c11",
+         "quote": "C ≤ TJ ≤ 110°C for the\r\nLM35C and LM35CA; and 0°C ≤ TJ ≤ 100°C for the LM35D.",
+         "span_id": "E5e707f1fcb80dd95",
+         "start": 0,
+         "end": 77,
+         "text_sha256": "bf7f30852a89af4e135543099f9c6b34217b5790e7864101f6bfc3530f349aa3"
+        },
+        {
+         "citation": "PDF:102:p6:c13",
+         "quote": "6.6 Electrical Characteristics: LM35A, LM35CA\r\nUnless otherwise noted, these specifications apply: −55°C ≤ TJ ≤ 150°C for the LM35 and LM35A; −40°C ≤ TJ ≤",
+         "span_id": "E60830496da68e029",
+         "start": 1034,
+         "end": 1188,
+         "text_sha256": "f168324fcee9bc6f96d11ae37537012021384f3bf4997d71cb4986b96f441d0f"
+        }
+       ]
+      }
+     ],
+     "answerable": true
+    },
+    {
+     "step": "complete",
+     "message": "Answer complete"
+    }
+   ]
+  },
+  {
+   "id": "mixed-supply-by-serial",
+   "scenario": "C15",
+   "question": "What supply voltage range does the datasheet allow for the installed sensor with serial number SN-58214?",
+   "seconds": 25.2,
+   "grade": {
+    "automatic_checks_pass": false,
+    "checks": {
+     "completed": true,
+     "no_fallback": false,
+     "no_control_glyphs": true,
+     "generated_answer": false,
+     "valid_citations": true,
+     "citation_kinds": false,
+     "expected_pages": true,
+     "source_pages": false,
+     "expected_phrases": false,
+     "no_forbidden_phrases": true
+    },
+    "used_citations": [
+     "PDF:63:p27:c66",
+     "PDF:63:p28:c67",
+     "PDF:102:p1:c0",
+     "PDF:102:p18:c34"
+    ],
+    "human_review_required": true
+   },
+   "first_failed_stage": {
+    "stage": "retrieve",
+    "item": null,
+    "error_class": "retrieval_degraded"
+   },
+   "calls": {
+    "nvidia": 11,
+    "google_genai": 0
+   },
+   "answer": "A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.\n\n[PDF:63:p27:c66] Range ±100 lb\r\nElectrical Output ±3 mV/V\r\nBridge Impedance 350 Ω\r\nExcitation, Nominal 10 VDC\r\nExcitation, Minimum 7 VDC\r\nExcitation, Maximum 18 VDC\r\nResponse Time 333.33 μs\r\nUser Area\r\nSensor Location R32-1\r\nCal. Record ID 543-0123\r\nTable 4. Example TEDS for Load Cell\n\n[PDF:63:p28:c67] ni.com/compactdaq\r\n28 | Engineer’s Guide to Accurate Sensor Measurements\r\nThe Class 2 interface uses a separate connection for the analog and digital portions of the \r\nmixed-mode interface. The analog I/O of the sensors is left unmodified, and the digital TEDS \r\ncircuit is added in parallel. You can then implement plug-and-play transducers with virtually \r\nany type of sensor or actuator, including thermocouples, RTDs, thermistors, bridge sensors, \r\nelectrolytic chemical cells, and 4–20 mA curren\n\n[PDF:102:p1:c0] LM35\r\n+VS\r\nR1\r\nVOUT\r\ntVS\r\nLM35\r\n+VS\r\n(4 V to 20 V)\r\nOUTPUT\r\n0 mV + 10.0 mV/°C\r\nProduct\r\nFolder\r\nOrder\r\nNow\r\nTechnical\r\nDocuments\r\nTools &\r\nSoftware\r\nSupport &\r\nCommunity\r\nAn IMPORTANT NOTICE at the end of this data sheet addresses availability, warranty, changes, use in safety-critical applications,\r\nintellectual property matters and other important disclaimers. PRODUCTION DATA.\r\nLM35\r\nSNIS159H –AUGUST 1999–REVISED DECEMBER 2017\r\nLM35 Precision Centigrade Temperature Sensors\r\n1\r\n1 Features\r\n1• C\n\n[PDF:102:p18:c34] 00 mV/°C ×Tambient\r\nExample, VA = 2.275 V at 22°C\r\nFigure 26. Bar-Graph Temperature Display\r\n(Dot Mode)\r\nFigure 27. LM35 With Voltage-To-Frequency\r\nConverter and Isolated Output\r\n(2°C to 150°C; 20 to 1500 Hz)\n\nSome pages have no readable text and cannot be searched: ti-msp430g2553-datasheet.pdf (pages 85, 86).\n\nSource extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages\n\nRetrieval was degraded: PDF semantic index covers 5637/5828 passages; remaining passages use keywords",
+   "answer_mode": "source_excerpts",
+   "intent": "ask",
+   "searched": {
+    "documents": 34,
+    "record_systems": [
+     "eval cmms",
+     "eval site register"
+    ],
+    "resolved_assets": []
+   },
+   "claims": null,
+   "citations": [
+    "PDF:63:p27:c66",
+    "PDF:63:p28:c67",
+    "PDF:102:p1:c0",
+    "PDF:102:p18:c34",
+    "PDF:102:p19:c35",
+    "PDF:131:p40:c71",
+    "PDF:102:p10:c22",
+    "PDF:63:p4:c6",
+    "PDF:102:p8:c19",
+    "PDF:102:p9:c20",
+    "PDF:102:p6:c13",
+    "PDF:102:p13:c26",
+    "PDF:131:p40:c70",
+    "PDF:102:p1:c2",
+    "PDF:102:p17:c32",
+    "eval site register:reg-2",
+    "eval site register:reg-1",
+    "eval cmms:wo-1",
+    "okf:ua-eeec5eaaeacc7a67"
+   ],
+   "events": [
+    {
+     "step": "route",
+     "message": "Routing to 'ask'",
+     "intent": "ask"
+    },
+    {
+     "step": "retrieve",
+     "message": "Hybrid search (vector + keyword + OKF bundles) with reranking"
+    },
+    {
+     "step": "coverage",
+     "message": "Answering from available text; pages without readable text: ti-msp430g2553-datasheet.pdf (pages 85, 86)"
+    },
+    {
+     "step": "searched",
+     "message": "Searched 34 document(s) and records from 2 system(s)",
+     "documents": 34,
+     "record_systems": [
+      "eval cmms",
+      "eval site register"
+     ],
+     "resolved_assets": []
+    },
+    {
+     "step": "retrieved",
+     "message": "Retrieved 19 passages or asset records",
+     "sources": [
+      "PDF:63:p27:c66",
+      "PDF:63:p28:c67",
+      "PDF:102:p1:c0",
+      "PDF:102:p18:c34",
+      "PDF:102:p19:c35",
+      "PDF:131:p40:c71",
+      "PDF:102:p10:c22",
+      "PDF:63:p4:c6",
+      "PDF:102:p8:c19",
+      "PDF:102:p9:c20",
+      "PDF:102:p6:c13",
+      "PDF:102:p13:c26",
+      "PDF:131:p40:c70",
+      "PDF:102:p1:c2",
+      "PDF:102:p17:c32",
+      "eval site register:reg-2",
+      "eval site register:reg-1",
+      "eval cmms:wo-1",
+      "okf:ua-eeec5eaaeacc7a67"
+     ],
+     "retrieval_seconds": 6.933,
+     "shortlist": [
+      {
+       "citation": "PDF:63:p27:c66",
+       "score": 0.3108537613401876,
+       "source_sha256": "1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "parser_version": "legacy",
+       "index_version": "legacy:1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:63:p28:c67",
+       "score": 0.0,
+       "source_sha256": "1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "parser_version": "legacy",
+       "index_version": "legacy:1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p1:c0",
+       "score": 0.3262896592299469,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p18:c34",
+       "score": 0.0,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p19:c35",
+       "score": 0.030533354628301822,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:131:p40:c71",
+       "score": 0.026241509134739594,
+       "source_sha256": "a9eaa2a79e39d64962190079491bfd3c0f3a2898f1a781d8ffc5962add767ac0",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "9b5487d8d4f1102f9d97cbe54178e3f79bfaebc710aa9dc550678c383e8f726e",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p10:c22",
+       "score": 0.30104481776171554,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:63:p4:c6",
+       "score": 0.3102908883743545,
+       "source_sha256": "1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "parser_version": "legacy",
+       "index_version": "legacy:1c9cfb8339910ce00699faa599308e260ff893b2d4d45c628dbd76c84a72ea67",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p8:c19",
+       "score": 0.0,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p9:c20",
+       "score": 0.030082294637323027,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p6:c13",
+       "score": 0.030082294637323027,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p13:c26",
+       "score": 0.030533354628301822,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:131:p40:c70",
+       "score": 0.026241509134739594,
+       "source_sha256": "a9eaa2a79e39d64962190079491bfd3c0f3a2898f1a781d8ffc5962add767ac0",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "9b5487d8d4f1102f9d97cbe54178e3f79bfaebc710aa9dc550678c383e8f726e",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p1:c2",
+       "score": 0.3037915840125154,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p17:c32",
+       "score": 0.3024089552860104,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "eval site register:reg-2",
+       "score": 0.2142,
+       "source_revision_sha256": "de0aef7a881e7f99a8bcf297e60121e60453aa65d8c44b1a787b9b0346502570",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval site register:reg-1",
+       "score": 0.2192,
+       "source_revision_sha256": "febf3999128dcb820a5b8d8e3af339181f08669487ff15073e6e179131ac0f13",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval cmms:wo-1",
+       "score": 0.0955,
+       "source_revision_sha256": "18a22c6860be7ab58d7140851b1e77997bc304b2acb328cb8b4f6c8fb392667c",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "okf:ua-eeec5eaaeacc7a67",
+       "score": 0.1974
+      }
+     ]
+    },
+    {
+     "step": "retrieval_warning",
+     "message": "PDF semantic index covers 5637/5828 passages; remaining passages use keywords"
+    },
+    {
+     "step": "answer",
+     "message": "Answering from grounded sources"
+    },
+    {
+     "step": "answer_stage",
+     "message": "Generating a draft; evidence review is still required",
+     "node": "generate",
+     "attempt": 1,
+     "lineage": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "temperature": 0.0,
+      "max_output_tokens": 4096,
+      "thinking": "disabled",
+      "chain": [
+       "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+       "google_genai:gemini-4-hydrogen",
+       "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "schema": "ClaimAnswer",
+      "prompt_sha256": "12800b351f6b2f42915e3eab4c48527b1e5f85ffc568f6497d72335e07f485a1",
+      "offered_spans": [
+       "Ede64127c60201f54",
+       "E1701dd79b343b7c6",
+       "E5cc11a265e7a45bf",
+       "E24a186cce57ecb57",
+       "E814c15ab12279040",
+       "Ec58411fb6aa31347",
+       "Ecff53416e8743127",
+       "E1b7d443348d83cf8",
+       "E5d1dcd4df6be705b",
+       "E483c5527162ba629",
+       "Ee73a90b75ca2a5d2",
+       "Ead9501eefbc92195",
+       "E909f4b697ac7b8ee",
+       "E60dfa21d494f6d65",
+       "E18fc1b3e3dd731f3",
+       "E9759cfe9284491ba",
+       "E425b0309afa9159a",
+       "Ecacea5acac85c751",
+       "E2478e46fb1c8838d",
+       "E6c0a18f477281a41",
+       "Ef395ea57ef917fae",
+       "Eeba42035c5d29fd4",
+       "E76af57eb383cda47",
+       "Ec3ca5932d480e2c2",
+       "Eaee6e5e479c96183",
+       "Ef776d89db377d241",
+       "E65b8b6a0958fdcea",
+       "Efe1cd405cb129c46",
+       "Ea40b76cf42ac1e40",
+       "Ee4cf6b7a28afe763",
+       "E0a2920ce717466e1",
+       "E1a8c3b68030b9589",
+       "E37e6f547f5b8f395",
+       "E866053f9189a44b6",
+       "Eb12b79d959fa0ffa",
+       "Ee98ef9543f1db6e1",
+       "Ee46d3caad2b6f49e",
+       "E4807b9758d827439",
+       "Efe5190cfb8aea0a8",
+       "Efa1da3250ae27a4a",
+       "Eaee318a9742c9db5",
+       "Ef8cc36d997af4f96",
+       "E0adec75789f37f23",
+       "E8b523bda34ebc794",
+       "E9e6c2929a47c4757",
+       "Ecebc1ef8163f0775",
+       "Ebb80390251acfd32",
+       "E082ef735249248c7",
+       "E5f5c1f10b1055e19",
+       "Ed9aad8c88f5fbe69",
+       "E8008193c59eda0d8",
+       "E8673313cd85614dc",
+       "E5472de10da96d893",
+       "E58611cec35e83b00",
+       "Ef15c375bca336801",
+       "E5c8a36f585266bce",
+       "Eb1d77fe6fe533abe",
+       "E1c1642fa8d10f64c",
+       "Ef8644aeef201ea34",
+       "E1830472e175c79f6",
+       "E9a31f92ab2117df4",
+       "Ee4f71b8a12d0c64e",
+       "Ef909f150adf4bc34",
+       "E2dc8347cfe498313",
+       "Ef3bc2dcca8bae251",
+       "Eb96df386cd66aaa0",
+       "E0db20371f0792a97",
+       "E77cd2f26c3a332ce",
+       "Ed2de739a646e23cc",
+       "Ed80efb0fe70cf187",
+       "E29a460372a353404",
+       "Ef73eed178a34da82",
+       "Ee8efb6eacfe2d092",
+       "E42aaa32b35a9a80f",
+       "Ede63af0e97b14c2a",
+       "E065d358f6b5ccff5",
+       "Ef6df5045b2de9ce7",
+       "E0279abd019f9e7de",
+       "E6277579d2cdb38c2",
+       "E852b1d6905f87ebd",
+       "E3624ef56df9d25e9",
+       "Efc7956cc145ff5b1",
+       "E6ee8fa56095de038",
+       "Ea086d766b45b17f3",
+       "Edf3b89a5a5c02a9e",
+       "E2f91baa90ceee59a",
+       "E25de4bc7bd543d46",
+       "E60830496da68e029",
+       "E5c767bb9e49b8c54",
+       "E32692916a337d9bd",
+       "Eae4242b75c4f921b",
+       "Ed846911d16ff7f7f",
+       "E9d5a795df9d98b32",
+       "E941692b5f8fd4367",
+       "E1f997fb22b495b7d",
+       "E262c3d38667a6baf",
+       "Ed7ea998b6e90f95f",
+       "Ea605954210d069b5",
+       "E1ee09067a5f6e8fe",
+       "E40bdf2360ac5d1f5",
+       "Edf17c957d8058099",
+       "E27eb6fc60079ab5c",
+       "E118b6d9c4bbf3db6",
+       "Edeeac7351d891157",
+       "E78436bc65dc12217",
+       "E78cda47aa5528dd5",
+       "Ea0b30e82238622bf",
+       "E7d9475eec627ef0e",
+       "Ec18aacde9fb212b9",
+       "E9e848341e721163c",
+       "E6ba4539842e94d02",
+       "E2f000db47608557d",
+       "Eda2c28252f809d9b",
+       "E0333d5bc84a80911",
+       "E0822ad9adb2c37f8",
+       "E24ed2252afb36fa8",
+       "E4c5398c7a8b0011e",
+       "E9e11cc5f6740b2d0",
+       "E2d9f25c12c92fb67",
+       "E58b381fd57e62848",
+       "Ee6f5bec9ef9e60d2",
+       "E46bbfab8e9c4f738",
+       "E1d0b55a7e4ba81e8",
+       "Ee8b0a2af64eb0b02",
+       "E7398080e10bf46e4",
+       "E78604b3169df108a",
+       "Ee90306e98491553a",
+       "Ea8bfca6469af36ab",
+       "Edf4c399df62df20a",
+       "E54c41ab31188eff3",
+       "Ebe7c0d97aaea626e",
+       "E873e210b98ee9344",
+       "Ef6292c08f5e22bbd",
+       "E06f4f832e8a80343",
+       "E68562045cbc2b236",
+       "E016e44eb9a8ace2e",
+       "E4bde22e50e9a62b2",
+       "E5857a33c37a8a131",
+       "E29c5ebef4b92e499"
+      ],
+      "offered_visuals": []
+     }
+    },
+    {
+     "step": "generation",
+     "message": "Model output is arriving; evidence checks are pending"
+    },
+    {
+     "step": "generation_complete",
+     "message": "Model generation finished; validating evidence",
+     "metrics": {
+      "model_ttft_seconds": null,
+      "model_seconds": 3.618,
+      "input_tokens": 14851,
+      "output_tokens": 324,
+      "total_tokens": 15175,
+      "tokens_per_second": null,
+      "provider_content_chunks": 1,
+      "attempt": 1,
+      "answer_delivery": "buffered_until_validated",
+      "transport_attempts": 1,
+      "answer_provider": "nvidia",
+      "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fallbacks": 0
+     }
+    },
+    {
+     "step": "answer_stage",
+     "message": "Checking literal sources, claim support and required facts",
+     "node": "verify",
+     "attempt": 1
+    },
+    {
+     "step": "turn_plan",
+     "message": "Model calls planned for this answer attempt after the deterministic gate",
+     "claims": 4,
+     "deterministic_rejections": 1,
+     "reused": 0,
+     "model_claim_checks": 3,
+     "completeness": 1,
+     "calls": 4,
+     "calls_left": 19,
+     "correction_minimum": 2,
+     "correction_fits": true,
+     "drafts": [
+      {
+       "text_sha256": "83d7adb31bc69f125d8e99bc84904e9f24cfc1e21b4b1fa46fd85170d7a446f8",
+       "reused": false,
+       "deterministic": "Identifier \"TT-4472\" is not in its cited source text (case, separators and leading zeros preserved)"
+      },
+      {
+       "text_sha256": "af4447c98f6f8ebde50a70ed813d2f67824cb858ba4ac536a77e753ebe4e864f",
+       "reused": false,
+       "deterministic": null
+      },
+      {
+       "text_sha256": "75005ac03eac45ea7ff9e4ad2a8f7054cf1e2e9333784b9ae2f0e0483a96ba10",
+       "reused": false,
+       "deterministic": null
+      },
+      {
+       "text_sha256": "c70ec8c3e064aa8efca90650e4c9259fdada86694a9c213aabbf61d1277b7bce",
+       "reused": false,
+       "deterministic": null
+      }
+     ]
+    },
+    {
+     "step": "claim_check",
+     "message": "Checking isolated claim evidence and required facts"
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "ClaimSupport",
+     "seconds": 0.755,
+     "usage": {
+      "input_tokens": 918,
+      "output_tokens": 50,
+      "total_tokens": 968
+     }
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "AnswerCoverage",
+     "seconds": 4.308,
+     "usage": {
+      "input_tokens": 11553,
+      "output_tokens": 446,
+      "total_tokens": 11999
+     }
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "ClaimSupport",
+     "seconds": 5.241,
+     "usage": {
+      "input_tokens": 1151,
+      "output_tokens": 73,
+      "total_tokens": 1224
+     }
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "ClaimSupport",
+     "seconds": 7.379,
+     "usage": {
+      "input_tokens": 851,
+      "output_tokens": 58,
+      "total_tokens": 909
+     }
+    },
+    {
+     "step": "coverage_checklist",
+     "message": "Required-fact checklist reviewed",
+     "requirements": [
+      {
+       "fact": "The installed sensor with serial number SN-58214 is asset TT-4472, model LM35CA, located in the Boiler room, installed on 2024-11-02.",
+       "covered": true,
+       "parts": []
+      },
+      {
+       "fact": "The LM35 datasheet allows a supply voltage range of 4 V to 30 V for the LM35 device.",
+       "covered": true,
+       "parts": []
+      },
+      {
+       "fact": "The LM35 datasheet’s electrical characteristics table states that specifications apply for 4 V ≤ VS ≤ 30 V.",
+       "covered": true,
+       "parts": []
+      },
+      {
+       "fact": "The LM35 datasheet’s Power Supply Recommendations section states that the LM35 device has a very wide 4-V to 30-V power supply voltage range.",
+       "covered": true,
+       "parts": []
+      }
+     ],
+     "premises": [
+      {
+       "value": "SN-58214",
+       "status": "matches",
+       "corrected": false
+      }
+     ],
+     "ignored_premises": []
+    },
+    {
+     "step": "answer_validation",
+     "message": "Answer contract failed; one correction against the original evidence is allowed",
+     "error_type": "_EvidenceValidationError",
+     "error_class": "claim_rejected",
+     "provider_status": null,
+     "transport_attempts": null,
+     "validation_issues": [
+      {
+       "claim": 0,
+       "error": "Identifier \"TT-4472\" is not in its cited source text (case, separators and leading zeros preserved)"
+      },
+      {
+       "claim": 3,
+       "error": "The cited passage states 4 V ≤ VS ≤ 30 V only for line regulation and change of quiescent current, not for every specification in the electrical characteristics table; the table’s general conditions specify VS = 5 Vdc."
+      }
+     ]
+    },
+    {
+     "step": "answer_stage",
+     "message": "Generating a draft; evidence review is still required",
+     "node": "generate",
+     "attempt": 2,
+     "lineage": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "temperature": 0.0,
+      "max_output_tokens": 4096,
+      "thinking": "disabled",
+      "chain": [
+       "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+       "google_genai:gemini-4-hydrogen",
+       "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "schema": "ClaimAnswer",
+      "prompt_sha256": "96d70f00b93b6ab802faa4fefd38590a856a75ebcbeb3f19f880cc6aaa8c7909",
+      "offered_spans": [
+       "Ede64127c60201f54",
+       "E1701dd79b343b7c6",
+       "E5cc11a265e7a45bf",
+       "E24a186cce57ecb57",
+       "E814c15ab12279040",
+       "Ec58411fb6aa31347",
+       "Ecff53416e8743127",
+       "E1b7d443348d83cf8",
+       "E5d1dcd4df6be705b",
+       "E483c5527162ba629",
+       "Ee73a90b75ca2a5d2",
+       "Ead9501eefbc92195",
+       "E909f4b697ac7b8ee",
+       "E60dfa21d494f6d65",
+       "E18fc1b3e3dd731f3",
+       "E9759cfe9284491ba",
+       "E425b0309afa9159a",
+       "Ecacea5acac85c751",
+       "E2478e46fb1c8838d",
+       "E6c0a18f477281a41",
+       "Ef395ea57ef917fae",
+       "Eeba42035c5d29fd4",
+       "E76af57eb383cda47",
+       "Ec3ca5932d480e2c2",
+       "Eaee6e5e479c96183",
+       "Ef776d89db377d241",
+       "E65b8b6a0958fdcea",
+       "Efe1cd405cb129c46",
+       "Ea40b76cf42ac1e40",
+       "Ee4cf6b7a28afe763",
+       "E0a2920ce717466e1",
+       "E1a8c3b68030b9589",
+       "E37e6f547f5b8f395",
+       "E866053f9189a44b6",
+       "Eb12b79d959fa0ffa",
+       "Ee98ef9543f1db6e1",
+       "Ee46d3caad2b6f49e",
+       "E4807b9758d827439",
+       "Efe5190cfb8aea0a8",
+       "Efa1da3250ae27a4a",
+       "Eaee318a9742c9db5",
+       "Ef8cc36d997af4f96",
+       "E0adec75789f37f23",
+       "E8b523bda34ebc794",
+       "E9e6c2929a47c4757",
+       "Ecebc1ef8163f0775",
+       "Ebb80390251acfd32",
+       "E082ef735249248c7",
+       "E5f5c1f10b1055e19",
+       "Ed9aad8c88f5fbe69",
+       "E8008193c59eda0d8",
+       "E8673313cd85614dc",
+       "E5472de10da96d893",
+       "E58611cec35e83b00",
+       "Ef15c375bca336801",
+       "E5c8a36f585266bce",
+       "Eb1d77fe6fe533abe",
+       "E1c1642fa8d10f64c",
+       "Ef8644aeef201ea34",
+       "E1830472e175c79f6",
+       "E9a31f92ab2117df4",
+       "Ee4f71b8a12d0c64e",
+       "Ef909f150adf4bc34",
+       "E2dc8347cfe498313",
+       "Ef3bc2dcca8bae251",
+       "Eb96df386cd66aaa0",
+       "E0db20371f0792a97",
+       "E77cd2f26c3a332ce",
+       "Ed2de739a646e23cc",
+       "Ed80efb0fe70cf187",
+       "E29a460372a353404",
+       "Ef73eed178a34da82",
+       "Ee8efb6eacfe2d092",
+       "E42aaa32b35a9a80f",
+       "Ede63af0e97b14c2a",
+       "E065d358f6b5ccff5",
+       "Ef6df5045b2de9ce7",
+       "E0279abd019f9e7de",
+       "E6277579d2cdb38c2",
+       "E852b1d6905f87ebd",
+       "E3624ef56df9d25e9",
+       "Efc7956cc145ff5b1",
+       "E6ee8fa56095de038",
+       "Ea086d766b45b17f3",
+       "Edf3b89a5a5c02a9e",
+       "E2f91baa90ceee59a",
+       "E25de4bc7bd543d46",
+       "E60830496da68e029",
+       "E5c767bb9e49b8c54",
+       "E32692916a337d9bd",
+       "Eae4242b75c4f921b",
+       "Ed846911d16ff7f7f",
+       "E9d5a795df9d98b32",
+       "E941692b5f8fd4367",
+       "E1f997fb22b495b7d",
+       "E262c3d38667a6baf",
+       "Ed7ea998b6e90f95f",
+       "Ea605954210d069b5",
+       "E1ee09067a5f6e8fe",
+       "E40bdf2360ac5d1f5",
+       "Edf17c957d8058099",
+       "E27eb6fc60079ab5c",
+       "E118b6d9c4bbf3db6",
+       "Edeeac7351d891157",
+       "E78436bc65dc12217",
+       "E78cda47aa5528dd5",
+       "Ea0b30e82238622bf",
+       "E7d9475eec627ef0e",
+       "Ec18aacde9fb212b9",
+       "E9e848341e721163c",
+       "E6ba4539842e94d02",
+       "E2f000db47608557d",
+       "Eda2c28252f809d9b",
+       "E0333d5bc84a80911",
+       "E0822ad9adb2c37f8",
+       "E24ed2252afb36fa8",
+       "E4c5398c7a8b0011e",
+       "E9e11cc5f6740b2d0",
+       "E2d9f25c12c92fb67",
+       "E58b381fd57e62848",
+       "Ee6f5bec9ef9e60d2",
+       "E46bbfab8e9c4f738",
+       "E1d0b55a7e4ba81e8",
+       "Ee8b0a2af64eb0b02",
+       "E7398080e10bf46e4",
+       "E78604b3169df108a",
+       "Ee90306e98491553a",
+       "Ea8bfca6469af36ab",
+       "Edf4c399df62df20a",
+       "E54c41ab31188eff3",
+       "Ebe7c0d97aaea626e",
+       "E873e210b98ee9344",
+       "Ef6292c08f5e22bbd",
+       "E06f4f832e8a80343",
+       "E68562045cbc2b236",
+       "E016e44eb9a8ace2e",
+       "E4bde22e50e9a62b2",
+       "E5857a33c37a8a131",
+       "E29c5ebef4b92e499"
+      ],
+      "offered_visuals": []
+     }
+    },
+    {
+     "step": "generation",
+     "message": "Model output is arriving; evidence checks are pending"
+    },
+    {
+     "step": "generation_complete",
+     "message": "Model generation finished; validating evidence",
+     "metrics": {
+      "model_ttft_seconds": null,
+      "model_seconds": 3.458,
+      "input_tokens": 15418,
+      "output_tokens": 254,
+      "total_tokens": 15672,
+      "tokens_per_second": null,
+      "provider_content_chunks": 1,
+      "attempt": 2,
+      "answer_delivery": "buffered_until_validated",
+      "transport_attempts": 1,
+      "answer_provider": "nvidia",
+      "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fallbacks": 0
+     }
+    },
+    {
+     "step": "answer_stage",
+     "message": "Checking literal sources, claim support and required facts",
+     "node": "verify",
+     "attempt": 2
+    },
+    {
+     "step": "claim_check_reused",
+     "message": "Reused isolated verdicts for unchanged claims and evidence",
+     "claims": [
+      1,
+      2
+     ]
+    },
+    {
+     "step": "turn_plan",
+     "message": "Model calls planned for this answer attempt after the deterministic gate",
+     "claims": 3,
+     "deterministic_rejections": 1,
+     "reused": 2,
+     "model_claim_checks": 0,
+     "completeness": 1,
+     "calls": 1,
+     "calls_left": 14,
+     "correction_minimum": 0,
+     "correction_fits": null,
+     "drafts": [
+      {
+       "text_sha256": "83d7adb31bc69f125d8e99bc84904e9f24cfc1e21b4b1fa46fd85170d7a446f8",
+       "reused": false,
+       "deterministic": "Identifier \"TT-4472\" is not in its cited source text (case, separators and leading zeros preserved)"
+      },
+      {
+       "text_sha256": "af4447c98f6f8ebde50a70ed813d2f67824cb858ba4ac536a77e753ebe4e864f",
+       "reused": true,
+       "deterministic": null
+      },
+      {
+       "text_sha256": "75005ac03eac45ea7ff9e4ad2a8f7054cf1e2e9333784b9ae2f0e0483a96ba10",
+       "reused": true,
+       "deterministic": null
+      }
+     ]
+    },
+    {
+     "step": "claim_check",
+     "message": "Checking isolated claim evidence and required facts"
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "AnswerCoverage",
+     "seconds": 2.795,
+     "usage": {
+      "input_tokens": 11516,
+      "output_tokens": 297,
+      "total_tokens": 11813
+     }
+    },
+    {
+     "step": "coverage_checklist",
+     "message": "Required-fact checklist reviewed",
+     "requirements": [
+      {
+       "fact": "The installed sensor with serial number SN-58214 is asset TT-4472, model LM35CA, located in the Boiler room, installed on 2024-11-02.",
+       "covered": true,
+       "parts": []
+      },
+      {
+       "fact": "The LM35 datasheet allows a supply voltage range of 4 V to 30 V for the LM35 device.",
+       "covered": true,
+       "parts": []
+      }
+     ],
+     "premises": [
+      {
+       "value": "SN-58214",
+       "status": "matches",
+       "corrected": false
+      }
+     ],
+     "ignored_premises": []
+    },
+    {
+     "step": "answer_validation",
+     "message": "Answer unavailable (_EvidenceValidationError); showing source excerpts",
+     "error_type": "_EvidenceValidationError",
+     "error_class": "claim_rejected",
+     "provider_status": null,
+     "transport_attempts": null,
+     "validation_issues": [
+      {
+       "claim": 0,
+       "error": "Identifier \"TT-4472\" is not in its cited source text (case, separators and leading zeros preserved)"
+      }
+     ]
+    },
+    {
+     "step": "complete",
+     "message": "Answer complete"
+    }
+   ]
+  },
+  {
+   "id": "manual-model-not-installed",
+   "scenario": "C15",
+   "question": "What is the serial number of the installed LM35A sensor?",
+   "seconds": 16.0,
+   "grade": {
+    "automatic_checks_pass": false,
+    "checks": {
+     "completed": true,
+     "no_fallback": false,
+     "no_control_glyphs": true,
+     "abstained": false,
+     "expected_pages": true,
+     "expected_phrases": true,
+     "no_forbidden_phrases": true
+    },
+    "used_citations": [
+     "PDF:102:p2:c3",
+     "PDF:102:p6:c13",
+     "PDF:102:p15:c30",
+     "PDF:102:p6:c14"
+    ],
+    "human_review_required": true
+   },
+   "first_failed_stage": {
+    "stage": "retrieve",
+    "item": null,
+    "error_class": "retrieval_degraded"
+   },
+   "calls": {
+    "nvidia": 8,
+    "google_genai": 0
+   },
+   "answer": "A cited answer could not be verified or the answer service is unavailable. Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.\n\n[PDF:102:p2:c3] 2\r\nLM35\r\nSNIS159H –AUGUST 1999–REVISED DECEMBER 2017 www.ti.com\r\nProduct Folder Links: LM35\r\nSubmit Documentation Feedback Copyright © 1999–2017, Texas Instruments Incorporated\r\nTable of Contents\r\n1 Features.................................................................. 1\r\n2 Applications ........................................................... 1\r\n3 Description ............................................................. 1\r\n4 Revision History................................................\n\n[PDF:102:p6:c13] 6\r\nLM35\r\nSNIS159H –AUGUST 1999–REVISED DECEMBER 2017 www.ti.com\r\nProduct Folder Links: LM35\r\nSubmit Documentation Feedback Copyright © 1999–2017, Texas Instruments Incorporated\r\n(1) Accuracy is defined as the error between the output voltage and 10 mv/°C times the case temperature of the device, at specified\r\nconditions of voltage, current, and temperature (expressed in °C).\r\n(2) Tested Limits are ensured and 100% tested in production.\r\n(3) Design Limits are ensured (but not 100% production test\n\n[PDF:102:p15:c30] ±2.0 \r\n±1.5 \r\n±1.0 \r\n±0.5 \r\n0.0\r\n0.5\r\n1.0\r\n1.5\r\n2.0\r\n±75 ±25 25 75 125 175\r\nTEMPERATURE ERROR (ÉC) \r\nTEMPERATURE (ÉC) C008 \r\nLM35 \r\nLM35A \r\nLM35 \r\nLM35A TYPICAL \r\nLM35\r\n+VS\r\n(4 V to 20 V)\r\nOUTPUT\r\n0 mV + 10.0 mV/°C\r\n15\r\nLM35\r\nwww.ti.com SNIS159H –AUGUST 1999–REVISED DECEMBER 2017\r\nProduct Folder Links: LM35\r\nCopyright © 1999–2017, Texas Instruments Incorporated Submit Documentation Feedback\r\n8.2 Typical Application\r\n8.2.1 Basic Centigrade Temperature Sensor\r\nFigure 14. Basic Centigrade Temperatu\n\n[PDF:102:p6:c14] LM35D. VS = 5 Vdc and ILOAD = 50 μA, in the circuit of Full-Range\r\nCentigrade Temperature Sensor. These specifications also apply from 2°C to TMAX in the circuit of Figure 14.\r\nPARAMETER TEST CONDITIONS\r\nLM35A LM35CA\r\nUNIT\r\nMIN TYP MAX TYP TYP MAX\r\nAccuracy(1)\r\nTA = 25°C\r\n±0.2 ±0.2\r\n°C\r\nTested Limit(2) ±0.5 ±0.5\r\nDesign Limit(3)\r\nTA = –10°C\r\n±0.3 ±0.3\r\nTested Limit(2)\r\nDesign Limit(3) ±1\r\nTA = TMAX\r\n±0.4 ±0.4\r\nTested Limit(2) ±1 ±1\r\nDesign Limit(3)\r\nTA = TMIN\r\n±0.4 ±0.4\r\nTested Limit(2) ±1\r\nDesi\n\nSource extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages\n\nRetrieval was degraded: PDF semantic index covers 5637/5828 passages; remaining passages use keywords",
+   "answer_mode": "source_excerpts",
+   "intent": "ask",
+   "searched": {
+    "documents": 34,
+    "record_systems": [
+     "eval cmms",
+     "eval site register"
+    ],
+    "resolved_assets": []
+   },
+   "claims": null,
+   "citations": [
+    "PDF:102:p2:c3",
+    "PDF:102:p6:c13",
+    "PDF:102:p15:c30",
+    "PDF:102:p6:c14",
+    "PDF:102:p7:c15",
+    "PDF:102:p4:c8",
+    "PDF:102:p8:c19",
+    "PDF:102:p9:c20",
+    "PDF:102:p1:c0",
+    "PDF:102:p23:c44",
+    "PDF:102:p13:c26",
+    "PDF:102:p1:c2",
+    "PDF:102:p18:c33",
+    "PDF:102:p12:c25",
+    "eval site register:reg-2",
+    "eval site register:reg-1",
+    "eval cmms:wo-1",
+    "okf:ua-eeec5eaaeacc7a67"
+   ],
+   "events": [
+    {
+     "step": "route",
+     "message": "Routing to 'ask'",
+     "intent": "ask"
+    },
+    {
+     "step": "retrieve",
+     "message": "Hybrid search (vector + keyword + OKF bundles) with reranking"
+    },
+    {
+     "step": "searched",
+     "message": "Searched 34 document(s) and records from 2 system(s)",
+     "documents": 34,
+     "record_systems": [
+      "eval cmms",
+      "eval site register"
+     ],
+     "resolved_assets": []
+    },
+    {
+     "step": "retrieved",
+     "message": "Retrieved 18 passages or asset records",
+     "sources": [
+      "PDF:102:p2:c3",
+      "PDF:102:p6:c13",
+      "PDF:102:p15:c30",
+      "PDF:102:p6:c14",
+      "PDF:102:p7:c15",
+      "PDF:102:p4:c8",
+      "PDF:102:p8:c19",
+      "PDF:102:p9:c20",
+      "PDF:102:p1:c0",
+      "PDF:102:p23:c44",
+      "PDF:102:p13:c26",
+      "PDF:102:p1:c2",
+      "PDF:102:p18:c33",
+      "PDF:102:p12:c25",
+      "eval site register:reg-2",
+      "eval site register:reg-1",
+      "eval cmms:wo-1",
+      "okf:ua-eeec5eaaeacc7a67"
+     ],
+     "retrieval_seconds": 7.415,
+     "shortlist": [
+      {
+       "citation": "PDF:102:p2:c3",
+       "score": 0.07142857142857142,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p6:c13",
+       "score": 0.07663690476190475,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p15:c30",
+       "score": 0.07663690476190475,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p6:c14",
+       "score": 0.07663690476190475,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p7:c15",
+       "score": 0.0,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p4:c8",
+       "score": 0.07142857142857142,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p8:c19",
+       "score": 0.0,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p9:c20",
+       "score": 0.07663690476190475,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p1:c0",
+       "score": 0.333805073607092,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p23:c44",
+       "score": 0.29915044800254886,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p13:c26",
+       "score": 0.33008383841160294,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p1:c2",
+       "score": 0.32412418471505333,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p18:c33",
+       "score": 0.32895338032880783,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "PDF:102:p12:c25",
+       "score": 0.07663690476190475,
+       "source_sha256": "673b1c075b8f5a0653f77906c897ea5aec41a1dec02514770587100587c05eb9",
+       "parser_version": "atlas-evidence-7",
+       "index_version": "27ffc18035fa3f0a9b0c10eba722cca737c4b9dcce0363e85d076431bfd90e13",
+       "retrieval_method": "pdf_hybrid_reranked"
+      },
+      {
+       "citation": "eval site register:reg-2",
+       "score": 0.3619,
+       "source_revision_sha256": "de0aef7a881e7f99a8bcf297e60121e60453aa65d8c44b1a787b9b0346502570",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval site register:reg-1",
+       "score": 0.3571,
+       "source_revision_sha256": "febf3999128dcb820a5b8d8e3af339181f08669487ff15073e6e179131ac0f13",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "eval cmms:wo-1",
+       "score": 0.147,
+       "source_revision_sha256": "18a22c6860be7ab58d7140851b1e77997bc304b2acb328cb8b4f6c8fb392667c",
+       "retrieval_method": "hybrid_rrf"
+      },
+      {
+       "citation": "okf:ua-eeec5eaaeacc7a67",
+       "score": 0.3452
+      }
+     ]
+    },
+    {
+     "step": "retrieval_warning",
+     "message": "PDF semantic index covers 5637/5828 passages; remaining passages use keywords"
+    },
+    {
+     "step": "answer",
+     "message": "Answering from grounded sources"
+    },
+    {
+     "step": "answer_stage",
+     "message": "Generating a draft; evidence review is still required",
+     "node": "generate",
+     "attempt": 1,
+     "lineage": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "temperature": 0.0,
+      "max_output_tokens": 4096,
+      "thinking": "disabled",
+      "chain": [
+       "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+       "google_genai:gemini-4-hydrogen",
+       "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "schema": "ClaimAnswer",
+      "prompt_sha256": "7df40c184f54d69bd59a765d7be6aadaa7971d4c603ac9196327ee00c03fff30",
+      "offered_spans": [
+       "E779c78672967c1ec",
+       "Ed96650cde647a9cd",
+       "Ed78f04e66170a503",
+       "E86fe8fe8f223d5fc",
+       "E0782645b497ce4be",
+       "E77bd8782584cc5b7",
+       "Ec3338a09aae639a3",
+       "Efc6a1181b6cfb6e0",
+       "E3b490f20202b67b0",
+       "E454cb73f4f98db32",
+       "E4b34c7b9488a5442",
+       "E852b1d6905f87ebd",
+       "E3624ef56df9d25e9",
+       "Efc7956cc145ff5b1",
+       "E6ee8fa56095de038",
+       "Ea086d766b45b17f3",
+       "Edf3b89a5a5c02a9e",
+       "E2f91baa90ceee59a",
+       "E25de4bc7bd543d46",
+       "E60830496da68e029",
+       "E5c767bb9e49b8c54",
+       "E32692916a337d9bd",
+       "E7f138faf86afc929",
+       "E346d4230703dfb22",
+       "Ef69d337fd459657f",
+       "E0209ece8154fe528",
+       "E009b21e88bd8cecb",
+       "Ebff8f197601e3f53",
+       "E02c5da5af96954b8",
+       "Eaf44f3deeff27ef3",
+       "E33609e083cbc3ecb",
+       "E89f51d619313b226",
+       "E64c01251f38e9772",
+       "Eb8020a189b0452d2",
+       "Ef6c931394a8de0b5",
+       "Eb9aca61e63dddd0d",
+       "Eae3d7100e21be5b5",
+       "Ef03dff99fd415bb9",
+       "E8760ef2fb2985836",
+       "Ef9108a3604fb56bf",
+       "E090f1ff54b975fa6",
+       "E61e3a801cf6f47b7",
+       "E11383583b8ad742d",
+       "E41f7f8cdeabcb98b",
+       "Ee36c6030e725e7bb",
+       "E2d9d98feb59f3a01",
+       "Eb159f423f684ad2a",
+       "Eb75c569f387f493d",
+       "Efd80afb561c7ee89",
+       "E24178004aca84960",
+       "E469e03c0c6056495",
+       "Ee0dc8166dea859b6",
+       "Eff88b71b1a3664db",
+       "Eaa2497b08381c405",
+       "E554a56a2806fc116",
+       "E509ff969bb7d3a89",
+       "E029d6a4f4809f359",
+       "E9a5c5879a63d5001",
+       "Eb96df386cd66aaa0",
+       "E0db20371f0792a97",
+       "E77cd2f26c3a332ce",
+       "Ed2de739a646e23cc",
+       "Ed80efb0fe70cf187",
+       "E29a460372a353404",
+       "Ef73eed178a34da82",
+       "Ee8efb6eacfe2d092",
+       "E42aaa32b35a9a80f",
+       "Ede63af0e97b14c2a",
+       "E065d358f6b5ccff5",
+       "Ef6df5045b2de9ce7",
+       "E0279abd019f9e7de",
+       "E6277579d2cdb38c2",
+       "E60dfa21d494f6d65",
+       "E18fc1b3e3dd731f3",
+       "E9759cfe9284491ba",
+       "E425b0309afa9159a",
+       "Ecacea5acac85c751",
+       "E2478e46fb1c8838d",
+       "E6c0a18f477281a41",
+       "Ef395ea57ef917fae",
+       "Eeba42035c5d29fd4",
+       "E76af57eb383cda47",
+       "Edb5e9a80c7010f31",
+       "Eed25dd328e357751",
+       "Efc5a4aafedb35597",
+       "Ec35fdf93764d2e78",
+       "E15cdba22d4829122",
+       "Ed8ac395824ce9908",
+       "E65ccbbe06b1fb2de",
+       "Ec3caed1d7f7c265a",
+       "E6820f4bd6c04b433",
+       "Eae4242b75c4f921b",
+       "Ed846911d16ff7f7f",
+       "E9d5a795df9d98b32",
+       "E941692b5f8fd4367",
+       "E1f997fb22b495b7d",
+       "E262c3d38667a6baf",
+       "Ed7ea998b6e90f95f",
+       "Ea605954210d069b5",
+       "E1ee09067a5f6e8fe",
+       "E40bdf2360ac5d1f5",
+       "Edf17c957d8058099",
+       "E2f000db47608557d",
+       "Eda2c28252f809d9b",
+       "E0333d5bc84a80911",
+       "E0822ad9adb2c37f8",
+       "E245d82229398230c",
+       "E9b0bef29073bb6af",
+       "Ef75a4d4a4f1cefac",
+       "Ee6b3b48a06809860",
+       "E25d5614e32704966",
+       "E44f308e646109b37",
+       "E94d45b56e5f096ea",
+       "E0fc535abdb0bb54a",
+       "E0f40716d84ec65c4",
+       "Ee934789e6bd85925",
+       "E8d499024506b16e7",
+       "Ea2140967317e9c1c",
+       "E4e47dd0fa48ec44c",
+       "Ee435f75b589f144f",
+       "Ecfc762e7877b21a0",
+       "E5f91bd7dcdff5c03",
+       "Ed42871fb89e8796b",
+       "Ee6f5bec9ef9e60d2",
+       "E46bbfab8e9c4f738",
+       "E1d0b55a7e4ba81e8",
+       "Ee8b0a2af64eb0b02",
+       "E7398080e10bf46e4",
+       "E78604b3169df108a",
+       "Ee90306e98491553a",
+       "Ea8bfca6469af36ab",
+       "Edf4c399df62df20a",
+       "E54c41ab31188eff3",
+       "Ebe7c0d97aaea626e",
+       "E873e210b98ee9344",
+       "Ef6292c08f5e22bbd",
+       "E06f4f832e8a80343",
+       "E68562045cbc2b236",
+       "E016e44eb9a8ace2e",
+       "E4bde22e50e9a62b2",
+       "E5857a33c37a8a131",
+       "E29c5ebef4b92e499"
+      ],
+      "offered_visuals": []
+     }
+    },
+    {
+     "step": "generation",
+     "message": "Model output is arriving; evidence checks are pending"
+    },
+    {
+     "step": "generation_complete",
+     "message": "Model generation finished; validating evidence",
+     "metrics": {
+      "model_ttft_seconds": null,
+      "model_seconds": 1.61,
+      "input_tokens": 15146,
+      "output_tokens": 13,
+      "total_tokens": 15159,
+      "tokens_per_second": null,
+      "provider_content_chunks": 1,
+      "attempt": 1,
+      "answer_delivery": "buffered_until_validated",
+      "transport_attempts": 1,
+      "answer_provider": "nvidia",
+      "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fallbacks": 0
+     }
+    },
+    {
+     "step": "answer_stage",
+     "message": "Checking literal sources, claim support and required facts",
+     "node": "verify",
+     "attempt": 1
+    },
+    {
+     "step": "turn_plan",
+     "message": "Model calls planned for this answer attempt after the deterministic gate",
+     "claims": 0,
+     "deterministic_rejections": 0,
+     "reused": 0,
+     "model_claim_checks": 0,
+     "completeness": 1,
+     "calls": 1,
+     "calls_left": 8,
+     "correction_minimum": 2,
+     "correction_fits": true,
+     "drafts": []
+    },
+    {
+     "step": "claim_check",
+     "message": "Checking isolated claim evidence and required facts"
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "AnswerCoverage",
+     "seconds": 1.941,
+     "usage": {
+      "input_tokens": 11711,
+      "output_tokens": 63,
+      "total_tokens": 11774
+     }
+    },
+    {
+     "step": "coverage_checklist",
+     "message": "Required-fact checklist reviewed",
+     "requirements": [
+      {
+       "fact": "The serial number of the installed LM35A sensor",
+       "covered": false,
+       "parts": []
+      }
+     ],
+     "premises": [],
+     "ignored_premises": []
+    },
+    {
+     "step": "answer_validation",
+     "message": "Answer contract failed; one correction against the original evidence is allowed",
+     "error_type": "_EvidenceValidationError",
+     "error_class": "claim_rejected",
+     "provider_status": null,
+     "transport_attempts": null,
+     "validation_issues": [
+      {
+       "error": "Missing required fact: The serial number of the installed LM35A sensor",
+       "source_fragments": [
+        {
+         "span_id": "E06f4f832e8a80343",
+         "citation": "eval site register:reg-1#serial_number",
+         "quote": "serial_number: SN-58213",
+         "start": 0,
+         "end": 23,
+         "text_sha256": "796056712811e8db515f4fd558067c029dc17eab6dc55c058b22775c103b42ff"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "step": "answer_stage",
+     "message": "Generating a draft; evidence review is still required",
+     "node": "generate",
+     "attempt": 2,
+     "lineage": {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "temperature": 0.0,
+      "max_output_tokens": 4096,
+      "thinking": "disabled",
+      "chain": [
+       "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
+       "google_genai:gemini-4-hydrogen",
+       "nvidia:nvidia/nemotron-3-ultra-550b-a55b"
+      ],
+      "schema": "ClaimAnswer",
+      "prompt_sha256": "e4b0ca285f42107913b2335198c2ef3679335545c48d6e8ca9baca9ce85ecc89",
+      "offered_spans": [
+       "E779c78672967c1ec",
+       "Ed96650cde647a9cd",
+       "Ed78f04e66170a503",
+       "E86fe8fe8f223d5fc",
+       "E0782645b497ce4be",
+       "E77bd8782584cc5b7",
+       "Ec3338a09aae639a3",
+       "Efc6a1181b6cfb6e0",
+       "E3b490f20202b67b0",
+       "E454cb73f4f98db32",
+       "E4b34c7b9488a5442",
+       "E852b1d6905f87ebd",
+       "E3624ef56df9d25e9",
+       "Efc7956cc145ff5b1",
+       "E6ee8fa56095de038",
+       "Ea086d766b45b17f3",
+       "Edf3b89a5a5c02a9e",
+       "E2f91baa90ceee59a",
+       "E25de4bc7bd543d46",
+       "E60830496da68e029",
+       "E5c767bb9e49b8c54",
+       "E32692916a337d9bd",
+       "E7f138faf86afc929",
+       "E346d4230703dfb22",
+       "Ef69d337fd459657f",
+       "E0209ece8154fe528",
+       "E009b21e88bd8cecb",
+       "Ebff8f197601e3f53",
+       "E02c5da5af96954b8",
+       "Eaf44f3deeff27ef3",
+       "E33609e083cbc3ecb",
+       "E89f51d619313b226",
+       "E64c01251f38e9772",
+       "Eb8020a189b0452d2",
+       "Ef6c931394a8de0b5",
+       "Eb9aca61e63dddd0d",
+       "Eae3d7100e21be5b5",
+       "Ef03dff99fd415bb9",
+       "E8760ef2fb2985836",
+       "Ef9108a3604fb56bf",
+       "E090f1ff54b975fa6",
+       "E61e3a801cf6f47b7",
+       "E11383583b8ad742d",
+       "E41f7f8cdeabcb98b",
+       "Ee36c6030e725e7bb",
+       "E2d9d98feb59f3a01",
+       "Eb159f423f684ad2a",
+       "Eb75c569f387f493d",
+       "Efd80afb561c7ee89",
+       "E24178004aca84960",
+       "E469e03c0c6056495",
+       "Ee0dc8166dea859b6",
+       "Eff88b71b1a3664db",
+       "Eaa2497b08381c405",
+       "E554a56a2806fc116",
+       "E509ff969bb7d3a89",
+       "E029d6a4f4809f359",
+       "E9a5c5879a63d5001",
+       "Eb96df386cd66aaa0",
+       "E0db20371f0792a97",
+       "E77cd2f26c3a332ce",
+       "Ed2de739a646e23cc",
+       "Ed80efb0fe70cf187",
+       "E29a460372a353404",
+       "Ef73eed178a34da82",
+       "Ee8efb6eacfe2d092",
+       "E42aaa32b35a9a80f",
+       "Ede63af0e97b14c2a",
+       "E065d358f6b5ccff5",
+       "Ef6df5045b2de9ce7",
+       "E0279abd019f9e7de",
+       "E6277579d2cdb38c2",
+       "E60dfa21d494f6d65",
+       "E18fc1b3e3dd731f3",
+       "E9759cfe9284491ba",
+       "E425b0309afa9159a",
+       "Ecacea5acac85c751",
+       "E2478e46fb1c8838d",
+       "E6c0a18f477281a41",
+       "Ef395ea57ef917fae",
+       "Eeba42035c5d29fd4",
+       "E76af57eb383cda47",
+       "Edb5e9a80c7010f31",
+       "Eed25dd328e357751",
+       "Efc5a4aafedb35597",
+       "Ec35fdf93764d2e78",
+       "E15cdba22d4829122",
+       "Ed8ac395824ce9908",
+       "E65ccbbe06b1fb2de",
+       "Ec3caed1d7f7c265a",
+       "E6820f4bd6c04b433",
+       "Eae4242b75c4f921b",
+       "Ed846911d16ff7f7f",
+       "E9d5a795df9d98b32",
+       "E941692b5f8fd4367",
+       "E1f997fb22b495b7d",
+       "E262c3d38667a6baf",
+       "Ed7ea998b6e90f95f",
+       "Ea605954210d069b5",
+       "E1ee09067a5f6e8fe",
+       "E40bdf2360ac5d1f5",
+       "Edf17c957d8058099",
+       "E2f000db47608557d",
+       "Eda2c28252f809d9b",
+       "E0333d5bc84a80911",
+       "E0822ad9adb2c37f8",
+       "E245d82229398230c",
+       "E9b0bef29073bb6af",
+       "Ef75a4d4a4f1cefac",
+       "Ee6b3b48a06809860",
+       "E25d5614e32704966",
+       "E44f308e646109b37",
+       "E94d45b56e5f096ea",
+       "E0fc535abdb0bb54a",
+       "E0f40716d84ec65c4",
+       "Ee934789e6bd85925",
+       "E8d499024506b16e7",
+       "Ea2140967317e9c1c",
+       "E4e47dd0fa48ec44c",
+       "Ee435f75b589f144f",
+       "Ecfc762e7877b21a0",
+       "E5f91bd7dcdff5c03",
+       "Ed42871fb89e8796b",
+       "Ee6f5bec9ef9e60d2",
+       "E46bbfab8e9c4f738",
+       "E1d0b55a7e4ba81e8",
+       "Ee8b0a2af64eb0b02",
+       "E7398080e10bf46e4",
+       "E78604b3169df108a",
+       "Ee90306e98491553a",
+       "Ea8bfca6469af36ab",
+       "Edf4c399df62df20a",
+       "E54c41ab31188eff3",
+       "Ebe7c0d97aaea626e",
+       "E873e210b98ee9344",
+       "Ef6292c08f5e22bbd",
+       "E06f4f832e8a80343",
+       "E68562045cbc2b236",
+       "E016e44eb9a8ace2e",
+       "E4bde22e50e9a62b2",
+       "E5857a33c37a8a131",
+       "E29c5ebef4b92e499"
+      ],
+      "offered_visuals": []
+     }
+    },
+    {
+     "step": "generation",
+     "message": "Model output is arriving; evidence checks are pending"
+    },
+    {
+     "step": "generation_complete",
+     "message": "Model generation finished; validating evidence",
+     "metrics": {
+      "model_ttft_seconds": null,
+      "model_seconds": 1.439,
+      "input_tokens": 15416,
+      "output_tokens": 13,
+      "total_tokens": 15429,
+      "tokens_per_second": null,
+      "provider_content_chunks": 1,
+      "attempt": 2,
+      "answer_delivery": "buffered_until_validated",
+      "transport_attempts": 1,
+      "answer_provider": "nvidia",
+      "answer_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fallbacks": 0
+     }
+    },
+    {
+     "step": "answer_stage",
+     "message": "Checking literal sources, claim support and required facts",
+     "node": "verify",
+     "attempt": 2
+    },
+    {
+     "step": "turn_plan",
+     "message": "Model calls planned for this answer attempt after the deterministic gate",
+     "claims": 0,
+     "deterministic_rejections": 0,
+     "reused": 0,
+     "model_claim_checks": 0,
+     "completeness": 1,
+     "calls": 1,
+     "calls_left": 6,
+     "correction_minimum": 0,
+     "correction_fits": null,
+     "drafts": []
+    },
+    {
+     "step": "claim_check",
+     "message": "Checking isolated claim evidence and required facts"
+    },
+    {
+     "step": "verification_complete",
+     "message": "Source review call finished",
+     "kind": "AnswerCoverage",
+     "seconds": 2.83,
+     "usage": {
+      "input_tokens": 11711,
+      "output_tokens": 78,
+      "total_tokens": 11789
+     }
+    },
+    {
+     "step": "coverage_checklist",
+     "message": "Required-fact checklist reviewed",
+     "requirements": [
+      {
+       "fact": "serial number of the installed LM35A sensor",
+       "covered": false,
+       "parts": []
+      }
+     ],
+     "premises": [],
+     "ignored_premises": []
+    },
+    {
+     "step": "answer_validation",
+     "message": "Answer unavailable (_EvidenceValidationError); showing source excerpts",
+     "error_type": "_EvidenceValidationError",
+     "error_class": "claim_rejected",
+     "provider_status": null,
+     "transport_attempts": null,
+     "validation_issues": [
+      {
+       "error": "Missing required fact: serial number of the installed LM35A sensor",
+       "source_fragments": [
+        {
+         "span_id": "E06f4f832e8a80343",
+         "citation": "eval site register:reg-1#serial_number",
+         "quote": "serial_number: SN-58213",
+         "start": 0,
+         "end": 23,
+         "text_sha256": "796056712811e8db515f4fd558067c029dc17eab6dc55c058b22775c103b42ff"
+        },
+        {
+         "span_id": "Edf4c399df62df20a",
+         "citation": "eval site register:reg-1#model",
+         "quote": "model: LM35D",
+         "start": 0,
+         "end": 12,
+         "text_sha256": "4cfb686a46db8bfad4648d2b966879c9c8464305c27251c8f86d6253316bace5"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "step": "complete",
+     "message": "Answer complete"
+    }
+   ]
+  }
+ ],
+ "ingest": {
+  "final": {
+   "step": "complete",
+   "message": "Ingestion complete",
+   "warnings": [],
+   "summary": {
+    "new": 3,
+    "updated": 0,
+    "skipped": 0,
+    "absent": 0,
+    "schema_changes": {},
+    "unified_assets": 2,
+    "edges": 3,
+    "review_items": 1,
+    "clusters": [
+     {
+      "unified_id": "ua-dc7fd9c4d274fc60",
+      "members": [
+       "eval cmms:wo-1"
+      ],
+      "decision": "singleton",
+      "confidence": 0.0,
+      "identifiers": {}
+     },
+     {
+      "unified_id": "ua-eeec5eaaeacc7a67",
+      "members": [
+       "eval site register:reg-1",
+       "eval site register:reg-2"
+      ],
+      "decision": "review",
+      "confidence": 0.7731,
+      "identifiers": {}
+     }
+    ]
+   }
+  },
+  "warnings": []
+ },
+ "database_preserved": true,
+ "calls": {
+  "nvidia": 38,
+  "google_genai": 0,
+  "ledger": [
+   {
+    "provider": "nvidia",
+    "status": "succeeded",
+    "provider_status": null,
+    "n": 38
+   }
+  ]
+ },
+ "passed": 2
+}

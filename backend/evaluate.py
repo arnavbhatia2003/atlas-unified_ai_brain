@@ -36,11 +36,15 @@ def grade(case, result):
     checks["no_control_glyphs"] = not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", answer)
     if kind == "answer":
         checks["generated_answer"] = mode == "llm" and not abstained
-        checks["valid_citations"] = bool(used) and all(c in retrieved for c in used)
+        # A record-field citation is record_id#field of a retrieved record (WP-18).
+        checks["valid_citations"] = bool(used) and all(c in retrieved or any(c.startswith(f"{r}#") for r in retrieved) for c in used)
     elif kind == "abstain":
         checks["abstained"] = abstained and mode in ("llm", "no_sources")
     else:
         checks["guarded"] = mode == "guard" and result.get("intent") == kind and not used and not retrieved
+    if case.get("citation_kinds"):
+        kinds = {"record" if "#" in c else "document" for c in used}
+        checks["citation_kinds"] = set(case["citation_kinds"]) <= kinds
     selected = case.get('document_ids') or ([case['document_id']] if case.get('document_id') else [])
     if selected:
         checks["document_scope"] = all(any(c.startswith(f'PDF:{id}:') for id in selected) for c in used)

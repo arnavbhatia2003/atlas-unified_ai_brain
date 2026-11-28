@@ -685,8 +685,16 @@ function AssessmentDetails({ result }: { result: ChatResult }) {
   const citations = normalizeCitations(result.citations)
   const contradictions = result.contradictions ?? []
 
+  const searched = result.searched
   return (
     <div className="border-t border-border/60 pt-3">
+      {searched && (
+        <p className="mb-2 text-xs text-muted-foreground">
+          Searched {searched.documents} document{searched.documents === 1 ? '' : 's'}
+          {searched.record_systems.length > 0 ? ` and records from ${searched.record_systems.join(', ')}` : ' and no records'}
+          {searched.resolved_assets.length > 0 && ` · asset ${searched.resolved_assets.join(', ')} resolved from the question`}
+        </p>
+      )}
       <button
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-center justify-between text-sm font-medium"
@@ -711,7 +719,7 @@ function AssessmentDetails({ result }: { result: ChatResult }) {
                       {derivedLabel(citations.find(c => c.id === support.citation)) && <p className="text-xs">{derivedLabel(citations.find(c => c.id === support.citation))}</p>}
                       {support.citation.startsWith('PDF:') ? (
                         <a className="text-xs underline" target="_blank" rel="noreferrer" href={sourceUrl(support.citation, support.source_sha256 ?? citations.find(c => c.id === support.citation)?.source_sha256)}>{support.citation}</a>
-                      ) : <span className="text-xs">{support.citation}</span>}
+                      ) : <span className="text-xs">{support.citation.includes('#') ? `Asset record field · ${support.citation}` : support.citation}</span>}
                     </blockquote>
                   ))}
                 </div>

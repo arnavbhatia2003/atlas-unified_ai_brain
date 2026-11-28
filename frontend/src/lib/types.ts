@@ -180,6 +180,7 @@ export interface ChatResult {
   reused?: { run_id: string; at: string }
   parsing_warnings?: string[]
   retrieval_warnings?: string[]
+  searched?: { documents: number; record_systems: string[]; resolved_assets: string[] } | null
   // rca/compliance results are spread in when intent is rca/compliance
   report?: RcaReport | null
   narrative?: ComplianceNarrative | null

@@ -1,0 +1,17 @@
+Traceback (most recent call last):
+  File "C:\Users\there\Downloads\atlas\backend\eval_mixed_sources.py", line 116, in <module>
+    asyncio.run(main(args.out, args.max_nvidia, args.max_gemini))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\there\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "C:\Users\there\AppData\Local\Programs\Python\Python313\Lib\asyncio\runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Users\there\AppData\Local\Programs\Python\Python313\Lib\asyncio\base_events.py", line 725, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\there\Downloads\atlas\backend\eval_mixed_sources.py", line 81, in main
+    graded_case = {**case, **({"source_page_groups": {str(documents[name]): groups for name, groups in case["source_page_groups"].items()}}
+                                                          ~~~~~~~~~^^^^^^
+KeyError: 'ti-lm35.pdf'
