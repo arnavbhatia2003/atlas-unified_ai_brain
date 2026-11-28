@@ -9,18 +9,107 @@
   "pacing": "Shared limiter; passage stage cap 2 calls per passage + 1; provider waits make the run waiting; pause between passages.",
   "derived_fields": "_extracted_detail, _ext, _entity_kind, _event_kind of document mention records are excluded from quotable text in asset lookup and hybrid record retrieval and labelled derived_fields_not_quotable (G5)."
  },
- "labelled_set": {"file": "backend/tests/fixtures/identity/labelled_pairs.json", "generator": "make_labelled_set.py", "records": 64, "systems": 8, "pairs": 66, "same": 39, "different": 27},
+ "labelled_set": {
+  "file": "backend/tests/fixtures/identity/labelled_pairs.json",
+  "generator": "make_labelled_set.py",
+  "records": 64,
+  "systems": 8,
+  "pairs": 66,
+  "same": 39,
+  "different": 27
+ },
  "identity_results": {
   "definition": "False merge: different-asset pair in one auto-merged cluster (13 November T28 rule). Review clusters are published as one asset flagged needs_review and are counted separately.",
-  "none": {"false_merges": 0, "missed_matches": 39, "missed_held_for_review": 0, "different_pairs_in_one_review_cluster": 0, "largest_review_cluster": 0, "file": "identity-none.json"},
-  "lexical_proxy": {"false_merges": 0, "missed_matches": 39, "missed_held_for_review": 15, "different_pairs_in_one_review_cluster": 19, "largest_review_cluster": 6, "file": "identity-lexical.json"},
-  "live_nvidia_embeddings": {"false_merges": 0, "missed_matches": 39, "missed_held_for_review": 34, "different_pairs_in_one_review_cluster": 25, "largest_review_cluster": 58, "file": "identity-live.json"},
+  "none": {
+   "false_merges": 0,
+   "missed_matches": 39,
+   "missed_held_for_review": 0,
+   "different_pairs_in_one_review_cluster": 0,
+   "largest_review_cluster": 0,
+   "file": "identity-none.json"
+  },
+  "lexical_proxy": {
+   "false_merges": 0,
+   "missed_matches": 39,
+   "missed_held_for_review": 15,
+   "different_pairs_in_one_review_cluster": 19,
+   "largest_review_cluster": 6,
+   "file": "identity-lexical.json"
+  },
+  "live_nvidia_embeddings": {
+   "false_merges": 0,
+   "missed_matches": 39,
+   "missed_held_for_review": 34,
+   "different_pairs_in_one_review_cluster": 25,
+   "largest_review_cluster": 58,
+   "file": "identity-live.json",
+   "budget": "eval-identity-55d4c426 (second live run; the first run, eval-identity-d8c61bc7, has no retained report)"
+  },
   "first_failed_stage_for_missed_matches": "schema discovery: serial and tag fields are probable anchors (need human confirmation); resolution uses confirmed anchors only and has no confirmation path"
  },
- "gate": {"zero_false_merges": true, "missed_matches_reported": true, "derived_fields_never_verified_quotes": "tests/test_asset_extraction.py (record passage, asset lookup passages, stored run records)", "result": "passed"},
- "regressions": {"file": "backend/tests/test_asset_extraction.py", "tests": 6, "fail_on_base": "regressions-on-base.txt (6 failed)"},
- "suite": {"run1": "968 passed in 208.60s", "run2": "968 passed in 208.76s"},
- "frontend": {"lint": "0 errors, 6 existing warnings", "build": "passed"},
- "live_calls": {"nvidia": {"used": 4, "cap": 100, "kind": "embedding", "status": "4 succeeded", "http_429": 0}, "google": 0},
- "app_database": {"backup": "C:/Users/there/atlas-backups/atlas-wp17-20261129.dump", "bytes": 151431033, "sha256": "565984c36aec60410a3debda92a0acb7d51e3cb20f6ccbc30ff15259551cfbc9", "restore_list_lines": 279, "container_copy": "/tmp/atlas-wp17-20261129.dump (left in place)", "ddl": "apply-asset-mentions.json (owner postgres, counts unchanged)"}
+ "gate": {
+  "zero_false_merges": true,
+  "missed_matches_reported": true,
+  "derived_fields_never_verified_quotes": "tests/test_asset_extraction.py (record passage, asset lookup passages, stored run records)",
+  "result": "passed"
+ },
+ "regressions": {
+  "file": "backend/tests/test_asset_extraction.py",
+  "tests": 6,
+  "fail_on_base": "regressions-on-base.txt (6 failed)"
+ },
+ "suite": {
+  "run1": "968 passed in 208.60s",
+  "run2": "968 passed in 208.76s"
+ },
+ "frontend": {
+  "lint": "0 errors, 6 existing warnings",
+  "build": "passed"
+ },
+ "live_calls": {
+  "nvidia": {
+   "used": 4,
+   "cap": 100,
+   "kind": "embedding",
+   "status": "4 succeeded",
+   "http_429": 0,
+   "runs": [
+    {
+     "budget": "eval-identity-d8c61bc7",
+     "ledger_ids": [
+      1485,
+      1486
+     ],
+     "started_utc": "2026-11-28T21:56:31Z",
+     "calls": 2,
+     "status": "2 succeeded",
+     "report": "not retained",
+     "outcome": "unknown",
+     "why_repeated": "not recorded; identity-none.json and identity-lexical.json were written at 21:57 UTC, between the two live runs, so the reports were regenerated, and identity-live.json (written 21:58 UTC) replaced or never received this run output"
+    },
+    {
+     "budget": "eval-identity-55d4c426",
+     "ledger_ids": [
+      1487,
+      1488
+     ],
+     "started_utc": "2026-11-28T21:58:00Z",
+     "calls": 2,
+     "status": "2 succeeded",
+     "report": "identity-live.json",
+     "outcome": "reported in identity_results.live_nvidia_embeddings"
+    }
+   ],
+   "note": "used 4 = 2 live runs x 2 embedding calls; identity-live.json embedding_calls 2 counts its own run only. Ledger: chat_model_attempts run_id LIKE eval-identity-%."
+  },
+  "google": 0
+ },
+ "app_database": {
+  "backup": "C:/Users/there/atlas-backups/atlas-wp17-20261129.dump",
+  "bytes": 151431033,
+  "sha256": "565984c36aec60410a3debda92a0acb7d51e3cb20f6ccbc30ff15259551cfbc9",
+  "restore_list_lines": 279,
+  "container_copy": "/tmp/atlas-wp17-20261129.dump (left in place)",
+  "ddl": "apply-asset-mentions.json (owner postgres, counts unchanged)"
+ }
 }

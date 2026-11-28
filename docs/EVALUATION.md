@@ -237,7 +237,8 @@ A false merge is a different-asset pair in one automatically merged cluster. Thi
 
 - First failed stage for the missed matches: schema discovery. Serial and tag fields in these records are probable anchors, which need human confirmation. Resolution uses confirmed anchors only and has no confirmation path, so no identifier evidence exists.
 - With embeddings, pairwise text similarity chains clusters at a minimum confidence of 0.62. The review cluster then holds distinct units, catalogue models and their work orders together.
-- Calls: NVIDIA 4 embedding calls (cap 100), all succeeded; Google 0. Evidence: `evaluation-results/wp17-asset-identity-20261129/`.
+- Calls: NVIDIA 4 embedding calls (cap 100) in two live runs of 2 calls each, all succeeded; Google 0. Evidence: `evaluation-results/wp17-asset-identity-20261129/`.
+- The table's live row is the second run (budget `eval-identity-55d4c426`, 21:58 UTC). The first run (budget `eval-identity-d8c61bc7`, 21:56 UTC) has no retained report, so its outcome is unknown. The reason for the repeat was not recorded. The offline reports were rewritten between the two runs, and the second run's report took the same file name. `ledger-eval-identity.txt` lists both runs' ledger rows.
 
 ## Generic evaluation runner
 
