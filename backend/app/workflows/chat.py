@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import asyncio
+import hashlib
 import math
 import operator
 import re
@@ -605,7 +606,11 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
     emit('turn_plan', 'Model calls planned for this answer attempt after the deterministic gate', claims=len(claims),
          deterministic_rejections=len(recomputed), reused=len(known), model_claim_checks=len(claims)-len(skipped),
          completeness=int(coverage is not None), calls=planned, calls_left=left,
-         correction_minimum=2 if correction else 0, correction_fits=fits)
+         correction_minimum=2 if correction else 0, correction_fits=fits,
+         # Each drafted claim's deterministic outcome, so failed-draft savings can be measured from run events. A rejected
+         # claim's text never reaches the client; its SHA-256 matches the same claim across attempts.
+         drafts=[{'text_sha256': hashlib.sha256(c['text'].encode()).hexdigest(), 'reused': n in known,
+                  'deterministic': next((i['error'] for i in issues if i['claim'] == n and n in recomputed), None)} for n, c in enumerate(claims)])
     if fits is False:
         reason = 'The remaining model-call budget cannot fit these checks and the reserved correction. No check was sent.'
         emit('budget_rejected', reason)

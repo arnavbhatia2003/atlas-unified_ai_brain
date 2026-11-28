@@ -359,6 +359,12 @@ def test_turn_plan_counts_the_correction_and_reuses_unchanged_verdicts(monkeypat
     assert plans == [{'deterministic_rejections': 1, 'reused': 0, 'model_claim_checks': 1, 'calls': 2, 'correction_minimum': 2, 'correction_fits': True},
                      {'deterministic_rejections': 0, 'reused': 1, 'model_claim_checks': 1, 'calls': 2, 'correction_minimum': 0, 'correction_fits': None}]
     assert budget.calls_left() is None  # Outside an operation budget there is no turn cap to report.
+    # Failed drafts keep each claim's hash and deterministic outcome in the run events (measured live in WP-14/WP-22).
+    first, second = [e['drafts'] for e in events if e['step'] == 'turn_plan']
+    import hashlib
+    assert [d['text_sha256'] for d in first] == [hashlib.sha256(t.encode()).hexdigest() for t in drafts[0]]
+    assert first[0]['deterministic'] is None and 'Number 2.5' in first[1]['deterministic'] and 'Charge 2.5' not in json.dumps(events)
+    assert [d['reused'] for d in second] == [True, False] and all(d['deterministic'] is None for d in second)
 
 
 @pytest.mark.parametrize('left,correction,sent', [(3, True, False), (4, True, True), (2, False, True)])

@@ -34,5 +34,17 @@
     "result": "FAILED (unproven): no case rises and no fixture claim changes from pass to fail, but call counts fall in only 1 of 203 cases (687 -> 685). The first failed stage is evaluation evidence: failed drafts' claim text was never retained, so the savings WP-12 targets (deterministic rejection and reuse on failed attempts) cannot be measured offline."
   },
   "backend_suite": ["950 passed (round 2 run 1, 178.4 s)", "950 passed (round 2 run 2, 177.6 s)"],
-  "live_calls": {"nvidia": 0, "gemini-4-hydrogen": 0, "gemini-3.5-flash-lite": 0, "cap": "offline"}
+  "live_calls": {"nvidia": 0, "gemini-4-hydrogen": 0, "gemini-3.5-flash-lite": 0, "cap": "offline"},
+  "parent_decision": {
+    "date": "2026-11-28",
+    "decision": "Accept WP-12 as Done with a limited gate (a) and retain per-draft outcomes for live measurement (c).",
+    "status_row": "Done with a limited gate: no case rose, 1 of 203 fell (687 -> 685 check calls), no fixture claim changed from pass to fail, topic tokens 1.96M -> 0.35M. Failed-draft savings were not measurable offline (reports kept no draft claim text); turn_plan now records each draft claim's hash and deterministic outcome, and WP-22 completes the measurement. Not a full gate pass.",
+    "retained_claims_now_failing": [
+      "Project 14: correct rejection; its cited passages do not state it",
+      "ten chapters: correct rejection; the cited passages state no count of chapters",
+      "LM35D: not a regression; the stored October excerpt is shorter than the full page-6 passage, which states 0 to 100 °C for the LM35D, and the gate passes with that passage"
+    ],
+    "change_c": "turn_plan event field drafts: per claim text_sha256, deterministic outcome (error or null) and reused flag. Raw rejected text is withheld because rejected claim text must not reach the client (test_rejected_visual_claim_fails_visibly_after_one_correction). Test: test_turn_plan_counts_the_correction_and_reuses_unchanged_verdicts.",
+    "backend_suite_after_change_c": ["950 passed (round 3 run 1, 177.2 s)", "950 passed (round 3 run 2, 178.8 s)"]
+  }
 }
