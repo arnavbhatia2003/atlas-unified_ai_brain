@@ -1,0 +1,49 @@
+{
+ "reader": "parse_refined",
+ "page": "apollo11-p195",
+ "utc": "2026-11-28T07:47:21+00:00",
+ "status": 200,
+ "seconds": 2.51,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.32
+  },
+  {
+   "status": 200,
+   "seconds": 1.19
+  }
+ ],
+ "settings": {
+  "max_w": 1664,
+  "max_h": 2048,
+  "max_scale": 4.0,
+  "pad": 0.01
+ },
+ "crops": [
+  {
+   "class": "Chart",
+   "box": [
+    "0.0059",
+    "0.0555",
+    "0.9639",
+    "0.9383"
+   ],
+   "dpi": 162,
+   "status": 200,
+   "seconds": 1.19,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 1.19
+    }
+   ],
+   "text": "<x_0.0059><y_0.0><chart type=\"other\">\n\n| column_1 | column_2 |\n| --- | --- |\n| MISSION | EDITION |\n| APOLLO 11 | FINAL |\n| APOLLO 11 | JULY 1, 1969 |\n| APOLLO 123:00 | JULY 1, 1969 |\n| COPY CONSUMABLES UPDATE | COPY ASCENT PAD LOAD PAD DATA |\n| COPY CONSUMABLES UPDATE | COPY ASCENT PAD CONSUMABLES REPORT: |\n| COPY CONSUMABLES UPDATE | LOAD PAD DATA |\n| COPY CONSUMABLES REPORT | LASCENT PAD CONSUMABLES REPORT (Δ FROM NOMINAL) |\n| COPY CONSUMABLES UPDATE | GET: |\n| NO4: N71: N93: N71: X | B B |\n| NO4: X | C C |\n| NO4: Y | D |\n| Y | D |\n| Z | H2 TOT |\n| GET: | O2 TOT |\n| ENTER AGS LUNAR ALIGN | LM CONSUMABLES UPDATE |\n| ENTER AGS LUNAR ALIGN | GET: : |\n</chart><x_0.9912><y_0.9867><class_Chart>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 283
+   }
+  }
+ ],
+ "text": "<x_0.0059><y_0.0555><chart type=\"other\">\n\n| column_1 | column_2 |\n| --- | --- |\n| MISSION | EDITION |\n| APOLLO 11 | FINAL |\n| APOLLO 11 | JULY 1, 1969 |\n| APOLLO 123:00 | JULY 1, 1969 |\n| COPY CONSUMABLES UPDATE | COPY ASCENT PAD LOAD PAD DATA |\n| COPY CONSUMABLES UPDATE | COPY ASCENT PAD VERIFY AGS: AZIMUTH CORRECTION = 0 H = 60,000 FT H DOT = 32 FPS NO S-BAND YAW MNVR ORBIT INSERTION MODE SET CAMERA FOR ASCENT 16mm/HCOEX/OVERHEAD (f4,500,INF) 12 fps |\n| COPY CONSUMABLES UPDATE | REPORT: |\n| PLAN SUPERSON TO REPORT: | PLAN COMUMABLES UPDATE |\n| PLAN SUPERSON TO RENTAL BOY (T-ALIGN) | GET: ..... RCS A B B |\n| PLAN SUPERSON TO RENTAL BODY (T-ALIGN) | DESC O2 DESC A-H |\n| PLAN SUPERSON TO RENTAL BODY (T-ALIGN) | ASC A-H |\n| RR TRANSPONDER - PWR | Z |\n| RR TRANSPONDER - PWR | RTE AGS LUNAR ALIGN |\n</chart><x_0.9639><y_0.9383><class_Chart>\n\n<x_0.0059><y_0.0><chart type=\"other\">\n\n| column_1 | column_2 |\n| --- | --- |\n| MISSION | EDITION |\n| APOLLO 11 | FINAL |\n| APOLLO 11 | JULY 1, 1969 |\n| APOLLO 123:00 | JULY 1, 1969 |\n| COPY CONSUMABLES UPDATE | COPY ASCENT PAD LOAD PAD DATA |\n| COPY CONSUMABLES UPDATE | COPY ASCENT PAD CONSUMABLES REPORT: |\n| COPY CONSUMABLES UPDATE | LOAD PAD DATA |\n| COPY CONSUMABLES REPORT | LASCENT PAD CONSUMABLES REPORT (Δ FROM NOMINAL) |\n| COPY CONSUMABLES UPDATE | GET: |\n| NO4: N71: N93: N71: X | B B |\n| NO4: X | C C |\n| NO4: Y | D |\n| Y | D |\n| Z | H2 TOT |\n| GET: | O2 TOT |\n| ENTER AGS LUNAR ALIGN | LM CONSUMABLES UPDATE |\n| ENTER AGS LUNAR ALIGN | GET: : |\n</chart><x_0.9912><y_0.9867><class_Chart>"
+}

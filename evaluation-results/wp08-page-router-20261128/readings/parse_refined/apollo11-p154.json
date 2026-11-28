@@ -1,0 +1,49 @@
+{
+ "reader": "parse_refined",
+ "page": "apollo11-p154",
+ "utc": "2026-11-28T07:47:08+00:00",
+ "status": 200,
+ "seconds": 3.3,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.46
+  },
+  {
+   "status": 200,
+   "seconds": 1.84
+  }
+ ],
+ "settings": {
+  "max_w": 1664,
+  "max_h": 2048,
+  "max_scale": 4.0,
+  "pad": 0.01
+ },
+ "crops": [
+  {
+   "class": "Chart",
+   "box": [
+    "0.0156",
+    "0.0703",
+    "0.9521",
+    "0.8523"
+   ],
+   "dpi": 165,
+   "status": 200,
+   "seconds": 1.84,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 1.84
+    }
+   ],
+   "text": "<x_0.0234><y_0.0086>**MCC-H** 1830 EDT **NOTES**\nUPDATE CSM 81:00\nP22 AUTO OPTICS ALT LMK (A-1) TRACKING (SEE GET 82:35)\n81:04\nRECORD UPDATE (SEE GET 82:40) GO INERTIAL\n81:10\nB TUNNEL VENT VALVE - LM/CM ΔP N71:\nIMU REALIGN - P52 VERIFY LM/CM ΔP <0.2 N93:\nX\nY\nZ\nR 180, P 318/196, Y 0 HGA P -60, Y 182\n81:30 STOW OPTICS\nPREPARE FOR LM INGRESS\nCMP - CLEAR TUNNEL OF CM HATCH INSPECT TUNNEL & DOCKING LÁTCHES REMOVE PROBE & DROGUE STOW CM HATCH, PROBE & DROGUE LMP - OPEN LM HATCH VERIFY DOCKING TUNNEL INDEX ANGLE IVT TO LM\n81:49\n81:56\nLMP - LM ENTRY STATUS CHECKS\n82:00<x_0.9766><y_0.8617><class_Picture>\n\n<x_0.1631><y_0.8867>\\begin{tabular}{ccccc}\n**MISSION** & **EDITION** & **DATE** & **TIME** & **DAY/REV** & **PAGE**\\\\\nAPOLLO 11 & FINAL & JULY 1, 1969 & 81:00 - 82:00 & 4/3 & 3-52\\\\\n\\end{tabular}<x_0.9502><y_0.9641><class_Table>\n\n<x_0.168><y_0.9656>MSC Form 29 (May 69)<x_0.2852><y_0.9859><class_Page-footer>\n\n<x_0.4297><y_0.9664>FLIGHT PLANNING BRANCH<x_0.6074><y_0.9844><class_Page-footer>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 435
+   }
+  }
+ ],
+ "text": "<x_0.0156><y_0.0703><chart type=\"other\">\n\n| MISSION | EDITION | DATE | TIME | DAY/REV | PAGE |\n| --- | --- | --- | --- | --- | --- |\n| APOLLO 11 | FINAL | JULY 1, 1969 | 81:00 | 4/3 | 3-52 |\n</chart><x_0.9521><y_0.8523><class_Chart>\n\n<x_0.0234><y_0.0086>**MCC-H** 1830 EDT **NOTES**\nUPDATE CSM 81:00\nP22 AUTO OPTICS ALT LMK (A-1) TRACKING (SEE GET 82:35)\n81:04\nRECORD UPDATE (SEE GET 82:40) GO INERTIAL\n81:10\nB TUNNEL VENT VALVE - LM/CM ΔP N71:\nIMU REALIGN - P52 VERIFY LM/CM ΔP <0.2 N93:\nX\nY\nZ\nR 180, P 318/196, Y 0 HGA P -60, Y 182\n81:30 STOW OPTICS\nPREPARE FOR LM INGRESS\nCMP - CLEAR TUNNEL OF CM HATCH INSPECT TUNNEL & DOCKING LÁTCHES REMOVE PROBE & DROGUE STOW CM HATCH, PROBE & DROGUE LMP - OPEN LM HATCH VERIFY DOCKING TUNNEL INDEX ANGLE IVT TO LM\n81:49\n81:56\nLMP - LM ENTRY STATUS CHECKS\n82:00<x_0.9766><y_0.8617><class_Picture>\n\n<x_0.1631><y_0.8867>\\begin{tabular}{ccccc}\n**MISSION** & **EDITION** & **DATE** & **TIME** & **DAY/REV** & **PAGE**\\\\\nAPOLLO 11 & FINAL & JULY 1, 1969 & 81:00 - 82:00 & 4/3 & 3-52\\\\\n\\end{tabular}<x_0.9502><y_0.9641><class_Table>\n\n<x_0.168><y_0.9656>MSC Form 29 (May 69)<x_0.2852><y_0.9859><class_Page-footer>\n\n<x_0.4297><y_0.9664>FLIGHT PLANNING BRANCH<x_0.6074><y_0.9844><class_Page-footer>"
+}

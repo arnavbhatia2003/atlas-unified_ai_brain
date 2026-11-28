@@ -168,7 +168,7 @@ The page set is development data in `evaluation-results/wp08-page-router-2026112
 - Field accuracy: the gold string appears in the reading after whitespace removal, case folding and markup cleanup (Parse layout tags, LaTeX, Markdown, HTML, dash, quote and degree variants). Character error rate is the best-substring edit distance over the gold length. Numeric fidelity is field accuracy on fields that contain a digit.
 - Table cells are (row key, column key, value). A cell counts when a table in the reading has a column whose first three rows contain the column key, and a row that starts with the row key and holds the value in that column. Any matching row counts. Text without table rows scores 0 cells.
 - coop p2 keeps the retained 32-field scorer (`remaining-fixes-20261125/ocr/score.py`).
-- Readers get the page as pdfium renders it (150 dpi, long side at most 2,200 px). Only the PDF /Rotate is applied. Super VL also gets the app's two turned copies. Every attempt is in `calls.json`, and every reading is kept per page and reader.
+- Readers get the page as pdfium renders it (150 dpi, long side at most 2,200 px). Only the PDF /Rotate is applied. Super VL also gets the app's two turned copies. The two-pass Parse reader (`parse_refined`) appends its region-crop texts to the full-page text, so it is scored as one reading that keeps both alternatives. Every attempt is in `calls.json`, and every reading is kept per page and reader.
 - `bakeoff.py score` recomputes `scores.json` offline. Never edit gold to pass a reader; add a page instead.
 
 ## Generic evaluation runner

@@ -1,0 +1,76 @@
+{
+ "reader": "parse_refined",
+ "page": "msp430-p13",
+ "utc": "2026-11-28T07:48:11+00:00",
+ "status": 200,
+ "seconds": 3.79,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.67
+  },
+  {
+   "status": 200,
+   "seconds": 1.26
+  },
+  {
+   "status": 200,
+   "seconds": 0.86
+  }
+ ],
+ "settings": {
+  "max_w": 1664,
+  "max_h": 2048,
+  "max_scale": 4.0,
+  "pad": 0.01
+ },
+ "crops": [
+  {
+   "class": "Table",
+   "box": [
+    "0.0859",
+    "0.1391",
+    "0.9111",
+    "0.3211"
+   ],
+   "dpi": 232,
+   "status": 200,
+   "seconds": 1.26,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 1.26
+    }
+   ],
+   "text": "<x_0.3662><y_0.0>**Table 8. Memory Organization**<x_0.6396><y_0.032><class_Caption>\n\n<x_0.0127><y_0.0578>\\begin{tabular}{ccccccc}\n\\multicolumn{2}{c}{\\thead{\\mbox{}}} & \\thead{MSP430G2153} & \\thead{MSP430G2253 MSP430G2213} & \\thead{MSP430G2353 MSP430G2313} & \\thead{MSP430G2453 MSP430G2413} & \\thead{MSP430G2553 MSP430G2513}\\\\\nMemory & Size & 1kB & 2kB & 4kB & 8kB & 16kB\\\\\nMain: interrupt vector & Flash & 0xFFFF to 0xFFC0 & 0xFFF to 0xFFC0 & 0xFFFF to 0xFFC0 & 0xFFFF to 0xFFC0 & 0xFFFF to 0xFFC0\\\\\nMain: code memory & Flash & 0xFFFF to 0xFC00 & 0xFFF to 0xF800 & 0xFFF to 0xF000 & 0xFFF to 0xE000 & 0xFFF to 0xC000\\\\\nInformation memory & Size & 256 Byte & 256 Byte & 256 Byte & 256 Byte & 256 Byte\\\\\n & Flash & 010FFh to 01000h & 010FFh to 01000h & 010FFh to 01000h & 010FFh to 01000h & 010FFh to 01000h\\\\\nRAM & Size & 256 Byte & 256 Byte & 256 Byte & 512 Byte & 512 Byte\\\\\n & & 0x02FF to 0x0200 & 0x02FF to 0x0200 & 0x02FF to 0x0200 & 0x03FF to 0x0200 & 0x03FF to 0x0200\\\\\nPeripherals & 16-bit & 01FFh to 0100h & 01FFh to 0100h & 01FFh to 0100h & 01FFh to 0100h & 01FFh to 0100h\\\\\n & 8-bit & 0FFh to 010h & 0FFh to 010h & 0FFh to 010h & 0FFh to 010h & 0FFh to 010h\\\\\n & 8-bit SFR & 0Fh to 00h & 0Fh to 00h & 0Fh to 00h & 0Fh to 00h & 0Fh to 00h\\\\\n\\end{tabular}<x_0.9883><y_0.95><class_Table>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 759
+   }
+  },
+  {
+   "class": "Table",
+   "box": [
+    "0.085",
+    "0.4469",
+    "0.9121",
+    "0.5102"
+   ],
+   "dpi": 231,
+   "status": 200,
+   "seconds": 0.86,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 0.86
+    }
+   ],
+   "text": "<x_0.0137><y_0.0>\\begin{tabular}{cccc}\n\\thead{BSL FUNCTION} & \\thead{20-PIN PW PACKAGE 20-PIN N PACKAGE} & \\thead{28-PIN PACKAGE PW} & \\thead{32-PIN PACKAGE RHB}\\\\\nData transmit & 3 - P1.1 & 3 - P1.1 & 1 - P1.1\\\\\nData receive & 7 - P1.5 & 7 - P1.5 & 5 - P1.5\\\\\n\\end{tabular}<x_0.9863><y_0.9938><class_Table>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 136
+   }
+  }
+ ],
+ "text": "<x_0.0869><y_0.0195>TEXAS INSTRUMENTS<x_0.2422><y_0.0523><class_Page-header>\n\n<x_0.791><y_0.0125>**MSP430G2x53**\n**MSP430G2x13**<x_0.9131><y_0.0484><class_Page-header>\n\n<x_0.084><y_0.0695>**www.ti.com**<x_0.1602><y_0.0813><class_Page-header>\n\n<x_0.667><y_0.0688>SLAS735J –APRIL 2011–REVISED MAY 2013<x_0.9121><y_0.0805><class_Page-header>\n\n<x_0.083><y_0.0914>**Memory Organization**<x_0.2744><y_0.1086><class_Section-header>\n\n<x_0.3789><y_0.1203>**Table 8. Memory Organization**<x_0.6191><y_0.1359><class_Caption>\n\n<x_0.0859><y_0.1391>\\begin{tabular}{ccccccc}\n\\multicolumn{2}{c}{\\mbox{}} & **MSP430G2153** & ****MSP430G2253** **MSP430G2213**** & ****MSP430G2353** **MSP430G2313**** & ****MSP430G2453** **MSP430G2413**** & ****MSP430G2553** **MSP430G2513**\\\\\nMemory Main: interrupt vector Main: code memory & Size Flash & 1kB 0xFFFF to 0xFFC0 0xFFFF to 0xFC00 & 2kB 0xFFFF to 0xFFC0 0xFFF to 0xF800 & 4kB 0xFFFF to 0xFFC0 0xFFF to 0xF000 & 8kB 0xFFFF to 0xFFC0 0xFFF to 0xE000 & 16kB 0xFFFF to 0xFFC0 0xFFF to 0xC000\\\\\nInformation memory & Size Flash & 256 Byte 010FFh to 01000h & 256 Byte 010FFh to 01000h & 256 Byte 010FFh to 01000h & 256 Byte 010FFh to 01000h & 256 Byte 010FFh to 01000h\\\\\nRAM & Size & 256 Byte 0x02FF to 0x0200 & 256 Byte 0x02FF to 0x0200 & 256 Byte 0x02FF to 0x0200 & 512 Byte 0x03FF to 0x0200 & 512 Byte 0x03FF to 0x0200\\\\\nPeripherals & 16-bit 8-bit 8-bit SFR & 01FFh to 0100h 0FFh to 010h 0Fh to 00h & 01FFh to 0100h 0FFh to 010h 0Fh to 00h & 01FFh to 0100h 0FFh to 010h 0Fh to 00h & 01FFh to 0100h 0FFh to 010h 0Fh to 00h & 01FFh to 010h 00h\\\\\n\\end{tabular}<x_0.9111><y_0.3211><class_Table>\n\n<x_0.082><y_0.3375>**Bootstrap Loader (BSL)**<x_0.2939><y_0.3539><class_Section-header>\n\n<x_0.0811><y_0.3602>The MSP430 BSL enables users to program the flash memory or RAM using a UART serial interface. Access to\nthe MSP430 memory via the BSL is protected by user-defined password. For complete description of the\nfeatures of the BSL and its implementation, see the _MSP430 Programming Via the Bootstrap Loader User’s_\n_Guide_ (SLAU319).<x_0.9141><y_0.4172><class_Text>\n\n<x_0.3896><y_0.4289>**Table 9. BSL Function Pins**<x_0.6084><y_0.4437><class_Caption>\n\n<x_0.085><y_0.4469>\\begin{tabular}{cccc}\n\\thead{BSL FUNCTION} & \\thead{20-PIN PW PACKAGE\\linebreak{}20-PIN N PACKAGE} & \\thead{28-PIN PACKAGE PW} & \\thead{32-PIN PACKAGE RHB}\\\\\nData transmit & 3 - P1.1 & 3 - P1.1 & 1 - P1.1\\\\\nData receive & 7 - P1.5 & 7 - P1.5 & 5 - P1.5\\\\\n\\end{tabular}<x_0.9121><y_0.5102><class_Table>\n\n<x_0.084><y_0.5266>**Flash Memory**<x_0.2119><y_0.543><class_Section-header>\n\n<x_0.082><y_0.5492>The flash memory can be programmed via the Spy-Bi-Wire/JTAG port or in-system by the CPU. The CPU can\nperform single-byte and single-word writes to the flash memory. Features of the flash memory include:<x_0.9121><y_0.5773><class_Text>\n\n<x_0.082><y_0.5797>• Flash memory has n segments of main memory and four segments of information memory (A to D) of\n64 bytes each. Each segment in main memory is 512 bytes in size.<x_0.915><y_0.6086><class_Text>\n\n<x_0.082><y_0.6102>• Segments 0 to n may be erased in one step, or each segment may be individually erased.<x_0.7695><y_0.6258><class_Text>\n\n<x_0.082><y_0.6273>• Segments A to D can be erased individually or as a group with segments 0 to n. Segments A to D are also\ncalled _information memory_.<x_0.9102><y_0.6562><class_Text>\n\n<x_0.082><y_0.6578>• Segment A contains calibration data. After reset segment A is protected against programming and erasing. It\ncan be unlocked but care should be taken not to erase this segment if the device-specific calibration data is\nrequired.<x_0.916><y_0.7008><class_Text>\n\n<x_0.084><y_0.9344>Copyright © 2011–2013, Texas Instruments Incorporated<x_0.3799><y_0.9461><class_Page-footer>\n\n<x_0.666><y_0.9336>_Submit Documentation Feedback_<x_0.8652><y_0.9453><class_Page-footer>\n\n<x_0.8945><y_0.9344>13<x_0.9131><y_0.9445><class_Text>\n\n<x_0.3662><y_0.0>**Table 8. Memory Organization**<x_0.6396><y_0.032><class_Caption>\n\n<x_0.0127><y_0.0578>\\begin{tabular}{ccccccc}\n\\multicolumn{2}{c}{\\thead{\\mbox{}}} & \\thead{MSP430G2153} & \\thead{MSP430G2253 MSP430G2213} & \\thead{MSP430G2353 MSP430G2313} & \\thead{MSP430G2453 MSP430G2413} & \\thead{MSP430G2553 MSP430G2513}\\\\\nMemory & Size & 1kB & 2kB & 4kB & 8kB & 16kB\\\\\nMain: interrupt vector & Flash & 0xFFFF to 0xFFC0 & 0xFFF to 0xFFC0 & 0xFFFF to 0xFFC0 & 0xFFFF to 0xFFC0 & 0xFFFF to 0xFFC0\\\\\nMain: code memory & Flash & 0xFFFF to 0xFC00 & 0xFFF to 0xF800 & 0xFFF to 0xF000 & 0xFFF to 0xE000 & 0xFFF to 0xC000\\\\\nInformation memory & Size & 256 Byte & 256 Byte & 256 Byte & 256 Byte & 256 Byte\\\\\n & Flash & 010FFh to 01000h & 010FFh to 01000h & 010FFh to 01000h & 010FFh to 01000h & 010FFh to 01000h\\\\\nRAM & Size & 256 Byte & 256 Byte & 256 Byte & 512 Byte & 512 Byte\\\\\n & & 0x02FF to 0x0200 & 0x02FF to 0x0200 & 0x02FF to 0x0200 & 0x03FF to 0x0200 & 0x03FF to 0x0200\\\\\nPeripherals & 16-bit & 01FFh to 0100h & 01FFh to 0100h & 01FFh to 0100h & 01FFh to 0100h & 01FFh to 0100h\\\\\n & 8-bit & 0FFh to 010h & 0FFh to 010h & 0FFh to 010h & 0FFh to 010h & 0FFh to 010h\\\\\n & 8-bit SFR & 0Fh to 00h & 0Fh to 00h & 0Fh to 00h & 0Fh to 00h & 0Fh to 00h\\\\\n\\end{tabular}<x_0.9883><y_0.95><class_Table>\n\n<x_0.0137><y_0.0>\\begin{tabular}{cccc}\n\\thead{BSL FUNCTION} & \\thead{20-PIN PW PACKAGE 20-PIN N PACKAGE} & \\thead{28-PIN PACKAGE PW} & \\thead{32-PIN PACKAGE RHB}\\\\\nData transmit & 3 - P1.1 & 3 - P1.1 & 1 - P1.1\\\\\nData receive & 7 - P1.5 & 7 - P1.5 & 5 - P1.5\\\\\n\\end{tabular}<x_0.9863><y_0.9938><class_Table>"
+}

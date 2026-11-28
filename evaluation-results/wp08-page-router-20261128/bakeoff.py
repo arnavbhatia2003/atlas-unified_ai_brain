@@ -283,6 +283,56 @@ def stage_hydrogen_32k():
     run("hydrogen_32k", [page], send)
 
 
+REFINE = {"max_w": 1664, "max_h": 2048, "max_scale": 4.0, "pad": 0.01}  # model card: recommended maximum input 1664 x 2048
+REGION = re.compile(r"<x_([\d.]+)><y_([\d.]+)>((?:(?!<x_).)*?)<x_([\d.]+)><y_([\d.]+)><class_(Table|Chart)>", re.S)
+
+
+def crop_png(page, box):
+    """The region of a full-page Parse reading, rendered from the PDF at the largest scale that fits the recommended input."""
+    x1, y1, x2, y2 = (max(0.0, box[0] - REFINE["pad"]), max(0.0, box[1] - REFINE["pad"]),
+                      min(1.0, box[2] + REFINE["pad"]), min(1.0, box[3] + REFINE["pad"]))
+    document = pdfium.PdfDocument(DOCS[page["doc"]])
+    try:
+        pg = document[page["page"] - 1]
+        w, h = pg.get_width() * (x2 - x1), pg.get_height() * (y2 - y1)
+        scale = min(REFINE["max_w"] / w, REFINE["max_h"] / h, REFINE["max_scale"])
+        image = pg.render(scale=scale).to_pil().convert("RGB")
+    finally:
+        document.close()
+    W, H = image.size
+    out = io.BytesIO()
+    image.crop((round(x1 * W), round(y1 * H), round(x2 * W), round(y2 * H))).save(out, format="PNG")
+    return out.getvalue(), round(scale * 72)
+
+
+def stage_parse_refine():
+    """Focused fix attempt on the failed parsing stage: NVIDIA's documented 'Double' pipeline (full-page parse, then each
+    predicted Table/Chart crop parsed again). Region boxes come from the retained full-page readings, so no full page is
+    re-requested. Kept as a separate reader (parse_refined); the crop texts are appended to the full-page text."""
+    for page in of("typed_scan", "table"):
+        if done("parse_refined", page["id"]):
+            continue
+        base = json.loads((READ / "parse" / f"{page['id']}.json").read_text(encoding="utf-8"))
+        crops = []
+        for x1, y1, _, x2, y2, kind in REGION.findall(base.get("text") or ""):
+            png, dpi = crop_png(page, tuple(map(float, (x1, y1, x2, y2))))
+            files = lambda png=png: {"document": ("crop.png", png, "image/png"), "options": (None, json.dumps(PARSE_OPTIONS), "application/json")}
+            result = attempt("nvidia", f"parse_refined {page['id']} {kind} {x1},{y1}",
+                             lambda files=files: client.post(f"{CV}/retrieval/nvidia/nemotron-3.5-parse/parse", headers=NVH, files=files(), timeout=180),
+                             lambda b: {"text": b.get("content") or "", "finish_reason": b.get("finish_reason"), "usage": b.get("usage")})
+            crops.append({"class": kind, "box": [x1, y1, x2, y2], "dpi": dpi, **result})
+            print("parse_refined", page["id"], kind, result["status"], result.get("seconds"), len(result.get("text") or ""))
+            time.sleep(3)
+        if any(c["status"] == "not_sent" for c in crops):
+            print("parse_refined", page["id"], "incomplete; not stored")
+            continue
+        text = "\n\n".join([base.get("text") or ""] + [c.get("text") or "" for c in crops if c["status"] == 200])
+        store("parse_refined", page["id"], {"reader": "parse_refined", "page": page["id"], "utc": now(), "status": base.get("status"),
+                                            "seconds": round((base.get("seconds") or 0) + sum(c.get("seconds") or 0 for c in crops), 2),
+                                            "attempts": (base.get("attempts") or []) + [a for c in crops for a in c["attempts"]],
+                                            "settings": REFINE, "crops": crops, "text": text})
+
+
 def stage_docling():
     """Docling baseline in the user's Codespace through the app's own transport; typed scans first, one batch at a time."""
     from app.services import remote_parser
@@ -487,7 +537,7 @@ def stage_score():
 
 
 if __name__ == "__main__":
-    if sys.argv[1] in ("check", "parse", "ocr", "handwriting", "hydrogen_32k"):
+    if sys.argv[1] in ("check", "parse", "ocr", "handwriting", "hydrogen_32k", "parse_refine"):
         from dotenv import load_dotenv
         from app.config import ENV_FILE
         load_dotenv(ENV_FILE)

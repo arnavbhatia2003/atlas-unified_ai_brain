@@ -3,48 +3,200 @@
   "date_local": "2026-11-28",
   "base_commit": "baafeca1ea976882e7868ad17039fa736726522a",
   "gate": "FAILED",
-  "first_failed_stage": "parsing (page extraction): the typed-scan winner reached 85.2% field accuracy (gate 95%) and the table winner 77.6% cell-with-header accuracy (gate 90%)",
+  "first_failed_stage": "parsing (page extraction), typed scans: the typed-scan winner (Docling) reached 85.2% field accuracy against the 95% gate. After the focused fix attempt the table gate passes (two-pass Parse 94.8% cell-with-header)",
   "gate_checks": {
     "decision_table_complete_with_measurements": "yes, below (scores.json holds every page, field and cell)",
-    "typed_scan_winner_at_least_95": "no: Docling 85.2% (69/81 fields); best hosted reader OCR v2 69.1%",
-    "table_winner_at_least_90_cell_with_header": "no: Parse 77.6% (45/58 cells); Docling 44.8%",
+    "typed_scan_winner_at_least_95": "no: Docling 85.2% (69/81 fields); two-pass Parse 75.3%, OCR v2 69.1%",
+    "table_winner_at_least_90_cell_with_header": "yes after the fix attempt: two-pass Parse 94.8% (55/58 cells); one-pass Parse 77.6%, Docling 44.8%",
     "handwriting_reported": "yes; Hydrogen reached 96.9% (31/32) on coop p2 and 11/11 fields with 8/8 cells on NWSM p72 at a 32,768-token budget. Only 2 of the 6 planned handwriting pages exist in the set, so admission as text is not decided here"
   },
   "decision_table": {
     "rule": "D-05: per page class, highest field accuracy (tables: cell-with-header accuracy), then availability and latency; a hosted reader within 2 points of Docling wins",
-    "typed_scan": {"pages": 10, "fields": 81, "winner": "docling", "winner_meets_gate": false,
-                   "readers": {"docling": {"field": 0.852, "cer": 0.049, "numeric": 0.873, "median_s": 12.3, "needs": "manual Codespace start"},
-                               "ocr_v2": {"field": 0.691, "cer": 0.087, "numeric": 0.746, "median_s": 0.9},
-                               "parse": {"field": 0.519, "cer": 0.324, "numeric": 0.429, "median_s": 1.4, "note": "wrapped 5 of 6 Apollo flight-plan pages in a <chart> block and returned part of their text; for p154 and p174 only the title block"}}},
-    "table": {"pages": 12, "fields": 60, "cells": 58, "winner": "parse", "winner_meets_gate": false,
-              "readers": {"parse": {"cell_with_header": 0.776, "field": 0.917, "cer": 0.056, "numeric": 0.94, "median_s": 1.7, "misses": "merged cells shift columns (MSP430 p2), header row shorter than data rows (MSP430 p23), NWSM p72 form"},
-                          "docling": {"cell_with_header": 0.448, "field": 0.967, "cer": 0.004, "numeric": 0.96, "median_s": 10.2},
-                          "ocr_v2": {"cell_with_header": 0.0, "field": 0.783, "note": "returns lines without table rows"},
-                          "native_text_reference": {"cell_with_header": 0.0, "field": 0.917, "note": "pypdfium2 text, no grid; not a candidate"}}},
-    "ocr_layer": {"pages": 6, "fields": 42, "winner": "parse",
-                  "readers": {"parse": {"field": 0.857, "reads_112KT": true, "median_s": 2.3},
-                              "ocr_v2": {"field": 0.786, "reads_112KT": true, "median_s": 0.8},
-                              "existing_ocr_layer": {"field": 0.762, "reads_112KT": false},
-                              "docling": {"field": 0.143, "pages_ok": 2, "note": "all 4 FMH-1 pages failed in the Codespace: memory_limit in 10- and 2-page batches, then 'page previews missing or duplicated' validation at 1 page per batch"}}},
-    "figure": {"pages": 6, "fields": 39, "winner": "parse", "readers": {"parse": {"field": 0.821, "median_s": 1.5}, "native_text_reference": {"field": 0.641}}},
-    "handwriting": {"pages": 2, "planned": 6, "winner": "gemini-4-hydrogen",
-                    "readers": {"gemini-4-hydrogen": {"coop_p2": "31/32", "nwsm_p72_8192_tokens": "0/11: finishReason MAX_TOKENS, 8,189 thought tokens, no text", "nwsm_p72_32768_tokens": "11/11 fields, 8/8 cells, 173.4 s", "median_s_8192": 34.9},
-                                "gemini-3.5-flash-lite": {"coop_p2": "27/32", "nwsm_p72": "7/11 fields, 8/8 cells", "median_s": 7.4},
-                                "super_vl_turned_copies": {"coop_p2": "28/32", "nwsm_p72": "8/11 fields, 5/8 cells", "median_s": 20.2},
-                                "parse": {"coop_p2": "1/32 (page as stored, sideways)", "nwsm_p72": "7/11 fields, 0/8 cells", "median_s": 1.9}}}
+    "typed_scan": {
+      "pages": 10,
+      "fields": 81,
+      "winner": "docling",
+      "winner_meets_gate": false,
+      "readers": {
+        "docling": {
+          "field": 0.852,
+          "cer": 0.049,
+          "numeric": 0.873,
+          "median_s": 12.3,
+          "needs": "manual Codespace start"
+        },
+        "ocr_v2": {
+          "field": 0.691,
+          "cer": 0.087,
+          "numeric": 0.746,
+          "median_s": 0.9
+        },
+        "parse": {
+          "field": 0.519,
+          "cer": 0.324,
+          "numeric": 0.429,
+          "median_s": 1.4,
+          "note": "wrapped 5 of 6 Apollo flight-plan pages in a <chart> block and returned part of their text; for p154 and p174 only the title block"
+        },
+        "parse_refined": {
+          "field": 0.753,
+          "median_s": 2.6
+        }
+      }
+    },
+    "table": {
+      "pages": 12,
+      "fields": 60,
+      "cells": 58,
+      "winner": "parse_refined (two-pass Parse)",
+      "winner_meets_gate": true,
+      "readers": {
+        "parse": {
+          "cell_with_header": 0.776,
+          "field": 0.917,
+          "cer": 0.056,
+          "numeric": 0.94,
+          "median_s": 1.7,
+          "misses": "merged cells shift columns (MSP430 p2), header row shorter than data rows (MSP430 p23), NWSM p72 form"
+        },
+        "docling": {
+          "cell_with_header": 0.448,
+          "field": 0.967,
+          "cer": 0.004,
+          "numeric": 0.96,
+          "median_s": 10.2
+        },
+        "ocr_v2": {
+          "cell_with_header": 0.0,
+          "field": 0.783,
+          "note": "returns lines without table rows"
+        },
+        "native_text_reference": {
+          "cell_with_header": 0.0,
+          "field": 0.917,
+          "note": "pypdfium2 text, no grid; not a candidate"
+        },
+        "parse_refined": {
+          "cell_with_header": 0.948,
+          "field": 0.917,
+          "median_s": 3.3
+        }
+      }
+    },
+    "ocr_layer": {
+      "pages": 6,
+      "fields": 42,
+      "winner": "parse",
+      "readers": {
+        "parse": {
+          "field": 0.857,
+          "reads_112KT": true,
+          "median_s": 2.3
+        },
+        "ocr_v2": {
+          "field": 0.786,
+          "reads_112KT": true,
+          "median_s": 0.8
+        },
+        "existing_ocr_layer": {
+          "field": 0.762,
+          "reads_112KT": false
+        },
+        "docling": {
+          "field": 0.143,
+          "pages_ok": 2,
+          "note": "all 4 FMH-1 pages failed in the Codespace: memory_limit in 10- and 2-page batches, then 'page previews missing or duplicated' validation at 1 page per batch"
+        }
+      }
+    },
+    "figure": {
+      "pages": 6,
+      "fields": 39,
+      "winner": "parse",
+      "readers": {
+        "parse": {
+          "field": 0.821,
+          "median_s": 1.5
+        },
+        "native_text_reference": {
+          "field": 0.641
+        }
+      }
+    },
+    "handwriting": {
+      "pages": 2,
+      "planned": 6,
+      "winner": "gemini-4-hydrogen",
+      "readers": {
+        "gemini-4-hydrogen": {
+          "coop_p2": "31/32",
+          "nwsm_p72_8192_tokens": "0/11: finishReason MAX_TOKENS, 8,189 thought tokens, no text",
+          "nwsm_p72_32768_tokens": "11/11 fields, 8/8 cells, 173.4 s",
+          "median_s_8192": 34.9
+        },
+        "gemini-3.5-flash-lite": {
+          "coop_p2": "27/32",
+          "nwsm_p72": "7/11 fields, 8/8 cells",
+          "median_s": 7.4
+        },
+        "super_vl_turned_copies": {
+          "coop_p2": "28/32",
+          "nwsm_p72": "8/11 fields, 5/8 cells",
+          "median_s": 20.2
+        },
+        "parse": {
+          "coop_p2": "1/32 (page as stored, sideways)",
+          "nwsm_p72": "7/11 fields, 0/8 cells",
+          "median_s": 1.9
+        }
+      }
+    }
   },
-  "classifier": {"pages": 36, "matches_expected": 34, "mismatches": {"nwsm-p90": "boxed procedure tables (74 paths) -> native_text", "lm35-p15": "vector figures with a small table -> native_text"},
-                 "first_rule": "classifier-first-rule.json: the first threshold (100 paths and digit ratio >= 0.1) put 6 table pages in native_text; the rule was recalibrated once on this development set to 80 paths",
-                 "limits": ["native signals cannot separate handwriting from typed scans: coop p2 (handwritten) and coop p1 (typed) are both 1-bit CCITT full-page images, so every image-only page is 'scanned' and a reader must decide",
-                            "content turned inside an upright scan (coop p2, coop p3) has no PDF rotation signal; only /Rotate is recorded",
-                            "U17: blank pages (no text, no image, at most 20 paths) are recorded in blank_pages, skipped and reported, and are no longer listed as unreadable"]},
+  "classifier": {
+    "pages": 36,
+    "matches_expected": 34,
+    "mismatches": {
+      "nwsm-p90": "boxed procedure tables (74 paths) -> native_text",
+      "lm35-p15": "vector figures with a small table -> native_text"
+    },
+    "first_rule": "classifier-first-rule.json: the first threshold (100 paths and digit ratio >= 0.1) put 6 table pages in native_text; the rule was recalibrated once on this development set to 80 paths",
+    "limits": [
+      "native signals cannot separate handwriting from typed scans: coop p2 (handwritten) and coop p1 (typed) are both 1-bit CCITT full-page images, so every image-only page is 'scanned' and a reader must decide",
+      "content turned inside an upright scan (coop p2, coop p3) has no PDF rotation signal; only /Rotate is recorded",
+      "U17: blank pages (no text, no image, at most 20 paths) are recorded in blank_pages, skipped and reported, and are no longer listed as unreadable"
+    ]
+  },
   "live_calls": {
-    "nvidia": {"total": 65, "cap": 120, "nemotron-3.5-parse": 35, "nemotron-ocr-v2": 28, "nemotron-3.5-super-vl-120b-a12b": 2},
-    "gemini-3.5-flash-lite": {"total": 2, "cap": 60},
-    "gemini-4-hydrogen": {"total": 3, "cap": 15, "todays_earlier_use": "0 in retained evidence for 27-28 November (Pacific day); 20 per day limit"},
-    "http_429": 0, "http_503": 0, "timeouts": 0, "retries": 0,
-    "codespace": {"starts": 1, "cap": "1 start, 30 min", "start_utc": "2026-11-28T07:00:42Z", "stop_utc": "2026-11-28T07:18:25Z", "minutes": 17.7,
-                  "docling_jobs": "10+10 pages ok (123.2 s, 102.2 s; peak 2,235 and 2,046 MiB), 8 pages memory_limit, then 2-page batches (2 ok, 2 failed) and 4 single-page FMH-1 jobs failed validation", "stopped": true},
+    "nvidia": {
+      "total": 90,
+      "cap": 120,
+      "nemotron-3.5-parse": 60,
+      "nemotron-ocr-v2": 28,
+      "nemotron-3.5-super-vl-120b-a12b": 2,
+      "fix_attempt_parse_refined": 25
+    },
+    "gemini-3.5-flash-lite": {
+      "total": 2,
+      "cap": 60
+    },
+    "gemini-4-hydrogen": {
+      "total": 3,
+      "cap": 15,
+      "todays_earlier_use": "0 in retained evidence for 27-28 November (Pacific day); 20 per day limit"
+    },
+    "http_429": 0,
+    "http_503": 0,
+    "timeouts": 0,
+    "retries": 0,
+    "codespace": {
+      "starts": 1,
+      "cap": "1 start, 30 min",
+      "start_utc": "2026-11-28T07:00:42Z",
+      "stop_utc": "2026-11-28T07:18:25Z",
+      "minutes": 17.7,
+      "docling_jobs": "10+10 pages ok (123.2 s, 102.2 s; peak 2,235 and 2,046 MiB), 8 pages memory_limit, then 2-page batches (2 ok, 2 failed) and 4 single-page FMH-1 jobs failed validation",
+      "stopped": true
+    },
     "ledger": "calls.json (every attempt)"
   },
   "tests": {
@@ -58,5 +210,31 @@
     "Readers got the page as rendered by pdfium at 150 dpi (long side at most 2,200 px), with no extra turn; Super VL also got the app's two turned copies, as specified.",
     "Hydrogen's 32,768-token rerun of NWSM p72 is a changed setting, kept as a separate reader (hydrogen_32k).",
     "Handwriting set is 2 pages, not 6 (gold.json handwriting_shortfall)."
-  ]
+  ],
+  "focused_fix_attempt": {
+    "date_local": "2026-11-28",
+    "stage": "parsing",
+    "reader": "parse_refined",
+    "script": "bakeoff.py parse_refine",
+    "console": "parse-refine-run.console.txt",
+    "method": "NVIDIA's documented two-pass ('Double') Parse: each Table/Chart region of the retained full-page reading, padded by 1% of the page, rendered from the PDF at the largest scale that fits the model card's recommended maximum input 1664 x 2048 px (at most 4x) and parsed again; the crop texts are appended to the full-page text (both alternatives kept)",
+    "calls": {
+      "nvidia": 25,
+      "retries": 0,
+      "http_429": 0,
+      "http_503": 0
+    },
+    "typed_scan": {
+      "field": 0.753,
+      "median_s": 2.6,
+      "remaining_misses": "Apollo flight-plan scans are still read as one chart; p172 lost 7 of 10 fields"
+    },
+    "table": {
+      "cell_with_header": 0.948,
+      "field": 0.917,
+      "median_s": 3.3,
+      "remaining_misses": "MSP430 p2: 3 package/IO cells"
+    },
+    "result": "table gate passes; typed-scan gate still fails"
+  }
 }

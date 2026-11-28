@@ -1,0 +1,21 @@
+{
+ "reader": "parse_refined",
+ "page": "nwsm-p90",
+ "utc": "2026-11-28T07:47:53+00:00",
+ "status": 200,
+ "seconds": 1.38,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.38
+  }
+ ],
+ "settings": {
+  "max_w": 1664,
+  "max_h": 2048,
+  "max_scale": 4.0,
+  "pad": 0.01
+ },
+ "crops": [],
+ "text": "<x_0.6211><y_0.0563>**NWSM 10-1315 JULY 31, 2023**<x_0.8848><y_0.0719><class_Page-header>\n\n<x_0.1602><y_0.0938>conclude your daily observation.<x_0.416><y_0.1094><class_Text>\n\n<x_0.125><y_0.125>7. Ensure the **“MEMORY”** switch is **“OFF.**” Depress and hold the **“CLEAR”** button until the display reads “E2E2.” This takes about 6 seconds. Then release the **“CLEAR”** button.<x_0.7871><y_0.1727><class_List-item>\n\n<x_0.124><y_0.1891>**Caution:** Do not reset the maximum and minimum temperatures between the scheduled times of observation. Resetting the temperatures at unscheduled times is a common cause of errors.<x_0.8525><y_0.2367><class_Text>\n\n<x_0.1592><y_0.2664>Table B-2. Reading the Daily Maximum and Minimum Temperatures on the Nimbus Display<x_0.835><y_0.2828><class_Caption>\n\n<x_0.2842><y_0.3195>**MMTS Display Unit – Taking the Daily Observation**<x_0.7148><y_0.3367><class_Section-header>\n\n<x_0.126><y_0.3633>1. At your daily scheduled time before you touch any buttons, read the displayed temperature. This is known as the “At-Ob” Temperature. Log this temperature, rounded to the nearest whole degree*, into Weather Coder or write it to Form B-91 on the row for the <u>**current**</u> calendar day.<x_0.79><y_0.4273><class_List-item>\n\n<x_0.123><y_0.457>2. Depress the **“MAX”** button (upper right corner) to display the maximum temperature that occurred since the unit was last reset. Depress the **“MIN”** button (lower right corner) to do the same for the minimum temperature.<x_0.5205><y_0.5383><class_List-item>\n\n<x_0.6367><y_0.4562><x_0.8213><y_0.5281><class_Picture>\n\n<x_0.1221><y_0.5602>3. Log the readings of Maximum Temperature and Minimum Temperature, to the nearest whole degree\\*, into Weather Coder or write them into the Form B-91 on the row for the current calendar day.<x_0.7959><y_0.6102><class_List-item>\n\n<x_0.123><y_0.6242>4. Reset the Maximum and Minimum Temperature display as the final step before you conclude your daily observation.<x_0.7891><y_0.6578><class_List-item>\n\n<x_0.123><y_0.6719>5. Simultaneously press the **“RESET”** (upper left button) and **“MAX”** (upper right button) to clear the stored maximum temperature. **Do the same** with the **“RESET”** and **“MIN”** buttons to reset the minimum temperature.<x_0.7734><y_0.7211><class_List-item>\n\n<x_0.123><y_0.743>**Caution:** Do not reset the maximum or minimum temperatures between the scheduled times of observation. Resetting the temperatures at unscheduled times is a common cause of errors.<x_0.8662><y_0.7914><class_Text>\n\n<x_0.1533><y_0.807><sup>_∗_</sup> See Section 3.1.2 for how to round negative temperatures ending in decimal ‘5.’<x_0.7998><y_0.825><class_Footnote>\n\n<x_0.1826><y_0.8508>Table B-3. Reading the Daily Maximum and Minimum Temperatures on MMTS Display<x_0.8154><y_0.8664><class_Caption>\n\n<x_0.4775><y_0.9117>B-28<x_0.5195><y_0.9258><class_Page-footer>"
+}

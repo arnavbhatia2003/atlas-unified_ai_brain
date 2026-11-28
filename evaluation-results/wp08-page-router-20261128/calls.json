@@ -5,7 +5,7 @@
   "gemini-4-hydrogen": 15
  },
  "used": {
-  "nvidia": 65,
+  "nvidia": 90,
   "gemini-3.5-flash-lite": 2,
   "gemini-4-hydrogen": 3
  },
@@ -500,6 +500,181 @@
    "label": "hydrogen_32k nwsm-p72 #1",
    "status": 200,
    "seconds": 173.43
+  },
+  {
+   "utc": "2026-11-28T07:47:05+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined apollo11-p154 Chart 0.0156,0.0703 #1",
+   "status": 200,
+   "seconds": 1.84
+  },
+  {
+   "utc": "2026-11-28T07:47:09+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined apollo11-p172 Chart 0.04,0.0 #1",
+   "status": 200,
+   "seconds": 1.37
+  },
+  {
+   "utc": "2026-11-28T07:47:14+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined apollo11-p174 Chart 0.0312,0.1 #1",
+   "status": 200,
+   "seconds": 1.48
+  },
+  {
+   "utc": "2026-11-28T07:47:18+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined apollo11-p195 Chart 0.0059,0.0555 #1",
+   "status": 200,
+   "seconds": 1.19
+  },
+  {
+   "utc": "2026-11-28T07:47:23+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined apollo11-p197 Chart 0.0078,0.0039 #1",
+   "status": 200,
+   "seconds": 1.37
+  },
+  {
+   "utc": "2026-11-28T07:47:27+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined coop-p4 Table 0.1406,0.1922 #1",
+   "status": 200,
+   "seconds": 1.3
+  },
+  {
+   "utc": "2026-11-28T07:47:32+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined coop-p4 Table 0.082,0.4039 #1",
+   "status": 200,
+   "seconds": 1.21
+  },
+  {
+   "utc": "2026-11-28T07:47:37+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined apollo11-p25 Table 0.1895,0.1094 #1",
+   "status": 200,
+   "seconds": 1.98
+  },
+  {
+   "utc": "2026-11-28T07:47:41+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined b91-p1 Table 0.0254,0.0328 #1",
+   "status": 200,
+   "seconds": 1.28
+  },
+  {
+   "utc": "2026-11-28T07:47:45+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined nwsm-p17 Table 0.1182,0.368 #1",
+   "status": 200,
+   "seconds": 1.03
+  },
+  {
+   "utc": "2026-11-28T07:47:50+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined nwsm-p26 Table 0.1875,0.35 #1",
+   "status": 200,
+   "seconds": 1.24
+  },
+  {
+   "utc": "2026-11-28T07:47:55+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined msp430-p2 Table 0.0859,0.1102 #1",
+   "status": 200,
+   "seconds": 1.97
+  },
+  {
+   "utc": "2026-11-28T07:47:59+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined msp430-p11 Table 0.085,0.2086 #1",
+   "status": 200,
+   "seconds": 1.43
+  },
+  {
+   "utc": "2026-11-28T07:48:04+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined msp430-p13 Table 0.0859,0.1391 #1",
+   "status": 200,
+   "seconds": 1.26
+  },
+  {
+   "utc": "2026-11-28T07:48:08+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined msp430-p13 Table 0.085,0.4469 #1",
+   "status": 200,
+   "seconds": 0.86
+  },
+  {
+   "utc": "2026-11-28T07:48:12+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined msp430-p23 Table 0.0859,0.1266 #1",
+   "status": 200,
+   "seconds": 1.59
+  },
+  {
+   "utc": "2026-11-28T07:48:17+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined msp430-p23 Chart 0.0986,0.6125 #1",
+   "status": 200,
+   "seconds": 1.18
+  },
+  {
+   "utc": "2026-11-28T07:48:21+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined msp430-p23 Chart 0.5117,0.6117 #1",
+   "status": 200,
+   "seconds": 1.14
+  },
+  {
+   "utc": "2026-11-28T07:48:25+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined lm35-p4 Table 0.0859,0.157 #1",
+   "status": 200,
+   "seconds": 0.94
+  },
+  {
+   "utc": "2026-11-28T07:48:29+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined lm35-p4 Table 0.0869,0.3578 #1",
+   "status": 200,
+   "seconds": 0.68
+  },
+  {
+   "utc": "2026-11-28T07:48:33+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined lm35-p4 Table 0.0869,0.4594 #1",
+   "status": 200,
+   "seconds": 0.89
+  },
+  {
+   "utc": "2026-11-28T07:48:37+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined lm35-p4 Table 0.0869,0.5758 #1",
+   "status": 200,
+   "seconds": 1.13
+  },
+  {
+   "utc": "2026-11-28T07:48:41+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined lm35-p15 Table 0.2822,0.3555 #1",
+   "status": 200,
+   "seconds": 0.94
+  },
+  {
+   "utc": "2026-11-28T07:48:45+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined lm35-p15 Chart 0.3545,0.5211 #1",
+   "status": 200,
+   "seconds": 1.1
+  },
+  {
+   "utc": "2026-11-28T07:48:49+00:00",
+   "provider": "nvidia",
+   "label": "parse_refined lm35-p19 Table 0.0869,0.6047 #1",
+   "status": 200,
+   "seconds": 1.14
   }
  ]
 }

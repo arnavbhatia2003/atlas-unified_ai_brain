@@ -1,0 +1,49 @@
+{
+ "reader": "parse_refined",
+ "page": "apollo11-p197",
+ "utc": "2026-11-28T07:47:26+00:00",
+ "status": 200,
+ "seconds": 2.71,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.34
+  },
+  {
+   "status": 200,
+   "seconds": 1.37
+  }
+ ],
+ "settings": {
+  "max_w": 1664,
+  "max_h": 2048,
+  "max_scale": 4.0,
+  "pad": 0.01
+ },
+ "crops": [
+  {
+   "class": "Chart",
+   "box": [
+    "0.0078",
+    "0.0039",
+    "0.9404",
+    "0.9398"
+   ],
+   "dpi": 166,
+   "status": 200,
+   "seconds": 1.37,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 1.37
+    }
+   ],
+   "text": "<x_0.0088><y_0.0><chart type=\"other\">\n\n| column_1 | column_2 |\n| --- | --- |\n| MISSION | EDITION |\n| APOLLO 11 | FINAL |\n| APOLLO 11 | JULY 1, 1969 |\n| APOLLO 125:00 | JULY 1, 1969 |\n| VHF RANGING | V32-MARKS = 5 |\n| VHF RANGING | MAINTAIN RR |\n| VHF RANGING | TRACKING ATTITUDE |\n| VHF RANGING | TRACKING ATTITUDE SLEW STEERABLE ANT\nP20 AUTO MANEUVER ANT P 58, Y -38 | SLEW STEERABLE ANT ANT P 58, Y -38 |\n| VHF RANGING | V83 SET ORDEAL |\n| VHF RANGING | P41 RCS THRUSTING |\n| P76 TARGET ΔV (LM PC BURN DATA) | RCS, CSI |\n| P76 TARGET ΔV (LM PC BURN DATA) | RCS, PLANE CHANGE TIG: 125:50:28 |\n| SEXTANT TRACKING VHF RANGING | V=NOMINALLY ZERO |\n| SEXTANT TRACKING VHF RANGING | V76, P33 CDH PRETHRUST |\n</chart><x_0.9883><y_0.9836><class_Chart>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 329
+   }
+  }
+ ],
+ "text": "<x_0.0078><y_0.0039><chart type=\"other\">\n\n| column_1 | column_2 | column_3 |\n| --- | --- | --- |\n| MISSION | EDITION |  |\n| APOLLO 11 | FINAL | DATE |\n| APOLLO 11 | JULY 1, 1969 | TIME |\n| APOLLO 11 | 125:00 | 125:00 - 126:00 |\n| VHF RANGING | 125:08 | TRACKING ATTITUDE SLEW STEERABLE ANT ANT P 58, Y -38 |\n| P40 SPS CHECKLIST | 125:10 | AFT OMNI, PCM LBR |\n| P40 SPS CHECKLIST | V83 SET ORDEAL | V83 SET ORDEAL |\n| CSI, BACKUP P76 TARGET ΔV | P41 RCS THRUSTING | CSI DATA TO CSM (PCM-LO) LOAD AGS ΔV |\n| CSI, BACKUP P76 TARGET ΔV | RCS, CSI | TIG: 125:21:19 |\n| P20 AUTO MANEUVER TO SEXTANT TRACK | 125:26 | BT: 45 sec |\n| P20 AUTO MANEUVER TO SEXTANT TRACK | 125:29 | ΔV: 49.5 FPS |\n| REV 26 | 125:30 | V76, V67, VHF RANGING |\n| VHF RANGING | 125:32 | P33 CDH PRETHRUST |\n| VHF RANGING | MAINTAIN RR AND VHF TRACKING ATTITUDE | V90 OUT OF PLANE |\n| P76 TARGET ΔV (LM PC BURN DATA) | 125:54 | V90 OUT OF PLANE |\n| SEXTANT TRACKING VHF RANGING | 126:00 | LOAD AGS ΔV |\n</chart><x_0.9404><y_0.9398><class_Chart>\n\n<x_0.0088><y_0.0><chart type=\"other\">\n\n| column_1 | column_2 |\n| --- | --- |\n| MISSION | EDITION |\n| APOLLO 11 | FINAL |\n| APOLLO 11 | JULY 1, 1969 |\n| APOLLO 125:00 | JULY 1, 1969 |\n| VHF RANGING | V32-MARKS = 5 |\n| VHF RANGING | MAINTAIN RR |\n| VHF RANGING | TRACKING ATTITUDE |\n| VHF RANGING | TRACKING ATTITUDE SLEW STEERABLE ANT\nP20 AUTO MANEUVER ANT P 58, Y -38 | SLEW STEERABLE ANT ANT P 58, Y -38 |\n| VHF RANGING | V83 SET ORDEAL |\n| VHF RANGING | P41 RCS THRUSTING |\n| P76 TARGET ΔV (LM PC BURN DATA) | RCS, CSI |\n| P76 TARGET ΔV (LM PC BURN DATA) | RCS, PLANE CHANGE TIG: 125:50:28 |\n| SEXTANT TRACKING VHF RANGING | V=NOMINALLY ZERO |\n| SEXTANT TRACKING VHF RANGING | V76, P33 CDH PRETHRUST |\n</chart><x_0.9883><y_0.9836><class_Chart>"
+}

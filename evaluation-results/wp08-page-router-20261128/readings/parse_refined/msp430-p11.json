@@ -1,0 +1,49 @@
+{
+ "reader": "parse_refined",
+ "page": "msp430-p11",
+ "utc": "2026-11-28T07:48:02+00:00",
+ "status": 200,
+ "seconds": 3.14,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.71
+  },
+  {
+   "status": 200,
+   "seconds": 1.43
+  }
+ ],
+ "settings": {
+  "max_w": 1664,
+  "max_h": 2048,
+  "max_scale": 4.0,
+  "pad": 0.01
+ },
+ "crops": [
+  {
+   "class": "Table",
+   "box": [
+    "0.085",
+    "0.2086",
+    "0.9121",
+    "0.675"
+   ],
+   "dpi": 231,
+   "status": 200,
+   "seconds": 1.43,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 1.43
+    }
+   ],
+   "text": "<x_0.0><y_0.0>\\begin{tabular}{ccccc}\n\\thead{INTERRUPT SOURCE} & \\thead{INTERRUPT FLAG} & \\thead{SYSTEM INTERRUPT} & \\thead{WORD ADDRESS} & \\thead{PRIORITY}\\\\\nPower-Up External Reset Watchdog Timer+ Flash key violation PC out-of-range<sup>(1)</sup> & PORIFG RSTIFG WDTIFG KEYV<sup>(2)</sup> & Reset & 0FFFEh & 31, highest\\\\\nNMI Oscillator fault Flash memory access violation & NMIIFG OFIFG ACCVIFG<sup>(2)(3)</sup> & (non)-maskable (non)-maskable (non)-maskable & 0FFFCh & 30\\\\\nTimer1\\_A3 & TA1CCR0 CCIFG<sup>(4)</sup> & maskable & 0FFFFh & 29\\\\\nTimer1\\_A3 & TA1CCR2 TA1CCR1 CCIFG, TAIFG<sup>(2)(4)</sup> & maskable & 0FFFBh & 28\\\\\nComparator\\_A+ & CAIFG<sup>(4)</sup> & maskable & 0FFF6h & 27\\\\\nWatchdog Timer+ & WDTIFG & maskable & 0FFF4h & 26\\\\\nTimer0\\_A3 & TA0CCR0 CCIFG<sup>(4)</sup> & maskable & 0FFF2h & 25\\\\\nTimer0\\_A3 & TA0CCR2 TA0CCR1 CCIFG, TAIFG<sup>(5)(4)</sup> & maskable & 0FFF0h & 24\\\\\nUSCI\\_A0/USCI\\_B0 receive USCI\\_B0 I2C status & UCA0RXIFG, UCB0RXIFG<sup>(2)(5)</sup> & maskable & 0FFEEh & 23\\\\\nUSCI\\_A0/USCI\\_B0 transmit USCI\\_B0 I2C receive/transmit & UCA0TXIFG, UCB0TXIFG<sup>(2)(6)</sup> & maskable & 0FFECh & 22\\\\\nADC10 (MSP430G2x53 only) & ADC10IFG<sup>(4)</sup> & maskable & 0FFEAh & 21\\\\\n\\mbox{} & \\mbox{} & \\mbox{} & 0FFE8h & 20\\\\\nI/O Port P2 (up to eight flags) & P2IFG.0 to P2IFG.7<sup>(2)(4)</sup> & maskable & 0FFE6h & 19\\\\\nI/O Port P1 (up to eight flags) & P1IFG.0 to P1IFG.7<sup>(2)(4)</sup> & maskable & 0FFE4h & 18\\\\\n\\mbox{} & \\mbox{} & \\mbox{} & 0FFE2h & 17\\\\\n\\mbox{} & \\mbox{} & \\mbox{} & 0FFE0h & 16\\\\\nSee <sup>(7)</sup> & \\mbox{} & \\mbox{} & 0FFDEh & 15\\\\\nSee <sup>(8)</sup> & \\mbox{} & \\mbox{} & 0FFDEh to 0FFC0h & 14 to 0, lowest\\\\\n\\end{tabular}<x_0.999><y_0.9984><class_Table>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 880
+   }
+  }
+ ],
+ "text": "<x_0.0859><y_0.0203>TEXAS INSTRUMENTS<x_0.2422><y_0.0523><class_Page-header>\n\n<x_0.791><y_0.0125>**MSP430G2x53**\n**MSP430G2x13**<x_0.9131><y_0.0484><class_Page-header>\n\n<x_0.084><y_0.0695>**www.ti.com**<x_0.1602><y_0.0813><class_Page-header>\n\n<x_0.666><y_0.0688>SLAS735J – APRIL 2011–REVISED MAY 2013<x_0.9141><y_0.0805><class_Page-header>\n\n<x_0.083><y_0.0922>**Interrupt Vector Addresses**<x_0.3223><y_0.1078><class_Section-header>\n\n<x_0.082><y_0.1141>The interrupt vectors and the power-up starting address are located in the address range 0FFFFh to 0FFC0h.\nThe vector contains the 16-bit address of the appropriate interrupt handler instruction sequence.<x_0.9111><y_0.1437><class_Text>\n\n<x_0.083><y_0.1492>If the reset vector (located at address 0FFFFh) contains 0FFFFh (for example, flash is not programmed), the\nCPU goes into LPM4 immediately after power-up.<x_0.915><y_0.1797><class_Text>\n\n<x_0.3164><y_0.1914>**Table 5. Interrupt Sources, Flags, and Vectors**<x_0.6816><y_0.2062><class_Caption>\n\n<x_0.085><y_0.2086>\\begin{tabular}{ccccc}\n**INTERRUPT SOURCE** & **INTERRUPT FLAG** & **SYSTEM INTERRUPT** & **WORD ADDRESS** & **PRIORITY**\\\\\nPower-Up External Reset Watchdog Timer+ Flash key violation PC out-of-range<sup>(1)</sup> & PORIFG RSTIFG WDTIFG KEYV<sup>(2)</sup> & Reset & 0FFFFh & 31, highest\\\\\nNMI Oscillator fault Flash memory access violation & NMIIFG OFIFG ACCVIFG<sup>(2)(3)</sup> & (non)-maskable (non)-maskable (non)-maskable & 0FFFCh & 30\\\\\nTimer1\\_A3 & TA1CCR0 CCIFG<sup>(4)</sup> & maskable & 0FFFAh & 29\\\\\nTimer1\\_A3 & TA1CCR2 TA1CCR1 CCIFG, TAIFG<sup>(2)(4)</sup> & maskable & 0FFF8h & 28\\\\\nComparator\\_A+ & CAIFG<sup>(4)</sup> & maskable & 0FFF6h & 27\\\\\nWatchdog Timer+ & WDTIFG & maskable & 0FFF4h & 26\\\\\nTimer0\\_A3 & TA0CCR0 CCIFG<sup>(4)</sup> & maskable & 0FFF2h & 25\\\\\nTimer0\\_A3 & TA0CCR2 TA0CCR1 CCIFG, TAIFG<sup>(5)(4)</sup> & maskable & 0FFF0h & 24\\\\\nUSCI\\_A0/USCI\\_B0 receive USCI\\_B0 I2C status & UCA0RXIFG, UCB0RXIFG<sup>(2)(5)</sup> & maskable & 0FFEeh & 23\\\\\nUSCI\\_A0/USCI\\_B0 transmit USCI\\_B0 I2C receive/transmit & UCA0TXIFG, UCB0TXIFG<sup>(2)(6)</sup> & maskable & 0FFECh & 22\\\\\nADC10 (MSP430G2x53 only) & ADC10IFG<sup>(4)</sup> & maskable & 0FFEAh & 21\\\\\n & & & 0FFE8h & 20\\\\\nI/O Port P2 (up to eight flags) & P2IFG.0 to P2IFG.7<sup>(2)(4)</sup> & maskable & 0FFE6h & 19\\\\\nI/O Port P1 (up to eight flags) & P1IFG.0 to P1IFG.7<sup>(2)(4)</sup> & maskable & 0FFE4h & 18\\\\\n & & & 0FFE2h & 17\\\\\n & & & 0FFE0h & 16\\\\\nSee <sup>(7)</sup> & & & 0FFDEh & 15\\\\\nSee <sup>(8)</sup> & & & 0FFDEh to 0FFC0h & 14 to 0, lowest\\\\\n\\end{tabular}<x_0.9121><y_0.675><class_Table>\n\n<x_0.084><y_0.6813>(1) A reset is generated if the CPU tries to fetch instructions from within the module register memory address range (0h to 01FFh) or from\nwithin unused address ranges.<x_0.8984><y_0.7055><class_Footnote>\n\n<x_0.084><y_0.7047>(2) Multiple source flags<x_0.2412><y_0.7164><class_Footnote>\n\n<x_0.084><y_0.7156>(3) (non)-maskable: the individual interrupt-enable bit can disable an interrupt event, but the general interrupt enable cannot.<x_0.8213><y_0.7281><class_Footnote>\n\n<x_0.084><y_0.7273>(4) Interrupt flags are located in the module.<x_0.3564><y_0.7391><class_Footnote>\n\n<x_0.084><y_0.7383>(5) In SPI mode: UCB0RXIFG. In I2C mode: UCALIFG, UCNACKIFG, ICSTTIFG, UCSTPIFG.<x_0.6475><y_0.7508><class_Footnote>\n\n<x_0.084><y_0.75>(6) In UART or SPI mode: UCB0TXIFG. In I2C mode: UCB0RXIFG, UCB0TXIFG.<x_0.5752><y_0.7625><class_Footnote>\n\n<x_0.084><y_0.7617>(7) This location is used as bootstrap loader security key (BSLSKEY). A 0xAA55 at this location disables the BSL completely. A zero (0h)\ndisables the erasure of the flash if an invalid password is supplied.<x_0.8965><y_0.7844><class_Footnote>\n\n<x_0.084><y_0.7836>(8) The interrupt vectors at addresses 0FFDEh to 0FFC0h are not used in this device and can be used for regular program code if\nnecessary.<x_0.8564><y_0.8078><class_Footnote>\n\n<x_0.084><y_0.9344>Copyright © 2011–2013, Texas Instruments Incorporated<x_0.3799><y_0.9461><class_Page-footer>\n\n<x_0.667><y_0.9336>_Submit Documentation Feedback_<x_0.8652><y_0.9453><class_Page-footer>\n\n<x_0.8955><y_0.9344>11<x_0.9121><y_0.9445><class_Text>\n\n<x_0.0><y_0.0>\\begin{tabular}{ccccc}\n\\thead{INTERRUPT SOURCE} & \\thead{INTERRUPT FLAG} & \\thead{SYSTEM INTERRUPT} & \\thead{WORD ADDRESS} & \\thead{PRIORITY}\\\\\nPower-Up External Reset Watchdog Timer+ Flash key violation PC out-of-range<sup>(1)</sup> & PORIFG RSTIFG WDTIFG KEYV<sup>(2)</sup> & Reset & 0FFFEh & 31, highest\\\\\nNMI Oscillator fault Flash memory access violation & NMIIFG OFIFG ACCVIFG<sup>(2)(3)</sup> & (non)-maskable (non)-maskable (non)-maskable & 0FFFCh & 30\\\\\nTimer1\\_A3 & TA1CCR0 CCIFG<sup>(4)</sup> & maskable & 0FFFFh & 29\\\\\nTimer1\\_A3 & TA1CCR2 TA1CCR1 CCIFG, TAIFG<sup>(2)(4)</sup> & maskable & 0FFFBh & 28\\\\\nComparator\\_A+ & CAIFG<sup>(4)</sup> & maskable & 0FFF6h & 27\\\\\nWatchdog Timer+ & WDTIFG & maskable & 0FFF4h & 26\\\\\nTimer0\\_A3 & TA0CCR0 CCIFG<sup>(4)</sup> & maskable & 0FFF2h & 25\\\\\nTimer0\\_A3 & TA0CCR2 TA0CCR1 CCIFG, TAIFG<sup>(5)(4)</sup> & maskable & 0FFF0h & 24\\\\\nUSCI\\_A0/USCI\\_B0 receive USCI\\_B0 I2C status & UCA0RXIFG, UCB0RXIFG<sup>(2)(5)</sup> & maskable & 0FFEEh & 23\\\\\nUSCI\\_A0/USCI\\_B0 transmit USCI\\_B0 I2C receive/transmit & UCA0TXIFG, UCB0TXIFG<sup>(2)(6)</sup> & maskable & 0FFECh & 22\\\\\nADC10 (MSP430G2x53 only) & ADC10IFG<sup>(4)</sup> & maskable & 0FFEAh & 21\\\\\n\\mbox{} & \\mbox{} & \\mbox{} & 0FFE8h & 20\\\\\nI/O Port P2 (up to eight flags) & P2IFG.0 to P2IFG.7<sup>(2)(4)</sup> & maskable & 0FFE6h & 19\\\\\nI/O Port P1 (up to eight flags) & P1IFG.0 to P1IFG.7<sup>(2)(4)</sup> & maskable & 0FFE4h & 18\\\\\n\\mbox{} & \\mbox{} & \\mbox{} & 0FFE2h & 17\\\\\n\\mbox{} & \\mbox{} & \\mbox{} & 0FFE0h & 16\\\\\nSee <sup>(7)</sup> & \\mbox{} & \\mbox{} & 0FFDEh & 15\\\\\nSee <sup>(8)</sup> & \\mbox{} & \\mbox{} & 0FFDEh to 0FFC0h & 14 to 0, lowest\\\\\n\\end{tabular}<x_0.999><y_0.9984><class_Table>"
+}

@@ -1,0 +1,130 @@
+{
+ "reader": "parse_refined",
+ "page": "lm35-p4",
+ "utc": "2026-11-28T07:48:40+00:00",
+ "status": 200,
+ "seconds": 5.52,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.88
+  },
+  {
+   "status": 200,
+   "seconds": 0.94
+  },
+  {
+   "status": 200,
+   "seconds": 0.68
+  },
+  {
+   "status": 200,
+   "seconds": 0.89
+  },
+  {
+   "status": 200,
+   "seconds": 1.13
+  }
+ ],
+ "settings": {
+  "max_w": 1664,
+  "max_h": 2048,
+  "max_scale": 4.0,
+  "pad": 0.01
+ },
+ "crops": [
+  {
+   "class": "Table",
+   "box": [
+    "0.0859",
+    "0.157",
+    "0.9111",
+    "0.2742"
+   ],
+   "dpi": 232,
+   "status": 200,
+   "seconds": 0.94,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 0.94
+    }
+   ],
+   "text": "<x_0.0146><y_0.0>\\begin{tabular}{cccc}\n\\thead{\\mbox{}} & \\thead{MIN} & \\thead{MAX} & \\thead{UNIT}\\\\\nSupply voltage & −0.2 & 35 & V\\\\\nOutput voltage & −1 & 6 & V\\\\\nOutput current & \\mbox{} & 10 & mA\\\\\nMaximum Junction Temperature, T<sub>J</sub>max & \\mbox{} & 150 & °C\\\\\n\\multirow{2}{*}{Storage Temperature, T<sub>stg</sub>} & TO-CAN, TO-92 Package & −60 & 150\\\\\n\\mbox{} & TO-220, SOIC Package & −65 & 150\\\\\n\\end{tabular}<x_0.9873><y_0.9961><class_Table>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 185
+   }
+  },
+  {
+   "class": "Table",
+   "box": [
+    "0.0869",
+    "0.3578",
+    "0.9102",
+    "0.3922"
+   ],
+   "dpi": 232,
+   "status": 200,
+   "seconds": 0.68,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 0.68
+    }
+   ],
+   "text": "<x_0.0><y_0.0>6.2 ESD Ratings<x_0.999><y_0.9922><class_Page-header>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 12
+   }
+  },
+  {
+   "class": "Table",
+   "box": [
+    "0.0869",
+    "0.4594",
+    "0.9111",
+    "0.5437"
+   ],
+   "dpi": 232,
+   "status": 200,
+   "seconds": 0.89,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 0.89
+    }
+   ],
+   "text": "<x_0.0107><y_0.0>\\begin{tabular}{ccccc}\n\\multicolumn{2}{c}{} & **MIN** & **MAX** & **UNIT**\\\\\n\\multirow{3}{*}{Specified operating temperature: T<sub>MIN</sub> to T<sub>MAX</sub>} & LM35, LM35A & −55 & 150 & \\multirow{3}{*}{°C}\\\\\n & LM35C, LM35CA & −40 & 110 & \\\\\n & LM35D & 0 & 100 & \\\\\nSupply Voltage (+V<sub>S</sub>) & & 4 & 30 & V\\\\\n\\end{tabular}<x_0.9883><y_0.9961><class_Table>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 161
+   }
+  },
+  {
+   "class": "Table",
+   "box": [
+    "0.0869",
+    "0.5758",
+    "0.9111",
+    "0.6602"
+   ],
+   "dpi": 232,
+   "status": 200,
+   "seconds": 1.13,
+   "attempts": [
+    {
+     "status": 200,
+     "seconds": 1.13
+    }
+   ],
+   "text": "<x_0.0127><y_0.0><chart type=\"ranked_table\">\ntitle: 6.4 Thermal Information\n\n| \\thead{THERMAL METRIC<sup>(1)(2)</sup>} | column_2 | column_3 |\n| --- | --- | --- |\n| <u>**LM35**</u> |  |  |\n| <u>**NDV**</u> | LP | D |\n| <u>**NEB**</u> |  |  |\n| RθJA Junction-to-ambient thermal resistance | 400 | 180 |\n| RθJC(top) Junction-to-case (top) thermal resistance | 24 | — |\n</chart><x_0.9873><y_0.9961><class_Chart>",
+   "finish_reason": "stop",
+   "usage": {
+    "output_tokens": 144
+   }
+  }
+ ],
+ "text": "<x_0.084><y_0.05>**LM35**\nSNIS159H –AUGUST 1999–REVISED DECEMBER 2017<x_0.3867><y_0.0789><class_Page-header>\n\n<x_0.7578><y_0.0203>Texas INSTRUMENTS<x_0.9131><y_0.0516><class_Page-header>\n\n<x_0.8379><y_0.0688>**www.ti.com**<x_0.9121><y_0.0797><class_Page-header>\n\n<x_0.083><y_0.0922>## 6 **Specifications**<x_0.25><y_0.1094><class_Section-header>\n\n<x_0.082><y_0.1219>## 6.1 Absolute Maximum Ratings<x_0.3672><y_0.1383><class_Section-header>\n\n<x_0.085><y_0.1414>over operating free-air temperature range (unless otherwise noted)<sup>(1)(2)</sup><x_0.5518><y_0.1562><class_Text>\n\n<x_0.0859><y_0.157>\\begin{tabular}{cccc}\n\\thead{\\mbox{}} & \\thead{MIN} & \\thead{MAX} & \\thead{UNIT}\\\\\nSupply voltage & −0.2 & 35 & V\\\\\nOutput voltage & −1 & 6 & V\\\\\nOutput current & \\mbox{} & 10 & mA\\\\\nMaximum Junction Temperature, T_Jmax & \\mbox{} & 150 & °C\\\\\n\\multirow{2}{*}{Storage Temperature, T_<sub>stg</sub>_} & TO-CAN, TO-92 Package & −60 & 150\\\\\n\\mbox{} & TO-220, SOIC Package & −65 & 150\\\\\n\\end{tabular}<x_0.9111><y_0.2742><class_Table>\n\n<x_0.084><y_0.2805>(1) If Military/Aerospace specified devices are required, please contact the Texas Instruments Sales Office/ Distributors for availability and\nspecifications.<x_0.9004><y_0.3031><class_Footnote>\n\n<x_0.084><y_0.3039>(2) Absolute Maximum Ratings indicate limits beyond which damage to the device may occur. DC and AC electrical specifications do not\napply when operating the device beyond its rated operating conditions.<x_0.8936><y_0.3289><class_Footnote>\n\n<x_0.085><y_0.3414>## 6.2 ESD Ratings<x_0.2393><y_0.357><class_Section-header>\n\n<x_0.0869><y_0.3578>\\begin{tabular}{ccccc}\n\\multicolumn{3}{c}{\\thead{\\mbox{}}} & \\thead{VALUE} & \\thead{UNIT}\\\\\nV<sub>(ESD)</sub> Electrostatic discharge & Human-body model (HBM), per ANSI/ESDA/JEDEC JS-001<sup>(1)</sup> & ±2500 & V & \\\\\n\\end{tabular}<x_0.9102><y_0.3922><class_Table>\n\n<x_0.084><y_0.3977>(1) JEDEC document JEP155 states that 500-V HBM allows safe manufacturing with a standard ESD control process.<x_0.7852><y_0.4117><class_Footnote>\n\n<x_0.084><y_0.425>## 6.3 Recommended Operating Conditions<x_0.4492><y_0.4406><class_Section-header>\n\n<x_0.085><y_0.4445>over operating free-air temperature range (unless otherwise noted)<x_0.5254><y_0.4586><class_Caption>\n\n<x_0.0869><y_0.4594>\\begin{tabular}{ccccc}\n\\multicolumn{2}{c}{\\thead{\\mbox{}}} & \\thead{MIN} & \\thead{MAX} & \\thead{UNIT}\\\\\n\\multirow{3}{*}{Specified operating temperature: T<sub>MIN</sub> to T<sub>MAX</sub>}} & LM35, LM35A & -55 & 150 & \\multirow{3}{*}{°C}\\\\\n & LM35C, LM35CA & -40 & 110 & \\\\\n & LM35D & 0 & 100 & \\\\\nSupply Voltage (+VS) & \\mbox{} & 4 & 30 & V\\\\\n\\end{tabular}<x_0.9111><y_0.5437><class_Table>\n\n<x_0.085><y_0.5594>## 6.4 Thermal Information<x_0.3047><y_0.575><class_Section-header>\n\n<x_0.0869><y_0.5758>\\begin{tabular}{cccccc}\n\\multirow{3}{*}{\\thead{THERMAL METRIC<sup>(1)(2)</sup>}} & \\multicolumn{4}{c}{\\thead{LM35}} & \\multirow{3}{*}{\\thead{UNIT}}\\\\\n\\mbox{} & \\thead{NDV} & \\thead{LP} & \\thead{D} & \\thead{NEB} & \\mbox{}\\\\\n\\mbox{} & \\multicolumn{2}{c}{\\thead{3 PINS}} & \\thead{8 PINS} & \\thead{3 PINS} & \\mbox{}\\\\\nRθJA Junction-to-ambient thermal resistance & 400 & 180 & 220 & 90 & \\multirow{2}{*}{°C/W}\\\\\nRθJC(top) Junction-to-case (top) thermal resistance & 24 & — & — & — & \\mbox{}\\\\\n\\end{tabular}<x_0.9111><y_0.6602><class_Table>\n\n<x_0.084><y_0.6664>(1) For more information about traditional and new thermal metrics, see the _IC Package Thermal Metrics_ application report, SPRA953.<x_0.8779><y_0.6797><class_Footnote>\n\n<x_0.085><y_0.6781>(2) For additional thermal resistance information, see _Typical Application_.<x_0.5244><y_0.6914><class_Footnote>\n\n<x_0.085><y_0.9344>4<x_0.0986><y_0.9453><class_Text>\n\n<x_0.1338><y_0.9336>_Submit Documentation Feedback_<x_0.332><y_0.9461><class_Page-footer>\n\n<x_0.416><y_0.9531>Product Folder Links: _LM35_<x_0.5811><y_0.9641><class_Page-footer>\n\n<x_0.6172><y_0.9352>Copyright © 1999–2017, Texas Instruments Incorporated<x_0.9141><y_0.9469><class_Page-footer>\n\n<x_0.0146><y_0.0>\\begin{tabular}{cccc}\n\\thead{\\mbox{}} & \\thead{MIN} & \\thead{MAX} & \\thead{UNIT}\\\\\nSupply voltage & −0.2 & 35 & V\\\\\nOutput voltage & −1 & 6 & V\\\\\nOutput current & \\mbox{} & 10 & mA\\\\\nMaximum Junction Temperature, T<sub>J</sub>max & \\mbox{} & 150 & °C\\\\\n\\multirow{2}{*}{Storage Temperature, T<sub>stg</sub>} & TO-CAN, TO-92 Package & −60 & 150\\\\\n\\mbox{} & TO-220, SOIC Package & −65 & 150\\\\\n\\end{tabular}<x_0.9873><y_0.9961><class_Table>\n\n<x_0.0><y_0.0>6.2 ESD Ratings<x_0.999><y_0.9922><class_Page-header>\n\n<x_0.0107><y_0.0>\\begin{tabular}{ccccc}\n\\multicolumn{2}{c}{} & **MIN** & **MAX** & **UNIT**\\\\\n\\multirow{3}{*}{Specified operating temperature: T<sub>MIN</sub> to T<sub>MAX</sub>} & LM35, LM35A & −55 & 150 & \\multirow{3}{*}{°C}\\\\\n & LM35C, LM35CA & −40 & 110 & \\\\\n & LM35D & 0 & 100 & \\\\\nSupply Voltage (+V<sub>S</sub>) & & 4 & 30 & V\\\\\n\\end{tabular}<x_0.9883><y_0.9961><class_Table>\n\n<x_0.0127><y_0.0><chart type=\"ranked_table\">\ntitle: 6.4 Thermal Information\n\n| \\thead{THERMAL METRIC<sup>(1)(2)</sup>} | column_2 | column_3 |\n| --- | --- | --- |\n| <u>**LM35**</u> |  |  |\n| <u>**NDV**</u> | LP | D |\n| <u>**NEB**</u> |  |  |\n| RθJA Junction-to-ambient thermal resistance | 400 | 180 |\n| RθJC(top) Junction-to-case (top) thermal resistance | 24 | — |\n</chart><x_0.9873><y_0.9961><class_Chart>"
+}

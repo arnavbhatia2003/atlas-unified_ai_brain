@@ -56,6 +56,20 @@
     "median_seconds": 1.4,
     "failures": 0,
     "attempts": 10
+   },
+   "parse_refined": {
+    "pages_run": 10,
+    "pages_in_set": 10,
+    "pages_ok": 10,
+    "field_accuracy": 0.753,
+    "fields": 81,
+    "cell_with_header_accuracy": null,
+    "cells": 0,
+    "mean_field_cer": 0.128,
+    "numeric_field_accuracy": 0.698,
+    "median_seconds": 2.6,
+    "failures": 0,
+    "attempts": 17
    }
   },
   "table": {
@@ -114,6 +128,20 @@
     "median_seconds": 1.7,
     "failures": 0,
     "attempts": 12
+   },
+   "parse_refined": {
+    "pages_run": 12,
+    "pages_in_set": 12,
+    "pages_ok": 12,
+    "field_accuracy": 0.917,
+    "fields": 60,
+    "cell_with_header_accuracy": 0.948,
+    "cells": 58,
+    "mean_field_cer": 0.056,
+    "numeric_field_accuracy": 0.94,
+    "median_seconds": 3.3,
+    "failures": 0,
+    "attempts": 30
    }
   },
   "ocr_layer": {
@@ -9842,6 +9870,1526 @@
     ],
     "cells": [],
     "tables_seen": 1
+   }
+  },
+  "parse_refined": {
+   "apollo11-p154": {
+    "status": 200,
+    "seconds": 3.3,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "RECORD UPDATE (SEE GET 82:40)",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "IMU REALIGN - P52",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "<0.2",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "R 180, P 318/196, Y 0",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "HGA P -60, Y 182",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "LMP - LM ENTRY STATUS CHECKS",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "INSPECT TUNNEL & DOCKING LATCHES",
+      "exact": false,
+      "cer": 0.03571428571428571,
+      "numeric": false
+     },
+     {
+      "gold": "81:00 - 82:00",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "3-52",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 2
+   },
+   "apollo11-p170": {
+    "status": 200,
+    "seconds": 1.22,
+    "attempts": 1,
+    "fields": [
+     {
+      "gold": "TYPICAL LANDMARK TRACKING PROFILE",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "0.3 DEG/SEC PITCH DOWN",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "GET AT 35° ELEVATION",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "300 SEC",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "RADIUS OF MOON",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "CENTER OF MOON",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "3-64a",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 0
+   },
+   "apollo11-p172": {
+    "status": 200,
+    "seconds": 2.73,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "LOAD DAP DATA - 32012",
+      "exact": false,
+      "cer": 0.7647058823529411,
+      "numeric": true
+     },
+     {
+      "gold": "V47 INITIALIZE AGS",
+      "exact": false,
+      "cer": 0.6875,
+      "numeric": true
+     },
+     {
+      "gold": "ANT P 123, Y -37",
+      "exact": false,
+      "cer": 0.75,
+      "numeric": true
+     },
+     {
+      "gold": "RO, P287/14, Y14",
+      "exact": false,
+      "cer": 0.7857142857142857,
+      "numeric": true
+     },
+     {
+      "gold": "<0.1°/SEC",
+      "exact": false,
+      "cer": 0.7777777777777778,
+      "numeric": true
+     },
+     {
+      "gold": "32 SEC",
+      "exact": false,
+      "cer": 0.8,
+      "numeric": true
+     },
+     {
+      "gold": "100:25",
+      "exact": false,
+      "cer": 0.3333333333333333,
+      "numeric": true
+     },
+     {
+      "gold": "99:00 - 100:00",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "5/12-13",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "3-66",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 2
+   },
+   "apollo11-p174": {
+    "status": 200,
+    "seconds": 2.92,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "GETI: 102:35:13",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "BT = 11 MIN 58 SEC",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "6766 FPS",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "102:47:11",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "ANT P 220, Y 28",
+      "exact": false,
+      "cer": 0.09090909090909091,
+      "numeric": true
+     },
+     {
+      "gold": "PITCH TO 285°",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "REPORT 047, 053",
+      "exact": false,
+      "cer": 0.5384615384615384,
+      "numeric": true
+     },
+     {
+      "gold": "102:00 - 103:00",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "3-69",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 2
+   },
+   "apollo11-p195": {
+    "status": 200,
+    "seconds": 2.51,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "AZIMUTH CORRECTION = 0",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "H = 60,000 FT",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "H DOT = 32 FPS",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "(f4,500,INF) 12 fps",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "MIR(f8,250,INF) 6 fps",
+      "exact": false,
+      "cer": 0.42105263157894735,
+      "numeric": true
+     },
+     {
+      "gold": "16mm/18/CEX-BRKT",
+      "exact": false,
+      "cer": 0.5625,
+      "numeric": true
+     },
+     {
+      "gold": "ENTER AGS LUNAR ALIGN",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "123:00-124:00",
+      "exact": false,
+      "cer": 0.5384615384615384,
+      "numeric": true
+     },
+     {
+      "gold": "6/24-25",
+      "exact": false,
+      "cer": 0.7142857142857143,
+      "numeric": true
+     },
+     {
+      "gold": "3-89",
+      "exact": false,
+      "cer": 0.75,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 2
+   },
+   "apollo11-p197": {
+    "status": 200,
+    "seconds": 2.71,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "TIG: 125:21:19",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "BT: 45 sec",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "49.5 FPS",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "TIG: 125:50:28",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "ANT P 58, Y -38",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "V32-MARKS = 10",
+      "exact": false,
+      "cer": 0.16666666666666666,
+      "numeric": true
+     },
+     {
+      "gold": "LM FDAI: RO, P187.8, YO",
+      "exact": false,
+      "cer": 0.6842105263157895,
+      "numeric": true
+     },
+     {
+      "gold": "125:00 - 126:00",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "2/25-26",
+      "exact": false,
+      "cer": 0.42857142857142855,
+      "numeric": true
+     },
+     {
+      "gold": "3-91",
+      "exact": false,
+      "cer": 0.5,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 3
+   },
+   "coop-p1": {
+    "status": 200,
+    "seconds": 1.29,
+    "attempts": 1,
+    "fields": [
+     {
+      "gold": "SAMPLE FORMS",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "RECORDS AVAILABLE",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "NATIONAL CLIMATIC CENTER",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "ASHEVILLE, NORTH CAROLINA 28801",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "REV. OCT. 1977",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "REPRINTED OCTOBER 1980",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "C-11",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 0
+   },
+   "coop-p3": {
+    "status": 200,
+    "seconds": 1.44,
+    "attempts": 1,
+    "fields": [
+     {
+      "gold": "approximately 12,000 cooperative",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "nearest hundredth inch",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "less than a half inch",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "nearest whole inch",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "(35 mm roll film or microfiche)",
+      "exact": false,
+      "cer": 0.038461538461538464,
+      "numeric": true
+     },
+     {
+      "gold": "subsequent to July 1948",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 0
+   },
+   "coop-p4": {
+    "status": 200,
+    "seconds": 4.24,
+    "attempts": 3,
+    "fields": [
+     {
+      "gold": "VOLUME 82",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "LONG BRANCH OAKHURST",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "NEWTON ST PAULS ABBEY",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "FLEMINGTON 3 E",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "3.49",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "1.12",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "ATLANTIC CITY WSO AP",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     }
+    ],
+    "cells": [],
+    "tables_seen": 4
+   },
+   "hse-p1": {
+    "status": 200,
+    "seconds": 1.59,
+    "attempts": 1,
+    "fields": [
+     {
+      "gold": "Fit suitable protective devices and ensure they function properly",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "Pressure Systems Safety Regulations 2000",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "regulation 11 (Operation) and regulation 12 (Maintenance)",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Look for signs of wear and corrosion.",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "Generally speaking, only very small systems are exempted.",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "Page 3 of 5",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 0
+   },
+   "apollo11-p25": {
+    "status": 200,
+    "seconds": 3.81,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "TABLE 1-2 LM BURN SCHEDULE",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "101:38:48",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "28.5 SEC",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "126:58:08.4",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "127:39:24.5",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "DOI",
+       "BURN TIME",
+       "101:38:48"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "PDI",
+       "BURN TIME",
+       "102:35:13"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "CSI",
+       "BURN TIME",
+       "125:21:19.1"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "TPI",
+       "BURN TIME",
+       "126:58:08.4"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "ASCENT",
+       "REMARKS",
+       "APS BURN"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "DOI",
+       "REMARKS",
+       "DPS BURN"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "1st BRAKING",
+       "TVC",
+       "MANUAL"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "PLANE CHANGE",
+       "REFSMMAT",
+       "LIFT OFF"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 2
+   },
+   "b91-p1": {
+    "status": 200,
+    "seconds": 2.57,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "WS FORM B-91",
+      "exact": false,
+      "cer": 0.7,
+      "numeric": true
+     },
+     {
+      "gold": "(09-2024)",
+      "exact": false,
+      "cer": 0.7777777777777778,
+      "numeric": true
+     },
+     {
+      "gold": "OMB CONTROL NO. 0648-0828, Exp. 09/30/2027",
+      "exact": false,
+      "cer": 0.8378378378378378,
+      "numeric": true
+     },
+     {
+      "gold": "RECORD OF RIVER AND CLIMATOLOGICAL OBSERVATIONS",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "CHECK BAR (For wire-weight) NORMAL CK. BAR",
+      "exact": false,
+      "cer": 0.75,
+      "numeric": false
+     },
+     {
+      "gold": "CONDITION OF RIVER AT GAGE",
+      "exact": false,
+      "cer": 0.3181818181818182,
+      "numeric": false
+     }
+    ],
+    "cells": [],
+    "tables_seen": 2
+   },
+   "nwsm-p17": {
+    "status": 200,
+    "seconds": 2.45,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "±0.25 inch",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "4,111-",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "703-661-1268",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "NWS.SFSC@NOAA.GOV",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "±0.04-inches",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "FPR Calibration Check Table",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "A-11",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "5.0\" equivalent rain",
+       "WEIGHTS REQUIRED",
+       "1 large weight"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "10.0\" equivalent rain",
+       "WEIGHTS REQUIRED",
+       "2 large weights"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "5.0\" equivalent rain",
+       "ACCEPTABLE RANGE",
+       "4.75 thru 5.24"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "15.0\" equivalent rain",
+       "ACCEPTABLE RANGE",
+       "14.75\" thru 15.24\""
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "15.0\" equivalent rain",
+       "WEIGHTS REQUIRED",
+       "3 large weights"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 2
+   },
+   "nwsm-p26": {
+    "status": 200,
+    "seconds": 2.67,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "Table A-3",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "half a quart of oil",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "14-inch diameter bucket",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "2PM March 16, 2010",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Section 1.3.10",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "A-20",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "+ 15° F",
+       "Initial charge",
+       "1.0 quart"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "+ 15° F",
+       "Concentration",
+       "25%"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "0° F",
+       "Initial charge",
+       "1.5 quarts"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "0° F",
+       "Concentration",
+       "35%"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "- 30° F",
+       "Initial charge",
+       "2.0 quarts"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "- 30° F",
+       "Concentration",
+       "50%"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 2
+   },
+   "nwsm-p90": {
+    "status": 200,
+    "seconds": 1.38,
+    "attempts": 1,
+    "fields": [
+     {
+      "gold": "E2E2",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "about 6 seconds",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Table B-3",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Section 3.1.2",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Taking the Daily Observation",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "B-28",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [],
+    "tables_seen": 0
+   },
+   "msp430-p2": {
+    "status": 200,
+    "seconds": 3.98,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "SLAS735J",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Table 1. Available Options",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "www.ti.com/packaging",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "MSP430G2413IPW20",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "MSP430G2553IPW28",
+       "Package",
+       "28-TSSOP"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "MSP430G2453IN20",
+       "Package",
+       "20-PDIP"
+      ],
+      "found": false
+     },
+     {
+      "cell": [
+       "MSP430G2553IRHB32",
+       "I/O",
+       "24"
+      ],
+      "found": false
+     },
+     {
+      "cell": [
+       "MSP430G2353IPW20",
+       "I/O",
+       "16"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "MSP430G2513IRHB32",
+       "Package",
+       "32-QFN"
+      ],
+      "found": false
+     },
+     {
+      "cell": [
+       "MSP430G2213IN20",
+       "I/O",
+       "16"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 2
+   },
+   "msp430-p11": {
+    "status": 200,
+    "seconds": 3.14,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "0FFFFh to 0FFC0h",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "0xAA55",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "BSLSKEY",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     },
+     {
+      "gold": "Table 5. Interrupt Sources, Flags, and Vectors",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "14 to 0, lowest",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "Comparator_A+",
+       "WORD ADDRESS",
+       "0FFF6h"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Comparator_A+",
+       "PRIORITY",
+       "27"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Watchdog Timer+",
+       "PRIORITY",
+       "26"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Watchdog Timer+",
+       "WORD ADDRESS",
+       "0FFF4h"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "I/O Port P2",
+       "WORD ADDRESS",
+       "0FFE6h"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "I/O Port P1",
+       "WORD ADDRESS",
+       "0FFE4h"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 2
+   },
+   "msp430-p13": {
+    "status": 200,
+    "seconds": 3.79,
+    "attempts": 3,
+    "fields": [
+     {
+      "gold": "SLAU319",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "512 bytes in size",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "64 bytes each",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Table 9. BSL Function Pins",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "Data transmit",
+       "28-PIN PACKAGE PW",
+       "3 - P1.1"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Data transmit",
+       "32-PIN PACKAGE RHB",
+       "1 - P1.1"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Data receive",
+       "20-PIN PW PACKAGE",
+       "7 - P1.5"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Data receive",
+       "32-PIN PACKAGE RHB",
+       "5 - P1.5"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Main: code memory",
+       "MSP430G2153",
+       "0xFFFF to 0xFC00"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Memory",
+       "MSP430G2453",
+       "8kB"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 4
+   },
+   "msp430-p23": {
+    "status": 200,
+    "seconds": 5.98,
+    "attempts": 4,
+    "fields": [
+     {
+      "gold": "Micro Crystal CC4V-T1A",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "9 pF",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Figure 4. LPM3 Current vs Temperature",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Vcc = 3.6 V",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "Low-power mode 0",
+       "TYP",
+       "56"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Low-power mode 2",
+       "TYP",
+       "22"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Low-power mode 3 (LPM3)",
+       "TYP",
+       "0.7"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Low-power mode 3 (LPM3)",
+       "MAX",
+       "1.5"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Low-power mode 3 current",
+       "TYP",
+       "0.5"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Low-power mode 3 current",
+       "MAX",
+       "0.7"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 6
+   },
+   "lm35-p4": {
+    "status": 200,
+    "seconds": 5.52,
+    "attempts": 5,
+    "fields": [
+     {
+      "gold": "SNIS159H",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "±2500",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "JEP155",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "SPRA953",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Junction-to-ambient thermal resistance",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": false
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "Supply voltage",
+       "MIN",
+       "–0.2"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Supply voltage",
+       "MAX",
+       "35"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Output voltage",
+       "MIN",
+       "–1"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Output current",
+       "MAX",
+       "10"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "LM35C, LM35CA",
+       "MIN",
+       "–40"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "LM35D",
+       "MAX",
+       "100"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 7
+   },
+   "lm35-p15": {
+    "status": 200,
+    "seconds": 3.38,
+    "attempts": 3,
+    "fields": [
+     {
+      "gold": "(4 V to 20 V)",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "0 mV + 10.0 mV/°C",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "(2 °C to 150 °C)",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "Figure 15. Accuracy vs Temperature (Ensured)",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "Accuracy at 25°C",
+       "VALUE",
+       "±0.5°C"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Accuracy from –55 °C to 150°C",
+       "VALUE",
+       "±1°C"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Temperature Slope",
+       "VALUE",
+       "10 mV/°C"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 4
+   },
+   "lm35-p19": {
+    "status": 200,
+    "seconds": 2.92,
+    "attempts": 2,
+    "fields": [
+     {
+      "gold": "4-V to 30-V",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "within about 0.01°C",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "TO-46 metal package",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     },
+     {
+      "gold": "1/16-in printed circuit board with 2-oz foil",
+      "exact": true,
+      "cer": 0.0,
+      "numeric": true
+     }
+    ],
+    "cells": [
+     {
+      "cell": [
+       "Still air",
+       "TO-220",
+       "90°C/W"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Moving air",
+       "TO-220",
+       "26°C/W"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Moving air",
+       "SOIC-8, no heat sink",
+       "105°C/W"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Still air",
+       "SOIC-8, no heat sink",
+       "220°C/W"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Stirred oil",
+       "TO-92, no heat sink",
+       "45°C/W"
+      ],
+      "found": true
+     },
+     {
+      "cell": [
+       "Still oil",
+       "TO-92, no heat sink",
+       "90°C/W"
+      ],
+      "found": true
+     }
+    ],
+    "tables_seen": 2
    }
   },
   "super_vl_turned": {
