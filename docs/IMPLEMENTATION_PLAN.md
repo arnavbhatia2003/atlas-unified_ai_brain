@@ -914,7 +914,7 @@ Update a row only with a commit and retained evidence.
 | 04 | Durable chat, RCA, compliance and conversations | Done | d7fd978 | evaluation-results/wp04-durable-answers-20261126/ |
 | 05 | Frontend background experience and truthful copy | Done | f0c07c5, 32a53a3 | evaluation-results/wp05-background-ui-20261126/ |
 | 06 | Provider lifecycle and waiting | Done | 6724ac5 | evaluation-results/wp06-provider-lifecycle-20261128/ |
-| 07 | Ingestion robustness | Not started | | |
+| 07 | Ingestion robustness | Done | e9c0132, 18e4b94 | evaluation-results/wp07-ingestion-robustness-20261128/ |
 | 08 | Page router and extraction bake-off | Not started | | |
 | 09 | Extraction integration and visual evidence | Not started | | |
 | 10 | Chunking and table units | Not started | | |
