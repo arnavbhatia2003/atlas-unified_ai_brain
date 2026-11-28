@@ -168,6 +168,15 @@ backend/.venv/Scripts/python.exe backend/manage.py vector-index
 
 The action drops an invalid index left by an interrupted build, then builds each index CONCURRENTLY. It names any table another role owns; run the same `create index concurrently` statement as that owner. It needs pgvector 0.7 or later for halfvec. The local application database (pgvector 0.8.2) was backed up first (272 entries listed; copy checksum matched). `document_chunks` took the index as the app login (42 MB). The two empty record tables took theirs as supabase_admin. Document, passage and original counts were unchanged. At 50,000 synthetic passages the build took 42 s and 391 MB with maintenance_work_mem at 512 MB.
 
+Caches (WP-14, 28 November 2026). A new database gets `cache_entries` from `app/db/schema.sql`. On the local application database it was created after a `pg_dump -Fc` backup (275 entries listed, copy checksum matched) by running only its `create table` statement as the app login, so postgres owns it and no ownership change was needed (`evaluation-results/wp14-caching-20261128/apply_cache_entries.py`). Counts were unchanged. Commands:
+
+```powershell
+backend/.venv/Scripts/python.exe backend/manage.py cache stats
+backend/.venv/Scripts/python.exe backend/manage.py cache clear --namespace answer
+```
+
+`cache clear` without `--namespace` empties every namespace, including the page render files in `backend/.cache/pages`. It removes no source data. CACHE_ENABLED=false turns every cache off; PAGE_CACHE_MAX_MB (default 1024) caps the page render files. `/api/health` reports the page cache size. Evaluations run without caches unless `evaluate.py --use-cache` is given.
+
 The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKENS=400000 and CHAT_TIMEOUT_SECONDS=360. These limits apply separately to a complete chat turn or upload job across both providers, not to each file. Google additionally uses GEMINI_MAX_ESTIMATED_TPM=200000, GEMINI_MAX_RPD=20 and GEMINI_FAST_MAX_RPD=500. Existing model/shared NVIDIA pacing remains. Read actual provider limits before changing values; no NVIDIA daily/TPM allowance is inferred from Google's settings. NVIDIA_MAX_RPD=0 leaves NVIDIA without a daily cap. For a capped live evaluation, set it in the backend process env to the current rolling 24-hour NVIDIA ledger count plus the calls still allowed.
 
 The required-fact parts and question-premise checks (25 November) run inside the existing completeness call. They add no model call; the checklist reply is longer and is counted in the same turn caps. A rejected premise or uncovered part spends the turn's single correction, so a run plan should not count on a third draft.

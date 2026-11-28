@@ -1,0 +1,241 @@
+{
+ "document_id": 102,
+ "questions": [
+  "What is the LM35 output scale factor?",
+  "What supply voltage range does it operate from?"
+ ],
+ "cap_nvidia": 40,
+ "first": [
+  {
+   "session": "first",
+   "question": "What is the LM35 output scale factor?",
+   "run_id": "785bab73e6c64672b49fb7e95e714d3e",
+   "seconds": 25.1,
+   "answer_mode": "llm",
+   "reused": null,
+   "answer": "The LM35 output scale factor is 10 mV/\u00b0C. [PDF:102:p1:c0] [PDF:102:p15:c30] [PDF:102:p13:c27]\n\nThe transfer function is VOUT = 10 mV/\u00b0C \u00d7 T, where T is temperature in \u00b0C. [PDF:102:p13:c27]\n\nSource extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages",
+   "retrieval_warnings": [],
+   "steps": [
+    "start",
+    "source_scope",
+    "model_attempt",
+    "model_attempt_finished",
+    "route",
+    "retrieve",
+    "model_attempt",
+    "model_attempt_finished",
+    "model_attempt",
+    "model_attempt_finished",
+    "retrieved",
+    "answer",
+    "answer_stage",
+    "model_attempt",
+    "generation",
+    "model_attempt_finished",
+    "generation_complete",
+    "answer_stage",
+    "turn_plan",
+    "claim_check",
+    "model_group_admitted",
+    "model_attempt",
+    "model_attempt",
+    "model_attempt_finished",
+    "model_attempt_finished",
+    "verification_complete",
+    "verification_complete",
+    "model_attempt",
+    "model_attempt_finished",
+    "verification_complete",
+    "coverage_checklist",
+    "answer_evidence",
+    "token",
+    "complete"
+   ]
+  },
+  {
+   "session": "first",
+   "question": "What supply voltage range does it operate from?",
+   "run_id": "8bf98a4cc2074c9dbaf38180fd916524",
+   "seconds": 17.39,
+   "answer_mode": "llm",
+   "reused": null,
+   "answer": "The LM35 operates from a supply voltage range of 4 V to 30 V. [PDF:102:p1:c0] [PDF:102:p4:c8] [PDF:102:p4:c9] [PDF:102:p19:c35]\n\nThe first page feature list also states \u201cOperates From 4 V to 30 V.\u201d [PDF:102:p1:c0]\n\nThe Recommended Operating Conditions table lists Supply Voltage (+VS) as 4 V minimum to 30 V maximum. [PDF:102:p4:c8] [PDF:102:p4:c9]\n\nPower Supply Recommendations describes a \u201cvery wide 4-V to 30-V power supply voltage range.\u201d [PDF:102:p19:c35]\n\nSource extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages",
+   "retrieval_warnings": [],
+   "steps": [
+    "start",
+    "source_scope",
+    "model_attempt",
+    "model_attempt_finished",
+    "route",
+    "retrieve",
+    "model_attempt",
+    "model_attempt_finished",
+    "model_attempt",
+    "model_attempt_finished",
+    "retrieved",
+    "answer",
+    "answer_stage",
+    "model_attempt",
+    "model_attempt_finished",
+    "generation",
+    "generation_complete",
+    "answer_stage",
+    "turn_plan",
+    "claim_check",
+    "model_group_admitted",
+    "model_attempt",
+    "model_attempt",
+    "model_attempt",
+    "model_attempt_finished",
+    "verification_complete",
+    "model_attempt_finished",
+    "model_attempt_finished",
+    "verification_complete",
+    "verification_complete",
+    "model_attempt",
+    "model_attempt_finished",
+    "verification_complete",
+    "model_attempt",
+    "model_attempt_finished",
+    "verification_complete",
+    "coverage_checklist",
+    "answer_evidence",
+    "token",
+    "complete"
+   ]
+  }
+ ],
+ "first_ledger": [
+  {
+   "run_id": "785bab73e6c64672b49fb7e95e714d3e",
+   "provider": "nvidia",
+   "kind": "chat",
+   "status": "succeeded",
+   "provider_status": null,
+   "n": 5
+  },
+  {
+   "run_id": "785bab73e6c64672b49fb7e95e714d3e",
+   "provider": "nvidia",
+   "kind": "embedding",
+   "status": "succeeded",
+   "provider_status": null,
+   "n": 1
+  },
+  {
+   "run_id": "785bab73e6c64672b49fb7e95e714d3e",
+   "provider": "nvidia",
+   "kind": "rerank",
+   "status": "succeeded",
+   "provider_status": null,
+   "n": 1
+  },
+  {
+   "run_id": "8bf98a4cc2074c9dbaf38180fd916524",
+   "provider": "nvidia",
+   "kind": "chat",
+   "status": "succeeded",
+   "provider_status": null,
+   "n": 7
+  },
+  {
+   "run_id": "8bf98a4cc2074c9dbaf38180fd916524",
+   "provider": "nvidia",
+   "kind": "embedding",
+   "status": "succeeded",
+   "provider_status": null,
+   "n": 1
+  },
+  {
+   "run_id": "8bf98a4cc2074c9dbaf38180fd916524",
+   "provider": "nvidia",
+   "kind": "rerank",
+   "status": "succeeded",
+   "provider_status": null,
+   "n": 1
+  }
+ ],
+ "second": [
+  {
+   "session": "second",
+   "question": "What is the LM35 output scale factor?",
+   "run_id": "eceeb42ec4c04ee3a872982edc34723a",
+   "seconds": 1.07,
+   "answer_mode": "llm",
+   "reused": {
+    "at": "2026-11-28T16:53:36Z",
+    "run_id": "785bab73e6c64672b49fb7e95e714d3e"
+   },
+   "answer": "The LM35 output scale factor is 10 mV/\u00b0C. [PDF:102:p1:c0] [PDF:102:p15:c30] [PDF:102:p13:c27]\n\nThe transfer function is VOUT = 10 mV/\u00b0C \u00d7 T, where T is temperature in \u00b0C. [PDF:102:p13:c27]\n\nSource extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages",
+   "retrieval_warnings": [],
+   "steps": [
+    "start",
+    "source_scope",
+    "complete"
+   ]
+  },
+  {
+   "session": "second",
+   "question": "What supply voltage range does it operate from?",
+   "run_id": "bfbf609061084bca94d4c35da5648df9",
+   "seconds": 1.06,
+   "answer_mode": "llm",
+   "reused": {
+    "at": "2026-11-28T16:53:54Z",
+    "run_id": "8bf98a4cc2074c9dbaf38180fd916524"
+   },
+   "answer": "The LM35 operates from a supply voltage range of 4 V to 30 V. [PDF:102:p1:c0] [PDF:102:p4:c8] [PDF:102:p4:c9] [PDF:102:p19:c35]\n\nThe first page feature list also states \u201cOperates From 4 V to 30 V.\u201d [PDF:102:p1:c0]\n\nThe Recommended Operating Conditions table lists Supply Voltage (+VS) as 4 V minimum to 30 V maximum. [PDF:102:p4:c8] [PDF:102:p4:c9]\n\nPower Supply Recommendations describes a \u201cvery wide 4-V to 30-V power supply voltage range.\u201d [PDF:102:p19:c35]\n\nSource extraction warnings: Layout, table structure and OCR unavailable; native text only; Some extracted text has undecodable or control glyphs; inspect the original pages",
+   "retrieval_warnings": [],
+   "steps": [
+    "start",
+    "source_scope",
+    "complete"
+   ]
+  }
+ ],
+ "second_ledger": [],
+ "metrics_cache": [
+  {
+   "namespace": "answer",
+   "lookups": 4,
+   "hits": 2,
+   "hit_rate": 0.5
+  },
+  {
+   "namespace": "claim_verdict",
+   "lookups": 6,
+   "hits": 0,
+   "hit_rate": 0.0
+  },
+  {
+   "namespace": "query_embedding",
+   "lookups": 2,
+   "hits": 0,
+   "hit_rate": 0.0
+  },
+  {
+   "namespace": "rerank",
+   "lookups": 2,
+   "hits": 0,
+   "hit_rate": 0.0
+  },
+  {
+   "namespace": "topic",
+   "lookups": 2,
+   "hits": 0,
+   "hit_rate": 0.0
+  }
+ ],
+ "calls": {
+  "first": {
+   "nvidia": 16,
+   "google_genai": 0
+  },
+  "second": {
+   "nvidia": 0,
+   "google_genai": 0
+  }
+ },
+ "identical_answers": true,
+ "labelled_reuses": 2
+}
