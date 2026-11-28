@@ -166,6 +166,8 @@ Do not start another model-comparison screen or parser-speed batch while Gate 1 
 
 - [ ] **T12 — Compare chunk/context construction.** Test the current page-bounded windows against procedure sections with prerequisites/warnings, table/header/footnote groups and bounded neighbouring passages across pages. Keep literal source spans separate from generated retrieval context. **Done when:** the same frozen cases show improved complete supporting evidence without losing source/page identity or exceeding T05's budget.
 
+  Chunker comparison, 28 November (WP-10): the structure-aware candidate found 56 of 60 required page groups against 54 for the page windows, with equal phrase presence, but ranked required pages lower (MRR 0.472 against 0.583) on the keyword path. It is not adopted. Vector search and reranking were not compared. See EVALUATION.md, Chunking comparison.
+
   Commit 40b8ee6 preserves short source values and trailing qualifiers. The same 139 retained passages went from 16 with omitted non-whitespace text to zero. Further section and cross-page comparisons remain open.
 
   Exact HP context replay, 6 November. All five required facts were present in 9,814 characters of retained retrieval and in a 2,309-character two-passage oracle. Both contexts preserve the original spans and physical page. See `evaluation-results/fullflow-20261101/hp-evidence-oracle-20261106-01.json`. The oracle isolates an answer and review omission. It has no paired live result.

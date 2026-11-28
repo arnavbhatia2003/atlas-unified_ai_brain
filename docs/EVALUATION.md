@@ -171,6 +171,36 @@ The page set is development data in `evaluation-results/wp08-page-router-2026112
 - Readers get the page as pdfium renders it (150 dpi, long side at most 2,200 px). Only the PDF /Rotate is applied. Super VL also gets the app's two turned copies. The two-pass Parse reader (`parse_refined`) appends its region-crop texts to the full-page text, so it is scored as one reading that keeps both alternatives. Every attempt is in `calls.json`, and every reading is kept per page and reader.
 - `bakeoff.py score` recomputes `scores.json` offline. Never edit gold to pass a reader; add a page instead.
 
+## Chunking comparison — 28 November 2026 (WP-10)
+
+Decision: `page-window-1` stays. `structure-2` is not adopted and stays opt-in. D-06 requires the candidate to be at least as good in every category and better on tables or procedures. It ranked required pages lower in five categories (table, cross-document, identifier, composite and visual) and was not better on tables. The procedure cases cannot show a difference (see Limits).
+
+Method. Sixteen development documents were re-ingested into two isolated test databases, one per chunker, from the stored originals and the stored page readings. Fifteen were indexed; the handwriting image has no stored reading and failed in both arms. Hosted readers, embeddings and the reranker were off. `document_search` ran at k = 12 for the practice set (26 cases) and the three manual-exam sets (26 cases). Thirty-seven cases had gold page groups and their documents. Eleven were skipped because a document is outside this corpus or is the failed image, and four have no page gold. The run used `compare_chunkers.py`, which calls the same `document_search` as evaluate_components.py: these sets carry page and phrase gold, not the span labels that runner needs. The script and reports are in `evaluation-results/wp10-chunking-20261128/`.
+
+| Category (cases) | Page groups, baseline → candidate | Phrase groups on required pages | MRR | Context tokens (mean) |
+|---|---|---|---|---|
+| All (37) | 54/60 → 56/60 | 102/159 → 102/159 | 0.583 → 0.472 | 3,783 → 3,481 |
+| Table (6) | 6/6 → 6/6 | 27/27 → 27/27 | 0.833 → 0.639 | 4,078 → 3,503 |
+| Procedure (3) | 6/6 → 6/6 | 4/6 → 4/6 | 0.082 → 0.088 | 5,809 → 5,367 |
+| Cross-document (5) | 11/11 → 11/11 | 23/23 → 23/23 | 0.360 → 0.340 | 3,908 → 3,856 |
+| Identifier (3) | 4/4 → 4/4 | 5/5 → 5/5 | 0.917 → 0.639 | 4,631 → 4,023 |
+| Text (2) | 2/2 → 2/2 | 9/9 → 9/9 | 0.417 → 0.667 | 2,088 → 2,049 |
+| Composite (6) | 12/16 → 13/16 | 15/36 → 15/36 | 0.571 → 0.274 | 3,984 → 3,567 |
+| Visual (7) | 8/10 → 9/10 | 9/35 → 9/35 | 0.583 → 0.479 | 3,688 → 3,552 |
+| Other (5) | 5/5 → 5/5 | 10/18 → 10/18 | 0.687 → 0.687 | 2,152 → 1,991 |
+
+The candidate column is the repaired candidate. The first candidate cut a unit at every heading-like line, so its median unit was 334 characters and 1,469 of 3,114 units were under 300. Its MRR was 0.376. One repair (cut at a heading only after 450 characters, join a short page tail) gave a median of 777 characters and 1,972 units. Both reports are kept.
+
+Limits:
+- This is the keyword path only. Vector search and reranking were not measured: embedding both arms and every query exceeds the 200-call cap, and the keyword result already fails the adoption rule.
+- Ten of the 37 cases, including all three procedure cases, used whole-document context. There the chunker changes only the order of units inside the document, not retrieval ranking; the procedure MRR difference (0.082 → 0.088) is that order.
+- A unit completed from the next page keeps the first page as its citation page. Fix this before any new measurement of the candidate.
+- A table over 2,800 characters without row ends splits at 1,400 characters, inside a cell.
+- Only 81 candidate units are tables, from four documents. The parent-window neighbour was not measured as a separate variable.
+- Phrase presence is a mechanical proxy, not semantic support.
+
+Multi-document quota (D-07), measured separately on the baseline: k = min(12 + 4 × (documents − 1), 32) against k = 12 on the 12 multi-document cases. Page groups 26/30 → 28/30, phrase groups 36/58 → 41/58, MRR 0.484 → 0.487, mean context 3,995 → 5,435 tokens. The quota is not implemented; WP-11 owns that change.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

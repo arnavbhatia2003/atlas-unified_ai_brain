@@ -159,9 +159,9 @@ def _text_spans(text: str, a: int, b: int) -> list[tuple[int, int, str]]:
         if start >= b:
             return out
         limit = min(start + _CHUNK_CHARS, b)
-        # Cut before the next heading once this unit holds body text, not only headings.
-        forced = next((h for h in headings if start < h <= limit
-                       and any(not _is_heading(l) for l in text[start:h].splitlines() if l.strip())), None)
+        # Cut before a heading only once the unit is half the minimum size: a cut at every heading-like line (table
+        # header rows match too) made most units shorter than 300 characters in the WP-10 comparison.
+        forced = next((h for h in headings if start + _UNIT_MIN // 2 <= h <= limit), None)
         if forced is not None or limit == b:
             end = forced or b
         else:
@@ -169,6 +169,7 @@ def _text_spans(text: str, a: int, b: int) -> list[tuple[int, int, str]]:
                    or max((p for p in breaks if start + _UNIT_MIN <= p <= limit), default=None)
                    or max((p for p in sentences + breaks if start < p <= limit), default=None)
                    or (text.rfind(" ", start + 1, limit) + 1 or limit))
+        end = b if b - end < _UNIT_MIN // 3 else end  # No tiny trailing unit.
         stop = end
         while stop > start and text[stop - 1].isspace():
             stop -= 1
@@ -228,15 +229,17 @@ def structure_document(parsed: "ParsedDocument") -> None:
             continue  # Docling and remote passages keep their own sections.
         stream, previous = chunk.source_kind, last.get(chunk.source_kind)
         path = paths.setdefault(stream, [])
+        section = None
         for line in chunk.text.splitlines():
             if not line.strip():
                 continue
             if not _is_heading(line):
-                break
+                section = section if section is not None else " > ".join(path[-3:])  # The path at the unit's first body line.
+                continue
             m = _UNIT_HEADING.fullmatch(line.strip())
             level = len(m.group(1)) if m.group(1) else m.group(2).count(".") + 1 if m.group(2) else max(len(path), 1)
-            path[:] = path[:level - 1] + [line.strip().lstrip("#").strip()]
-        section = " > ".join(path[-3:])
+            path[:] = path[:level - 1] + [line.strip().lstrip("#").strip()]  # A later heading applies to the units after it.
+        section = section if section is not None else " > ".join(path[-3:])
         if chunk.kind == "table":
             context = _table_context(chunk.text)
             continued = previous is not None and previous.kind == "table" and previous.page in (chunk.page, (chunk.page or 0) - 1)

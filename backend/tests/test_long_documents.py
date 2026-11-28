@@ -664,10 +664,15 @@ def test_structure_2_units_are_exact_sentence_aligned_slices(monkeypatch):
     assert len(spans) > 4 and all(kind == "text" for _, _, kind in spans)
     # No text is lost or repeated, and every unit is an exact slice within the size limit.
     assert " ".join(text[a:b] for a, b, _ in spans).split() == text.split()
-    assert all(0 < b - a <= documents._CHUNK_CHARS and text[a:b] == text[a:b].strip() for a, b, _ in spans)
-    # A unit ends at a sentence end, and a heading opens a new unit.
+    assert all(text[a:b] == text[a:b].strip() for a, b, _ in spans)
+    # Units keep the size band (a short page tail joins the unit before it); none is a fragment.
+    assert all(documents._UNIT_MIN // 3 <= b - a <= documents._CHUNK_CHARS + documents._UNIT_MIN // 3 for a, b, _ in spans)
+    # A unit ends at a sentence end, and a heading stays with the text after it.
     assert all(text[a:b].endswith(".") for a, b, _ in spans)
-    assert sum(text[a:b].startswith(("1.2 Starting", "1.3 Stopping")) for a, b, _ in spans) == 2
+    assert sum("1.3 Stopping the pump\nSentence number 0" in text[a:b] for a, b, _ in spans) == 1
+    # Header-like lines inside a small block do not each open a unit.
+    block = "\n".join(["6.3 Operating Conditions", "MIN MAX UNIT", "TMAX", "Supply voltage 4 30 V."] * 6)
+    assert len(documents._page_spans(block)) == 1
     # A numbered step is body text, not a heading.
     assert not documents._is_heading("3. Close the valve.") and documents._is_heading("SAFETY WARNINGS")
 
