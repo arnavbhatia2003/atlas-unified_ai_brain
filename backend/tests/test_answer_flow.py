@@ -183,6 +183,22 @@ def test_unchanged_rejected_claim_stays_rejected_without_a_new_check(monkeypatch
     assert asyncio.run(run()) == [{'claim': 0, 'error': 'Value differs'}]
 
 
+def test_claim_checks_stay_isolated_on_the_super_vl_fast_chain(monkeypatch):
+    # WP-13 (28 Nov): isolated Super VL checks had the lowest false-accept rate within the false-reject limit; grouped
+    # checks accepted more wrong claims (evaluation-results/wp13-verifier-20261128/decision.json).
+    from app.config import Settings, parse_chain
+    assert parse_chain(Settings.model_fields['chat_fast_model_chain'].default)[0] == ('nvidia', 'nvidia/nemotron-3.5-super-vl-120b-a12b')
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: 'fast chain')
+    claims = [{'text': f'Fact {n}.', 'support': [{'citation': 'p1', 'quote': f'Fact {n}.'}]} for n in range(3)]
+    requests, _ = chat._prepare_claim_checks(claims, {'p1': 'Fact 0. Fact 1. Fact 2.'}, '', {})
+    assert len(requests) == 3
+    for index, (model, messages, kwargs, name) in enumerate(requests):
+        assert model == 'fast chain' and name == 'ClaimSupport'
+        assert [c['index'] for c in json.loads(messages[1].content)['claims']] == [index]
+        verdicts = kwargs['response_format']['json_schema']['schema']['properties']['verdicts']
+        assert verdicts['minItems'] == verdicts['maxItems'] == 1
+
+
 @pytest.mark.parametrize('text,problem', [
     ('The charge plus four additions is 1.5 + 4 × 1.5 = 7.5 qt, which is less than 8 qt.', None),
     ('1.5 qt + 4 x 1.5 qt = 7.5 qt ≤ 8 qt', None),

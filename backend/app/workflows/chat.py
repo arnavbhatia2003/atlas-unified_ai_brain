@@ -359,7 +359,7 @@ def _literal_issue(claim: dict, question: str = '', documents: dict | None = Non
     filename compares without case. Question numbers count as stated (hypothetical inputs, as in _arithmetic_issue);
     question identifiers only in a claim that says the sources do not show them or corrects them. A claim whose check
     carries a page image is left to the model: the page can show what derived text misreads. shortcut: a fixed unit
-    list and word-level matching, not unit conversion or negation scope; WP-13 measures the model check behind it.
+    list and word-level matching, not unit conversion or negation scope. WP-13 measured the model check behind it.
     """
     support = claim['support']
     if not support or any(s.get('kind') == 'visual' for s in support):

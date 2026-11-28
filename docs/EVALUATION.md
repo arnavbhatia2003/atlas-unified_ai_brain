@@ -201,6 +201,28 @@ Limits:
 
 Multi-document quota (D-07), measured separately on the baseline: k = min(12 + 4 × (documents − 1), 32) against k = 12 on the 12 multi-document cases. Page groups 26/30 → 28/30, phrase groups 36/58 → 41/58, MRR 0.484 → 0.487, mean context 3,995 → 5,435 tokens. The quota is not implemented; WP-11 owns that change.
 
+## Claim-checker comparison — 28 November 2026 (WP-13)
+
+Decision: the isolated Super VL check stays. It was the only configuration within the false-reject limit (baseline + 2 points). Grouped checks accepted more wrong claims than isolated checks for both models, so grouping is not adopted.
+
+Verdict set: 120 text-only claims on 15 stored passages, 60 correct and 60 wrong. 43 are published claims from retained runs. The others are synthetic: correct paraphrases, and one perturbation of each correct claim (number, unit, sign, model variant, negation, dropped condition, reversed direction, adopted false premise). Two retained critical errors are included: "one full tube" and "112K". The implementation agent labelled the set from the printed passages before any run; no label changed afterwards. The WP-12 deterministic gate rejects 7 wrong claims (including "one full tube") and no correct one, so models checked the other 113 (60 correct, 53 wrong). Each check used the app's isolated prompt and schema, one attempt and no fallback. Grouped checks sent 4 claims that share a passage, never a claim with its own perturbation. A failed or malformed check counts as a rejection.
+
+| Configuration | Calls | False accepts (of 53) | False rejects (of 60) | Median / p95 s per call |
+|---|---|---|---|---|
+| Super VL isolated (baseline) | 113 | 6 (11.3%) | 1 (1.7%) | 0.94 / 1.33 |
+| Flash-Lite isolated | 113 | 2 (3.8%) | 5 (8.3%) | 4.51 / 4.80 |
+| Super VL grouped | 30 | 11 (20.8%) | 0 | 1.85 / 2.57 |
+| Flash-Lite grouped | 30 | 6 (11.3%) | 2 (3.3%) | 4.54 / 4.83 |
+| Both must pass (Super VL and Flash-Lite isolated) | 226 | 2 (3.8%) | 5 (8.3%) | 4.51 / 4.80 |
+| Nano Omni isolated | 113 | 4 (7.5%) | 27 (45.0%) | 1.41 / 2.75 |
+
+- Screen (30 items: model-variant, negation and number perturbations with their bases): Bolt E4B accepted 3 of 15 wrong claims (Super VL 1), all model variants, so it did not join. Nano Omni accepted 1 (Super VL 1), so it joined the full comparison as the plan requires; it rejected 9 of 15 correct claims on the screen and 27 of 60 in full.
+- Super VL's false accepts: 4 dropped conditions, 1 model variant ("UNO R4 WiFi" for the Minima) and 1 number taken from elsewhere on the same drawing. Flash-Lite missed only one dropped condition and that number, but rejected 5 correct claims, including a stated table value and a rounding example derived from the stated rule.
+- Flash-Lite twice returned a reason longer than the schema's 300 characters (once isolated, once grouped), which the app rejects as malformed. The grouped failure accounts for both of its grouped false rejects.
+- Both checkers rejected one correct claim that names its source manual: the passage does not name it, and the harness sent no document record. The app sends that record, so this false reject may not occur live.
+- Limits: one stored passage per claim; no visual claims; 60 correct claims, so one claim moves the false-reject rate by 1.7 points; one run per configuration, so variability is unmeasured.
+- Calls: NVIDIA 286 (cap 300), gemini-3.5-flash-lite 143 (cap 150), gemini-4-hydrogen 0. No HTTP 429 or 503. Evidence: `evaluation-results/wp13-verifier-20261128/` (`verdict-set.json`, `results/`, `calls.json`, `decision.json`).
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.
