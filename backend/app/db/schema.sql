@@ -222,6 +222,11 @@ create table if not exists doc_extractions (
     records    jsonb not null default '[]'::jsonb,
     created_at timestamptz not null default now()
 );
+-- WP-17: one asset-mention reading per passage text and prompt/model version; a resumed extraction run reuses it.
+create table if not exists asset_mentions (
+    chunk_sha256 text not null, version text not null, mentions jsonb not null,
+    created_at timestamptz not null default now(), primary key (chunk_sha256, version)
+);
 
 -- ---------------------------------------------------------------------------
 -- Operational extraction cache — the structured event extracted from one

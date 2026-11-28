@@ -156,6 +156,23 @@ async def _sync_records(row, emit):
     return await run_sync(row, emit)
 
 
+@register('asset_extraction', 'ingest')
+async def _asset_extraction(row, emit):
+    from .document_ingest import run_asset_extraction
+    return await run_asset_extraction(row, emit)
+
+
+async def queue_asset_extraction(pool, document_id, parent_run=None):
+    """Queue one document's asset extraction run (WP-17); a repeat from the same upload run returns the same run."""
+    async with pool.acquire() as conn:
+        filename = await conn.fetchval("select filename from document_parses where id=$1", document_id)
+        key = f"assets:{parent_run or uuid4().hex}:{document_id}"
+        await conn.execute("""insert into runs(id,kind,lane,label,status,inputs,request,idempotency_key)
+            values($1,'asset_extraction','ingest',$2,'queued','[]'::jsonb,$3::jsonb,$4) on conflict(idempotency_key) do nothing""",
+            uuid4().hex, f"Assets: {filename}", json.dumps({"document_id": document_id}), key)
+        return await conn.fetchval("select id from runs where idempotency_key=$1", key)
+
+
 @register('document_reprocess', 'ingest')
 @register('document_ingest', 'ingest')
 async def _ingest_documents(row, emit):

@@ -153,6 +153,7 @@ export function Documents() {
   const runUpload = () => act(async () => { started(await startDocumentUpload(files, extractAssets)); setFiles([]) }, 'Upload failed')
   const runFolder = () => act(async () => started(await api.startIngestPath(folder.trim(), extractAssets)), 'Ingestion failed')
   const reprocess = (id: number) => act(async () => started(await api.reprocessDocument(id, extractAssets)), 'Could not reprocess PDF')
+  const startAssetExtraction = (id: number) => act(async () => started(await api.extractAssets(id)), 'Could not start asset extraction')
   const retry = (id: string) => act(async () => started(await api.retryRun(id)), 'Could not retry the saved inputs')
   const control = (id: string, action: 'cancel' | 'pause' | 'resume') => act(() => api.runControl(id, action), `Could not ${action} the run`)
 
@@ -222,7 +223,7 @@ export function Documents() {
 
       <label className="mb-6 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={extractAssets} onChange={(e) => setExtractAssets(e.target.checked)} />
-        Extract installed assets and build the graph (slower; up to 24 narrative passages sampled). Manuals and reference PDFs work for questions without asset extraction.
+        Extract installed assets and build the graph after upload, as a separate background run that reads every passage (one model call each). Manuals and reference PDFs work for questions without asset extraction.
       </label>
       {/* Folder path (local dev) */}
       <Card className="mb-6 gap-4 py-5">
@@ -351,13 +352,14 @@ export function Documents() {
                     {d.error ? ` · ${d.error.slice(0, 80)}` : ''}
                     {d.unreadable_pages?.length ? ` · unreadable pages: ${d.unreadable_pages.join(', ')}` : ''}
                   </p>
-                  <p className="text-xs text-muted-foreground">{d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.sampled_passages !== undefined ? ` (${d.extraction.sampled_passages}/${d.extraction.eligible_passages} passages sampled)` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
+                  <p className="text-xs text-muted-foreground">{d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.read_passages !== undefined ? ` (${d.extraction.read_passages}/${d.extraction.eligible_passages} passages read)` : d.extraction.sampled_passages !== undefined ? ` (${d.extraction.sampled_passages}/${d.extraction.eligible_passages} passages sampled)` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
                   <p className="text-xs text-muted-foreground">{availability(d)}</p>
                   {d.parse_warnings?.map((warning) => <p key={warning} className="text-xs text-critical">{warning}</p>)}
                   {!!d.text_quality_pages?.length && <p className="text-xs text-critical">Check source text on pages {d.text_quality_pages.join(', ')}.</p>}
                 </div>
                 <Button variant="outline" size="sm" asChild><Link to={`/ask?document=${d.id}`}>Ask document</Link></Button>
                 <Button variant="outline" size="sm" onClick={() => reprocess(d.id)}>Reprocess</Button>
+                <Button variant="outline" size="sm" disabled={d.status !== 'processed'} onClick={() => startAssetExtraction(d.id)}>Extract assets</Button>
                 <Badge variant={d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'review' : statusTone(d.status)}>
                   {d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'processed · review warnings' : d.status}
                 </Badge>

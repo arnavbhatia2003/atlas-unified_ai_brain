@@ -95,6 +95,7 @@ export const api = {
     sendJSON<IngestJob>('POST', '/api/documents/ingest-path', { path, extract_assets }),
   reprocessDocument: (id: number, extract_assets = false) =>
     sendJSON<IngestJob>('POST', `/api/documents/${id}/reprocess`, { extract_assets }),
+  extractAssets: (id: number) => sendJSON<IngestJob>('POST', `/api/documents/${id}/extract-assets`, {}),
   runs: (filters: { lane?: 'ingest' | 'answer'; kind?: string } = {}, signal?: AbortSignal) =>
     getJSON<{ runs: RunSummary[] }>(`/api/runs?${new URLSearchParams(filters)}`, signal),
   run: (id: string, signal?: AbortSignal) => getJSON<RunSummary>(`/api/runs/${id}`, signal),

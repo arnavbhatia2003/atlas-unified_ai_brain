@@ -1,0 +1,877 @@
+{
+ "source": "demo/connectors plus synthetic noise (WP-17)",
+ "systems": {
+  "Plant asset register": [
+   {
+    "record_id": "AR-P101",
+    "asset_name": "Feed pump P-101 — Grundfos CR-64 on Line 3",
+    "serial_number": "SN-GF-4471",
+    "asset_tag": "P-101",
+    "manufacturer": "Grundfos",
+    "location": "Line 3"
+   },
+   {
+    "record_id": "AR-DB02",
+    "asset_name": "Database server db-prod-02 — Dell PowerEdge R760",
+    "serial_number": "SN-DELL-9K2Q",
+    "asset_tag": "db-prod-02",
+    "manufacturer": "Dell",
+    "location": "DC-East A14"
+   },
+   {
+    "record_id": "AR-SW07",
+    "asset_name": "Core aggregation switch sw-core-7 — Cisco Nexus 9300",
+    "serial_number": "SN-CSCO-3311",
+    "asset_tag": "sw-core-7",
+    "manufacturer": "Cisco",
+    "location": "DC-East A01"
+   },
+   {
+    "record_id": "AR-P-201",
+    "asset_name": "Cooling water pump P-201 — KSB Etanorm 050-032",
+    "serial_number": "SN-KS-20817",
+    "asset_tag": "P-201",
+    "manufacturer": "KSB",
+    "model": "Etanorm 050-032",
+    "location": "Line 1"
+   },
+   {
+    "record_id": "AR-P-202",
+    "asset_name": "Cooling water pump P-202 — KSB Etanorm 050-032",
+    "serial_number": "SN-KS-20818",
+    "asset_tag": "P-202",
+    "manufacturer": "KSB",
+    "model": "Etanorm 050-032",
+    "location": "Line 1"
+   },
+   {
+    "record_id": "AR-C-301",
+    "asset_name": "Air compressor C-301 — Atlas Copco GA 37",
+    "serial_number": "SN-AC-77310",
+    "asset_tag": "C-301",
+    "manufacturer": "Atlas Copco",
+    "model": "GA 37",
+    "location": "Utility room"
+   },
+   {
+    "record_id": "AR-C-302",
+    "asset_name": "Air compressor C-302 — Atlas Copco GA 37",
+    "serial_number": "SN-AC-77301",
+    "asset_tag": "C-302",
+    "manufacturer": "Atlas Copco",
+    "model": "GA 37",
+    "location": "Utility room"
+   },
+   {
+    "record_id": "AR-M-410",
+    "asset_name": "Conveyor drive motor M-410 — Siemens 1LE1003",
+    "serial_number": "SN-SI-554012",
+    "asset_tag": "M-410",
+    "manufacturer": "Siemens",
+    "model": "1LE1003",
+    "location": "Packing hall"
+   },
+   {
+    "record_id": "AR-M-411",
+    "asset_name": "Conveyor drive motor M-411 — Siemens 1LE1003",
+    "serial_number": "SN-SI-554021",
+    "asset_tag": "M-411",
+    "manufacturer": "Siemens",
+    "model": "1LE1003",
+    "location": "Packing hall"
+   },
+   {
+    "record_id": "AR-HX-05",
+    "asset_name": "Plate heat exchanger HX-05 — Alfa Laval T5-MFG",
+    "serial_number": "SN-AL-9031",
+    "asset_tag": "HX-05",
+    "manufacturer": "Alfa Laval",
+    "model": "T5-MFG",
+    "location": "Boiler house"
+   },
+   {
+    "record_id": "AR-V-12",
+    "asset_name": "Steam control valve V-12 — Emerson Fisher ED",
+    "serial_number": "SN-EM-61207",
+    "asset_tag": "V-12",
+    "manufacturer": "Emerson",
+    "model": "Fisher ED",
+    "location": "Boiler house"
+   },
+   {
+    "record_id": "AR-srv-app-11",
+    "asset_name": "Application server srv-app-11 — HPE ProLiant DL380",
+    "serial_number": "SN-HP-5CG4410",
+    "asset_tag": "srv-app-11",
+    "manufacturer": "HPE",
+    "model": "ProLiant DL380",
+    "location": "DC-West B03"
+   },
+   {
+    "record_id": "AR-srv-app-12",
+    "asset_name": "Application server srv-app-12 — HPE ProLiant DL380",
+    "serial_number": "SN-HP-5CG4401",
+    "asset_tag": "srv-app-12",
+    "manufacturer": "HPE",
+    "model": "ProLiant DL380",
+    "location": "DC-West B03"
+   },
+   {
+    "record_id": "AR-fw-edge-1",
+    "asset_name": "Edge firewall fw-edge-1 — Fortinet FortiGate 60F",
+    "serial_number": "SN-FG-60F1180",
+    "asset_tag": "fw-edge-1",
+    "manufacturer": "Fortinet",
+    "model": "FortiGate 60F",
+    "location": "DC-West A01"
+   },
+   {
+    "record_id": "AR-ups-2",
+    "asset_name": "UPS unit ups-2 — Eaton 9PX 6000",
+    "serial_number": "SN-EA-UPS9921",
+    "asset_tag": "ups-2",
+    "manufacturer": "Eaton",
+    "model": "9PX 6000",
+    "location": "DC-West A02"
+   }
+  ],
+  "CMMS work orders": [
+   {
+    "record_id": "WO-1001",
+    "asset_tag": "P-101",
+    "description": "Replaced mechanical seal and re-aligned coupling on feed pump P-101",
+    "status": "completed",
+    "date": "2026-05-12"
+   },
+   {
+    "record_id": "WO-1002",
+    "asset_tag": "P-101",
+    "description": "Topped up bearing lubrication and logged a follow-up vibration check",
+    "status": "completed",
+    "date": "2026-06-02"
+   },
+   {
+    "record_id": "WO-2002",
+    "asset_tag": "P-201",
+    "description": "Replaced impeller wear ring on cooling water pump P-201",
+    "status": "completed",
+    "date": "2026-08-14"
+   },
+   {
+    "record_id": "WO-2003",
+    "asset_tag": "P-202",
+    "description": "Re-packed gland on cooling water pump P-202",
+    "status": "completed",
+    "date": "2026-08-14"
+   },
+   {
+    "record_id": "WO-2004",
+    "asset_tag": "C-301",
+    "description": "Changed oil separator on air compressor C-301",
+    "status": "completed",
+    "date": "2026-08-14"
+   },
+   {
+    "record_id": "WO-2005",
+    "asset_tag": "C-302",
+    "description": "Replaced inlet filter on air compressor C-302",
+    "status": "completed",
+    "date": "2026-08-14"
+   },
+   {
+    "record_id": "WO-2006",
+    "asset_tag": "M-410",
+    "description": "Greased bearings on conveyor drive motor M-410",
+    "status": "completed",
+    "date": "2026-08-14"
+   },
+   {
+    "record_id": "WO-2007",
+    "asset_tag": "HX-05",
+    "description": "Cleaned plates on heat exchanger HX-05",
+    "status": "completed",
+    "date": "2026-08-14"
+   },
+   {
+    "record_id": "WO-2008",
+    "asset_tag": "srv-app-11",
+    "description": "Applied firmware update to application server srv-app-11",
+    "status": "completed",
+    "date": "2026-08-14"
+   },
+   {
+    "record_id": "WO-2009",
+    "asset_tag": "fw-edge-1",
+    "description": "Renewed firewall licence on fw-edge-1",
+    "status": "completed",
+    "date": "2026-08-14"
+   }
+  ],
+  "SCADA incident log": [
+   {
+    "record_id": "INC-1",
+    "serial_number": "SN-GF-4471",
+    "description": "Vibration alarm and rising bearing temperature on the feed pump; discharge flow fell roughly 18% over two hours",
+    "component": "bearing",
+    "sensors": "vibration, bearing_temp",
+    "date": "2026-07-01"
+   },
+   {
+    "record_id": "INC-2",
+    "serial_number": "SN-GF-4471",
+    "description": "Scheduled lubrication completed on the feed pump; vibration and temperature returned to baseline, no action required",
+    "component": "lubrication",
+    "date": "2026-07-03"
+   },
+   {
+    "record_id": "INC-3",
+    "asset_tag": "db-prod-02",
+    "description": "Intermittent packet loss and elevated round-trip latency to db-prod-02 during peak hours; CPU, memory and disk all within normal range",
+    "sensors": "packet_loss, rtt_ms",
+    "date": "2026-07-05"
+   },
+   {
+    "record_id": "INC-4",
+    "asset_tag": "sw-core-7",
+    "description": "Uplink port flapping on the core aggregation switch with repeated interface resets and CRC errors",
+    "component": "uplink port",
+    "sensors": "link_state, crc_errors",
+    "date": "2026-07-05"
+   },
+   {
+    "record_id": "INC-5",
+    "serial_number": "SN-KS-20817",
+    "description": "High discharge pressure alarm on the cooling water pump",
+    "date": "2026-08-20"
+   },
+   {
+    "record_id": "INC-6",
+    "serial_number": "SN-SI-554021",
+    "description": "Motor winding temperature high on the conveyor drive",
+    "date": "2026-08-20"
+   },
+   {
+    "record_id": "INC-7",
+    "serial_number": "SN-EM-61207",
+    "description": "Valve position deviation on the steam control valve",
+    "date": "2026-08-20"
+   },
+   {
+    "record_id": "INC-8",
+    "serial_number": "SN-EA-UPS9921",
+    "description": "UPS on battery for 4 minutes after a mains dip",
+    "date": "2026-08-20"
+   }
+  ],
+  "Network topology": [
+   {
+    "record_id": "TOPO-1",
+    "asset_tag": "db-prod-02",
+    "description": "db-prod-02 sits behind and depends on core aggregation switch sw-core-7",
+    "depends_on": "sw-core-7"
+   }
+  ],
+  "Compliance register": [
+   {
+    "record_id": "REG-1",
+    "asset_tag": "P-101",
+    "rule_id": "RULE-VIB-Q",
+    "description": "Rotating equipment must complete a documented quarterly vibration inspection"
+   },
+   {
+    "record_id": "REG-2",
+    "asset_tag": "db-prod-02",
+    "rule_id": "RULE-PATCH-Q",
+    "description": "Production database servers must complete quarterly security patching"
+   }
+  ],
+  "ERP fixed assets": [
+   {
+    "record_id": "FA-1000",
+    "Equipment No.": "P-201",
+    "Serial No.": "SN-KS-20817",
+    "Description": "Cooling water pump P-201",
+    "Model No.": "Etanorm 050-032",
+    "Site": "Line 1"
+   },
+   {
+    "record_id": "FA-1001",
+    "Equipment No.": "P-202",
+    "Serial No.": "SN-KS-20818",
+    "Description": "Cooling water pump P-202",
+    "Model No.": "Etanorm 050-032",
+    "Site": "Line 1"
+   },
+   {
+    "record_id": "FA-1002",
+    "Equipment No.": "C-301",
+    "Serial No.": "SN-AC-77310",
+    "Description": "Air compressor C-301",
+    "Model No.": "GA 37",
+    "Site": "Utility room"
+   },
+   {
+    "record_id": "FA-1003",
+    "Equipment No.": "C-302",
+    "Serial No.": "SN-AC-77301",
+    "Description": "Air compressor C-302",
+    "Model No.": "GA 37",
+    "Site": "Utility room"
+   },
+   {
+    "record_id": "FA-1004",
+    "Equipment No.": "M-410",
+    "Serial No.": "SN-SI-554012",
+    "Description": "Conveyor drive motor M-410",
+    "Model No.": "1LE1003",
+    "Site": "Packing hall"
+   },
+   {
+    "record_id": "FA-1005",
+    "Equipment No.": "M-411",
+    "Serial No.": "SN-SI-554021",
+    "Description": "Conveyor drive motor M-411",
+    "Model No.": "1LE1003",
+    "Site": "Packing hall"
+   },
+   {
+    "record_id": "FA-1006",
+    "Equipment No.": "HX-05",
+    "Serial No.": "SN-AL-9031",
+    "Description": "Plate heat exchanger HX-05",
+    "Model No.": "T5-MFG",
+    "Site": "Boiler house"
+   },
+   {
+    "record_id": "FA-1007",
+    "Equipment No.": "V-12",
+    "Serial No.": "SN-EM-61207",
+    "Description": "Steam control valve V-12",
+    "Model No.": "Fisher ED",
+    "Site": "Boiler house"
+   },
+   {
+    "record_id": "FA-1008",
+    "Equipment No.": "srv-app-11",
+    "Serial No.": "SN-HP-5CG4410",
+    "Description": "Application server srv-app-11",
+    "Model No.": "ProLiant DL380",
+    "Site": "DC-West B03"
+   },
+   {
+    "record_id": "FA-1009",
+    "Equipment No.": "srv-app-12",
+    "Serial No.": "SN-HP-5CG4401",
+    "Description": "Application server srv-app-12",
+    "Model No.": "ProLiant DL380",
+    "Site": "DC-West B03"
+   },
+   {
+    "record_id": "FA-1010",
+    "Equipment No.": "fw-edge-1",
+    "Serial No.": "SN-FG-60F1180",
+    "Description": "Edge firewall fw-edge-1",
+    "Model No.": "FortiGate 60F",
+    "Site": "DC-West A01"
+   },
+   {
+    "record_id": "FA-1011",
+    "Equipment No.": "ups-2",
+    "Serial No.": "SN-EA-UPS9921",
+    "Description": "UPS unit ups-2",
+    "Model No.": "9PX 6000",
+    "Site": "DC-West A02"
+   }
+  ],
+  "Field inspection app": [
+   {
+    "record_id": "FI-1",
+    "serial": "SNAC77310",
+    "note": "Inspection of air compressor c-301"
+   },
+   {
+    "record_id": "FI-2",
+    "serial": "SN SI 554012",
+    "note": "Inspection of conveyor drive motor m-410"
+   },
+   {
+    "record_id": "FI-3",
+    "serial": "sn-al-9031",
+    "note": "Inspection of plate heat exchanger hx-05"
+   },
+   {
+    "record_id": "FI-4",
+    "serial": "SN/FG/60F1180",
+    "note": "Inspection of edge firewall fw-edge-1"
+   },
+   {
+    "record_id": "FI-5",
+    "serial": "SN-AL-9013",
+    "note": "Inspection of plate heat exchanger"
+   },
+   {
+    "record_id": "FI-6",
+    "serial": "SN-EM-61270",
+    "note": "Inspection of steam control valve"
+   },
+   {
+    "record_id": "FI-7",
+    "serial": "SN-HP-5CG4411",
+    "note": "Inspection of application server"
+   },
+   {
+    "record_id": "FI-8",
+    "serial": "SN-EA-UPS9912",
+    "note": "Inspection of UPS unit"
+   },
+   {
+    "record_id": "FI-9",
+    "asset_tag": "P-202",
+    "serial": "SN-KS-20881",
+    "note": "Inspection of P-202; serial plate read in the field"
+   },
+   {
+    "record_id": "FI-10",
+    "asset_tag": "C-302",
+    "serial": "SN-AC-77031",
+    "note": "Inspection of C-302; serial plate read in the field"
+   }
+  ],
+  "Spare parts catalogue": [
+   {
+    "record_id": "SP-1",
+    "manufacturer": "Alfa Laval",
+    "part_model": "T5-MFG",
+    "description": "Alfa Laval T5-MFG replacement unit"
+   },
+   {
+    "record_id": "SP-2",
+    "manufacturer": "Atlas Copco",
+    "part_model": "GA 37",
+    "description": "Atlas Copco GA 37 replacement unit"
+   },
+   {
+    "record_id": "SP-3",
+    "manufacturer": "Emerson",
+    "part_model": "Fisher ED",
+    "description": "Emerson Fisher ED replacement unit"
+   },
+   {
+    "record_id": "SP-4",
+    "manufacturer": "HPE",
+    "part_model": "ProLiant DL380",
+    "description": "HPE ProLiant DL380 replacement unit"
+   },
+   {
+    "record_id": "SP-5",
+    "manufacturer": "KSB",
+    "part_model": "Etanorm 050-032",
+    "description": "KSB Etanorm 050-032 replacement unit"
+   },
+   {
+    "record_id": "SP-6",
+    "manufacturer": "Siemens",
+    "part_model": "1LE1003",
+    "description": "Siemens 1LE1003 replacement unit"
+   }
+  ]
+ },
+ "pairs": [
+  {
+   "a": "Plant asset register:AR-P101",
+   "b": "CMMS work orders:WO-1001",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-P101",
+   "b": "CMMS work orders:WO-1002",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-P101",
+   "b": "SCADA incident log:INC-1",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-P101",
+   "b": "SCADA incident log:INC-2",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-DB02",
+   "b": "SCADA incident log:INC-3",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-SW07",
+   "b": "SCADA incident log:INC-4",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-P101",
+   "b": "Compliance register:REG-1",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-DB02",
+   "b": "Compliance register:REG-2",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-DB02",
+   "b": "Network topology:TOPO-1",
+   "same": true,
+   "category": "same asset across systems (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-P101",
+   "b": "Plant asset register:AR-DB02",
+   "same": false,
+   "category": "different assets (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-DB02",
+   "b": "Plant asset register:AR-SW07",
+   "same": false,
+   "category": "different assets (demo)"
+  },
+  {
+   "a": "SCADA incident log:INC-3",
+   "b": "SCADA incident log:INC-4",
+   "same": false,
+   "category": "different assets (demo)"
+  },
+  {
+   "a": "Plant asset register:AR-P-201",
+   "b": "ERP fixed assets:FA-1000",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-P-202",
+   "b": "ERP fixed assets:FA-1001",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-C-301",
+   "b": "ERP fixed assets:FA-1002",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-C-302",
+   "b": "ERP fixed assets:FA-1003",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-M-410",
+   "b": "ERP fixed assets:FA-1004",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-M-411",
+   "b": "ERP fixed assets:FA-1005",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-HX-05",
+   "b": "ERP fixed assets:FA-1006",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-V-12",
+   "b": "ERP fixed assets:FA-1007",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-11",
+   "b": "ERP fixed assets:FA-1008",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-12",
+   "b": "ERP fixed assets:FA-1009",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-fw-edge-1",
+   "b": "ERP fixed assets:FA-1010",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-ups-2",
+   "b": "ERP fixed assets:FA-1011",
+   "same": true,
+   "category": "same asset, renamed fields"
+  },
+  {
+   "a": "Plant asset register:AR-P-201",
+   "b": "CMMS work orders:WO-2002",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-P-202",
+   "b": "CMMS work orders:WO-2003",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-C-301",
+   "b": "CMMS work orders:WO-2004",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-C-302",
+   "b": "CMMS work orders:WO-2005",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-M-410",
+   "b": "CMMS work orders:WO-2006",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-HX-05",
+   "b": "CMMS work orders:WO-2007",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-11",
+   "b": "CMMS work orders:WO-2008",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-fw-edge-1",
+   "b": "CMMS work orders:WO-2009",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-P-201",
+   "b": "SCADA incident log:INC-5",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-M-411",
+   "b": "SCADA incident log:INC-6",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-V-12",
+   "b": "SCADA incident log:INC-7",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-ups-2",
+   "b": "SCADA incident log:INC-8",
+   "same": true,
+   "category": "same asset across systems (synthetic)"
+  },
+  {
+   "a": "Plant asset register:AR-C-301",
+   "b": "Field inspection app:FI-1",
+   "same": true,
+   "category": "same serial, different separators"
+  },
+  {
+   "a": "Plant asset register:AR-M-410",
+   "b": "Field inspection app:FI-2",
+   "same": true,
+   "category": "same serial, different separators"
+  },
+  {
+   "a": "Plant asset register:AR-HX-05",
+   "b": "Field inspection app:FI-3",
+   "same": true,
+   "category": "same serial, different separators"
+  },
+  {
+   "a": "Plant asset register:AR-fw-edge-1",
+   "b": "Field inspection app:FI-4",
+   "same": true,
+   "category": "same serial, different separators"
+  },
+  {
+   "a": "Plant asset register:AR-HX-05",
+   "b": "Field inspection app:FI-5",
+   "same": false,
+   "category": "near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-V-12",
+   "b": "Field inspection app:FI-6",
+   "same": false,
+   "category": "near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-11",
+   "b": "Field inspection app:FI-7",
+   "same": false,
+   "category": "near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-ups-2",
+   "b": "Field inspection app:FI-8",
+   "same": false,
+   "category": "near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-P-202",
+   "b": "Field inspection app:FI-9",
+   "same": true,
+   "category": "same tag, conflicting serial"
+  },
+  {
+   "a": "Plant asset register:AR-C-302",
+   "b": "Field inspection app:FI-10",
+   "same": true,
+   "category": "same tag, conflicting serial"
+  },
+  {
+   "a": "Plant asset register:AR-HX-05",
+   "b": "Spare parts catalogue:SP-1",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-C-301",
+   "b": "Spare parts catalogue:SP-2",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-C-302",
+   "b": "Spare parts catalogue:SP-2",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-V-12",
+   "b": "Spare parts catalogue:SP-3",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-11",
+   "b": "Spare parts catalogue:SP-4",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-12",
+   "b": "Spare parts catalogue:SP-4",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-P-201",
+   "b": "Spare parts catalogue:SP-5",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-P-202",
+   "b": "Spare parts catalogue:SP-5",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-M-410",
+   "b": "Spare parts catalogue:SP-6",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-M-411",
+   "b": "Spare parts catalogue:SP-6",
+   "same": false,
+   "category": "shared model number only"
+  },
+  {
+   "a": "Plant asset register:AR-P-201",
+   "b": "Plant asset register:AR-P-202",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-P-201",
+   "b": "ERP fixed assets:FA-1001",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-C-301",
+   "b": "Plant asset register:AR-C-302",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-C-301",
+   "b": "ERP fixed assets:FA-1003",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-M-410",
+   "b": "Plant asset register:AR-M-411",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-M-410",
+   "b": "ERP fixed assets:FA-1005",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-11",
+   "b": "Plant asset register:AR-srv-app-12",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-srv-app-11",
+   "b": "ERP fixed assets:FA-1009",
+   "same": false,
+   "category": "same model, near-collision serial"
+  },
+  {
+   "a": "Plant asset register:AR-P-201",
+   "b": "CMMS work orders:WO-2003",
+   "same": false,
+   "category": "different assets, similar work order"
+  },
+  {
+   "a": "Plant asset register:AR-C-301",
+   "b": "CMMS work orders:WO-2005",
+   "same": false,
+   "category": "different assets, similar work order"
+  }
+ ]
+}

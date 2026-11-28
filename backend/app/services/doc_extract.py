@@ -17,12 +17,17 @@ for event records, a per-record `_event_kind` + a pre-computed `_ext` payload so
 `extract_ops` links the edge WITHOUT a second LLM call. Meta keys are
 underscore-prefixed and ignored by schema discovery.
 
-Results are cached per content hash (`doc_extractions`) so reprocessing a
-document never re-calls the model.
+Every eligible passage is read (WP-17). Each passage's reading is stored per
+passage hash and prompt/model version (`asset_mentions`), so a resumed or
+repeated extraction never re-calls the model for a finished passage.
+
+Model-written values (DERIVED_FIELDS) are derived data, never source text:
+`quotable_record` removes them from any text a quote can be checked against.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Any
@@ -47,10 +52,24 @@ _UNTRUSTED = {
     CanonicalConcept.UNKNOWN.value,
 }
 
-# Budget guard: cap narrative LLM calls per document (rate budget is 35 rpm
-# shared). Chunks beyond this are skipped (tables are always kept).
-_MAX_CHUNKS = 24
 _MIN_CHUNK_CHARS = 60
+
+# Model-written fields of a document mention record (G5): labels and condensed text, not source quotes.
+DERIVED_FIELDS = ("_extracted_detail", "_ext", "_entity_kind", "_event_kind")
+
+
+def quotable_record(raw: dict[str, Any]) -> dict[str, Any]:
+    """The record without model-written fields; quote checks and evidence text use only this."""
+    if not isinstance(raw, dict) or raw.get("_source") != "document":
+        return raw
+    return {k: v for k, v in raw.items() if k not in DERIVED_FIELDS}
+
+
+def derived_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """The model-written fields, kept as labelled derived data."""
+    if not isinstance(raw, dict) or raw.get("_source") != "document":
+        return {}
+    return {k: raw[k] for k in DERIVED_FIELDS if k in raw}
 
 
 def _ident_concept(value: str) -> str | None:
@@ -233,38 +252,45 @@ def _mention_to_record(
     return rec
 
 
-def _prioritize(chunks: list, limit: int) -> list:
-    """Sample evenly across the document when narrative exceeds the request budget."""
-    usable = [c for c in chunks if len(c.text) >= _MIN_CHUNK_CHARS]
-    if len(usable) <= limit:
-        return usable
-    return [usable[round(i * (len(usable) - 1) / (limit - 1))] for i in range(limit)] if limit > 1 else usable[:1]
+def eligible_chunks(parsed: ParsedDocument) -> list:
+    return [c for c in parsed.chunks if len(c.text) >= _MIN_CHUNK_CHARS]
 
 
-async def extract_document_records(
-    parsed: ParsedDocument, *, max_chunks: int = _MAX_CHUNKS
-) -> list[dict[str, Any]]:
-    """Extract asset/event mention records from a parsed document.
+def mention_key(chunk_text: str) -> tuple[str, str]:
+    """(passage hash, version): the version covers the prompt, schema and extraction model chain."""
+    version = hashlib.sha256(json.dumps([_SYSTEM, _JSON_SHAPE, _MENTION_SCHEMA, getattr(get_extract_model(), "members", None)],
+                                        sort_keys=True, default=str).encode()).hexdigest()[:16]
+    return hashlib.sha256(chunk_text.encode()).hexdigest(), version
 
-    Tables are always included (free); narrative chunks are IE'd up to
-    `max_chunks` (rate-budget guard). Returns flat record dicts ready for
-    `pipeline.ingest_records`.
+
+async def extract_document_records(parsed: ParsedDocument, *, load=None, save=None, progress=None) -> list[dict[str, Any]]:
+    """Extract asset/event mention records from every eligible passage of a parsed document.
+
+    Tables are always included (no model call). load(key)/save(key, mentions) store each passage's
+    reading, so a resumed run calls the model only for unread passages. progress(done, total) runs
+    after each passage. Returns flat record dicts ready for `pipeline.ingest_records`.
     """
-    parsed.raw["asset_extraction"] = {"status": "running", "eligible_passages": sum(len(c.text) >= _MIN_CHUNK_CHARS for c in parsed.chunks)}
+    chunks = eligible_chunks(parsed)
+    parsed.raw["asset_extraction"] = {"status": "running", "eligible_passages": len(chunks)}
     records: list[dict[str, Any]] = _records_from_tables(parsed)
-
-    chunks = _prioritize(parsed.chunks, max_chunks)
-    if chunks:
-        model = resilient(get_extract_model())
-        for chunk in chunks:
+    model = None
+    for done, chunk in enumerate(chunks, 1):
+        key = mention_key(chunk.text)
+        mentions = await load(key) if load else None
+        if mentions is None:
+            model = model or resilient(get_extract_model())
             mentions = await _ie_chunk(model, chunk.text)
-            for mi, m in enumerate(mentions):
-                if not isinstance(m, dict):
-                    continue
-                rec = _mention_to_record(parsed, chunk, mi, m)
-                if rec is not None:
-                    records.append(rec)
-    parsed.raw["asset_extraction"].update(status="complete", sampled_passages=len(chunks), records=len(records), version=2)
+            if save:
+                await save(key, mentions)
+        for mi, m in enumerate(mentions):
+            if not isinstance(m, dict):
+                continue
+            rec = _mention_to_record(parsed, chunk, mi, m)
+            if rec is not None:
+                records.append(rec)
+        if progress:
+            await progress(done, len(chunks))
+    parsed.raw["asset_extraction"].update(status="complete", read_passages=len(chunks), records=len(records), version=3)
     return records
 
 

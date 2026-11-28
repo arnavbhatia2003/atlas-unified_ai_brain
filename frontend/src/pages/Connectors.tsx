@@ -207,7 +207,7 @@ function ConnectorCard({
             </div>
             {isPdf && c.documents.map(d => <div key={d.id} className="mt-2 text-xs text-muted-foreground">
               <Link className="underline" to={`/ask?document=${d.id}`}>{d.filename}</Link> · {d.page_count} pages · {d.status}
-              <p>{d.extraction?.status === 'not_requested' ? 'Asset extraction not requested — PDF questions are available.' : d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.sampled_passages !== undefined ? ` · ${d.extraction.sampled_passages}/${d.extraction.eligible_passages} eligible passages sampled` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
+              <p>{d.extraction?.status === 'not_requested' ? 'Asset extraction not requested — PDF questions are available.' : d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.read_passages !== undefined ? ` · ${d.extraction.read_passages}/${d.extraction.eligible_passages} eligible passages read` : d.extraction.sampled_passages !== undefined ? ` · ${d.extraction.sampled_passages}/${d.extraction.eligible_passages} eligible passages sampled` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
               {d.error && <p className="text-critical">{d.error}</p>}
             </div>)}
           </div>

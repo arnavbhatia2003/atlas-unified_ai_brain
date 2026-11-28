@@ -660,6 +660,12 @@ def _identifier_patterns(query: str) -> dict[str, str]:
     return patterns
 
 
+def record_passage(semantic_text: str | None, raw: dict[str, Any]) -> str:
+    """A source record's quotable text: its semantic text and source fields, without model-written fields (G5)."""
+    from app.services.doc_extract import quotable_record
+    return (semantic_text or "") + "\n" + json.dumps(quotable_record(raw), ensure_ascii=False, sort_keys=True)
+
+
 def _matched_identifiers(text: str, patterns: dict[str, str]) -> list[str]:
     return [token for token, pattern in patterns.items() if re.search(pattern, text)]
 
@@ -791,13 +797,16 @@ async def hybrid_search(
     out: list[RetrievedRecord] = []
     for rid in final_ids:
         r = rec_by_id[rid]
+        from app.services.doc_extract import derived_fields
+        raw = _loads(r["raw_json"])
         out.append(
             RetrievedRecord(
                 citation=r["record_id"], unified_id=r["unified_id"],
-                system=r["system"], text=(r["semantic_text"] or "") + "\n" + json.dumps(_loads(r["raw_json"]), ensure_ascii=False, sort_keys=True),
+                system=r["system"], text=record_passage(r["semantic_text"], raw),
                 similarity=round(sim_by_id.get(rid, 0.0), 4),
-                raw={"source_record": _loads(r["raw_json"]), "source_revision_sha256":text_hash(json.dumps(_loads(r["raw_json"]), sort_keys=True, ensure_ascii=False)), "retrieval_method": "hybrid_rrf",
-                     "matched_identifiers": _matched_identifiers((r["semantic_text"] or "")+"\n"+json.dumps(_loads(r["raw_json"]), ensure_ascii=False), patterns),
+                raw={"source_record": raw, "source_revision_sha256":text_hash(json.dumps(raw, sort_keys=True, ensure_ascii=False)), "retrieval_method": "hybrid_rrf",
+                     "derived_fields_not_quotable": derived_fields(raw),
+                     "matched_identifiers": _matched_identifiers(record_passage(r["semantic_text"], raw), patterns),
                      "vector_search_used": literal is not None, "reranker_used": reranker_used,
                      "retrieval_warnings": retrieval_warnings},
             )

@@ -176,12 +176,7 @@ class PgDocumentStore:
         if self._force:
             return None
         async with self._pool.acquire() as conn:
-            status = await conn.fetchval("select status from document_parses where sha256 = $1", sha256)
-            if self._extract_assets and status == "processed":
-                extracted = await conn.fetchval("select exists(select 1 from doc_extractions where sha256=$1)", sha256)
-                if not extracted:
-                    return "parsed"
-            return status
+            return await conn.fetchval("select status from document_parses where sha256 = $1", sha256)
 
     async def save_original(self, sha256: str, data: bytes) -> None:
         """Restore a missing original for an already processed document (same content hash)."""
@@ -200,7 +195,7 @@ class PgDocumentStore:
         from .evidence import index_version
         structure_document(parsed)
         parsed.raw["index_version"] = index_version(parsed)
-        parsed.raw.setdefault("asset_extraction", {"status": "pending" if self._extract_assets else "not_requested", "coverage": "none"})
+        parsed.raw.setdefault("asset_extraction", {"status": "queued" if self._extract_assets else "not_requested", "coverage": "none"})
         async with stage(None, 'upload', 'save', parsed.filename), self._pool.acquire() as conn, conn.transaction():
             parse_id = await conn.fetchval(
                 """
@@ -343,24 +338,25 @@ async def ingest_document_events(
 
 
 # --- generic extraction cache + corpus storage (Phase 2) -------------------
-async def _extract_and_cache(pool: Any, parsed: ParsedDocument):
-    """Return (records, doc_type) for a parse, using the doc_extractions cache so
-    reprocessing never re-calls the LLM (respects the NIM rate budget)."""
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "select records, doc_type from doc_extractions where sha256 = $1",
-            parsed.sha256,
-        )
-    if row is not None:
-        recs = row["records"]
-        recs = json.loads(recs) if isinstance(recs, str) else recs
-        parsed.raw["asset_extraction"] = {"status": "cached", "records": len(recs or []), "coverage": "unknown (legacy cache)"}
-        return list(recs or []), row["doc_type"]
-
+async def _extract_and_cache(pool: Any, parsed: ParsedDocument, progress=None):
+    """Return (records, doc_type) for a parse. Each passage's reading is stored in asset_mentions,
+    so a resumed or repeated extraction re-calls the model only for unread passages."""
     from app.services.doc_extract import classify_doc_type, extract_document_records
 
-    records = await extract_document_records(parsed)
-    doc_type = await classify_doc_type(parsed)
+    async def load(key):
+        async with pool.acquire() as conn:
+            value = await conn.fetchval("select mentions from asset_mentions where chunk_sha256=$1 and version=$2", *key)
+        return None if value is None else json.loads(value) if isinstance(value, str) else value
+
+    async def save(key, mentions):
+        async with pool.acquire() as conn:
+            await conn.execute("""insert into asset_mentions(chunk_sha256,version,mentions) values($1,$2,$3::jsonb)
+                on conflict(chunk_sha256,version) do nothing""", *key, json.dumps(mentions))
+
+    records = await extract_document_records(parsed, load=load, save=save, progress=progress)
+    async with pool.acquire() as conn:
+        doc_type = await conn.fetchval("select doc_type from doc_extractions where sha256=$1", parsed.sha256)
+    doc_type = doc_type or await classify_doc_type(parsed)
     async with pool.acquire() as conn:
         await conn.execute(
             "insert into doc_extractions (sha256, doc_type, records) "
@@ -457,6 +453,8 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
             system, filename = existing["system"], existing["filename"]
         if item and item["status"] == "done":
             any_ok = True
+            if item["document_id"] is not None:
+                processed_ids.append(item["document_id"])
             yield {"step": "skip", "message": f"{filename}: already processed in this run", "filename": filename}
             continue
         # A restarted run continues a saved document at its embedding or asset stage instead of parsing it again.
@@ -529,29 +527,14 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 parsed.raw['parse_warnings'] = json.loads(stored_warnings) if isinstance(stored_warnings, str) else stored_warnings
             if parsed.raw['semantic_index'] != 'ready':
                 progress.put_nowait({'step':'retrieval_warning', 'message':f"{filename}: semantic index {parsed.raw['semantic_index']}; keyword passages remain available"})
-            if not extract_assets:
-                async with pool.acquire() as conn:
-                    cached = await conn.fetchval("select exists(select 1 from doc_extractions where sha256=$1)", parsed.sha256)
-                parsed.raw["asset_extraction"] = {"status": "cached" if cached else "not_requested", "coverage": "unknown (legacy cache)" if cached else "none"}
-                async with pool.acquire() as conn:
-                    await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, stored_json(parsed), timeout=60)
-                return
-            await _cursor(pool, run_id, sha, "assets", document_id=parse_id)
-            try:
-                # The asset stage keeps the CHAT_* per-operation caps, per document.
-                with chat_budget(budget_id, notify, persistent=True, item=f"assets:{sha}"):
-                    async with stage(None, 'upload', 'asset_extraction', filename):
-                        records, doc_type = await _extract_and_cache(pool, parsed)
-                        stored = await _store_source_records(pool, system, records)
-            except Exception:
-                parsed.raw.setdefault("asset_extraction", {})["status"] = "error"
-                raise
-            finally:
-                async with pool.acquire() as conn:
-                    await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, stored_json(parsed), timeout=60)
-            await _set_parse_doc_type(pool, parse_id, doc_type)
-            state["records"] = stored if stored else len(records)
-            state["doc_type"] = doc_type
+            # Asset extraction never runs inside the upload (WP-17); a requested one is queued as its own run below.
+            async with pool.acquire() as conn:
+                cached = await conn.fetchval("select exists(select 1 from doc_extractions where sha256=$1)", parsed.sha256)
+            parsed.raw["asset_extraction"] = ({"status": "queued", "coverage": "none"} if extract_assets else
+                                              {"status": "cached", "coverage": "unknown (legacy cache)"} if cached else
+                                              {"status": "not_requested", "coverage": "none"})
+            async with pool.acquire() as conn:
+                await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", parse_id, stored_json(parsed), timeout=60)
 
         async def _resume(parse_id: int) -> IngestResult:
             # The post-save half of ingest_document, from the stored parse.
@@ -587,6 +570,8 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
         await _cursor(pool, run_id, sha, "done", "error" if res.status == "error" else "done", document_id=res.parse_id or resume_id)
         if res.status == "skipped":
             any_ok = True
+            if existing:
+                processed_ids.append(existing["id"])
             yield {"step": "skip", "message": f"{filename}: already ingested", "filename": filename}
         elif res.status == "error":
             failed += 1
@@ -609,7 +594,7 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 "step": "extracted",
                 "message": (
                     f"{filename}: ready for document questions; "
-                    + (f"{state['records']} asset mention(s); " if extract_assets else "asset extraction not requested; ")
+                    + ("asset extraction follows as a separate run; " if extract_assets else "asset extraction not requested; ")
                     + f"{st.get('pages', 0)} page(s) / {st.get('chunks', 0)} passage(s); "
                     f"{st.get('ocr_pages', 0)} OCR page(s); {st.get('unreadable_pages', 0)} unreadable page(s)"
                 ),
@@ -618,22 +603,11 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 "doc_type": state["doc_type"],
             }
 
-    if any_ok and extract_assets:
-        from app.services import pipeline
-
-        yield {"step": "resolve", "message": "Resolving documents into the knowledge graph…"}
-        try:
-            async for ev in pipeline.ingest_records({}):
-                if ev.get("step") == "start":
-                    continue
-                if ev.get("step") == "error":
-                    raise ValueError(ev.get("message", "Graph projection failed"))
-                yield ev
-        except Exception as exc:
-            for parse_id in processed_ids:
-                await store.mark_error(parse_id, f"PDF is searchable; graph projection needs retry: {type(exc).__name__}")
-            yield {"step": "error", "message": "PDF passages retained; graph projection failed. Reprocess to retry."}
-            return
+    if extract_assets and processed_ids:
+        from .document_jobs import queue_asset_extraction
+        queued = [await queue_asset_extraction(pool, document_id, run_id) for document_id in dict.fromkeys(processed_ids)]
+        yield {"step": "assets_queued", "runs": queued,
+               "message": f"Asset extraction queued as {len(queued)} separate background run(s); questions do not wait for it"}
 
     yield {"step": "error" if failed else "done", "message": f"Document ingestion finished; {failed} file(s) failed"}
 
@@ -691,3 +665,63 @@ async def migrate_originals(conn: Any) -> dict[str, int]:
                                document_id, timeout=120)
             moved += 1
     return {"moved": moved, "hash_mismatch": mismatched}
+
+
+async def run_asset_extraction(row, emit) -> str:
+    """asset_extraction runs (WP-17): one document's installed-asset mentions, then graph publication.
+
+    Opt-in and separate from the upload. Every eligible passage is read, paced by the shared limiter;
+    a provider wait makes the run `waiting`. Readings are stored per passage hash, so a resumed run
+    skips finished passages, and a pause takes effect between passages."""
+    import math
+    from app.db import get_pool
+    from app.services import pipeline
+    from .chat_budget import chat_budget
+    from .doc_extract import eligible_chunks
+    from .document_jobs import UNKNOWN_WAIT_LIMIT
+    pool, document_id = get_pool(), json.loads(row["request"])["document_id"]
+    store = PgDocumentStore(pool)
+    async with pool.acquire() as conn:
+        system = await conn.fetchval("select system from document_parses where id=$1 and status='processed'", document_id)
+    parsed = await store.load_parse(document_id) if system else None
+    if parsed is None:
+        await emit({"step": "error", "message": "Document not found or not processed; asset extraction needs a processed document"})
+        return "error"
+    notices, total = [], len(eligible_chunks(parsed))
+    def notify(step, message, **data):
+        notices.append({"step": step, "message": message, **data})
+    async def progress(done, of):
+        while notices:
+            await emit(notices.pop(0))
+        await emit({"step": "assets", "message": f"{parsed.filename}: asset extraction read {done} of {of} passages",
+                    "done": done, "total": of}, pausable=done < of)
+    seconds = UNKNOWN_WAIT_LIMIT.total_seconds()
+    await emit({"step": "start", "message": f"{parsed.filename}: extracting installed assets from {total} passage(s)"})
+    try:
+        # Graph publication keeps the CHAT_* caps; the passage stage gets two calls per passage plus the document type.
+        with chat_budget(row["id"], notify, persistent=True, max_wait=0, timeout=seconds):
+            try:
+                with chat_budget(row["id"], notify, persistent=True, max_wait=0, max_calls=2 * total + 1,
+                                 max_tokens=math.inf, timeout=seconds, item=f"assets:{parsed.sha256}"):
+                    async with stage(None, 'ingest', 'asset_extraction', parsed.filename):
+                        records, doc_type = await _extract_and_cache(pool, parsed, progress)
+                        stored = await _store_source_records(pool, system, records)
+            except BaseException:
+                parsed.raw.setdefault("asset_extraction", {})["status"] = "interrupted"
+                raise
+            finally:
+                async with pool.acquire() as conn:
+                    await conn.execute("update document_parses set parsed=$2::jsonb where id=$1", document_id, stored_json(parsed), timeout=60)
+            await _set_parse_doc_type(pool, document_id, doc_type)
+            await _ensure_document_connector(pool, system, doc_type)
+            await emit({"step": "extracted", "message": f"{parsed.filename}: {len(records)} asset mention(s), {stored} new; resolving the graph"})
+            async for event in pipeline.ingest_records({}):
+                if event.get("step") == "error":
+                    await emit({"step": "error", "message": "Asset mentions saved; graph projection failed. Retry the run."})
+                    return "error"
+                if event.get("step") != "start":
+                    await emit(event)
+    finally:
+        while notices:
+            await emit(notices.pop(0))
+    return "done"

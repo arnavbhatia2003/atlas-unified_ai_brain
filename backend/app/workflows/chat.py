@@ -1217,11 +1217,12 @@ async def _answer_from_bundle(
         answer = f"Canonical asset {uid}: {facts.asset_name if facts else 'not found'}. No linked source records support a generated description or diagnosis."
         answer_mode = 'computed'
     else:
+        from app.workflows.retrieval import _loads, record_passage
         rows = await conn.fetch(
-            "select record_id, coalesce(semantic_text,'') || E'\\n' || raw_json::text as text "
-            "from source_records where record_id = any($1::text[])", facts.source_records,
+            "select record_id, semantic_text, raw_json from source_records where record_id = any($1::text[])", facts.source_records,
         )
-        passages = {r["record_id"]: r["text"] for r in rows}
+        # Model-written fields of document mentions stay out of quotable text (G5).
+        passages = {r["record_id"]: record_passage(r["semantic_text"], _loads(r["raw_json"])) for r in rows}
         answer = await _stream_grounded_answer(rubrics.ASSET_SCOPE, human, passages, question=message) if passages else ""
         answer_mode = "llm" if answer else "source_excerpts"
         if not answer:

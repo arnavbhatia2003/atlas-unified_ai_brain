@@ -223,6 +223,22 @@ Verdict set: 120 text-only claims on 15 stored passages, 60 correct and 60 wrong
 - Limits: one stored passage per claim; no visual claims; 60 correct claims, so one claim moves the false-reject rate by 1.7 points; one run per configuration, so variability is unmeasured.
 - Calls: NVIDIA 286 (cap 300), gemini-3.5-flash-lite 143 (cap 150), gemini-4-hydrogen 0. No HTTP 429 or 503. Evidence: `evaluation-results/wp13-verifier-20261128/` (`verdict-set.json`, `results/`, `calls.json`, `decision.json`).
 
+## Asset identity labelled set — 29 November 2026 (WP-17)
+
+Set: `backend/tests/fixtures/identity/labelled_pairs.json`, 64 records in 8 systems and 66 pairs (39 same asset, 27 different). The records are the 5 demo connectors plus synthetic noise: renamed fields, separator variants, near-collision serials, a shared tag with a conflicting serial, shared model numbers, and similar work orders on different units. The generator wrote the labels from its ground truth before any resolution run (`make_labelled_set.py` in the evidence folder). `backend/eval_identity.py` runs discovery, normalisation and one corpus resolution, as a sync does.
+
+A false merge is a different-asset pair in one automatically merged cluster. This follows the 13 November T28 rule that a suggestion for review is not a merge. A suggested or review cluster is still published as one asset flagged for review, so its different-asset pairs are counted separately.
+
+| Similarity signal | False merges (of 27) | Missed matches (of 39) | Missed, held for review | Different pairs in one review cluster | Largest review cluster |
+|---|---|---|---|---|---|
+| None (identifiers only) | 0 | 39 | 0 | 0 | 0 |
+| Token cosine (offline proxy) | 0 | 39 | 15 | 19 | 6 |
+| NVIDIA embeddings (live) | 0 | 39 | 34 | 25 | 58 of 64 records |
+
+- First failed stage for the missed matches: schema discovery. Serial and tag fields in these records are probable anchors, which need human confirmation. Resolution uses confirmed anchors only and has no confirmation path, so no identifier evidence exists.
+- With embeddings, pairwise text similarity chains clusters at a minimum confidence of 0.62. The review cluster then holds distinct units, catalogue models and their work orders together.
+- Calls: NVIDIA 4 embedding calls (cap 100), all succeeded; Google 0. Evidence: `evaluation-results/wp17-asset-identity-20261129/`.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

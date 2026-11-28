@@ -117,7 +117,7 @@ export interface DocumentParse {
   indexed_passages?: number
   embedded_passages?: number
   passages: number
-  extraction: { status: string; records?: number; eligible_passages?: number; sampled_passages?: number; coverage?: string } | null
+  extraction: { status: string; records?: number; eligible_passages?: number; sampled_passages?: number; read_passages?: number; coverage?: string } | null
   unreadable_pages?: number[]
   id: number
   system: string

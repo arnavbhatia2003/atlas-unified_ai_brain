@@ -473,6 +473,17 @@ async def reprocess_document(document_id: int, req: ReprocessRequest, idempotenc
         raise HTTPException(404, "Original PDF unavailable; re-upload to reprocess")
     items = [(row["system"], row["filename"], bytes(row["original"]))]
     return await _start_document_job("document_reprocess", row["filename"], items, extract_assets=req.extract_assets, force=True, idempotency_key=idempotency_key)
+@router.post("/documents/{document_id}/extract-assets")
+async def extract_document_assets(document_id: int, idempotency_key: _IdempotencyKey = None) -> dict[str, Any]:
+    """Start an opt-in asset extraction run for one processed document (WP-17); the upload never does this work."""
+    async with get_pool().acquire() as conn:
+        row = await conn.fetchrow("select filename,status from document_parses where id=$1", document_id)
+    if row is None:
+        raise HTTPException(404, "Document not found")
+    if row["status"] != "processed":
+        raise HTTPException(409, "Finish processing the document before extracting assets")
+    return await _start_document_job("asset_extraction", f"Assets: {row['filename']}", [], request={"document_id": document_id},
+                                     idempotency_key=idempotency_key)
 
 
 @router.get("/assets")

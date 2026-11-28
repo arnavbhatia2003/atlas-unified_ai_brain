@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 
 const KIND_LABEL: Record<string, string> = {
   chat_turn: 'Answer', rca: 'RCA', compliance: 'Compliance', document_ingest: 'Upload', document_reprocess: 'Reprocess',
+  asset_extraction: 'Assets',
 }
 
 function runLink(run: RunSummary): string {

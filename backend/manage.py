@@ -87,7 +87,7 @@ async def run(action, document_id=None, job_output=None, probe=False, cache_acti
                 print(f"Originals moved to document_originals: {moved['moved']}; hash mismatches kept in place: {moved['hash_mismatch']}.")
                 return 1 if moved['hash_mismatch'] else 0
             vector = await conn.fetchval("select exists(select 1 from pg_extension where extname='vector')")
-            tables = await conn.fetchval("select to_regclass('public.source_records') is not null and to_regclass('public.document_chunks') is not null and to_regclass('public.run_stages') is not null and to_regclass('public.page_extractions') is not null")
+            tables = await conn.fetchval("select to_regclass('public.source_records') is not null and to_regclass('public.document_chunks') is not null and to_regclass('public.run_stages') is not null and to_regclass('public.page_extractions') is not null and to_regclass('public.asset_mentions') is not null")
             budget_schema=await conn.fetchval("select count(*)=5 from information_schema.columns where table_schema='public' and table_name='chat_model_attempts' and ((column_name='pending' and data_type='boolean') or (column_name in ('provider','kind','item') and data_type='text') or (column_name='provider_retry_after' and data_type='double precision'))")
             originals = await conn.fetchval("select to_regclass('public.document_originals') is not null")
             legacy = await conn.fetchval("select count(*) from document_parses where parsed->'raw' ?| array['original_pdf_b64','original_image_b64']") if tables else 0
