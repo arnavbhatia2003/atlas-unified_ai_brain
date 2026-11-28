@@ -196,7 +196,9 @@ class PgDocumentStore:
         self, system: str, parsed: ParsedDocument, doc_type: str | None
     ) -> int:
         from .document_index import replace_document_chunks
+        from .documents import structure_document
         from .evidence import index_version
+        structure_document(parsed)
         parsed.raw["index_version"] = index_version(parsed)
         parsed.raw.setdefault("asset_extraction", {"status": "pending" if self._extract_assets else "not_requested", "coverage": "none"})
         async with stage(None, 'upload', 'save', parsed.filename), self._pool.acquire() as conn, conn.transaction():

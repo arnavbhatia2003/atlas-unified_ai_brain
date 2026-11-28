@@ -637,3 +637,93 @@ def test_rule_split_across_a_page_keeps_both_halves_within_the_passage_budget():
         async def fetch(self, query, ids, indexes):
             return [many[i] for i in indexes if i in many]
     assert len(asyncio.run(_with_continuations(Many(), [many[i] for i in range(1, 20, 3)][:4], 4))) == 5
+
+def _structure2(monkeypatch):
+    from app.services import documents
+    monkeypatch.setattr(documents, "_chunking", lambda: "structure-2")
+    return documents
+
+
+def test_page_window_1_stays_the_default_passage_unit():
+    """WP-10: the candidate is opt-in; default windows are 1,400 characters with 150 overlap and no structure pass."""
+    from app.services import documents
+    text = "x" * 3000
+    assert documents._chunking() == "page-window-1"
+    assert documents._page_spans(text) == [(0, 1400, "text"), (1250, 2650, "text"), (2500, 3000, "text")]
+    chunk = documents.DocChunk(index=0, text="INTRO\nBody.", page=1, section="", provenance=[{"page_no": 1, "charspan": [0, 11], "origin": "native_text"}])
+    parsed = documents.ParsedDocument("m.pdf", "a" * 64, "text", 1, "", "", [], chunks=[chunk])
+    documents.structure_document(parsed)
+    assert chunk.section == "" and "chunking_version" not in parsed.raw
+
+
+def test_structure_2_units_are_exact_sentence_aligned_slices(monkeypatch):
+    documents = _structure2(monkeypatch)
+    body = " ".join(f"Sentence number {i} explains one step of the procedure in plain words." for i in range(60))
+    text = f"1.2 Starting the pump\n{body}\n1.3 Stopping the pump\n{body}"
+    spans = documents._page_spans(text)
+    assert len(spans) > 4 and all(kind == "text" for _, _, kind in spans)
+    # No text is lost or repeated, and every unit is an exact slice within the size limit.
+    assert " ".join(text[a:b] for a, b, _ in spans).split() == text.split()
+    assert all(0 < b - a <= documents._CHUNK_CHARS and text[a:b] == text[a:b].strip() for a, b, _ in spans)
+    # A unit ends at a sentence end, and a heading opens a new unit.
+    assert all(text[a:b].endswith(".") for a, b, _ in spans)
+    assert sum(text[a:b].startswith(("1.2 Starting", "1.3 Stopping")) for a, b, _ in spans) == 2
+    # A numbered step is body text, not a heading.
+    assert not documents._is_heading("3. Close the valve.") and documents._is_heading("SAFETY WARNINGS")
+
+
+def test_structure_2_keeps_a_table_whole_or_splits_it_at_row_ends(monkeypatch):
+    documents = _structure2(monkeypatch)
+    def table(rows):
+        lines = "".join(rf"M{i} & {i * 10} Nm & {i} mm \\" + "\n" for i in range(rows))
+        return "\\begin{tabular}{lll}\n" + r"\thead{Bolt} & \thead{Torque} & \thead{Size} \\" + "\n" + lines + r"\end{tabular}"
+    small = f"Tighten the bolts as listed.\n{table(5)}\nTable 4 Bolt torque\nCheck the seal afterwards."
+    spans = documents._page_spans(small)
+    assert [kind for _, _, kind in spans] == ["text", "table", "text"]
+    a, b, _ = spans[1]
+    assert small[a:b].startswith(r"\begin{tabular}") and small[a:b].endswith("Table 4 Bolt torque")
+    large = table(300)
+    groups = documents._page_spans(large)
+    assert len(groups) > 2 and all(kind == "table" for _, _, kind in groups)
+    assert " ".join(large[a:b] for a, b, _ in groups).split() == large.split()
+    assert all(large[a:b].endswith((r"\\", r"\end{tabular}")) for a, b, _ in groups)
+    # Row groups after the first repeat the header as retrieval context, never as quotable text.
+    chunks = [documents.DocChunk(index=i, text=large[a:b], page=1, section="", kind="table",
+                                 provenance=[{"page_no": 1, "charspan": [a, b], "origin": "native_text"}]) for i, (a, b, _) in enumerate(groups)]
+    parsed = documents.ParsedDocument("m.pdf", "a" * 64, "text", 1, "", large, [], chunks=chunks)
+    documents.structure_document(parsed)
+    assert all(r"\thead{Torque}" in c.section for c in chunks) and r"\thead" not in chunks[1].text
+    assert parsed.raw["chunking_version"] == "structure-2"
+
+
+def test_structure_2_records_heading_paths_and_a_sentence_continued_on_the_next_page(monkeypatch):
+    documents = _structure2(monkeypatch)
+    def chunk(index, page, text):
+        return documents.DocChunk(index=index, text=text, page=page, section="",
+                                  provenance=[{"page_no": page, "charspan": [0, len(text)], "origin": "native_text"}])
+    first = chunk(0, 1, "# Maintenance\n## Lubrication\nGrease the bearing every 500 hours and then check that the")
+    second = chunk(1, 2, "seal is dry. Replace a worn seal at once.")
+    parsed = documents.ParsedDocument("m.pdf", "a" * 64, "text", 2, "", "", [], chunks=[first, second])
+    documents.structure_document(parsed)
+    assert first.section == second.section == "Maintenance > Lubrication"
+    assert first.text.endswith("check that the\nseal is dry.") and second.text.startswith("seal is dry.")
+    assert [(p["page_no"], p["charspan"]) for p in first.provenance] == [(1, [0, len(first.text) - 13]), (2, [0, 12])]
+    # A second pass changes nothing.
+    before = (first.text, list(first.provenance), second.text)
+    documents.structure_document(parsed)
+    assert (first.text, first.provenance, second.text) == before
+
+
+def test_structure_2_unit_takes_a_same_section_neighbour_as_its_parent_window():
+    from app.workflows.retrieval import _with_continuations
+    def row(index, section, version):
+        return {'id': 7, 'chunk_index': index, 'page': 5, 'text': 'A complete sentence.', 'filename': 'manual.pdf', 'status': 'processed',
+                'sha256': 'a'*64, 'evidence': json.dumps({'chunking_version': version}), 'section': section, 'rank': 0.0}
+    stored = {1: row(1, 'Other', 'structure-2'), 2: row(2, 'Pump > Start', 'structure-2'), 3: row(3, 'Pump > Start', 'structure-2')}
+    class Conn:
+        async def fetch(self, query, ids, indexes):
+            return [stored[i] for i in indexes if i in stored]
+    assert [r['chunk_index'] for r in asyncio.run(_with_continuations(Conn(), [stored[2]], 12))] == [2, 3]
+    # page-window-1 passages keep the page-boundary rule only.
+    stored = {i: row(i, 'Pump > Start', 'page-window-1') for i in (1, 2, 3)}
+    assert [r['chunk_index'] for r in asyncio.run(_with_continuations(Conn(), [stored[2]], 12))] == [2]

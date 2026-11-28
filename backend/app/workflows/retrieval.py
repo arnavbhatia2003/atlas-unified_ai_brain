@@ -824,12 +824,14 @@ async def _with_continuations(conn: Any, rows: list, k: int) -> list:
     chunks with their own citations, so quote custody is unchanged.
     """
     key = lambda r: (r['id'], r['chunk_index'])
+    # structure-2 units (D-06) also take a neighbour from the same section as their parent window.
+    parent = lambda r: bool(r['section']) and _loads(r['evidence']).get('chunking_version') == 'structure-2'
     present = {key(r) for r in rows}
     wanted = []
     for r in rows:
-        if r['chunk_index'] > 0 and _opens_mid_sentence(r['text']):
+        if r['chunk_index'] > 0 and (_opens_mid_sentence(r['text']) or parent(r)):
             wanted.append((key(r), (r['id'], r['chunk_index']-1)))
-        if _ends_mid_sentence(r['text']):
+        if _ends_mid_sentence(r['text']) or parent(r):
             wanted.append((key(r), (r['id'], r['chunk_index']+1)))
     # A missing beginning (the rule's subject or condition) outranks a missing tail.
     wanted = sorted(((anchor, n) for anchor, n in wanted if n not in present), key=lambda item: item[1][1] > item[0][1])
@@ -844,7 +846,9 @@ async def _with_continuations(conn: Any, rows: list, k: int) -> list:
     by_key = {key(r): r for r in rows}
     attached = {}
     for anchor, n in wanted:
-        if anchor not in attached and n in found and found[n]['page'] != by_key[anchor]['page'] and n not in attached.values() and len(attached) < k//4:
+        a = by_key[anchor]
+        if anchor not in attached and n in found and (found[n]['page'] != a['page'] or parent(a) and found[n]['section'] == a['section']) \
+                and n not in attached.values() and len(attached) < k//4:
             attached[anchor] = n
     if not attached:
         return rows

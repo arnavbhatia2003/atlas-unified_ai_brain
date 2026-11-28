@@ -29,6 +29,14 @@ os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 # boundaries; a long section is split into several ~this-size chunks.
 _CHUNK_CHARS = 1400
 _CHUNK_OVERLAP = 150
+# structure-2 (D-06): sentence-aligned units of about 900-1,400 characters; a table up to twice that stays whole.
+_UNIT_MIN, _TABLE_MAX = 900, 2 * _CHUNK_CHARS
+_SENTENCE_CUT = re.compile(r"(?<=[^\s\d][.!?])(?=\s)")
+_TABLE_BLOCK = re.compile(r"\\begin\{tabular\}.*?\\end\{tabular\}", re.S)
+_TABLE_ROW_END = re.compile(r"\\\\[ \t]*\r?\n")
+# Markdown headings, multi-level numbered headings ("1.3 Title") and capital-letter lines; numbered steps are not headings.
+_UNIT_HEADING = re.compile(r"(#{1,6}) \S.*|(\d+(?:\.\d+)+)\.? +[A-Z][A-Za-z]{2}[^.!?]{0,78}|[A-Z][A-Z0-9 ,&/()'-]{3,80}")
+_UNIT_ORIGINS = {"native_text", "ocr", "table", "transcription"}
 
 # Above this page count, skip Docling's memory-heavy image/layout pipeline and
 # use the low-memory text extractor (avoids std::bad_alloc on constrained
@@ -102,6 +110,150 @@ class ParsedDocument:
 
 def sha256_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _chunking() -> str:
+    from pydantic import ValidationError
+    try:
+        from app.config import get_settings
+        return getattr(get_settings(), "chunking_version", "page-window-1")
+    except ValidationError:  # The legacy synchronous parser can run without application settings.
+        return "page-window-1"
+
+
+def _page_spans(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, kind) passage spans over one page's text; every passage is an exact slice."""
+    if _chunking() == "structure-2":
+        spans, position = [], 0
+        for table in _TABLE_BLOCK.finditer(text):
+            end = table.end()
+            caption = re.match(r"[ \t]*\r?\n[ \t]*[^\n\\&]{3,160}(?=\r?\n|$)", text[end:])  # A caption line just after stays with it.
+            end += caption.end() if caption else 0
+            spans += _text_spans(text, position, table.start()) + _table_spans(text, table.start(), end)
+            position = end
+        return spans + _text_spans(text, position, len(text))
+    spans, start = [], 0
+    while start < len(text):
+        spans.append((start, min(start + _CHUNK_CHARS, len(text)), "text"))
+        if start + _CHUNK_CHARS >= len(text):
+            break
+        start += _CHUNK_CHARS - _CHUNK_OVERLAP
+    return spans
+
+
+def _is_heading(line: str) -> bool:
+    line = line.strip()
+    return bool(line) and len(line) <= 90 and _UNIT_HEADING.fullmatch(line) is not None
+
+
+def _text_spans(text: str, a: int, b: int) -> list[tuple[int, int, str]]:
+    """Sentence-aligned units; a heading starts a new unit and stays with the text after it."""
+    lines = [(m.start(), m.group()) for m in re.finditer(r"[^\r\n]+", text[a:b])]
+    headings = [a + s for s, line in lines if _is_heading(line)]
+    sentences = [m.end() for m in _SENTENCE_CUT.finditer(text, a, b)]
+    breaks = [a + m.end() for m in re.finditer(r"\n", text[a:b])]
+    out, start = [], a
+    while True:
+        while start < b and text[start].isspace():
+            start += 1
+        if start >= b:
+            return out
+        limit = min(start + _CHUNK_CHARS, b)
+        # Cut before the next heading once this unit holds body text, not only headings.
+        forced = next((h for h in headings if start < h <= limit
+                       and any(not _is_heading(l) for l in text[start:h].splitlines() if l.strip())), None)
+        if forced is not None or limit == b:
+            end = forced or b
+        else:
+            end = (max((p for p in sentences if start + _UNIT_MIN <= p <= limit), default=None)
+                   or max((p for p in breaks if start + _UNIT_MIN <= p <= limit), default=None)
+                   or max((p for p in sentences + breaks if start < p <= limit), default=None)
+                   or (text.rfind(" ", start + 1, limit) + 1 or limit))
+        stop = end
+        while stop > start and text[stop - 1].isspace():
+            stop -= 1
+        out.append((start, stop, "text"))
+        start = end
+
+
+def _table_spans(text: str, a: int, b: int) -> list[tuple[int, int, str]]:
+    """A whole table, or row groups cut at row ends; structure_document repeats the header as retrieval context."""
+    if b - a <= _TABLE_MAX:
+        return [(a, b, "table")]
+    rows = [m.end() for m in _TABLE_ROW_END.finditer(text, a, b)]
+    out, start = [], a
+    while start < b:
+        end = max((p for p in rows if start < p <= start + _CHUNK_CHARS), default=min(start + _CHUNK_CHARS, b))
+        end = b if b - end < _UNIT_MIN // 3 else end  # No tiny trailing group.
+        stop = end
+        while stop > start and text[stop - 1].isspace():
+            stop -= 1
+        out.append((start, stop, "table"))
+        start = end
+        while start < b and text[start].isspace():
+            start += 1
+    return out
+
+
+def _table_context(text: str) -> str:
+    rows = [r.strip() for r in text.split("\\\\") if r.strip()]
+    header = [r for r in rows[:3] if "\\thead" in r or "\\multicolumn" in r]
+    caption = [l.strip() for l in text.splitlines() if l.strip() and "&" not in l and "\\" not in l and l.strip() not in "{}"]
+    return " | ".join(([f"Table: {caption[-1]}"] if caption else []) + ([f"Columns: {' / '.join(header)}"] if header else []))
+
+
+def _opens_mid_sentence(text: str) -> bool:
+    return text[:1].islower()
+
+
+def _ends_mid_sentence(text: str) -> bool:
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    return bool(lines) and re.search(r"[.!?:;)\]\"'”’]$", lines[-1]) is None
+
+
+def structure_document(parsed: "ParsedDocument") -> None:
+    """structure-2 (D-06), once per parse: heading paths, repeated table headers and page continuations.
+
+    Section paths and table headers are retrieval context, never quotable text. A unit whose sentence continues on the
+    next page takes that page's text up to the first sentence end and records both pages in its provenance.
+    """
+    if _chunking() != "structure-2" or parsed.raw.get("chunking_version") == "structure-2":
+        return
+    paths: dict[str, list[str]] = {}
+    tables: dict[str, str] = {}
+    last: dict[str, DocChunk] = {}
+    for chunk in parsed.chunks:
+        prov = chunk.provenance[0] if len(chunk.provenance) == 1 else {}
+        if prov.get("origin") not in _UNIT_ORIGINS or "charspan" not in prov or chunk.section:
+            continue  # Docling and remote passages keep their own sections.
+        stream, previous = chunk.source_kind, last.get(chunk.source_kind)
+        path = paths.setdefault(stream, [])
+        for line in chunk.text.splitlines():
+            if not line.strip():
+                continue
+            if not _is_heading(line):
+                break
+            m = _UNIT_HEADING.fullmatch(line.strip())
+            level = len(m.group(1)) if m.group(1) else m.group(2).count(".") + 1 if m.group(2) else max(len(path), 1)
+            path[:] = path[:level - 1] + [line.strip().lstrip("#").strip()]
+        section = " > ".join(path[-3:])
+        if chunk.kind == "table":
+            context = _table_context(chunk.text)
+            continued = previous is not None and previous.kind == "table" and previous.page in (chunk.page, (chunk.page or 0) - 1)
+            if "Columns:" not in context and continued:
+                context = tables.get(stream, context)  # Row groups and a table continued on the next page keep the header.
+            tables[stream] = context
+            section = " | ".join(s for s in (section, context) if s)
+        elif (previous is not None and previous.kind == "text" and previous.page == (chunk.page or 0) - 1
+              and _ends_mid_sentence(previous.text) and _opens_mid_sentence(chunk.text)):
+            cut = _SENTENCE_CUT.search(chunk.text, 0, 400)
+            if cut:
+                start = prov["charspan"][0]
+                previous.text += "\n" + chunk.text[:cut.end()]
+                previous.provenance.append({**prov, "charspan": [start, start + cut.end()]})
+        chunk.section = section
+        last[stream] = chunk
+    parsed.raw["chunking_version"] = "structure-2"
 
 
 def _get_converter(ocr: bool, *, force_ocr: bool = False) -> Any:
@@ -446,16 +598,11 @@ def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False
             if _BAD_GLYPHS.search(text):
                 text_quality_pages.append(pno + 1)
             md_parts.append(text)
-            start = 0
-            while start < len(text):
-                piece = text[start : start + _CHUNK_CHARS]
+            for start, end, kind in _page_spans(text):
                 chunks.append(
-                    DocChunk(index=idx, text=piece.strip(), page=pno + 1, section="", provenance=[{"page_no": pno+1, "charspan": [start, start+len(piece)], "origin": "native_text"}])
+                    DocChunk(index=idx, text=text[start:end].strip(), page=pno + 1, section="", kind=kind, provenance=[{"page_no": pno+1, "charspan": [start, end], "origin": "native_text"}])
                 )
                 idx += 1
-                if start + _CHUNK_CHARS >= len(text):
-                    break
-                start += _CHUNK_CHARS - _CHUNK_OVERLAP
     finally:
         pdf.close()
 
@@ -737,16 +884,12 @@ def _pages(pages) -> str:
 
 def _reading_chunks(text: str, page: int, source_kind: str, reading: dict) -> list[DocChunk]:
     """Page-bounded windows over the stored extraction text, so every quote is an exact slice of that text."""
-    out, start = [], 0
-    while start < len(text):
-        piece = text[start:start + _CHUNK_CHARS]
-        if piece.strip():
-            out.append(DocChunk(index=0, text=piece.strip(), page=page, section="", source_kind=source_kind, provenance=[{
-                "page_no": page, "charspan": [start, start + len(piece)], "origin": source_kind, "extraction_id": reading["id"],
+    out = []
+    for start, end, kind in _page_spans(text):
+        if text[start:end].strip():
+            out.append(DocChunk(index=0, text=text[start:end].strip(), page=page, section="", kind=kind, source_kind=source_kind, provenance=[{
+                "page_no": page, "charspan": [start, end], "origin": source_kind, "extraction_id": reading["id"],
                 "extractor": reading["extractor"], "model": reading["model"]}]))
-        if start + _CHUNK_CHARS >= len(text):
-            break
-        start += _CHUNK_CHARS - _CHUNK_OVERLAP
     return out
 
 

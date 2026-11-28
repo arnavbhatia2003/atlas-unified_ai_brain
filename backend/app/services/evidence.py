@@ -35,7 +35,8 @@ def chunk_metadata(parsed: ParsedDocument, chunk) -> dict:
     return {"source_sha256": parsed.sha256, "index_version": parsed.raw["index_version"],
             "parser_version": parsed.raw.get("parser_version", PARSER_VERSION), "parser": parsed.parser,
             "text_sha256": text_hash(chunk.text), "kind": chunk.kind, "provenance": chunk.provenance,
-            "retrieval_context": chunk.section, "source_kind": getattr(chunk, "source_kind", "native"), "page_class": page_class}
+            "retrieval_context": chunk.section, "source_kind": getattr(chunk, "source_kind", "native"), "page_class": page_class,
+            "chunking_version": parsed.raw.get("chunking_version", "page-window-1")}
 
 
 def retrieval_text(text: str, context: str = "") -> str:

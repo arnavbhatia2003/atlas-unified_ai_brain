@@ -120,6 +120,8 @@ class Settings(BaseSettings):
     # Gemini handwriting transcription of scanned pages (Hydrogen, then Flash-Lite). Google's free tier may use inputs
     # (5A rule 6), so enable it only for public or synthetic documents unless the user approves others.
     document_transcription_enabled: bool = Field(default=False, alias="DOCUMENT_TRANSCRIPTION_ENABLED")
+    # Passage units (D-06): page-bounded windows, or the structure-aware candidate measured in WP-10.
+    chunking_version: Literal["page-window-1", "structure-2"] = Field(default="page-window-1", alias="CHUNKING_VERSION")
 
     # Test-only provider (D-16): fake: chain members run only with this switch in local access mode.
     allow_fake_models: bool = Field(default=False, alias="ATLAS_ALLOW_FAKE_MODELS")
