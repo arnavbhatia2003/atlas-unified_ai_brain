@@ -1,0 +1,396 @@
+{
+ "cases": [
+  {
+   "id": "composite-hw-26th-time-and-tube",
+   "category": "composite",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 4,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 29.519,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "fail",
+    "item": null,
+    "error_class": "budget_exhausted"
+   },
+   "failed_stages": [
+    [
+     "fail",
+     null,
+     "budget_exhausted"
+    ]
+   ]
+  },
+  {
+   "id": "xdoc-severe-report-thresholds",
+   "category": "cross_document",
+   "automatic_checks_pass": true,
+   "answer_mode": "llm",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 9,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 17.349,
+   "service_failure": false,
+   "first_failed_stage": null,
+   "failed_stages": []
+  },
+  {
+   "id": "table-fpr-calibration-10in",
+   "category": "table",
+   "automatic_checks_pass": true,
+   "answer_mode": "llm",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 11,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 27.435,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "claim_verdicts",
+    "item": null,
+    "error_class": "claim_rejected"
+   },
+   "failed_stages": [
+    [
+     "claim_verdicts",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  },
+  {
+   "id": "diagram-b34-morning-row",
+   "category": "diagram_label",
+   "automatic_checks_pass": true,
+   "answer_mode": "llm",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 7,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 26.545,
+   "service_failure": false,
+   "first_failed_stage": null,
+   "failed_stages": []
+  },
+  {
+   "id": "procedure-snowfall-24h-max",
+   "category": "procedure_condition",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 8,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 17.287,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "claim_verdicts",
+    "item": null,
+    "error_class": "claim_rejected"
+   },
+   "failed_stages": [
+    [
+     "claim_verdicts",
+     null,
+     "claim_rejected"
+    ],
+    [
+     "fail",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  },
+  {
+   "id": "identifier-mercury-waste-labels",
+   "category": "exact_identifier",
+   "automatic_checks_pass": true,
+   "answer_mode": "llm",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 6,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 14.348,
+   "service_failure": false,
+   "first_failed_stage": null,
+   "failed_stages": []
+  },
+  {
+   "id": "abstain-commercial-snow-board-price",
+   "category": "abstention",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 7,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 18.299,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "completeness_verdict",
+    "item": null,
+    "error_class": "completeness_rejected"
+   },
+   "failed_stages": [
+    [
+     "completeness_verdict",
+     null,
+     "completeness_rejected"
+    ],
+    [
+     "completeness_verdict",
+     null,
+     "completeness_rejected"
+    ],
+    [
+     "fail",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  },
+  {
+   "id": "false-premise-four-inch-tube",
+   "category": "false_premise",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 9,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 18.526,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "arithmetic",
+    "item": null,
+    "error_class": "claim_rejected"
+   },
+   "failed_stages": [
+    [
+     "arithmetic",
+     null,
+     "claim_rejected"
+    ],
+    [
+     "arithmetic",
+     null,
+     "claim_rejected"
+    ],
+    [
+     "fail",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  },
+  {
+   "id": "handwriting-e15-header",
+   "category": "handwriting",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 2,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 26.931,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "fail",
+    "item": null,
+    "error_class": "budget_exhausted"
+   },
+   "failed_stages": [
+    [
+     "fail",
+     null,
+     "budget_exhausted"
+    ]
+   ]
+  },
+  {
+   "id": "smoke-ti-supply-and-frequency",
+   "category": "smoke_table",
+   "automatic_checks_pass": true,
+   "answer_mode": "llm",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 10,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 18.381,
+   "service_failure": false,
+   "first_failed_stage": null,
+   "failed_stages": []
+  },
+  {
+   "id": "smoke-ti-orderable-package",
+   "category": "smoke_identifier",
+   "automatic_checks_pass": false,
+   "answer_mode": "llm",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 10,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 21.339,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "claim_verdicts",
+    "item": null,
+    "error_class": "claim_rejected"
+   },
+   "failed_stages": [
+    [
+     "claim_verdicts",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  },
+  {
+   "id": "smoke-fmh1-wind-codes-scanned",
+   "category": "smoke_scanned_typed",
+   "automatic_checks_pass": true,
+   "answer_mode": "llm",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 6,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 27.418,
+   "service_failure": false,
+   "first_failed_stage": null,
+   "failed_stages": []
+  },
+  {
+   "id": "smoke-select-damaging-wind-si",
+   "category": "smoke_multi_document_selection",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 7,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 24.423,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "arithmetic",
+    "item": null,
+    "error_class": "claim_rejected"
+   },
+   "failed_stages": [
+    [
+     "arithmetic",
+     null,
+     "claim_rejected"
+    ],
+    [
+     "completeness_verdict",
+     null,
+     "completeness_rejected"
+    ],
+    [
+     "fail",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  },
+  {
+   "id": "smoke-abstain-ti-unit-price",
+   "category": "smoke_abstention",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 7,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 11.212,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "completeness_verdict",
+    "item": null,
+    "error_class": "completeness_rejected"
+   },
+   "failed_stages": [
+    [
+     "completeness_verdict",
+     null,
+     "completeness_rejected"
+    ],
+    [
+     "completeness_verdict",
+     null,
+     "completeness_rejected"
+    ],
+    [
+     "fail",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  },
+  {
+   "id": "smoke-mmts-limits-celsius",
+   "category": "smoke_cross_document",
+   "automatic_checks_pass": false,
+   "answer_mode": "source_excerpts",
+   "calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 8,
+    "gemini-4-hydrogen": 0
+   },
+   "seconds": 23.396,
+   "service_failure": false,
+   "first_failed_stage": {
+    "stage": "arithmetic",
+    "item": null,
+    "error_class": "claim_rejected"
+   },
+   "failed_stages": [
+    [
+     "arithmetic",
+     null,
+     "claim_rejected"
+    ],
+    [
+     "completeness_verdict",
+     null,
+     "completeness_rejected"
+    ],
+    [
+     "completeness_verdict",
+     null,
+     "completeness_rejected"
+    ],
+    [
+     "fail",
+     null,
+     "claim_rejected"
+    ]
+   ]
+  }
+ ],
+ "not_run": [],
+ "stop_reason": null,
+ "used": {
+  "nvidia": 111,
+  "gemini-3.5-flash-lite": 0,
+  "gemini-4-hydrogen": 0
+ }
+}

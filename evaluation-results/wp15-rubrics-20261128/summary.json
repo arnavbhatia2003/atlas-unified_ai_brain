@@ -1,0 +1,46 @@
+{
+ "wp": "WP-15 Prompt consolidation and simplification",
+ "date_local": "2026-11-28",
+ "base_commit": "ac5e1b0",
+ "commits": ["d7a59fd (implementation)"],
+ "gate": "PASSED",
+ "gate_rule": "No regression on the verdict set and the development cases offline. One live development rerun reports every category with its first failed stage.",
+ "offline": {
+  "verdict_set": "All 120 WP-13 verdict-set items: isolated claim-check requests byte-identical to ac5e1b0 (request SHA-256, verdict-offline-current.json vs verdict-offline-base.json); deterministic gate rejects the same 7, 0 differ from the stored WP-13 decisions. The WP-13 measurement (false accepts 11.3%, false rejects 1.7%) therefore still describes the check.",
+  "development_cases": "Full backend suite 956 passed twice, including the frozen guardrail fixtures and the prompt-contract tests (suite-run1.txt, suite-run2.txt). Two backstop fixtures (A35, A36) now echo the new rubric sentences instead of the removed prompt sentences; their intent is unchanged.",
+  "new_regressions": "7 tests in backend/tests/test_document_scope.py fail on ac5e1b0 (base-commit-regressions.txt) and pass"
+ },
+ "live_rerun": {
+  "cases": "dev-cases.json: the lowest run_order case of each of the 15 practice-holdout and smoke categories (make_subset.py; development/regression cases, not holdout accuracy)",
+  "result": "15 of 15 ran, 6 passed automatic checks (stages.json, case-digest.txt). Fingerprint matched the running backend; caches off (fresh=true).",
+  "first_failed_stage": {
+   "composite-hw-26th-time-and-tube (composite)": "fail stage, budget_exhausted: turn budget before the checks; source excerpts",
+   "xdoc-severe-report-thresholds (cross_document)": "pass, no failed stage",
+   "table-fpr-calibration-10in (table)": "pass after one correction; first failed stage claim_verdicts (draft 1 claim rejected)",
+   "diagram-b34-morning-row (diagram_label)": "pass, no failed stage",
+   "procedure-snowfall-24h-max (procedure_condition)": "false abstention; claim_verdicts (claim rejected), source excerpts",
+   "identifier-mercury-waste-labels (exact_identifier)": "pass, no failed stage",
+   "abstain-commercial-snow-board-price (abstention)": "fail: source excerpts instead of an abstention; completeness_verdict rejected the empty answer",
+   "false-premise-four-inch-tube (false_premise)": "false abstention; arithmetic (deterministic claim gate), source excerpts",
+   "handwriting-e15-header (handwriting)": "fail stage, budget_exhausted (as in WP-09); source excerpts",
+   "smoke-ti-supply-and-frequency (smoke_table)": "pass, no failed stage",
+   "smoke-ti-orderable-package (smoke_identifier)": "CRITICAL ERROR: published '8 KB of flash' for the MSP430G2553 (gold 16 KB). The native-text memory table lists part numbers and sizes on separate flattened lines; the draft read the wrong column and the isolated claim check accepted it. First failed stage claim_verdicts (an earlier claim was rejected), then generation and claim check. No earlier completed run of this case exists, so no regression can be measured",
+   "smoke-fmh1-wind-codes-scanned (smoke_scanned_typed)": "pass, no failed stage",
+   "smoke-select-damaging-wind-si (smoke_multi_document_selection)": "false abstention; arithmetic (deterministic claim gate)",
+   "smoke-abstain-ti-unit-price (smoke_abstention)": "fail: source excerpts instead of an abstention; completeness_verdict",
+   "smoke-mmts-limits-celsius (smoke_cross_document)": "false abstention; arithmetic (deterministic claim gate)"
+  },
+  "totals": {"run": 15, "pass": 6, "critical_errors": 1, "false_abstentions": 4, "abstention_cases_shown_as_excerpts": 2, "budget_exhausted": 2}
+ },
+ "live_calls": {
+  "nvidia": {"used": 111, "cap": 120, "raised_cap": "240 under standing approval 1 (headroom only; not needed)"},
+  "gemini-3.5-flash-lite": {"used": 0, "cap": 40},
+  "gemini-4-hydrogen": {"used": 0, "cap": 0},
+  "http_429": 0, "http_503": 0, "ledger": "calls.json"
+ },
+ "tests": {"backend_suite": "956 passed twice at d7a59fd", "frontend": "lint 0 errors (6 existing warnings), build ok"},
+ "limits": ["Grading is automatic plus the implementing agent's reading of case-digest.txt; no independent reviewer",
+            "One run per case; no baseline rerun of the same 15 cases on the pre-rubric prompts, so live differences cannot be attributed to WP-15",
+            "Three cases fail at the deterministic arithmetic gate (WP-12); the gate's rule, not the rubric, decides there",
+            "All-sources topic context names only the 30 newest uploads"]
+}

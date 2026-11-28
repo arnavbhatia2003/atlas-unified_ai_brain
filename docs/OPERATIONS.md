@@ -43,7 +43,7 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | LANGCHAIN_TRACING_V2 / LANGSMITH_TRACING | External trace export. | Keep both false unless you intend to export source text and answers. |
 | VITE_API_URL | Browser's backend URL, in frontend/.env. | Use http://localhost:8001 locally. Never put a secret in VITE_* settings. |
 
-SUPABASE_URL and SUPABASE_KEY are not needed for the direct database path.
+Atlas reads no SUPABASE_URL or SUPABASE_KEY; it connects to Postgres directly. The Supabase client packages were removed in WP-15.
 Backend settings load backend/.env regardless of the launch folder.
 Process environment values take precedence. Restart the process after changes; model clients and settings are cached.
 

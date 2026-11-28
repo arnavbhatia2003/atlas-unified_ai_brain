@@ -1,6 +1,14 @@
 # Reliability audit
 
 Review date: 6 November 2026. Scope: the existing working checkout.
+## Prompt rubrics, WP-15 — 28 November 2026
+Development evidence only. Evidence: `evaluation-results/wp15-rubrics-20261128/summary.json`.
+- Change: one versioned rubric per stage (SYSTEM.md, Components and contracts). Overview detection is a topic label. All sources admits any uploaded document's subject. The unused keyword router, the "detailed thinking off" prefix and the Supabase client packages are removed.
+- Offline: all 120 verdict-set claim-check requests are byte-identical to the base commit, and the deterministic gate rejects the same 7 items. The suite passed 956 tests twice.
+- Live rerun, one case per category (15): 6 passed automatic checks. Failures: 4 false abstentions (3 at the arithmetic gate, 1 at the claim check), 2 abstention cases shown as source excerpts after the completeness check, and 2 turn-budget stops (composite and handwriting).
+- Critical error: smoke-ti-orderable-package stated 8 KB of flash for the MSP430G2553 (the datasheet gives 16 KB). The native-text memory table flattens part numbers and sizes onto separate lines; the draft read the wrong column and the isolated claim check accepted it. No earlier completed run of this case exists.
+- Limit: no pre-rubric rerun of the same cases, so live differences are not attributed to WP-15.
+- Live calls: NVIDIA 111 of 120 (240 allowed under the standing approval, not needed), Flash-Lite 0 of 40, Hydrogen 0, no HTTP 429 or 503.
 
 ## Extraction integration, WP-09 — 28 November 2026
 
