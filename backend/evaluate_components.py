@@ -128,7 +128,7 @@ async def run(args):
                     item['ranking'] = retrieval_metrics(handles, relevance, args.k) if args.mode == 'retrieval' and not whole else None
                     item['context_characters'] = sum(len(r.text) for r in records)
                 if args.live_generation:
-                    from app.workflows import chat
+                    from app.workflows import chat, rubrics
                     from evaluate import grade
                     events = []
                     original_emit = chat.emit
@@ -137,7 +137,7 @@ async def run(args):
                         evidence = {}
                         for record in records:
                             evidence[record.citation] = record.text
-                        answer = await chat._stream_grounded_answer(chat._ASK_SYSTEM, 'Sources:\n'+chat._sources_block(records, None)+'\n\nQuestion: '+case['question'], evidence, question=case['question'])
+                        answer = await chat._stream_grounded_answer(rubrics.ASK_SCOPE, 'Sources:\n'+chat._sources_block(records, None)+'\n\nQuestion: '+case['question'], evidence, question=case['question'])
                     finally:
                         chat.emit = original_emit
                     result = {'answer': answer, 'answer_mode': 'llm' if answer else 'source_excerpts', 'citations': [{'id': r.citation} for r in records]}

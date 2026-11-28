@@ -179,3 +179,22 @@ def test_page_render_cache_evicts_least_recently_used(monkeypatch, tmp_path):
         assert sorted(p.stem for p in tmp_path.glob('*.json')) == ['a', 'c'] and cache.page_cache_bytes() <= 1024**2
     finally:
         app_config.get_settings.cache_clear()
+
+
+def test_answer_key_covers_the_scope_rubrics():
+    from app.workflows import chat, rubrics
+    with open(chat.__file__, 'rb') as source, open(rubrics.__file__, 'rb') as scopes:
+        chat_bytes, rubric_bytes = source.read(), scopes.read()
+    assert chat._CHAT_SOURCE == chat._source_fingerprint(chat_bytes, rubric_bytes)
+    line = rubrics.ASK_SCOPE.encode()
+    assert line in rubric_bytes
+    assert chat._source_fingerprint(chat_bytes, rubric_bytes.replace(line, line + b' Changed.')) != chat._CHAT_SOURCE
+
+
+def test_component_diagnostic_uses_existing_chat_names():
+    import re
+    import evaluate_components
+    from app.workflows import chat, rubrics
+    source = inspect.getsource(evaluate_components)
+    for module, name in re.findall(r'\b(chat|rubrics)\.([A-Za-z_]\w*)', source):
+        assert hasattr({'chat': chat, 'rubrics': rubrics}[module], name), f'{module}.{name}'

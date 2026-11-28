@@ -816,9 +816,16 @@ async def workflow_guard(kind: str, question: str, **hints: str | None) -> dict[
 
 # Module-level rubrics (WP-15); draft and check prompts are versioned in their stage rows too.
 PROMPT_VERSIONS = rubrics.PROMPT_VERSIONS
-# The answer cache key also covers the inline check and overview prompts: any change to this file is a new key (D-08).
-with open(__file__, 'rb') as _source:
-    _CHAT_SOURCE = hashlib.sha256(_source.read()).hexdigest()[:12]
+# The answer cache key also covers the scope and inline prompts: any change to this file or rubrics.py is a new key (D-08).
+def _source_fingerprint(*sources: bytes) -> str:
+    digest = hashlib.sha256()
+    for source in sources:
+        digest.update(source)
+    return digest.hexdigest()[:12]
+
+
+with open(__file__, 'rb') as _source, open(rubrics.__file__, 'rb') as _rubrics:
+    _CHAT_SOURCE = _source_fingerprint(_source.read(), _rubrics.read())
 
 
 def _words(text: str) -> str:

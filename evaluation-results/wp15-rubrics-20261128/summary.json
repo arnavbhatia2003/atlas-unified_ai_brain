@@ -7,7 +7,7 @@
  "gate_rule": "No regression on the verdict set and the development cases offline. One live development rerun reports every category with its first failed stage.",
  "offline": {
   "verdict_set": "All 120 WP-13 verdict-set items: isolated claim-check requests byte-identical to ac5e1b0 (request SHA-256, verdict-offline-current.json vs verdict-offline-base.json); deterministic gate rejects the same 7, 0 differ from the stored WP-13 decisions. The WP-13 measurement (false accepts 11.3%, false rejects 1.7%) therefore still describes the check.",
-  "development_cases": "Full backend suite 956 passed twice, including the frozen guardrail fixtures and the prompt-contract tests (suite-run1.txt, suite-run2.txt). Two backstop fixtures (A35, A36) now echo the new rubric sentences instead of the removed prompt sentences; their intent is unchanged.",
+  "development_cases": "Review round 2: offline replay of every retained development run (replay_claims.py, copied from WP-12; no model calls, cited passages read from the application database). At HEAD and with ac5e1b0 code on the same passages: 643 published claims, 6 pass-to-fail, identical lists (replay-claims.json, replay-claims-base.json). All 6 come from the WP-12 deterministic gate (5 in WP-12 round 1, the spelled count ten in round 2); WP-15 changes no published development claim from pass to fail. Full backend suite also passes (suite files below); backstop fixtures A35 and A36 echo the new rubric sentences with unchanged intent.",
   "new_regressions": "7 tests in backend/tests/test_document_scope.py fail on ac5e1b0 (base-commit-regressions.txt) and pass"
  },
  "live_rerun": {
