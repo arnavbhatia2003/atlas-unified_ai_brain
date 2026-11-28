@@ -379,11 +379,14 @@ def _literal_issue(claim: dict, question: str = '', documents: dict | None = Non
         if not any(t in source or t.casefold() in recorded.casefold() or meta and t in question for t in forms):
             return f'Identifier "{token}" is not in its cited source text (case, separators and leading zeros preserved)'
     arithmetic = ' '.join(m[0] for pattern in (_DIVMOD, _EQUATION, _BARE_COMPARISON) for m in pattern.finditer(text))
-    allowed = ({_number(n) for n in re.findall(_NUM, evidence + ' ' + question + ' ' + arithmetic)}
-               | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', folded) if w in _COUNT_WORDS})
+    stated = evidence + ' ' + question + ' ' + arithmetic
+    allowed = ({_number(n) for n in re.findall(_NUM, stated)}
+               | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', stated.casefold()) if w in _COUNT_WORDS})
     allowed |= {bound for value in allowed if value.denominator != 1 for bound in (math.floor(value), math.ceil(value))}  # A rounded stated value.
-    for n in re.findall(_NUM, text):
-        if _number(n) not in allowed:
+    # Count words two to twelve are numbers too; "zero" and "one" are skipped, because "one" is also a pronoun.
+    words = [w for w in re.findall(r'[a-z]+', text.casefold()) if _COUNT_WORDS.get(w, 0) >= 2]
+    for n in [*re.findall(_NUM, text), *words]:
+        if _number(str(_COUNT_WORDS.get(n, n))) not in allowed:
             return f'Number {n} is not in its cited source text or a recomputed expression'
     for match in _UNIT_AFTER.finditer(text):
         unit = match[1].casefold()
@@ -594,14 +597,19 @@ async def _check_claim_support(claims: list[dict], passages: dict[str, str], que
     if known:
         emit('claim_check_reused','Reused isolated verdicts for unchanged claims and evidence',claims=sorted(known))
     # The real plan for this attempt: page images count only in the calls that carry them (each claim check carries its
-    # own pages); model_group_admitted reports the group's estimated tokens. A remaining correction needs at least its
-    # draft and completeness check. It is reported, not held: holding it would refuse answers that need no correction.
+    # own pages); model_group_admitted reports the group's estimated tokens. A remaining correction holds at least its
+    # draft and completeness check, so these checks cannot spend it. Overview tickets are already reserved.
     planned = len(claims) - len(skipped) + int(coverage is not None)
     left = calls_left()
+    fits = None if left is None or not correction else left - (0 if reserved is not None else planned) >= 2
     emit('turn_plan', 'Model calls planned for this answer attempt after the deterministic gate', claims=len(claims),
          deterministic_rejections=len(recomputed), reused=len(known), model_claim_checks=len(claims)-len(skipped),
          completeness=int(coverage is not None), calls=planned, calls_left=left,
-         correction_minimum=2 if correction else 0, correction_fits=None if left is None or not correction else left - planned >= 2)
+         correction_minimum=2 if correction else 0, correction_fits=fits)
+    if fits is False:
+        reason = 'The remaining model-call budget cannot fit these checks and the reserved correction. No check was sent.'
+        emit('budget_rejected', reason)
+        raise ChatBudgetExceeded(reason)
     if not requests:
         return issues
     emit('claim_check','Checking isolated claim evidence and required facts' if question else 'Checking each claim in isolation')

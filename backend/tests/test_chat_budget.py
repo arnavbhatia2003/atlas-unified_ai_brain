@@ -879,7 +879,8 @@ def test_nvidia_admission_waiting_on_the_ledger_stops_when_its_turn_ends(monkeyp
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('cap,published',[(2,False),(3,True)])
+# A published answer also holds its remaining correction's minimum of 2 calls (WP-12).
+@pytest.mark.parametrize('cap,published',[(2,False),(5,True)])
 def test_nvidia_answer_admits_all_mandatory_reviews_before_any_check(monkeypatch,review_environment,cap,published):
     from langchain_nvidia_ai_endpoints import ChatNVIDIA as SDKChat
     from langchain_core.messages import AIMessage,AIMessageChunk
@@ -1329,7 +1330,8 @@ def test_concurrent_calls_cannot_reuse_one_review_reservation(review_environment
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('allowance,published',[(7,False),(8,True)])
+# 8 calls plus the remaining correction's minimum of 2 (WP-12).
+@pytest.mark.parametrize('allowance,published',[(7,False),(10,True)])
 @pytest.mark.parametrize('provider',['google_genai','nvidia'])
 def test_overview_rewrites_cannot_spend_the_following_checks_allowance(monkeypatch,review_environment,allowance,published,provider):
     async def run():
@@ -1455,7 +1457,7 @@ def test_google_draft_leaves_daily_room_for_required_review(monkeypatch, review_
 
 @pytest.mark.parametrize('case,published', [('turn_cap', False), ('daily_review_model', False), ('overview', False), ('fits', True)])
 def test_draft_reserves_room_for_minimum_answer_review(monkeypatch, review_environment, case, published):
-    overrides = {'chat_max_model_calls': {'turn_cap': 2, 'overview': 3, 'fits': 3}.get(case, 24)}
+    overrides = {'chat_max_model_calls': {'turn_cap': 2, 'overview': 3, 'fits': 5}.get(case, 24)}  # fits: 3 calls and the held correction's 2
     if case == 'daily_review_model':
         overrides.update(chat_fast_model='fast-'+uuid4().hex, gemini_fast_max_rpd=1)
 

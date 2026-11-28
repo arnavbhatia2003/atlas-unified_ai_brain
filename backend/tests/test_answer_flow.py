@@ -147,7 +147,7 @@ def _span(kwargs, definition):
 
 def test_correction_rechecks_only_changed_claims_and_always_reruns_coverage(monkeypatch):
     """Identical claim text and evidence reuse the isolated verdict, including a rejection; coverage reruns."""
-    drafts = [['Charge 1.5 quarts.', 'Use nine containers.'], ['Charge 1.5 quarts.', 'Use four containers.']]
+    drafts = [['Charge 1.5 quarts.', 'Use glass containers.'], ['Charge 1.5 quarts.', 'Use four containers.']]
     checked, events = [], []
     class Answer:
         async def ainvoke(self, messages, **kwargs):
@@ -162,20 +162,20 @@ def test_correction_rechecks_only_changed_claims_and_always_reruns_coverage(monk
                 return SimpleNamespace(content=json.dumps({'requirements': [{'fact': 'Charge', 'evidence': [_span(kwargs, '_RequiredFact')], 'covered': True}]}))
             claim = json.loads(messages[1].content)['claims'][0]
             checked.append(claim['text'])
-            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': 'nine' not in claim['text'], 'reason': 'checked'}]}))
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': 'glass' not in claim['text'], 'reason': 'checked'}]}))
     monkeypatch.setattr(chat, 'get_answer_model', lambda: Answer())
     monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
     monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
     answer = asyncio.run(chat._stream_grounded_answer('', 'How much?', {'p1': 'Charge 1.5 quarts. Use four containers.'}, question='How much?'))
     assert 'four containers' in answer
-    assert checked == ['Charge 1.5 quarts.', 'Use nine containers.', 'coverage', 'Use four containers.', 'coverage']
+    assert checked == ['Charge 1.5 quarts.', 'Use glass containers.', 'coverage', 'Use four containers.', 'coverage']
     assert next(e for e in events if e['step'] == 'claim_check_reused')['claims'] == [0]
 
 
 def test_unchanged_rejected_claim_stays_rejected_without_a_new_check(monkeypatch):
     calls = []
     async def run():
-        claim = {'text': 'Use nine containers.', 'support': [{'citation': 'p1', 'quote': 'Use four containers.'}]}
+        claim = {'text': 'Use glass containers.', 'support': [{'citation': 'p1', 'quote': 'Use four containers.'}]}
         verdicts = {chat._claim_key(claim): (False, 'Value differs')}
         monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: pytest.fail('A known verdict must not be resent'))
         return await chat._check_claim_support([claim], {'p1': 'Use four containers.'}, verdicts=verdicts)
@@ -273,6 +273,8 @@ _PUMP = 'Model PX-0100 runs at 1,450 rpm. Do not exceed 6 bar. Flow enters from 
     ('Model PX-0101 runs at 1,450 rpm.', 'Identifier "PX-0101"'),               # Near-collision identifier.
     ('PX-0100 runs at 1,540 rpm.', 'Number 1,540'),
     ('PX-0100 is limited to 6 psi.', 'Unit "psi"'),
+    ('Do not exceed six bar.', None),                                           # A count word compared by value.
+    ('Do not exceed seven bar.', 'Number seven'),                               # A wrong spelled count.
     ('Flow enters from the right inlet.', 'Direction word "right"'),
 ])
 def test_literal_gate_rules(text, problem):
@@ -357,3 +359,28 @@ def test_turn_plan_counts_the_correction_and_reuses_unchanged_verdicts(monkeypat
     assert plans == [{'deterministic_rejections': 1, 'reused': 0, 'model_claim_checks': 1, 'calls': 2, 'correction_minimum': 2, 'correction_fits': True},
                      {'deterministic_rejections': 0, 'reused': 1, 'model_claim_checks': 1, 'calls': 2, 'correction_minimum': 0, 'correction_fits': None}]
     assert budget.calls_left() is None  # Outside an operation budget there is no turn cap to report.
+
+
+@pytest.mark.parametrize('left,correction,sent', [(3, True, False), (4, True, True), (2, False, True)])
+def test_checks_cannot_spend_the_reserved_correction(monkeypatch, left, correction, sent):
+    """One claim check and completeness need 2 calls; a remaining correction holds 2 more before any check is sent."""
+    checked, events = [], []
+    class Checks:
+        async def ainvoke(self, messages, **kwargs):
+            if kwargs['response_format']['json_schema']['name'] == 'AnswerCoverage':
+                checked.append('coverage')
+                return SimpleNamespace(content=json.dumps({'requirements': [{'fact': 'Speed', 'evidence': [_span(kwargs, '_RequiredFact')], 'covered': True}]}))
+            claim = json.loads(messages[1].content)['claims'][0]
+            checked.append(claim['text'])
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': True, 'reason': 'checked'}]}))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append(step))
+    monkeypatch.setattr(chat, 'calls_left', lambda: left)
+    claim = {'text': 'Model PX-0100 runs at 1,450 rpm.', 'support': [{'citation': 'p1', 'quote': _PUMP}]}
+    run = chat._check_claim_support([claim], {'p1': _PUMP}, 'What speed?', correction=correction)
+    if sent:
+        assert asyncio.run(run) == [] and checked
+    else:
+        with pytest.raises(chat.ChatBudgetExceeded, match='reserved correction'):
+            asyncio.run(run)
+        assert checked == [] and 'budget_rejected' in events
