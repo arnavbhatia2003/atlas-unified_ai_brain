@@ -149,7 +149,8 @@
           "nwsm_p72": "7/11 fields, 0/8 cells",
           "median_s": 1.9
         }
-      }
+      },
+      "status": "provisional: 2 of the 6 planned pages; the user accepted the shortfall on 28 November"
     }
   },
   "classifier": {
@@ -236,5 +237,13 @@
       "remaining_misses": "MSP430 p2: 3 package/IO cells"
     },
     "result": "table gate passes; typed-scan gate still fails"
+  },
+  "user_decision": {
+    "date_local": "2026-11-28",
+    "source": "parent session notification",
+    "continue_to_wp09": true,
+    "typed_scan_default": "two-pass Parse, then OCR v2; optional Docling only while the user has the Codespace running, and its reading is preferred for typed-scan pages",
+    "typed_scan_pages": "source_kind ocr with the visible warning 'machine-read text, check the page image'; always visual auto-attach; WP-09 step 4 on digit disagreement",
+    "handwriting": "provisional (2 pages); non-public documents stay visual-only because Gemini whole-document use is not approved"
   }
 }
