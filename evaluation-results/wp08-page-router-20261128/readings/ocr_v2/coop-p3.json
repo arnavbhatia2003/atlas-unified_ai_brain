@@ -1,0 +1,14 @@
+{
+ "reader": "ocr_v2",
+ "page": "coop-p3",
+ "utc": "2026-11-28T06:43:44+00:00",
+ "status": 200,
+ "seconds": 0.87,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 0.87
+  }
+ ],
+ "text": "is\na\nb\nencircled.\nstates.\nESSON NS PORM   151 12-76)\nobserved.\nnot occur.\nimportant.\nencircled.\nstates.\nobserved."
+}

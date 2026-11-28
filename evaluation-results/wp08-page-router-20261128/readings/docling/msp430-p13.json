@@ -1,0 +1,140 @@
+{
+ "reader": "docling",
+ "page": "msp430-p13",
+ "utc": "2026-11-28T07:05:21+00:00",
+ "status": 200,
+ "text": "www.ti.com\nMSP430G2x53 MSP430G2x13\nSLAS735J -APRIL 2011-REVISED MAY 2013\nMemory Organization\nTable 8. Memory Organization\nBootstrap Loader (BSL)\nThe MSP430 BSL enables users to program the flash memory or RAM using a UART serial interface. Access to the MSP430 memory via the BSL is protected by user-defined password. For complete description of the features of the BSL and its implementation, see the MSP430 Programming Via the Bootstrap Loader User's Guide (SLAU319).\nTable 9. BSL Function Pins\nFlash Memory\nThe flash memory can be programmed via the Spy-Bi-Wire/JTAG port or in-system by the CPU. The CPU can perform single-byte and single-word writes to the flash memory. Features of the flash memory include:\nFlash memory has n segments of main memory and four segments of information memory (A to D) of 64 bytes each. Each segment in main memory is 512 bytes in size.\nSegments 0 to n may be erased in one step, or each segment may be individually erased.\nSegments A to D can be erased individually or as a group with segments 0 to n. Segments A to D are also called information memory .\nSegment A contains calibration data. After reset segment A is protected against programming and erasing. It can be unlocked but care should be taken not to erase this segment if the device-specific calibration data is required.\nCopyright © 2011-2013, Texas Instruments Incorporated\nSubmit Documentation Feedback\n13\nUnlabelled [column 1]: Memory | Unlabelled [column 2]: Size | MSP430G2153: 1kB | MSP430G2253 MSP430G2213: 2kB | MSP430G2353 MSP430G2313: 4kB | MSP430G2453 MSP430G2413: 8kB | MSP430G2553 MSP430G2513: 16kB\nUnlabelled [column 1]: Main: interrupt vector | Unlabelled [column 2]: Flash | MSP430G2153: 0xFFFF to 0xFFC0 | MSP430G2253 MSP430G2213: 0xFFFF to 0xFFC0 | MSP430G2353 MSP430G2313: 0xFFFF to 0xFFC0 | MSP430G2453 MSP430G2413: 0xFFFF to 0xFFC0 | MSP430G2553 MSP430G2513: 0xFFFF to 0xFFC0\nUnlabelled [column 1]: Main: code memory | Unlabelled [column 2]: Flash | MSP430G2153: 0xFFFF to 0xFC00 | MSP430G2253 MSP430G2213: 0xFFFF to 0xF800 | MSP430G2353 MSP430G2313: 0xFFFF to 0xF000 | MSP430G2453 MSP430G2413: 0xFFFF to 0xE000 | MSP430G2553 MSP430G2513: 0xFFFF to 0xC000\nUnlabelled [column 1]: Information memory | Unlabelled [column 2]: Size | MSP430G2153: 256 Byte | MSP430G2253 MSP430G2213: 256 Byte | MSP430G2353 MSP430G2313: 256 Byte | MSP430G2453 MSP430G2413: 256 Byte | MSP430G2553 MSP430G2513: 256 Byte\nUnlabelled [column 1]: RAM | Unlabelled [column 2]: Size | MSP430G2153: 256 Byte | MSP430G2253 MSP430G2213: 256 Byte | MSP430G2353 MSP430G2313: 256 Byte | MSP430G2453 MSP430G2413: 512 Byte | MSP430G2553 MSP430G2513: 512 Byte\nUnlabelled [column 1]:  | Unlabelled [column 2]:  | MSP430G2153: 0x02FF to 0x0200 | MSP430G2253 MSP430G2213: 0x02FF to 0x0200 | MSP430G2353 MSP430G2313: 0x02FF to 0x0200 | MSP430G2453 MSP430G2413: 0x03FF to 0x0200 | MSP430G2553 MSP430G2513: 0x03FF to 0x0200\nUnlabelled [column 1]: Peripherals | Unlabelled [column 2]: 16-bit 8-bit | MSP430G2153: 01FFh to 0100h 0FFh to 010h | MSP430G2253 MSP430G2213: 01FFh to 0100h 0FFh to 010h | MSP430G2353 MSP430G2313: 01FFh to 0100h 0FFh to 010h | MSP430G2453 MSP430G2413: 01FFh to 0100h 0FFh to 010h | MSP430G2553 MSP430G2513: 01FFh to 0100h 0FFh to 010h\nUnlabelled [column 1]: Memory | Unlabelled [column 2]: Size | MSP430G2153: 1kB | MSP430G2253 MSP430G2213: 2kB | MSP430G2353 MSP430G2313: 4kB | MSP430G2453 MSP430G2413: 8kB | MSP430G2553 MSP430G2513: 16kB\nUnlabelled [column 1]: Main: interrupt vector | Unlabelled [column 2]: Flash | MSP430G2153: 0xFFFF to 0xFFC0 | MSP430G2253 MSP430G2213: 0xFFFF to 0xFFC0 | MSP430G2353 MSP430G2313: 0xFFFF to 0xFFC0 | MSP430G2453 MSP430G2413: 0xFFFF to 0xFFC0 | MSP430G2553 MSP430G2513: 0xFFFF to 0xFFC0\nUnlabelled [column 1]: Main: code memory | Unlabelled [column 2]: Flash | MSP430G2153: 0xFFFF to 0xFC00 | MSP430G2253 MSP430G2213: 0xFFFF to 0xF800 | MSP430G2353 MSP430G2313: 0xFFFF to 0xF000 | MSP430G2453 MSP430G2413: 0xFFFF to 0xE000 | MSP430G2553 MSP430G2513: 0xFFFF to 0xC000\nUnlabelled [column 1]: Information memory | Unlabelled [column 2]: Size | MSP430G2153: 256 Byte | MSP430G2253 MSP430G2213: 256 Byte | MSP430G2353 MSP430G2313: 256 Byte | MSP430G2453 MSP430G2413: 256 Byte | MSP430G2553 MSP430G2513: 256 Byte\nUnlabelled [column 1]: RAM | Unlabelled [column 2]: Size | MSP430G2153: 256 Byte | MSP430G2253 MSP430G2213: 256 Byte | MSP430G2353 MSP430G2313: 256 Byte | MSP430G2453 MSP430G2413: 512 Byte | MSP430G2553 MSP430G2513: 512 Byte\nUnlabelled [column 1]:  | Unlabelled [column 2]:  | MSP430G2153: 0x02FF to 0x0200 | MSP430G2253 MSP430G2213: 0x02FF to 0x0200 | MSP430G2353 MSP430G2313: 0x02FF to 0x0200 | MSP430G2453 MSP430G2413: 0x03FF to 0x0200 | MSP430G2553 MSP430G2513: 0x03FF to 0x0200\nUnlabelled [column 1]: Peripherals | Unlabelled [column 2]: 16-bit 8-bit | MSP430G2153: 01FFh to 0100h 0FFh to 010h | MSP430G2253 MSP430G2213: 01FFh to 0100h 0FFh to 010h | MSP430G2353 MSP430G2313: 01FFh to 0100h 0FFh to 010h | MSP430G2453 MSP430G2413: 01FFh to 0100h 0FFh to 010h | MSP430G2553 MSP430G2513: 01FFh to 0100h 0FFh to 010h\nBSL FUNCTION: Data transmit | 20-PIN PW PACKAGE 20-PIN N PACKAGE: 3 - P1.1 | 28-PIN PACKAGE PW: 3 - P1.1 | 32-PIN PACKAGE RHB: 1 - P1.1\nBSL FUNCTION: Data receive | 20-PIN PW PACKAGE 20-PIN N PACKAGE: 7 - P1.5 | 28-PIN PACKAGE PW: 7 - P1.5 | 32-PIN PACKAGE RHB: 5 - P1.5\nBSL FUNCTION: Data transmit | 20-PIN PW PACKAGE 20-PIN N PACKAGE: 3 - P1.1 | 28-PIN PACKAGE PW: 3 - P1.1 | 32-PIN PACKAGE RHB: 1 - P1.1\nBSL FUNCTION: Data receive | 20-PIN PW PACKAGE 20-PIN N PACKAGE: 7 - P1.5 | 28-PIN PACKAGE PW: 7 - P1.5 | 32-PIN PACKAGE RHB: 5 - P1.5",
+ "tables": [
+  [
+   [
+    "",
+    "",
+    "MSP430G2153",
+    "MSP430G2253 MSP430G2213",
+    "MSP430G2353 MSP430G2313",
+    "MSP430G2453 MSP430G2413",
+    "MSP430G2553 MSP430G2513"
+   ],
+   [
+    "",
+    "",
+    "1kB",
+    "2kB",
+    "4kB",
+    "8kB",
+    "16kB"
+   ],
+   [
+    "",
+    "",
+    "0xFFFF to 0xFFC0",
+    "0xFFFF to 0xFFC0",
+    "0xFFFF to 0xFFC0",
+    "0xFFFF to 0xFFC0",
+    "0xFFFF to 0xFFC0"
+   ],
+   [
+    "",
+    "",
+    "0xFFFF to 0xFC00",
+    "0xFFFF to 0xF800",
+    "0xFFFF to 0xF000",
+    "0xFFFF to 0xE000",
+    "0xFFFF to 0xC000"
+   ],
+   [
+    "",
+    "",
+    "256 Byte",
+    "256 Byte",
+    "256 Byte",
+    "256 Byte",
+    "256 Byte"
+   ],
+   [
+    "",
+    "",
+    "256 Byte",
+    "256 Byte",
+    "256 Byte",
+    "512 Byte",
+    "512 Byte"
+   ],
+   [
+    "",
+    "",
+    "0x02FF to 0x0200",
+    "0x02FF to 0x0200",
+    "0x02FF to 0x0200",
+    "0x03FF to 0x0200",
+    "0x03FF to 0x0200"
+   ],
+   [
+    "",
+    "",
+    "01FFh to 0100h 0FFh to 010h",
+    "01FFh to 0100h 0FFh to 010h",
+    "01FFh to 0100h 0FFh to 010h",
+    "01FFh to 0100h 0FFh to 010h",
+    "01FFh to 0100h 0FFh to 010h"
+   ]
+  ],
+  [
+   [
+    "BSL FUNCTION",
+    "20-PIN PW PACKAGE 20-PIN N PACKAGE",
+    "28-PIN PACKAGE PW",
+    "32-PIN PACKAGE RHB"
+   ],
+   [
+    "Data transmit",
+    "3 - P1.1",
+    "3 - P1.1",
+    "1 - P1.1"
+   ],
+   [
+    "Data receive",
+    "7 - P1.5",
+    "7 - P1.5",
+    "5 - P1.5"
+   ]
+  ]
+ ],
+ "seconds": 10.2,
+ "batch_seconds": 102.2,
+ "job_seconds": 50.639,
+ "peak_rss_mib": 2045.8,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 3: extracted text omitted or changed native tokens",
+  "Page 4: extracted text omitted or changed native tokens",
+  "Page 5: extracted text omitted or changed native tokens",
+  "Page 6: extracted text omitted or changed native tokens",
+  "Page 7: extracted text omitted or changed native tokens",
+  "Page 8: extracted text omitted or changed native tokens",
+  "Page 9: extracted text omitted or changed native tokens",
+  "Page 10: extracted text omitted or changed native tokens",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

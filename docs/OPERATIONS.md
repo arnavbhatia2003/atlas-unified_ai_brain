@@ -484,6 +484,16 @@ The job shows `waiting_remote_parser` while the Codespace works. Atlas sends the
 
 If gh is missing, the Codespace is stopped or a check fails, the document is marked failed with the reason. The original and native passages stay saved; the job keeps its input for explicit retry. Restart recovery reruns the whole document. The remote job's own 900-second limit still bounds a run that Atlas abandoned, and its lock rejects a second job until then. The upload deadline (CHAT_TIMEOUT_SECONDS, default 360) covers the remote wait.
 
+### Extractor settings measured in WP-08 (28 November 2026)
+
+These are bake-off settings, not an upload integration. WP-09 integrates the extractors.
+- Page image: pdfium at 150 dpi, long side at most 2,200 px, PNG. Only the PDF /Rotate is applied.
+- Parse (`nvidia/nemotron-3.5-parse`): one PNG per multipart request to `https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-parse/parse` with options `{"decoding": {"max_output_tokens": 9000}}`. It returns text with layout tags and tables as LaTeX `tabular`. It took 1.2–4.2 s per page.
+- OCR v2 (`nvidia/nemotron-ocr-v2`): a JPEG data URL under 170,000 base64 characters, posted as JSON to `https://ai.api.nvidia.com/v1/cv/nvidia/nemotron-ocr-v2`. It returns lines without table rows, in 0.6–1.7 s.
+- Hydrogen: an 8,192-token output budget was used up by thinking on one dense form page, which returned no text. 32,768 tokens read it in 173 s.
+- Docling in the Codespace through `remote_parser.parse_remote`: 10-page jobs took about 10–12 s per page, with peaks of 2.0–2.2 GiB RSS. A 10-page job holding FMH-1's oversized pages (2,532 × 3,269 pt) hit memory_limit. Those pages then failed in 2-page jobs, and in 1-page jobs with "Requested page previews are missing or duplicated". Split such documents before a Docling run.
+- The run used one Codespace start of 17.7 minutes. The Codespace was stopped afterwards.
+
 ## Remote parsing within a free allowance
 
 After a Codespace restart, reopen it from https://github.com/codespaces and use Terminal → New Terminal. Workspace files under /workspaces remain available, but a one-off docling_job.py or compare_parsing.py command does not resume automatically. Inspect its existing manifest.json, validation.json and worker.log first. An absent final manifest means completion is unconfirmed. Keep the old directory and use a fresh output directory for a deliberate new run. Do not restart the nine-job speed comparison until source fidelity has been reviewed.

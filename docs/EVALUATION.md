@@ -161,6 +161,16 @@ Handwriting transport (25 November): compare page-image variants on development 
 
 Development rerun (25 November, `evaluation-results/remaining-fixes-20261125/part4/`): 1 of 10 rerun development cases passed, with 1 critical error, 2 omissions and 6 false abstentions (AUDIT.md). A transcription-probe gain did not carry over to answers, so measure handwriting by answer runs, not probes alone. A failed answer contract keeps only its error type in run events, so a plain ValueError cannot be attributed to a stage. Grade it as "answer contract, cause unknown". Note which fallback ran and in which role.
 
+## Extraction page set — 28 November 2026 (WP-08)
+
+The page set is development data in `evaluation-results/wp08-page-router-20261128/gold.json`. The implementing agent typed its gold from rendered page images. There is no second labeller. It has 36 pages: 10 typed scans, 12 table pages, 6 figure pages, 6 pages with an existing OCR layer, 1 blank page and the handwritten coop p2. NWSM p72 is a figure page that is also scored as handwriting. The plan asked for 6 handwriting pages; only these 2 were obtained (gold.json says why).
+- Each page records its PDF SHA-256, page number, render settings, rendered-image SHA-256, native signals and expected class (`pageset.json`).
+- Field accuracy: the gold string appears in the reading after whitespace removal, case folding and markup cleanup (Parse layout tags, LaTeX, Markdown, HTML, dash, quote and degree variants). Character error rate is the best-substring edit distance over the gold length. Numeric fidelity is field accuracy on fields that contain a digit.
+- Table cells are (row key, column key, value). A cell counts when a table in the reading has a column whose first three rows contain the column key, and a row that starts with the row key and holds the value in that column. Any matching row counts. Text without table rows scores 0 cells.
+- coop p2 keeps the retained 32-field scorer (`remaining-fixes-20261125/ocr/score.py`).
+- Readers get the page as pdfium renders it (150 dpi, long side at most 2,200 px). Only the PDF /Rotate is applied. Super VL also gets the app's two turned copies. Every attempt is in `calls.json`, and every reading is kept per page and reader.
+- `bakeoff.py score` recomputes `scores.json` offline. Never edit gold to pass a reader; add a page instead.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

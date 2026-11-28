@@ -1,0 +1,68 @@
+{
+ "reader": "docling",
+ "page": "nwsm-p26",
+ "utc": "2026-11-28T07:05:21+00:00",
+ "status": 200,
+ "text": "NWSM 10-1315 JULY 31, 2023\nChoose the category that offers protection against the coldest condition possible for the site.  Make an initial charge of 1.0 quart of propylene glycol if the coldest the site could get is 15ºF.\nSubsequent Charges:  When visual inspection of display shows the bucket, level has reached 3.5 inches, add the specified amount of propylene glycol; for example, the coldest category sites (- 30ºF) require two quarts be added.  Always add the same amount as the initial charge.  If you had not serviced the bucket at either 3.5 inches or 7.0 inches or 10.5 inches and now notice the bucket holds 11 inches, take action to drain the bucket.  Recharge the empty bucket with at least two quarts of propylene to ensure the first 3.5 inches of precipitation (liquid equivalent) has 50% concentration.  To prevent the bucket contents from ever freezing, add propylene glycol per the schedule in the above table at 3.5, 7.0, 10.5, and 14.0 inches.\nTable A-3.  Propylene Glycol Schedule for Extreme Cold Sites\nNote:  Two quarts of propylene glycol increase height of liquid by just one inch.\nAdd a half a quart of oil after the initial charge of propylene glycol.  For sites more prone to evaporation, including tropical sites and sites with windy conditions with low relative humidity, ensure a film of oil is visible after draining water/propylene glycol mixture.  Use NWS supplies, only.\nFurther Consideration\nh low relative humidity, ensure a film of oil is visible after draining water/propylene glycol mixture.  Use NWS supplies, only.\nFurther Considerations: If bucket is emptied of all contents, then charge with one half quart of oil.  You do not need more than ¼ inch surface oil layer in the Fischer Porter's 14-inch diameter bucket.  Snowfall and high-rate rainfall events can lead to a layer of snow, ice, or fresh rainwater that rests on top of the oil layer. For these events stir the bucket with a mixing stick.  This will prevent freezing and possible equipment damage.\nMake no adjustments to gauge after propylene glycol and/or oil has been added.\nDocument the date and hour each time the bucket was charged with propylene glycol and/or oil.  For legacy gauges mark the paper tape with a brief note (i.e., added propylene glycol and/or oil at 2PM March 16, 2010).  Make an entry to the FPR Log Sheet, according to Section 1.3.10, and Figure A-11.\nA-20\nColdest Temperature: 1.0 quart | Initial charge and subsequent charges of food grade propylene glycol (PG). When display reaches 3.5-inches, 7.0-inches, 10.5-inches, or 14.0-inches, add this amount of PG.: 25% | To Maintain this Concentration: + 15º F\nColdest Temperature: 1.5 quarts | Initial charge and subsequent charges of food grade propylene glycol (PG). When display reaches 3.5-inches, 7.0-inches, 10.5-inches, or 14.0-inches, add this amount of PG.: 35% | To Maintain this Concentration: 0º F\nColdest Temperature: 2.0 quarts | Initial charge and subsequent charges of food grade propylene glycol (PG). When display reaches 3.5-inches, 7.0-inches, 10.5-inches, or 14.0-inches, add this amount of PG.: 50% | To Maintain this Concentration: - 30º F\nColdest Temperature: 1.0 quart | Initial charge and subsequent charges of food grade propylene glycol (PG). When display reaches 3.5-inches, 7.0-inches, 10.5-inches, or 14.0-inches, add this amount of PG.: 25% | To Maintain this Concentration: + 15º F\nColdest Temperature: 1.5 quarts | Initial charge and subsequent charges of food grade propylene glycol (PG). When display reaches 3.5-inches, 7.0-inches, 10.5-inches, or 14.0-inches, add this amount of PG.: 35% | To Maintain this Concentration: 0º F\nColdest Temperature: 2.0 quarts | Initial charge and subsequent charges of food grade propylene glycol (PG). When display reaches 3.5-inches, 7.0-inches, 10.5-inches, or 14.0-inches, add this amount of PG.: 50% | To Maintain this Concentration: - 30º F",
+ "tables": [
+  [
+   [
+    "Coldest Temperature",
+    "Initial charge and subsequent charges of food grade propylene glycol (PG). When display reaches 3.5-inches, 7.0-inches, 10.5-inches, or 14.0-inches, add this amount of PG.",
+    "To Maintain this Concentration"
+   ],
+   [
+    "1.0 quart",
+    "25%",
+    "+ 15º F"
+   ],
+   [
+    "1.5 quarts",
+    "35%",
+    "0º F"
+   ],
+   [
+    "2.0 quarts",
+    "50%",
+    "- 30º F"
+   ]
+  ]
+ ],
+ "seconds": 10.2,
+ "batch_seconds": 102.2,
+ "job_seconds": 50.639,
+ "peak_rss_mib": 2045.8,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 3: extracted text omitted or changed native tokens",
+  "Page 4: extracted text omitted or changed native tokens",
+  "Page 5: extracted text omitted or changed native tokens",
+  "Page 6: extracted text omitted or changed native tokens",
+  "Page 7: extracted text omitted or changed native tokens",
+  "Page 8: extracted text omitted or changed native tokens",
+  "Page 9: extracted text omitted or changed native tokens",
+  "Page 10: extracted text omitted or changed native tokens",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

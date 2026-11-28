@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "nwsm-p72",
+ "utc": "2026-11-28T06:41:12+00:00",
+ "status": 200,
+ "seconds": 2.18,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 2.18
+  }
+ ],
+ "text": "<x_0.6201><y_0.0563>**NWSM 10-1315 JULY 31, 2023**<x_0.8848><y_0.0719><class_Page-header>\n\n<x_0.2432><y_0.8766>Figure B-2. WS Form B-91 – Official Record of Observations (Monthly)<x_0.7539><y_0.893><class_Caption>\n\n<x_0.4785><y_0.9117>B-10<x_0.5176><y_0.9258><class_Page-footer>\n\n<x_0.1279><y_0.1062>\\begin{tabular}{cccccccccccccccc}\n**STATE** & **STATION (Climatological) Your Station** & \\multicolumn{4}{c}{**(River Station, if different)**} & **MONTH Sample** & **20 - 02** & & & & & & & & & \\\\\n**STATE** & **Your State** & \\multicolumn{2}{c}{} & \\multicolumn{2}{c}{**COUNTY Your Country**} & **RIVER** & **Your River** & & & & & & & & & \\\\\n**TIME (local) OF OBSERVATION** & **TIVE OF RIVER GAGE Wire-weight** & **TIME GP** & **TEMP** & **PRECIPITATION GP** & **STANDARD TIME IN USE E** & & & & & & & & & & & \\\\\n & **TYPE OF RIVER GAGE Wire-weight** & & **ELEVATION OF RIVER GAGE ZERO 836.37 rl** & **FLOOD STAGE B Ft** & **NORMAL POOL STAGE Ft** & & & & & & & & & & & \\\\\n & **TEMPERATURE F.** & & & & & & & & & & & & & & & \\\\\n & & & & & & & & & & & & & & & & \\\\\n1 & 95 & 61 & 81 .01 & & & & & & & & & & & & & \\\\\n2 & 101 & 57 & 86 & .01 & & & & & & & & & & & & \\\\\n3 & 97 & 67 & 82 & 2.03 & & & & & & & & & & & & \\\\\n4 & 100 & 71 & 87 & 0 & & & & & & & & & & & & \\\\\n5 & 88 & 63 & 73 & .08 & & & & & & & & & & & & \\\\\n6 & 84 & 59 & 75 & 0 & & & & & & & & & & & & \\\\\n7 & 81 & 49 & 72 & .06 & & & & & & & & & & & & \\\\\n8 & 79 & 53 & 71 & .27 & & & & & & & & & BP & 4.76 & Feb. 4 Crest 10.31 5 AM & \\\\\n9 & 71 & 47 & 54 & 0 & & & & & & & & & & 3.74 & FM Max 57 & \\\\\n10 & 69 & 38 & 60 & 0 & & & & & & & & & & 3.66 & F & \\\\\n11 & 63 & 34 & 55 & 0 & & & & & & & & & & 3.50 & F & Strong Winds and Severe\\\\\n12 & 58 & 46 & 54 & T & & & & & & & & & & 3.42 & F & Thunderstorms at 6:30 AM\\\\\n13 & 63 & 50 & 57 & .07 & & & & & & & & & & 3.42 & U & on the 5th\\\\\n14 & 59 & 45 & 53 & .22 & & & & & & & & & TP & 3.50 & R & \\\\\n15 & 54 & 43 & 45 & .15 & & & & & & & & & & 3.85 & R & \\\\\n16 & 49 & 26 & 32 & 0 & & & & & & & & & & 3.91 & R & \\\\\n17 & 34 & 15 & 19 & T & T & & & & & & & & & 3.83 & F & Ice in River 3 to 5 inches\\\\\n18 & 23 & 0 & 5 & T & T & T & & & & & & & & 3.76 & F & Thick from 19th to 24th\\\\\n19 & 8 & -9 & -5 & 0 & & T & & & & & & & & B & 3.74 & F\\\\\n20 & -4 & -18 & -8 & 0 & & T & & & & & & & & B & 3.72 & F\\\\\n21 & 0 & -10 & 0 & 0 & & T & & & & & & & & B & 3.68 & F\\\\\n22 & 19 & 0 & 11 & 0 & & T & 12345678910.1 & & & & & & & B & 4.05 & F\\\\\n23 & 28 & 11 & 25 & .66 & 7.5 & 7 & & & & & & & & G & 4.75 & R\\\\\n24 & 32 & 22 & 30 & 45 & 4.8 & 10 & & & & & & & & G & 4.92 & R\\\\\n25 & 44 & 27 & 41 & 0 & & B & & & & & & & & G & 5.86 & R\\\\\n26 & 47 & 26 & 43 & .03 & 0.3 & 6 & & & & & & & & & 5.25 & R\\\\\n27 & 53 & 34 & 46 & 0 & & 3 & & & & & & & & 7.32 & F & \\\\\n28 & 58 & 38 & 52 & 0 & & T & & & & & & & & E & 4.17 & R\\\\\n29 & 52 & 33 & 35 & .02 & & 0 & & & & & & & & 4.17 & F & PM Max 37\\\\\n30 & 49 & 28 & 43 & .12 & & & & & & & & & & 4.17 & S & \\\\\n31 & 57 & 42 & 51 & 0 & & & & & & & & & & 4.03 & F & \\\\\n\\end{tabular}<x_0.8799><y_0.8336><class_Table>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 1595
+ }
+}

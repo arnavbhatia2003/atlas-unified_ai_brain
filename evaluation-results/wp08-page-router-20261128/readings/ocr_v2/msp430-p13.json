@@ -1,0 +1,14 @@
+{
+ "reader": "ocr_v2",
+ "page": "msp430-p13",
+ "utc": "2026-11-28T06:44:26+00:00",
+ "status": 200,
+ "seconds": 0.91,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 0.91
+  }
+ ],
+ "text": "MSP430G2x53 MSP430G2x13\nTEXAS\nINSTRUMENTS\nwww.ti.com\nSLAS735J-AARIL 2011-REVIIEDD AY  011\nMemory Organization\nTable 8. Memory Organization\nMSP430G2153\nMSP430G2213\nMSP430G2253\nMSP430G2313\nMSP430G2353\nMSP430G2453\nMSP430G2413\nMSP430G2553\nMSP430G2513\nMemory\nSize\n1kB\n2kB\n4kB\n8kB\n16kB\nMain: interrupt vector\nFlash\nOxFFFF to 0xFFC0\n0xFFFF to 0xFFC0\nOxFFFF to 0xFFC0\nOxFFFF to 0xFFC0\n0xFFFF to 0xFFC0\nMain: code memory\nFlash\n0xFFFF to 0xFC00\nOxFFFF to 0xF800\nOxFFFF to 0xF000\nOxFFFF to 0xE000\n0xFFFF to OxC000\nInformation memory\nSize\n256 Byte\n256 Byte\n256 Byte\n256 Byte\n256 Byte\nFlash\n010FFh to 01000h\n010FFh to 01000h\n010FFh to 01000h\n010FFh to 01000h\n010FFh to 01000h\nRAM\nSize\n256 Byte\n256 Byte\n256 Byte\n512 Byte\n512 Byte\n0x02FF to 0x0200\n0x02FF to 0x0200\n0x02FF to 0x0200\n0x03FF to 0x0200\n0x03FF to 0x0200\nPeripherals\n16-bit\n01FFh to 0100h\n01FFh to 0100h\n01FFh to 0100h\n01FFh to 0100h\n01FFh to 0100h\n8-bit\n0FFh to 010h\nOFFh to 010h\nOFFh to 010h\nOFFh to 010h\nOFFh to 010h\n8-bit SFR\nOFh to 00h\nOFh to 00h\nOFh to 00h\nOFh to 00h\nOFh to 00h\nBootstrap Loader (BSL)\nThe MSP430 BSL enables users to program the flash memory or RAM using a UART serial interface. Access to the MSP430 memory via the BSL is protected by user-defined password. For complete description of the features of the BSL and its implementation, see the MSP430 Programming Via the Bootstrap Loader Users Guide (SLAU319).\nTable 9. BSL Function Pins\nBSL FUNCTION\n20-PIN PW PACKAGE 20-PIN N PACKAGE\n28-PIN PACKAGE PW\n32-PIN PACKAGE RHB\nData transmit\n3-P1.1\n3-P1.1\n1-P1.1\nData receive\n7-P1.5\n7-P1.5\n5-P115\nFlash Memory\nThe flash memory can be programmed via the Spy-Bi-Wire/JTAG port or in-system by the CPU. The CPU can perform single-byte and single-word writes to the flash memory. Features of the flash memory include: Flash memory has n segments of main memory and four segments of information memory (A to D) oo\n64 bytes each. Each segment in main memory is 512 bytes in size.\nSegments 0 to n may be erased in one step, or each segment may be individually erased.\nSegments A to D can be erased individually or as a group with segments 0 to n. Segments A to D are alao\ncalled information memory.\nSegment A contains calibration data. After reset segment A is protected against programming and erasing  Tt\ncan be unlocked but care should be taken not to erase this segment if the device-specific calibration data iss\nif\nrequired.\nCopyright © 2011-2013. Texas Instruments Incorporated\nSubmit Documentation Feedback\n13"
+}

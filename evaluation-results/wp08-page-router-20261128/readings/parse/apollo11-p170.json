@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "apollo11-p170",
+ "utc": "2026-11-28T06:39:28+00:00",
+ "status": 200,
+ "seconds": 1.22,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.22
+  }
+ ],
+ "text": "<x_0.0166><y_0.0375>CSM/LM TYPICAL LANDMARK TRACKING PROFILE\n2 DEG PITCH DOWN FROM LOCAL HORIZONTAL BEGIN 0.3 DEG/SEC PITCH DOWN AT AOS.\n24.5°\nMARK NO. 2 MARK NO. 3 MARK NO. 4\nNO. 1\n22°\nMARK NO. 5 LOS\n17°\n16°\n47°\nAOS\nT1 GET AT 0° ELEVATION\n35°\nT2 GET AT 35° ELEVATION\nHORIZON\nLANDMARK\nΔT, = 300 SEC\nΔT2 = 40 SEC\nΔT3 = 25 SEC\nΔT4 = 25 SEC\nAOS to LOS = 3 MI\nRADIUS OF MOON\nCENTER OF MOON<x_0.918><y_0.8094><class_Picture>\n\n<x_0.4717><y_0.8414>**3-64a**<x_0.5098><y_0.8586><class_Text>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 221
+ }
+}

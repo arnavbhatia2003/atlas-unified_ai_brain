@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "apollo11-p120",
+ "utc": "2026-11-28T06:42:05+00:00",
+ "status": 200,
+ "seconds": 1.19,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.19
+  }
+ ],
+ "text": "<x_0.0801><y_0.0><chart type=\"lollipop\">\ntitle: FLIGHT PLAN\nbind: MCC-H ;  ; y\n\n| MISSION | EDITION | DATE | TIME | DAY/REV | PAGE |\n| --- | --- | --- | --- | --- | --- |\n| APOLLO 11 | FINAL | JULY 1, 1969 | 39:00 - 41:00 | 2/TLC | 3-26 |\n</chart><x_0.918><y_0.8789><class_Chart>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 106
+ }
+}

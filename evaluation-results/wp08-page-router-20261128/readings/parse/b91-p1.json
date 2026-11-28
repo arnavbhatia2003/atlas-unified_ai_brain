@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "b91-p1",
+ "utc": "2026-11-28T06:40:19+00:00",
+ "status": 200,
+ "seconds": 1.29,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.29
+  }
+ ],
+ "text": "<x_0.0254><y_0.0328>\\begin{tabular}{cccccccccccccccc}\n**STATE** & \\multicolumn{2}{c}{**COUNTY**} & \\multicolumn{3}{c}{**RIVER**} & \\multicolumn{5}{c}{} & \\\\\n**TIME (local) OF OBSERVATION RIVER** & **TEMP. PRECIPITATION** & \\multicolumn{2}{c}{\\multirow{2}{*}{**FLOOD STAGE Ft.**}} & \\multicolumn{2}{c}{} & **NORMAL POOL STAGE** & & & & & & & \\\\\n**TYPE OF RIVER GAGE** & & **ELEVATION OF RIVER GAGE ZERO Ft.** & & **FLOOD STAGE Ft.** & & & & & & & & & **RECORD OF RIVER AND CLIMATOLOGICAL OBSERVATIONS** & \\\\\n & & & & & & & & & & & & & \\\\\n\\end{tabular}<x_0.9609><y_0.9586><class_Table>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 203
+ }
+}

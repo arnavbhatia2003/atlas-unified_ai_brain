@@ -19,6 +19,24 @@ The user's 2 November direction keeps Docling available where extraction is need
 | Reusable OCR/layout/table cells are needed for retrieval or a text-only model. | Run remote Docling, retain original pages and validate extracted values/structure. | Uploads send scanned pages to the configured Codespace (below). Live OCR quality and the direct-PDF comparison remain T10. |
 | Neither available visual input nor validated extraction establishes the facts. | Return incomplete evidence or an unavailable-processing outcome. | Do not silently substitute text-only inference, invent OCR repairs or infer arrow direction from isolated labels. |
 
+Parsing decision, WP-08 (28 November 2026). Native parsing stores a class and its signals for every page in `raw.page_classes`. The signals are characters, bad-glyph and digit ratios, image count and largest image coverage, path count, text objects, invisible text objects and /Rotate. The classes are:
+- `ocr_layer`: a full-page image under mostly invisible text;
+- `scanned`: a full-page image with under 20 characters;
+- `blank`: no text, no image and at most 20 paths;
+- `native_figures`: at least 15% image coverage, or no text with drawings;
+- `table_heavy`: 80 or more paths;
+- otherwise `native_text`.
+
+Blank pages go to `raw.blank_pages`. They are skipped, named in a warning and no longer counted as unreadable. Native signals cannot tell handwriting from typed scans, because both use the same 1-bit full-page images. Content turned inside an upright scan has no rotation signal. The classifier matched 34 of 36 labelled pages.
+
+The bake-off measured readers on the labelled page set (`evaluation-results/wp08-page-router-20261128/summary.json`):
+- typed scans: Docling 85.2% field accuracy, OCR v2 69.1%, Parse 51.9%;
+- tables: Parse 77.6% cell-with-header accuracy, Docling 44.8%;
+- pages with an existing OCR layer: Parse 85.7%. Parse and OCR v2 read "112KT"; the existing layer does not;
+- figures: Parse 82.1%.
+
+Both extraction gates failed: 95% for typed scans and 90% for table cells. So the 5A extractor chains are not confirmed and WP-09 is not started. Handwriting is reported, not admitted: Hydrogen read 31 of 32 coop fields, and NWSM p72 only after its output budget was raised to 32,768 tokens. The set holds 2 of the planned 6 handwriting pages.
+
 The grounded-answer implementation now uses a LangGraph subgraph: **generate → checks → claim_checks → publish**, with a rejection at checks or claim_checks going **correct → generate** once. checks copies the literal quotes. claim_checks recomputes arithmetic, runs the isolated per-claim checks and the completeness checklist, and stores the verdicts; these share one admission group, so they are one node. A generation/service failure, failed review service or second rejected draft goes to **failed** and labelled source excerpts. Source support and required-fact checks remain mandatory. Nested custom events are explicitly forwarded to the outer chat stream. This is a controlled workflow; it adds no autonomous browsing or tool loop.
 
 Durable answers (WP-04, 26 November 2026). Chat turns, RCA and compliance are answer-lane runs (kinds `chat_turn`, `rca`, `compliance`). The HTTP request creates the run and tails its events; a disconnect stops only the tail. Their graphs are compiled with a LangGraph checkpointer, thread_id = run ID, durability `sync`. After a restart the handler continues the thread with `None` input, so finished nodes do not run again: a restart during claim checks repeats those checks, not the retrieval or the draft. Inner subgraphs (grounded answer, RCA and compliance inside chat) inherit the checkpointer. The chat graph has a separate `retrieve` node so a resumed turn reuses its passages.
@@ -129,7 +147,7 @@ A graph link can connect evidence; it does not establish causation or turn a pro
 | Component | Code | Responsibility |
 |---|---|---|
 | API | backend/app/api/routes.py | Validate requests; expose uploads, imports, queries and event streams. |
-| Documents | services/documents.py, document_worker.py, remote_parser.py | Save native text first; scanned pages go to the configured Codespace's Docling job through gh. Docling never runs locally. |
+| Documents | services/documents.py, document_worker.py, remote_parser.py | Save native text and per-page classes first; scanned pages go to the configured Codespace's Docling job through gh. Docling never runs locally. |
 | Document custody | services/document_ingest.py, document_index.py | Save source bytes and parse before enrichment; index passages. |
 | Structured input | services/record_import.py, connectors.py, pipeline.py | Validate records, save changed payloads and retain prior values. |
 | Identity | engine/schema_discovery.py, engine/resolution/ | Classify fields; compare identifiers and optional embeddings; flag conflicts. |

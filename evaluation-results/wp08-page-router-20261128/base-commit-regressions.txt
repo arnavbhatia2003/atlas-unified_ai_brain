@@ -1,0 +1,8 @@
+﻿>       assert parsed.raw["blank_pages"] == [2]
+E       KeyError: 'blank_pages'
+
+tests\test_page_router.py:55: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_page_router.py::test_each_page_class_comes_from_native_signals
+FAILED tests/test_page_router.py::test_blank_pages_are_skipped_and_reported_not_called_unreadable
+2 failed in 2.19s

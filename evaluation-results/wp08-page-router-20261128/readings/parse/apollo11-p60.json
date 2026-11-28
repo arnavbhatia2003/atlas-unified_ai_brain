@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "apollo11-p60",
+ "utc": "2026-11-28T06:42:00+00:00",
+ "status": 200,
+ "seconds": 2.37,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 2.37
+  }
+ ],
+ "text": "<x_0.3984><y_0.9094>2-18<x_0.4404><y_0.9227><class_Page-footer>\n\n<x_0.1035><y_0.1016>\\begin{tabular}{ccccccccccc}\n\\multirow{20}{*}{} & \\multicolumn{10}{c}{**LUNAR ENTRY**}\\\\\n & & & & & & & & & & **AREA** & \\\\\n & X & X & X & & & X & X & & & R 0.05 G & \\\\\n & X & X & & & & X & X & & & P 0.05G & \\\\\n & X & X & X & & & X & X & & & Y 0.05G & \\\\\n & & & & & & & & & & GET HOR CK & \\\\\n\\multirow{13}{*}{LUNAR ENTRY} & X & X & X & & & X & X & & & P CK & \\\\\n & & 0 & & & & & 0 & & & LAT N61 LONG & \\\\\n & & & & & & & & & & MAX G & \\\\\n & X & X & X & & & X & X & & & MAX G & \\\\\n & + & & & & & + & & & & V400K N60 Y400K & \\\\\n & - & 0 & 0 & & & - & 0 & & & RTGO EMS VIO & \\\\\n & + & & & & & + & & & & RIT & \\\\\n & + & & & & & + & & & & RRT & \\\\\n & & & & & & & & & & RET 0.05G & \\\\\n & \\multirow{12}{*}{APRIL 5, 1969} & X & X & & & X & & & & DL MAXN69 D\\_L MIN & \\\\\n & & + & 0 & & & + & 0 & & & VL MAX V\\_L MAX V\\_L MIN & \\\\\n & & + & & & & + & & & & DO RET VCIRC & \\\\\n & & X & X & & & X & X & & & RETBBO RETEBO RETDRO & \\\\\n & & X & & & & X & X & & & SXTS SFT TRN & \\\\\n & & X & & & & X & X & & & BSS SPA SPA & \\\\\n & & X & & & & X & X & & & SXP SXP & \\\\\n & X & X & X & & & X & X & & & LIFT VECTOR & \\\\\n & X & X & X & & & X & X & & & LIFT VECTOR & \\\\\n & + & & & & 0 & + & & & & & \\\\\n & + & & & 0 & 0 & + & & & 0 & TRN & \\\\\n & X & X & X & & & X & X & & & BSS SPA SPA & \\\\\n & X & X & & & & X & X & & & SXP & \\\\\n & X & X & X & & & X & X & X & & LIFT VECTOR & \\\\\n\\end{tabular}<x_0.7617><y_0.8617><class_Table>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 691
+ }
+}

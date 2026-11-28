@@ -1,0 +1,14 @@
+{
+ "reader": "ocr_v2",
+ "page": "nwsm-p90",
+ "utc": "2026-11-28T06:44:13+00:00",
+ "status": 200,
+ "seconds": 0.8,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 0.8
+  }
+ ],
+ "text": "NWSM 10-1315 JULY 31, 2023\nconclude your daily observation.\n7. Ensure the \"MEMORY\" switch is \"OFF.\" Depress and hold the \"CLEAR\" button until the display reads \"E2E2.\" This takes about 6 seconds. Then release the \"CLEAR\" button.\nCaution: Do not reset the maximum and minimum temperatures between the scheduled times of observation. Resetting the temperatures at unscheduled times is a common cause of errors.\nTable B-2. Reading the Daily Maximum and Minimum Temperatures on the Nimbus Display\nMMTS Display Unit Taking the Daily Observation\n1. At your daily scheduled time before you touch any buttons, read the displayed temperature. This is known as the \"At-Ob\" Temperature. Log this temperature. rounded to the nearest whole degree\", into Weather Coder or write it to Form B-91 on the row for the current calendar day.\n2.\nDepress the \"MAX\" button (upper right corner) to display the maximum temperature that occurred since the unit was last reset. Depress the \"MIN\" button (lower right corner) to do the same for the minimum temperature.\n4:L7\nNY\n3.\n3. Log the readings of Maximum Temperature and Minimum Temperature, to the nearest whole degree*, into Weather Coder or write them into the Form B-91 on the row for the current calendar day.\n4. Reset the Maximum and Minimum Temperature display as the final step before you conclude your daily observation.\n5. Simultaneously press the \"RESET\" (upper left button) and \"MAX\" (upper right button) to clear the stored maximum temperature. Do the same with the \"RESET\" and \"MIN\" buttons to reset the minimum temperature.\nCaution: Do not reset the maximum or minimum temperatures between the scheduled times of observation. Resetting the temperatures at unscheduled times is a common cause of errors.\n*See SSection33..22for  oowtt  runnd negativettempertuues  edding in decimal 55\nTable B-3. Reading the Daily Maximum and Minimum Temperatures on MMTS Display\nB-28"
+}

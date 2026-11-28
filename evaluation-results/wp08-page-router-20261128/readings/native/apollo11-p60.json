@@ -1,0 +1,7 @@
+{
+ "reader": "native",
+ "page": "apollo11-p60",
+ "status": 200,
+ "seconds": 0,
+ "text": "LUNAR ENTRY\r\nAREA\r\nX X X X X X R 0.05G\r\nX X X X X X P 0.05G\r\nX X X X X X Y 0.05G\r\nGET HOR\r\nCK X X X X X X P\r\n0 ' 0 LAT N61\r\nLONG\r\nX X X X X X MAX G\r\n+ + V400K N60\r\n0 0 - 0 0 ¥400K\r\n+ + RTGO EMS\r\n+ + VIO\r\nRRT\r\nX X X X RET0.05G\r\n+ 0 0 + 0 0 DL MAXN69\r\nmr- ZC --+ 0 0 + 0 0 DLMIN _:\"-\r\nZ --+ + VLMAX ZzDZ_-\r\n+ + vLMIN\r\n._X_X X X X X DO\r\nX X X X RETVCIRC\r\nX X X X RETBBO\r\nX X X X RETEBO\r\no,,\r\n,4D\r\no. X X X X RETDRO\r\nX X X X X X X X SXTS\r\n-- _ 0 + 0 SFT\r\n<: + 0 0 + 0 0 TRN\r\nX X X X X X BSS\r\nX X X X SPA\r\nX X X X X X SXP\r\nX X X X X X X X LIFTVECTOR\r\n2-18"
+}

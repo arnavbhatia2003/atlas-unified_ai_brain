@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "apollo11-p172",
+ "utc": "2026-11-28T06:39:32+00:00",
+ "status": 200,
+ "seconds": 1.36,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.36
+  }
+ ],
+ "text": "<x_0.04><y_0.0><chart type=\"other\">\n\n| column_1 | column_2 |\n| --- | --- |\n| MISSION | EDITION |\n| APOLLO 11 | FINAL |\n| MSFN | FINAL |\n| RATES <0.1°/SEC DISABLE THRUSTERS FOR 32 SEC (AT REQUEST OF LMP) MANEUVER TO UNDOCKING ATTITUDE RO, P320/14, YO | 100:00 |\n</chart><x_0.959><y_0.8875><class_Chart>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 113
+ }
+}

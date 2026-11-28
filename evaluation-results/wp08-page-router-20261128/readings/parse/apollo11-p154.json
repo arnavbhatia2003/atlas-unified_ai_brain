@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "apollo11-p154",
+ "utc": "2026-11-28T06:39:24+00:00",
+ "status": 200,
+ "seconds": 1.46,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.46
+  }
+ ],
+ "text": "<x_0.0156><y_0.0703><chart type=\"other\">\n\n| MISSION | EDITION | DATE | TIME | DAY/REV | PAGE |\n| --- | --- | --- | --- | --- | --- |\n| APOLLO 11 | FINAL | JULY 1, 1969 | 81:00 | 4/3 | 3-52 |\n</chart><x_0.9521><y_0.8523><class_Chart>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 83
+ }
+}

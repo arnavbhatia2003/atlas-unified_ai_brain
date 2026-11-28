@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "oh2-p46",
+ "utc": "2026-11-28T06:41:35+00:00",
+ "status": 200,
+ "seconds": 1.51,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.51
+  }
+ ],
+ "text": "<x_0.4111><y_0.0805>**AIR TEMPERATURE**<x_0.5938><y_0.0953><class_Section-header>\n\n<x_0.1201><y_0.1297>The bulb end may also be tapped on an open book.<x_0.4922><y_0.1461><class_Text>\n\n<x_0.1211><y_0.1617>METHOD II: CENTRIFUGAL FORCE<x_0.416><y_0.1773><class_Section-header>\n\n<x_0.1191><y_0.1953>A short, quick swing of your arm is often effective in forcing the index toward the bulb and reuniting\nsegments of the alcohol column. Grasp the thermometer firmly by the edges of the metal back a little\nabove the midpoint. Avoid pressure on the back. With your arm extended upward, quickly swing the\nthermometer downward through an arc of 3 or 4 feet, stopping the motion suddenly when the\nthermometer is vertical. Sometimes it will be necessary to repeat this operation several times. See\nexhibit 3.13.<x_0.8584><y_0.293><class_Text>\n\n<x_0.127><y_0.3227>BULB END\nBULB END<x_0.8799><y_0.6195><class_Picture>\n\n<x_0.2832><y_0.6359>Exhibit 3.12: Joining the Alcohol Column Tapping Method<x_0.7207><y_0.6531><class_Caption>\n\n<x_0.1182><y_0.6687>The thermometer can also be whirled on a short cord. Pass a strong cord through the hole in the top of\nthe metal back of the thermometer. Firmly grasp the cord 6 to 8 inches from the thermometer and whirl\nit rapidly. Stand clear of all objects the thermometer might strike while whirling. It may take\nconsiderable practice to spin the thermometer rapidly and stop it safely. This method will often bring\ndown an entrapped index and unite detached segments of the column. Make sure the cord is not cut by\nthe thermometer back as it is whirled.<x_0.873><y_0.768><class_Text>\n\n<x_0.1221><y_0.7836>3.5 MAXIMUM/MINIMUM TEMPERATURE SYSTEM (MMTS)<x_0.6436><y_0.8><class_Section-header>\n\n<x_0.1191><y_0.8172>The MMTS measures the current temperature average range from -55o to +1250F and compares it to the\nhighest and lowest values stored in the memory of a microcomputer. If the current temperature exceeds\nthe previous highest or lowest reading, then it becomes the newest maximum or minimum temperature.<x_0.8828><y_0.8664><class_Text>\n\n<x_0.4912><y_0.9164>35<x_0.5156><y_0.9305><class_Page-footer>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 437
+ }
+}

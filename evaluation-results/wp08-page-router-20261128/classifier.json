@@ -1,0 +1,14 @@
+{
+ "hits": 34,
+ "pages": 36,
+ "mismatches": {
+  "nwsm-p90": [
+   "table_heavy",
+   "native_text"
+  ],
+  "lm35-p15": [
+   "native_figures",
+   "native_text"
+  ]
+ }
+}

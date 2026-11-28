@@ -1,0 +1,68 @@
+{
+ "reader": "docling",
+ "page": "nwsm-p17",
+ "utc": "2026-11-28T07:05:21+00:00",
+ "status": 200,
+ "text": "NWSM 10-1315 JULY 31, 2023\nyear, and preferably at the time of the semi-annual site visitation, conduct a Calibration Checkup.  This requires the use of the large brass test weights.  Use three test weights (each 4,111gram size and represent five inches of rainfall) for each of the three checkpoints, 5.0-inches, 10.0-inches, and 15.0-inches.\nIf the display responds with values that fall into the acceptable ranges indicated in Table A-1, then you will not need to re-calibrate the load cell sensor.  If the display gives values outside the standards, then conduct a full calibration reset.  For the mechanical Fischer-Porter gauges, follow the Gage Check instructions found in Engineering Handbook Number 10 , on the internal NWS website reserved for NWSREPs.  Note: This link takes you to a password protected site.\nWhen you conduct the Semi-Annual maintenance, you should check the calibration with a clean and dry bucket.  If the Calibration Check fails to come into tolerance of ±0.25 inch of the values listed in Table A-1, then you will need to recalibrate the FPR through the data logger.  Each model has a separate set of procedures for resetting the calibration.\nTable A-1.  Fischer-Porter Accuracy Tolerance - Calibration Reset Not Required\nAccess the FPR Operation Manual from the internal NWS website (password protected).\n1.3.6 Data Quality Review\nRecording rain gauges are prone to a number of factors that challenge the quality of the precipitation record.  Small variations on the order of ±0.04-inches that occur several times across 24-hours are common and should not be reported.\nEvaporation is the most common issue, and less common are lawn sprinklers or objects that fall into the collection bucket.  If the observer informs the NWSREP of something that could cause errors in the precipitation record, then upon receipt of the file, the NWSREP uses the FPR Plotting Macro and then views the data file in Notepad, and if validated as a data problem, the NWSREP notifies the SFSC with an email of the affected file.\nThese events need to be documented by the WFO and communicated to the Sterling Field Support Center (SFSC) by phone 703-661-1268, or via email, NWS.SFSC@NOAA.GOV.\nA-11\nFPR Calibration Check Table.CAL TEST POINTS: 5.0' equivalent rain | FPR Calibration Check Table.WEIGHTS REQUIRED: 1 large weight | FPR Calibration Check Table.ACCEPTABLE RANGE: 4.75 'thru 5.24'\nFPR Calibration Check Table.CAL TEST POINTS: 10.0' equivalent rain | FPR Calibration Check Table.WEIGHTS REQUIRED: 2 large weights | FPR Calibration Check Table.ACCEPTABLE RANGE: 9.75' thru 10.24'\nFPR Calibration Check Table.CAL TEST POINTS: 15.0' equivalent rain | FPR Calibration Check Table.WEIGHTS REQUIRED: 3 large weights | FPR Calibration Check Table.ACCEPTABLE RANGE: 14.75' thru 15.24'\nFPR Calibration Check Table.CAL TEST POINTS: 5.0' equivalent rain | FPR Calibration Check Table.WEIGHTS REQUIRED: 1 large weight | FPR Calibration Check Table.ACCEPTABLE RANGE: 4.75 'thru 5.24'\nFPR Calibration Check Table.CAL TEST POINTS: 10.0' equivalent rain | FPR Calibration Check Table.WEIGHTS REQUIRED: 2 large weights | FPR Calibration Check Table.ACCEPTABLE RANGE: 9.75' thru 10.24'\nFPR Calibration Check Table.CAL TEST POINTS: 15.0' equivalent rain | FPR Calibration Check Table.WEIGHTS REQUIRED: 3 large weights | FPR Calibration Check Table.ACCEPTABLE RANGE: 14.75' thru 15.24'",
+ "tables": [
+  [
+   [
+    "FPR Calibration Check Table.CAL TEST POINTS",
+    "FPR Calibration Check Table.WEIGHTS REQUIRED",
+    "FPR Calibration Check Table.ACCEPTABLE RANGE"
+   ],
+   [
+    "5.0' equivalent rain",
+    "1 large weight",
+    "4.75 'thru 5.24'"
+   ],
+   [
+    "10.0' equivalent rain",
+    "2 large weights",
+    "9.75' thru 10.24'"
+   ],
+   [
+    "15.0' equivalent rain",
+    "3 large weights",
+    "14.75' thru 15.24'"
+   ]
+  ]
+ ],
+ "seconds": 10.2,
+ "batch_seconds": 102.2,
+ "job_seconds": 50.639,
+ "peak_rss_mib": 2045.8,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 3: extracted text omitted or changed native tokens",
+  "Page 4: extracted text omitted or changed native tokens",
+  "Page 5: extracted text omitted or changed native tokens",
+  "Page 6: extracted text omitted or changed native tokens",
+  "Page 7: extracted text omitted or changed native tokens",
+  "Page 8: extracted text omitted or changed native tokens",
+  "Page 9: extracted text omitted or changed native tokens",
+  "Page 10: extracted text omitted or changed native tokens",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

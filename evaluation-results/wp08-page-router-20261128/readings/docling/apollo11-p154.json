@@ -1,0 +1,65 @@
+{
+ "reader": "docling",
+ "page": "apollo11-p154",
+ "utc": "2026-11-28T07:03:39+00:00",
+ "status": 200,
+ "text": "MSC Form 29 (May 69)\nFLIGHT\nPLAN\nMCC-H\n1830\nEDT\nNOTES\n81;00\nUPDATE\nCSM\nP22\nAUTO\nOPTICS\nALT\nLMK\n(A-1)\n81:04\nRECORD\nUPDATE\n(SEE\nGET\n82:40)\nTRACKING\nGO\nINERTIAL\n(SEE\nGET\n82:35)\nREPORT:\n81:10\nP52\n(LDG\nSITE\nREFSMMAT)\nTUNNEL\nVENT\nVALVE\n-\nLM/CM\n△P\nN71:\nIMU\nREALIGN\n-\nP52\nVERIFY\nLM/CM\n△P\n<0.2\nNO5:\nM\nOPTION\n3\nREFSMMAT\nN93:\nS\nX\nF\nN\nY\nR\n180,\nP\n318/196,\nY\n0\nZ\nHGA\nP\n-60,\nY\n182\n81:30\nGET\nSTOW\nOPTICS\nPREPARE\nFOR\nLM\nINGRESS\nCMP\n-\nCLEAR\nTUNNEL\nOF\nCM\nHATCH\nINSPECT\nTUNNEL\n&\nDOCKING\nLÁTCHES\nREMOVE\nPROBE\n&\nDROGUE\nSTOW\nCM\nHATCH,\nPROBE\n&\nDROGUE\nLMP\n-\nOPEN\nLM\nHATCH\nVERIFY\nDOCKING\nTUNNEL\nINDEX\nANGLE\nIVT\nTO\nLM\n81:49\n81:56\nLMP\n-\nLM\nENTRY\nSTATUS\nCHECKS\n82:00\nFLIGHT PLANNING BRANCH\nMISSION: APOLLO 11 | EDITION: FINAL | DATE: JULY 1, 1969 | TIME: 81:00 - 82:00 | DAY/REV: 4/3 | PAGE: 3-52",
+ "tables": [
+  [
+   [
+    "MISSION",
+    "EDITION",
+    "DATE",
+    "TIME",
+    "DAY/REV",
+    "PAGE"
+   ],
+   [
+    "APOLLO 11",
+    "FINAL",
+    "JULY 1, 1969",
+    "81:00 - 82:00",
+    "4/3",
+    "3-52"
+   ]
+  ]
+ ],
+ "seconds": 12.3,
+ "batch_seconds": 123.2,
+ "job_seconds": 72.121,
+ "peak_rss_mib": 2235.4,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 2: no native text reference; OCR fidelity needs visual review",
+  "Page 3: no native text reference; OCR fidelity needs visual review",
+  "Page 4: no native text reference; OCR fidelity needs visual review",
+  "Page 5: no native text reference; OCR fidelity needs visual review",
+  "Page 6: no native text reference; OCR fidelity needs visual review",
+  "Page 7: no native text reference; OCR fidelity needs visual review",
+  "Page 8: no native text reference; OCR fidelity needs visual review",
+  "Page 9: no native text reference; OCR fidelity needs visual review",
+  "Page 10: no native text reference; OCR fidelity needs visual review",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

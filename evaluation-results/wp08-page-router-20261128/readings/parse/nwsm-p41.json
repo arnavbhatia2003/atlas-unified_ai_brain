@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "nwsm-p41",
+ "utc": "2026-11-28T06:41:21+00:00",
+ "status": 200,
+ "seconds": 1.55,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.55
+  }
+ ],
+ "text": "<x_0.6191><y_0.0555>**NWSM 10-1315 JULY 31, 2023**<x_0.8857><y_0.0719><class_Page-header>\n\n<x_0.1201><y_0.0906>FIXED POINT GAGE\nTRANSPARENT MEASURING TUBE\nSTILLING WELL\nOPENINGS<x_0.8672><y_0.4617><class_Picture>\n\n<x_0.2539><y_0.475>Figure A-23. Stilling Well, Fixed Point Gauge and Measuring Tube<x_0.7324><y_0.4922><class_Caption>\n\n<x_0.1113><y_0.5133>The stilling well is 2.5 to 3.5 inches in diameter and 10 inches tall, and is attached to a base. All\nparts are made of non-corrosive metal (Figure A-25). The base is heavy enough to resist being\nmoved by the wind. The stilling well has two small openings, 1/8 inch in diameter, located\nopposite each other near the base. Openings permit the flow of water in and out of the stilling\nwell.<x_0.8721><y_0.6016><class_Text>\n\n<x_0.1123><y_0.618>The pointed rod is 1/4 inch in diameter. It is attached to the center of the base inside the well.\nThe point is 7.5 inches above the bottom of the evaporation pan when in position.<x_0.8506><y_0.6547><class_Text>\n\n<x_0.1104><y_0.6703>Replace evaporated water. This is accomplished by using the transparent measuring tube, shown\nbeside the stilling well in Figure A-25. The tube is 15 inches deep with an inside diameter of 4-\n3/4 inches, which is one-hundredth of the surface area of the evaporation pan. The tube is\ngraduated at one-inch intervals, with the zero mark at the top. One inch of water in the\nmeasuring tube is equivalent to 0.01 inch in the evaporation pan.<x_0.876><y_0.7594><class_Text>\n\n<x_0.4766><y_0.9117>A-35<x_0.5205><y_0.9266><class_Page-footer>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 377
+ }
+}

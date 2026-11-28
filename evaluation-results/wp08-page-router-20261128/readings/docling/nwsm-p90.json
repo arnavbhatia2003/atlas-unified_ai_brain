@@ -1,0 +1,45 @@
+{
+ "reader": "docling",
+ "page": "nwsm-p90",
+ "utc": "2026-11-28T07:05:21+00:00",
+ "status": 200,
+ "text": "NWSM 10-1315 JULY 31, 2023\nconclude your daily observation.\nEnsure the ' MEMORY ' switch is ' OFF .' Depress and hold the ' CLEAR ' button until the display reads 'E2E2.'  This takes about 6 seconds.  Then release the ' CLEAR ' button.\nCaution: Do not reset the maximum and minimum temperatures between the scheduled times of observation.  Resetting the temperatures at unscheduled times is a common cause of errors.\nTable B-2.  Reading the Daily Maximum and Minimum Temperatures on the Nimbus Display\nMMTS Display Unit - Taking the Daily Observation\nAt your daily scheduled time before you touch any buttons, read the displayed temperature.  This is known as the 'At-Ob' Temperature.  Log this temperature, rounded to the nearest whole degree*, into Weather Coder or write it to Form B-91 on the row for the current calendar day.\nDepress the ' MAX ' button (upper right corner) to display the maximum temperature that occurred since the unit was last reset. Depress the ' MIN ' button (lower right corner) to do the same for the minimum temperature.\nLog the readings of Maximum Temperature and Minimum Temperature, to the nearest whole degree*, into Weather Coder or write them into the Form B-91 on the row for the current calendar day.\nReset the Maximum and Minimum Temperature display as the final step before you conclude your daily observation.\nSimultaneously press the ' RESET' (upper left button) and ' MAX ' (upper right button) to clear the stored maximum temperature. Do the same with the ' RESET ' and ' MIN ' buttons to reset the minimum temperature.\nCaution: Do not reset the maximum or minimum temperatures between the scheduled times of observation.  Resetting the temperatures at unscheduled times is a common cause of errors.\nSee Section 3.1.2 for how to round negative temperatures ending in decimal '5.'\nTable B-3.  Reading the Daily Maximum and Minimum Temperatures on MMTS Display\nB-28",
+ "tables": [],
+ "seconds": 10.2,
+ "batch_seconds": 102.2,
+ "job_seconds": 50.639,
+ "peak_rss_mib": 2045.8,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 3: extracted text omitted or changed native tokens",
+  "Page 4: extracted text omitted or changed native tokens",
+  "Page 5: extracted text omitted or changed native tokens",
+  "Page 6: extracted text omitted or changed native tokens",
+  "Page 7: extracted text omitted or changed native tokens",
+  "Page 8: extracted text omitted or changed native tokens",
+  "Page 9: extracted text omitted or changed native tokens",
+  "Page 10: extracted text omitted or changed native tokens",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

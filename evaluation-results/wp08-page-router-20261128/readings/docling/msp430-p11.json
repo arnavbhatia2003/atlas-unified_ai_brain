@@ -1,0 +1,174 @@
+{
+ "reader": "docling",
+ "page": "msp430-p11",
+ "utc": "2026-11-28T07:05:21+00:00",
+ "status": 200,
+ "text": "MSP430G2x53 MSP430G2x13\nwww.ti.com\nInterrupt Vector Addresses\nThe interrupt vectors and the power-up starting address are located in the address range 0FFFFh to 0FFC0h. The vector contains the 16-bit address of the appropriate interrupt handler instruction sequence.\nIf the reset vector (located at address 0FFFEh) contains 0FFFFh (for example, flash is not programmed), the CPU goes into LPM4 immediately after power-up.\nTable 5. Interrupt Sources, Flags, and Vectors\n(1) A reset is generated if the CPU tries to fetch instructions from within the module register memory address range (0h to 01FFh) or from within unused address ranges.\n(2) Multiple source flags\n(3) (non)-maskable: the individual interrupt-enable bit can disable an interrupt event, but the general interrupt enable cannot.\n(4) Interrupt flags are located in the module.\n(5) In SPI mode: UCB0RXIFG. In I2C mode: UCALIFG, UCNACKIFG, ICSTTIFG, UCSTPIFG.\n(6) In UART or SPI mode: UCB0TXIFG. In I2C mode: UCB0RXIFG, UCB0TXIFG.\nThis location is used as bootstrap loader security key (BSLSKEY). A 0xAA55 at this location disables the BSL completely. A zero (0h) disables the erasure of the flash if an invalid password is supplied.\nThe interrupt vectors at addresses 0FFDEh to 0FFC0h are not used in this device and can be used for regular program code if necessary.\nSLAS735J -APRIL 2011-REVISED MAY 2013\nCopyright © 2011-2013, Texas Instruments Incorporated\nSubmit Documentation Feedback\n11\nINTERRUPT SOURCE: Power-Up External Reset Watchdog Timer+ Flash key violation PC out-of-range (1) | INTERRUPT FLAG: PORIFG RSTIFG WDTIFG KEYV (2) | SYSTEM INTERRUPT: Reset | WORD ADDRESS: 0FFFEh | PRIORITY: 31, highest\nINTERRUPT SOURCE: NMI Oscillator fault Flash memory access violation | INTERRUPT FLAG: NMIIFG OFIFG ACCVIFG (2)(3) | SYSTEM INTERRUPT: (non)-maskable (non)-maskable (non)-maskable | WORD ADDRESS: 0FFFCh | PRIORITY: 30\nINTERRUPT SOURCE: Timer1_A3 | INTERRUPT FLAG: TA1CCR0 CCIFG (4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFFAh | PRIORITY: 29\nINTERRUPT SOURCE: Timer1_A3 | INTERRUPT FLAG: TA1CCR2 TA1CCR1 CCIFG, TAIFG (2)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF8h | PRIORITY: 28\nINTERRUPT SOURCE: Comparator_A+ | INTERRUPT FLAG: CAIFG (4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF6h | PRIORITY: 27\nINTERRUPT SOURCE: Watchdog Timer+ | INTERRUPT FLAG: WDTIFG | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF4h | PRIORITY: 26\nINTERRUPT SOURCE: Timer0_A3 | INTERRUPT FLAG: TA0CCR0 CCIFG (4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF2h | PRIORITY: 25\nINTERRUPT SOURCE: Timer0_A3 | INTERRUPT FLAG: TA0CCR2 TA0CCR1 CCIFG, TAIFG (5)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF0h | PRIORITY: 24\nINTERRUPT SOURCE: USCI_A0/USCI_B0 receive USCI_B0 I2C status | INTERRUPT FLAG: UCA0RXIFG, UCB0RXIFG (2)(5) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFEEh | PRIORITY: 23\nINTERRUPT SOURCE: USCI_A0/USCI_B0 transmit USCI_B0 I2C receive/transmit | INTERRUPT FLAG: UCA0TXIFG, UCB0TXIFG (2)(6) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFECh | PRIORITY: 22\nINTERRUPT SOURCE:  | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFE8h | PRIORITY: 20\nINTERRUPT SOURCE: I/O Port P2 (up to eight flags) | INTERRUPT FLAG: P2IFG.0 to P2IFG.7 (2)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFE6h | PRIORITY: 19\nINTERRUPT SOURCE: I/O Port P1 (up to eight flags) | INTERRUPT FLAG: P1IFG.0 to P1IFG.7 (2)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFE4h | PRIORITY: 18\nINTERRUPT SOURCE:  | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFE2h | PRIORITY: 17\nINTERRUPT SOURCE:  | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFE0h | PRIORITY: 16\nINTERRUPT SOURCE: See (7) | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFDEh | PRIORITY: 15\nINTERRUPT SOURCE: See (8) | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFDEh to 0FFC0h | PRIORITY: 14 to 0, lowest\nINTERRUPT SOURCE: Power-Up External Reset Watchdog Timer+ Flash key violation PC out-of-range (1) | INTERRUPT FLAG: PORIFG RSTIFG WDTIFG KEYV (2) | SYSTEM INTERRUPT: Reset | WORD ADDRESS: 0FFFEh | PRIORITY: 31, highest\nINTERRUPT SOURCE: NMI Oscillator fault Flash memory access violation | INTERRUPT FLAG: NMIIFG OFIFG ACCVIFG (2)(3) | SYSTEM INTERRUPT: (non)-maskable (non)-maskable (non)-maskable | WORD ADDRESS: 0FFFCh | PRIORITY: 30\nINTERRUPT SOURCE: Timer1_A3 | INTERRUPT FLAG: TA1CCR0 CCIFG (4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFFAh | PRIORITY: 29\nINTERRUPT SOURCE: Timer1_A3 | INTERRUPT FLAG: TA1CCR2 TA1CCR1 CCIFG, TAIFG (2)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF8h | PRIORITY: 28\nINTERRUPT SOURCE: Comparator_A+ | INTERRUPT FLAG: CAIFG (4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF6h | PRIORITY: 27\nINTERRUPT SOURCE: Watchdog Timer+ | INTERRUPT FLAG: WDTIFG | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF4h | PRIORITY: 26\nINTERRUPT SOURCE: Timer0_A3 | INTERRUPT FLAG: TA0CCR0 CCIFG (4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF2h | PRIORITY: 25\nINTERRUPT SOURCE: Timer0_A3 | INTERRUPT FLAG: TA0CCR2 TA0CCR1 CCIFG, TAIFG (5)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFF0h | PRIORITY: 24\nINTERRUPT SOURCE: USCI_A0/USCI_B0 receive USCI_B0 I2C status | INTERRUPT FLAG: UCA0RXIFG, UCB0RXIFG (2)(5) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFEEh | PRIORITY: 23\nINTERRUPT SOURCE: USCI_A0/USCI_B0 transmit USCI_B0 I2C receive/transmit | INTERRUPT FLAG: UCA0TXIFG, UCB0TXIFG (2)(6) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFECh | PRIORITY: 22\nINTERRUPT SOURCE:  | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFE8h | PRIORITY: 20\nINTERRUPT SOURCE: I/O Port P2 (up to eight flags) | INTERRUPT FLAG: P2IFG.0 to P2IFG.7 (2)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFE6h | PRIORITY: 19\nINTERRUPT SOURCE: I/O Port P1 (up to eight flags) | INTERRUPT FLAG: P1IFG.0 to P1IFG.7 (2)(4) | SYSTEM INTERRUPT: maskable | WORD ADDRESS: 0FFE4h | PRIORITY: 18\nINTERRUPT SOURCE:  | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFE2h | PRIORITY: 17\nINTERRUPT SOURCE:  | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFE0h | PRIORITY: 16\nINTERRUPT SOURCE: See (7) | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFDEh | PRIORITY: 15\nINTERRUPT SOURCE: See (8) | INTERRUPT FLAG:  | SYSTEM INTERRUPT:  | WORD ADDRESS: 0FFDEh to 0FFC0h | PRIORITY: 14 to 0, lowest",
+ "tables": [
+  [
+   [
+    "INTERRUPT SOURCE",
+    "INTERRUPT FLAG",
+    "SYSTEM INTERRUPT",
+    "WORD ADDRESS",
+    "PRIORITY"
+   ],
+   [
+    "Power-Up External Reset Watchdog Timer+ Flash key violation PC out-of-range (1)",
+    "PORIFG RSTIFG WDTIFG KEYV (2)",
+    "Reset",
+    "0FFFEh",
+    "31, highest"
+   ],
+   [
+    "NMI Oscillator fault Flash memory access violation",
+    "NMIIFG OFIFG ACCVIFG (2)(3)",
+    "(non)-maskable (non)-maskable (non)-maskable",
+    "0FFFCh",
+    "30"
+   ],
+   [
+    "Timer1_A3",
+    "TA1CCR0 CCIFG (4)",
+    "maskable",
+    "0FFFAh",
+    "29"
+   ],
+   [
+    "Timer1_A3",
+    "TA1CCR2 TA1CCR1 CCIFG, TAIFG (2)(4)",
+    "maskable",
+    "0FFF8h",
+    "28"
+   ],
+   [
+    "Comparator_A+",
+    "CAIFG (4)",
+    "maskable",
+    "0FFF6h",
+    "27"
+   ],
+   [
+    "Watchdog Timer+",
+    "WDTIFG",
+    "maskable",
+    "0FFF4h",
+    "26"
+   ],
+   [
+    "Timer0_A3",
+    "TA0CCR0 CCIFG (4)",
+    "maskable",
+    "0FFF2h",
+    "25"
+   ],
+   [
+    "Timer0_A3",
+    "TA0CCR2 TA0CCR1 CCIFG, TAIFG (5)(4)",
+    "maskable",
+    "0FFF0h",
+    "24"
+   ],
+   [
+    "USCI_A0/USCI_B0 receive USCI_B0 I2C status",
+    "UCA0RXIFG, UCB0RXIFG (2)(5)",
+    "maskable",
+    "0FFEEh",
+    "23"
+   ],
+   [
+    "USCI_A0/USCI_B0 transmit USCI_B0 I2C receive/transmit",
+    "UCA0TXIFG, UCB0TXIFG (2)(6)",
+    "maskable",
+    "0FFECh",
+    "22"
+   ],
+   [
+    "",
+    "",
+    "",
+    "0FFE8h",
+    "20"
+   ],
+   [
+    "I/O Port P2 (up to eight flags)",
+    "P2IFG.0 to P2IFG.7 (2)(4)",
+    "maskable",
+    "0FFE6h",
+    "19"
+   ],
+   [
+    "I/O Port P1 (up to eight flags)",
+    "P1IFG.0 to P1IFG.7 (2)(4)",
+    "maskable",
+    "0FFE4h",
+    "18"
+   ],
+   [
+    "",
+    "",
+    "",
+    "0FFE2h",
+    "17"
+   ],
+   [
+    "",
+    "",
+    "",
+    "0FFE0h",
+    "16"
+   ],
+   [
+    "See (7)",
+    "",
+    "",
+    "0FFDEh",
+    "15"
+   ],
+   [
+    "See (8)",
+    "",
+    "",
+    "0FFDEh to 0FFC0h",
+    "14 to 0, lowest"
+   ]
+  ]
+ ],
+ "seconds": 10.2,
+ "batch_seconds": 102.2,
+ "job_seconds": 50.639,
+ "peak_rss_mib": 2045.8,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 3: extracted text omitted or changed native tokens",
+  "Page 4: extracted text omitted or changed native tokens",
+  "Page 5: extracted text omitted or changed native tokens",
+  "Page 6: extracted text omitted or changed native tokens",
+  "Page 7: extracted text omitted or changed native tokens",
+  "Page 8: extracted text omitted or changed native tokens",
+  "Page 9: extracted text omitted or changed native tokens",
+  "Page 10: extracted text omitted or changed native tokens",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

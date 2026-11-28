@@ -1,0 +1,46 @@
+{
+ "reader": "docling",
+ "page": "hse-p1",
+ "utc": "2026-11-28T07:03:39+00:00",
+ "status": 200,
+ "text": "Health and Safety Executive\nFit suitable protective devices and ensure they function properly\nEnsure suitable protective devices are fitted to the vessels, or pipework (eg safety valves and any electronic devices which cause shutdown when the pressure, temperature or liquid or gas level exceed permissible limits).\nEnsure the protective devices have been adjusted to the correct settings.\nIf warning devices are fitted, ensure they are noticeable, either by sight or sound.\nEnsure protective devices are kept in good working order at all times.\nEnsure that, once set, protective devices cannot be altered except by an authorised person.\nEnsure that, where fitted, protective devices such as safety valves and bursting discs discharge to a safe place.\nCarry out suitable maintenance\nAll pressure equipment and systems should be properly maintained. There should be a maintenance programme for the system as a whole. It should take into account the system and equipment age, its uses and the environment.\nLook for tell-tale signs of problems with the system, eg if a safety valve repeatedly discharges this could be an indication that either the system is overpressurising or the safety valve is not working correctly.\nLook for signs of wear and corrosion.\nSystems should be depressurised before maintenance work is carried out.\nEnsure there is a safe system of work, so that maintenance work is carried out properly and under suitable supervision.\nFurther guidance on regulation 11 (Operation) and regulation 12 (Maintenance) of the Pressure Systems Safety Regulations 2000 is given in the Approved Code of Practice Safety of pressure systems. (See 'Find out more'.)\nMake provision for appropriate training\nEe g g m i m g m ig ma i 'm iting pressure equipment should have the necessary skills and knowledge to carry out their job safely – so you need to provide suitable training. This includes all new emd i i p s iy\nAdditional training or retraining may be required if:\nthe job changes;\nthe equipment or operation changes; or\nskills have not been used for a while.\nHave the equipment examined\nUnder the Pressure Systems Safety Regulations 2000, a written scheme of examination is required for most pressure systems. Exempted systems are listed in thn s n s vyn ds n te.\nThe written scheme should be drawn up (or certified as suitable) by a competent person. It is the duty of the user of an installed system and the owner of a mobile system to ensure that the scheme has been drawn up. You must not allow your pressure system to be operated (or hired out) until you have a written scheme of examination and ensured that the system has been examined.\nPressure systems: A brief guide to safety\nPage 3 of 5",
+ "tables": [],
+ "seconds": 12.3,
+ "batch_seconds": 123.2,
+ "job_seconds": 72.121,
+ "peak_rss_mib": 2235.4,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 2: no native text reference; OCR fidelity needs visual review",
+  "Page 3: no native text reference; OCR fidelity needs visual review",
+  "Page 4: no native text reference; OCR fidelity needs visual review",
+  "Page 5: no native text reference; OCR fidelity needs visual review",
+  "Page 6: no native text reference; OCR fidelity needs visual review",
+  "Page 7: no native text reference; OCR fidelity needs visual review",
+  "Page 8: no native text reference; OCR fidelity needs visual review",
+  "Page 9: no native text reference; OCR fidelity needs visual review",
+  "Page 10: no native text reference; OCR fidelity needs visual review",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "reader": "parse",
+ "page": "oh2-p33",
+ "utc": "2026-11-28T06:41:30+00:00",
+ "status": 200,
+ "seconds": 1.58,
+ "attempts": [
+  {
+   "status": 200,
+   "seconds": 1.58
+  }
+ ],
+ "text": "<x_0.4189><y_0.0797>**PRECIPITATION**<x_0.5703><y_0.0953><class_Title>\n\n<x_0.1045><y_0.1289>2.5.5 SNOW STAKES<x_0.3037><y_0.1445><class_Section-header>\n\n<x_0.1025><y_0.1625>Snow stakes are used in geographical areas frequently having deep snowfalls, as in the western mountains\nand to the lee of the Great lakes. Stakes should be graduated in whole inches, with numerals inscribed at\n10-inch intervals; i.e., “20\" for 20 inches. Stakes should be sturdy, water-resistant, and painted white to\nminimize snow melt around them. If possible, they should be located on level ground where the snow\ndepth is typical of the area. In hilly areas, select a northerly exposure Northern hemisphere). The area\naround the stake should be free from trees, buildings and other obstructions that could seriously affect the\nwind flow around the stake. Low, leafless bushes, however, can be beneficial in reducing drifting. The\nstakes may be mounted on a securely anchored vertical post or other support.<x_0.8779><y_0.2945><class_Text>\n\n<x_0.1201><y_0.3273>16\"\nNFW SNOW\nSNOW BOARD\nOLD SNOW\nGROUND SURFACE<x_0.8701><y_0.6672><class_Picture>\n\n<x_0.4014><y_0.6852>Exhibit 2.9: Snow Board<x_0.5889><y_0.7008><class_Caption>\n\n<x_0.1035><y_0.7508>2.6 KEEPING AND MAILING RECORDS<x_0.4453><y_0.7664><class_Section-header>\n\n<x_0.1055><y_0.7836>2.6.1 PURPOSE<x_0.2354><y_0.7992><class_Section-header>\n\n<x_0.1016><y_0.8172>One of the most important tasks of the cooperative observer is to record precipitation and other data on\nforms that are mailed, either directly by the observer or through the NWS representative, to the National\nClimatic Data Center (NCDC) . NCDC archives and publishes these records, which comprise the major<x_0.8652><y_0.8664><class_Text>\n\n<x_0.4834><y_0.9313>22<x_0.5068><y_0.9453><class_Text>",
+ "finish_reason": "stop",
+ "usage": {
+  "output_tokens": 381
+ }
+}

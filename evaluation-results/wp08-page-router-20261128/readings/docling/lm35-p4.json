@@ -1,0 +1,179 @@
+{
+ "reader": "docling",
+ "page": "lm35-p4",
+ "utc": "2026-11-28T07:05:21+00:00",
+ "status": 200,
+ "text": "LM35\nSNIS159H -AUGUST 1999-REVISED DECEMBER 2017\nwww.ti.com\n6 Specifications\n6.1 Absolute Maximum Ratings\nover operating free-air temperature range (unless otherwise noted) (1)(2)\n(1) If Military/Aerospace specified devices are required, please contact the Texas Instruments Sales Office/ Distributors for availability and specifications.\n(2) Absolute Maximum Ratings indicate limits beyond which damage to the device may occur. DC and AC electrical specifications do not apply when operating the device beyond its rated operating conditions.\n6.2 ESD Ratings\n(1) JEDEC document JEP155 states that 500-V HBM allows safe manufacturing with a standard ESD control process.\n6.3 Recommended Operating Conditions\nover operating free-air temperature range (unless otherwise noted)\n6.4 Thermal Information\n(1) For more information about traditional and new thermal metrics, see the IC Package Thermal Metrics application report, SPRA953.\n(2) For additional thermal resistance information, see Typical Application .\nLM35\n4\nSubmit Documentation Feedback\nProduct Folder Links:\nCopyright © 1999-2017, Texas Instruments Incorporated\nUnlabelled [column 1]: Supply voltage | Unlabelled [column 2]: Supply voltage | MIN: -0.2 | MAX: 35 | UNIT: V\nUnlabelled [column 1]: Output voltage | Unlabelled [column 2]: Output voltage | MIN: -1 | MAX: 6 | UNIT: V\nUnlabelled [column 1]: Output current | Unlabelled [column 2]: Output current | MIN:  | MAX: 10 | UNIT: mA\nUnlabelled [column 1]: Maximum Junction Temperature, T J max | Unlabelled [column 2]: Maximum Junction Temperature, T J max | MIN:  | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: Storage Temperature, T stg | Unlabelled [column 2]: TO-CAN, TO-92 Package | MIN: -60 | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: Storage Temperature, T stg | Unlabelled [column 2]: TO-220, SOIC Package | MIN: -65 | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: Supply voltage | Unlabelled [column 2]: Supply voltage | MIN: -0.2 | MAX: 35 | UNIT: V\nUnlabelled [column 1]: Output voltage | Unlabelled [column 2]: Output voltage | MIN: -1 | MAX: 6 | UNIT: V\nUnlabelled [column 1]: Output current | Unlabelled [column 2]: Output current | MIN:  | MAX: 10 | UNIT: mA\nUnlabelled [column 1]: Maximum Junction Temperature, T J max | Unlabelled [column 2]: Maximum Junction Temperature, T J max | MIN:  | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: Storage Temperature, T stg | Unlabelled [column 2]: TO-CAN, TO-92 Package | MIN: -60 | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: Storage Temperature, T stg | Unlabelled [column 2]: TO-220, SOIC Package | MIN: -65 | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: V (ESD) | Unlabelled [column 2]: Electrostatic discharge | Unlabelled [column 3]: Human-body model (HBM), per ANSI/ESDA/JEDEC JS-001 | VALUE: ±2500 | UNIT: V\nUnlabelled [column 1]: Specified operating temperature: T MIN to T | Unlabelled [column 2]: LM35, LM35A | MIN: -55 | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: Specified operating temperature: T MIN to T | Unlabelled [column 2]: LM35C, LM35CA | MIN: -40 | MAX: 110 | UNIT: °C\nUnlabelled [column 1]: Specified operating temperature: T MIN to T | Unlabelled [column 2]: LM35D | MIN: 0 | MAX: 100 | UNIT: °C\nUnlabelled [column 1]: Supply Voltage (+V S ) | Unlabelled [column 2]:  | MIN: 4 | MAX: 30 | UNIT: V\nUnlabelled [column 1]: Specified operating temperature: T MIN to T | Unlabelled [column 2]: LM35, LM35A | MIN: -55 | MAX: 150 | UNIT: °C\nUnlabelled [column 1]: Specified operating temperature: T MIN to T | Unlabelled [column 2]: LM35C, LM35CA | MIN: -40 | MAX: 110 | UNIT: °C\nUnlabelled [column 1]: Specified operating temperature: T MIN to T | Unlabelled [column 2]: LM35D | MIN: 0 | MAX: 100 | UNIT: °C\nUnlabelled [column 1]: Supply Voltage (+V S ) | Unlabelled [column 2]:  | MIN: 4 | MAX: 30 | UNIT: V\nUnlabelled [column 1]: R θ JA | THERMAL METRIC (1)(2).: Junction-to-ambient thermal resistance | LM35.NDV.3 PINS: 400 | LM35.LP.3 PINS: 180 | LM35.D.8 PINS: 220 | LM35.NEB.3 PINS: 90 | Unlabelled [column 7]: °C/W\nUnlabelled [column 1]: R θ JC(top) | THERMAL METRIC (1)(2).: Junction-to-case (top) thermal resistance | LM35.NDV.3 PINS: 24 | LM35.LP.3 PINS: - | LM35.D.8 PINS: - | LM35.NEB.3 PINS: - | Unlabelled [column 7]: °C/W\nUnlabelled [column 1]: R θ JA | THERMAL METRIC (1)(2).: Junction-to-ambient thermal resistance | LM35.NDV.3 PINS: 400 | LM35.LP.3 PINS: 180 | LM35.D.8 PINS: 220 | LM35.NEB.3 PINS: 90 | Unlabelled [column 7]: °C/W\nUnlabelled [column 1]: R θ JC(top) | THERMAL METRIC (1)(2).: Junction-to-case (top) thermal resistance | LM35.NDV.3 PINS: 24 | LM35.LP.3 PINS: - | LM35.D.8 PINS: - | LM35.NEB.3 PINS: - | Unlabelled [column 7]: °C/W",
+ "tables": [
+  [
+   [
+    "",
+    "",
+    "MIN",
+    "MAX",
+    "UNIT"
+   ],
+   [
+    "",
+    "",
+    "-0.2",
+    "35",
+    "V"
+   ],
+   [
+    "",
+    "",
+    "-1",
+    "6",
+    "V"
+   ],
+   [
+    "",
+    "",
+    "",
+    "10",
+    "mA"
+   ],
+   [
+    "",
+    "",
+    "",
+    "150",
+    "°C"
+   ],
+   [
+    "",
+    "",
+    "-60",
+    "150",
+    "°C"
+   ],
+   [
+    "",
+    "",
+    "-65",
+    "150",
+    "°C"
+   ]
+  ],
+  [
+   [
+    "",
+    "",
+    "",
+    "VALUE",
+    "UNIT"
+   ],
+   [
+    "",
+    "",
+    "",
+    "±2500",
+    "V"
+   ]
+  ],
+  [
+   [
+    "",
+    "",
+    "MIN",
+    "MAX",
+    "UNIT"
+   ],
+   [
+    "",
+    "",
+    "-55",
+    "150",
+    "°C"
+   ],
+   [
+    "",
+    "",
+    "-40",
+    "110",
+    "°C"
+   ],
+   [
+    "",
+    "",
+    "0",
+    "100",
+    "°C"
+   ],
+   [
+    "",
+    "",
+    "4",
+    "30",
+    "V"
+   ]
+  ],
+  [
+   [
+    "",
+    "THERMAL METRIC (1)(2).",
+    "LM35.NDV.3 PINS",
+    "LM35.LP.3 PINS",
+    "LM35.D.8 PINS",
+    "LM35.NEB.3 PINS",
+    ""
+   ],
+   [
+    "",
+    "Junction-to-ambient thermal resistance",
+    "400",
+    "180",
+    "220",
+    "90",
+    ""
+   ],
+   [
+    "",
+    "Junction-to-case (top) thermal resistance",
+    "24",
+    "-",
+    "-",
+    "-",
+    ""
+   ]
+  ]
+ ],
+ "seconds": 10.2,
+ "batch_seconds": 102.2,
+ "job_seconds": 50.639,
+ "peak_rss_mib": 2045.8,
+ "versions": {
+  "docling": "2.113.0",
+  "docling-core": "2.87.1",
+  "docling-parse": "7.12.1",
+  "pypdfium2": "5.12.1",
+  "torch": "2.13.0+cpu",
+  "rapidocr": "3.9.1",
+  "onnxruntime": "1.31.0"
+ },
+ "pipeline_options": {
+  "threads": 2,
+  "ocr_batch_size": 1,
+  "layout_batch_size": 1,
+  "table_batch_size": 1,
+  "queue_max_size": 2,
+  "table_mode": "fast",
+  "ocr_mode": "auto",
+  "document_timeout_seconds": 180,
+  "export_page_images": true,
+  "page_image_scale": 2.0
+ },
+ "warnings": [
+  "Page 1: no native text reference; OCR fidelity needs visual review",
+  "Page 3: extracted text omitted or changed native tokens",
+  "Page 4: extracted text omitted or changed native tokens",
+  "Page 5: extracted text omitted or changed native tokens",
+  "Page 6: extracted text omitted or changed native tokens",
+  "Page 7: extracted text omitted or changed native tokens",
+  "Page 8: extracted text omitted or changed native tokens",
+  "Page 9: extracted text omitted or changed native tokens",
+  "Page 10: extracted text omitted or changed native tokens",
+  "Detected pictures require visual/semantic review; diagram interpretation is not implemented"
+ ]
+}

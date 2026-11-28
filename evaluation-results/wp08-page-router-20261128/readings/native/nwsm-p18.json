@@ -1,0 +1,7 @@
+{
+ "reader": "native",
+ "page": "nwsm-p18",
+ "status": 200,
+ "seconds": 0,
+ "text": "NWSM 10-1315 JULY 31, 2023\r\nA-12\r\nIf warranted an Error Report can be submitted to NCEI via the Datzilla website, \r\nhttps://datzilla.srcc.tamu.edu. Notify your Regional COOP Program Manager if changes to the \r\nobserved data were made.\r\nOscillations, drifts, or spikes in data that exceed ±0.04-inches should be reported to the SFSC via \r\nemail, on: NWS.SFSC@NOAA.GOV. Include a copy of the CSV or TXT file with the data \r\naberrations.\r\nData plotting programs for the field office to inspect Precip Data quality were developed by \r\nNWS Engineering and Acquisition Branch for each type of data format. One was developed for \r\nCSV data; FPR-D Plotting Macro, and one for TXT data; FPR-E Plotting Macro. Both links take \r\nyou to a password protected site. \r\nTherefore, examine the data files with the FPR Plotting Macro to get the full view of the last 100 \r\ndays of recorded data.\r\nThe plotted chart (See Fig A-8) enables the NWSREP to quickly determine if there is an issue \r\nwith data quality – either missing data or aberrant data.\r\nFigure A-8. FPR Plotting Macro Graphs Bucket Levels and Voltage\r\nTo obtain a copy of the FPR-D Plotting Macro, access the list of documents on,\r\n00003102_log_20090413 Rain\r\n13.9 V\r\n13.6 V\r\n13.3 V\r\n14 in 13 V \r\n13.6 in\r\n13.2 in\r\n12.8 in\r\n12.4 in\r\n12 in\r\n11.6 in\r\n11.2 in\r\n10.8 in\r\n10.4 in\r\n10 in\r\nDate\r\n3/24\r\n3/26\r\n3/28\r\n3/30\r\n4/1\r\n4/3\r\n4/5\r\n4/7\r\n4/9\r\n4/11\r\n4/14"
+}

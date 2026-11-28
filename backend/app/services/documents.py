@@ -349,6 +349,45 @@ def _chunks_from_markdown(md: str) -> tuple[list[DocChunk], list[str]]:
     return chunks, outline
 
 
+def page_signals(page: Any, text: str) -> dict[str, Any]:
+    """Native PDF signals for the page router (WP-08); no rendering."""
+    import pypdfium2.raw as pdfium_c
+
+    width, height = page.get_size()
+    area = max(width * height, 1.0)
+    out = {"chars": len(text), "bad_glyph_ratio": round(len(_BAD_GLYPHS.findall(text)) / max(len(text), 1), 4),
+           "digit_ratio": round(sum(c.isdigit() for c in text) / max(len(text), 1), 4),
+           "images": 0, "image_coverage": 0.0, "paths": 0, "text_objects": 0, "invisible_text_objects": 0,
+           "rotation": page.get_rotation()}
+    for obj in page.get_objects(max_depth=2):
+        if obj.type == pdfium_c.FPDF_PAGEOBJ_IMAGE:
+            out["images"] += 1
+            left, bottom, right, top = obj.get_bounds()
+            out["image_coverage"] = max(out["image_coverage"], round(min(1.0, (right - left) * (top - bottom) / area), 3))
+        elif obj.type == pdfium_c.FPDF_PAGEOBJ_PATH:
+            out["paths"] += 1
+        elif obj.type == pdfium_c.FPDF_PAGEOBJ_TEXT:
+            out["text_objects"] += 1
+            if pdfium_c.FPDFTextObj_GetTextRenderMode(obj.raw) == pdfium_c.FPDF_TEXTRENDERMODE_INVISIBLE:
+                out["invisible_text_objects"] += 1
+    return out
+
+
+def classify_page(s: dict[str, Any]) -> str:
+    """Page class from native signals. Native signals cannot tell handwriting from typed scans (WP-08 page set),
+    so every image-only page is `scanned`; a reader must decide."""
+    if s["image_coverage"] >= 0.8 and s["invisible_text_objects"] * 2 >= max(s["text_objects"], 1) and s["chars"]:
+        return "ocr_layer"
+    if s["image_coverage"] >= 0.8 and s["chars"] < 20:
+        return "scanned"
+    if not s["chars"]:
+        return "native_figures" if s["images"] or s["paths"] > 20 else "blank"
+    if s["image_coverage"] >= 0.15:
+        return "native_figures"
+    # Ruled or shaded cells draw many paths; vector-only figures with text are not separated from tables.
+    return "table_heavy" if s["paths"] >= 80 else "native_text"
+
+
 def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False) -> ParsedDocument:
     """Low-memory fallback: extract text per page with pypdfium2 (NO rasterization,
     NO layout model), so large PDFs that OOM Docling's image pipeline still yield
@@ -362,6 +401,8 @@ def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False
     image_pages = []
     empty_pages = []
     text_quality_pages = []
+    page_classes = []
+    blank_pages = []
     idx = 0
     try:
         pdf = pdfium.PdfDocument(data)
@@ -380,6 +421,7 @@ def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False
             if time.monotonic() > deadline:
                 raise ValueError(f"Native text extraction exceeded {limit} s at page {pno + 1}; the file may be damaged")
             page = pdf[pno]
+            signals = None
             try:
                 if any(page.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE])):
                     image_pages.append(pno + 1)
@@ -388,8 +430,15 @@ def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False
                 tp.close()
             except Exception:
                 text = ""
+            try:  # a router signal failure must not drop the page's text
+                signals = page_signals(page, text)
+            except Exception:
+                pass
             finally:
                 page.close()
+            page_classes.append({"page": pno + 1, "class": classify_page(signals) if signals else "unknown", **(signals or {})})
+            if page_classes[-1]["class"] == "blank":
+                blank_pages.append(pno + 1)
             if not text:
                 empty_pages.append(pno + 1)
                 continue
@@ -423,7 +472,7 @@ def _parse_pdf_textonly(data: bytes, filename: str, *, allow_empty: bool = False
         tables=[],
         chunks=chunks,
         # In-memory copy for the durable save; stored_json moves it to document_originals.
-        raw={"parser_version": PARSER_VERSION, "parser": "pypdfium2-text", "pages": page_count, "image_pages": image_pages, "empty_pages": empty_pages, "text_quality_pages": text_quality_pages, "unreadable_pages": empty_pages, "original_pdf_b64": base64.b64encode(data).decode("ascii")},
+        raw={"parser_version": PARSER_VERSION, "parser": "pypdfium2-text", "pages": page_count, "image_pages": image_pages, "empty_pages": empty_pages, "text_quality_pages": text_quality_pages, "unreadable_pages": [p for p in empty_pages if p not in blank_pages], "blank_pages": blank_pages, "page_classes": page_classes, "original_pdf_b64": base64.b64encode(data).decode("ascii")},
     )
 
 
@@ -650,7 +699,7 @@ async def _remote_scans(parsed: ParsedDocument, data: bytes, scans: list[int], p
     parsed.raw["docling_documents"] = result["documents"]
     parsed.raw["remote_parser"] = {"transport": "gh codespace", "codespace": result["codespace"], "physical_pages": scans, "jobs": result["jobs"]}
     parsed.raw["ocr_pages"] = sorted(read)
-    parsed.raw["unreadable_pages"] = sorted(set(parsed.raw.get("empty_pages", [])) - read)
+    parsed.raw["unreadable_pages"] = sorted(set(parsed.raw.get("empty_pages", [])) - read - set(parsed.raw.get("blank_pages", [])))
     parsed.raw["parse_warnings"] = ["Native text only on selectable pages; remote Docling OCR on page(s) " + ", ".join(map(str, scans))
                                     + "; verify OCR values against the original pages", *result["warnings"]]
     parsed.raw["parse_warnings"].extend(f"Page {table.page}: {warning}" for table in parsed.tables for warning in table.warnings)
@@ -658,7 +707,13 @@ async def _remote_scans(parsed: ParsedDocument, data: bytes, scans: list[int], p
         parsed.raw["parse_warnings"].append("Some pages yielded no native or OCR text; inspect the originals")
     if parsed.raw.get("text_quality_pages"):
         parsed.raw["parse_warnings"].append("Some extracted text has undecodable or control glyphs; inspect the original pages")
+    _warn_blank(parsed)
     return parsed
+
+
+def _warn_blank(parsed: ParsedDocument) -> None:
+    if parsed.raw.get("blank_pages"):
+        parsed.raw["parse_warnings"].append("Blank page(s) skipped: " + ", ".join(map(str, parsed.raw["blank_pages"])))
 
 
 async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=None) -> ParsedDocument:
@@ -684,6 +739,7 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=N
         parsed.raw["parse_warnings"] = ["Layout, table structure and OCR unavailable; native text only"]
         if parsed.raw.get('text_quality_pages'):
             parsed.raw['parse_warnings'].append('Some extracted text has undecodable or control glyphs; inspect the original pages')
+        _warn_blank(parsed)
         if not parsed.chunks:
             raise ValueError("No native text; layout/OCR is disabled. Use original-page input with a supported visual model or remote OCR.")
         return parsed
@@ -726,7 +782,7 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=N
             parsed.raw["docling_documents"] = enriched["documents"]
             parsed.raw["layout_pages"] = selected
             parsed.raw["ocr_pages"] = sorted(set(parsed.raw.get("image_pages", []) + parsed.raw.get("text_quality_pages", [])))
-            parsed.raw["unreadable_pages"] = sorted(set(selected) - replaced_pages)
+            parsed.raw["unreadable_pages"] = sorted(set(selected) - replaced_pages - set(parsed.raw.get("blank_pages", [])))
             parsed.raw["text_quality_pages"] = sorted({c.page for c in parsed.chunks if _BAD_GLYPHS.search(c.text) and c.page})
             parsed.raw["parse_warnings"] = []
             parsed.raw["parse_warnings"].extend("Docling layout/OCR partially completed on pages " + ", ".join(map(str,d['physical_pages']))
@@ -744,6 +800,7 @@ async def parse_pdf(data: bytes, filename: str, *, ocr: bool = False, progress=N
             parsed.raw["numeric_discrepancy_pages"] = sorted(page for page, numbers in native_numbers.items() if page and not numbers.issubset(extracted_numbers.get(page, set())))
             if parsed.raw["numeric_discrepancy_pages"]:
                 parsed.raw["parse_warnings"].append("Layout/OCR omitted or changed native numeric tokens on pages " + ", ".join(map(str, parsed.raw["numeric_discrepancy_pages"])))
+            _warn_blank(parsed)
         except asyncio.TimeoutError:
             raise ValueError("Docling processing exceeded five minutes; split this scan into smaller PDFs.") from None
         finally:
