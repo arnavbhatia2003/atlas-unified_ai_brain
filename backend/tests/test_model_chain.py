@@ -666,26 +666,28 @@ def test_measured_timeout_defaults_and_env_example_agree():
     assert values.get('CHAT_FALLBACK_TIMEOUT_SECONDS', '30') == '30'
 
 
-@pytest.mark.parametrize('visuals', [None, {'p1': {'type': 'file', 'base64': 'iVBORw0K', 'mime_type': 'image/png'}}])
+@pytest.mark.parametrize('visuals', [None, {'V1': {'id': 'V1', 'citation': 'PDF:7:p3:visual', 'document_id': 7, 'physical_page': 3,
+                                                  'data': 'iVBORw0K', 'page_image': 'iVBORw0K', 'estimated_tokens': 32768, 'mime_type': 'image/png'}}])
 def test_topic_budget_fits_two_attempts_and_backoff_per_fast_member(monkeypatch, visuals):
+    """WP-12: page images never reach the topic check; it gets short page descriptions and the text budget."""
     t, generation = 30, 150
-    seen = []
+    seen, sent = [], []
     original = asyncio.wait_for
     async def capture(awaitable, timeout):
         seen.append(timeout)
         return await original(awaitable, timeout)
     class Model:
-        async def ainvoke(self, *args, **kwargs):
+        async def ainvoke(self, messages, **kwargs):
+            sent.append(messages[-1].content)
             return AIMessage(content='{"scope":"in_scope","intent":"ask","clarify":""}')
     monkeypatch.setattr(chat, 'get_settings', lambda: SimpleNamespace(chat_fallback_timeout_seconds=t, chat_generation_timeout_seconds=generation))
     monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model())
     monkeypatch.setattr(chat, 'get_answer_model', lambda: Model())
     monkeypatch.setattr(chat, 'resilient', lambda m: m)
-    monkeypatch.setattr(chat, 'visual_content', lambda pages: [])
     monkeypatch.setattr(chat.asyncio, 'wait_for', capture)
     assert asyncio.run(chat._triage('How is firmware recovered?', visuals=visuals))['scope'] == 'in_scope'
+    # 3 s is the production maximum of llm._RETRY_BACKOFF (conftest zeroes it for speed).
+    assert seen == [2 * (2 * t + 3) + 20], 'Two fast members, each two attempts and one backoff'
+    assert isinstance(sent[0], str) and 'iVBORw0K' not in sent[0] and 'estimated_tokens' not in sent[0]
     if visuals:
-        assert seen == [min(120, generation)]
-    else:
-        # 3 s is the production maximum of llm._RETRY_BACKOFF (conftest zeroes it for speed).
-        assert seen == [2 * (2 * t + 3) + 20], 'Two fast members, each two attempts and one backoff'
+        assert json.loads(sent[0].split('\n', 1)[1])['selected_pages'] == [{'citation': 'PDF:7:p3:visual', 'document_id': 7, 'physical_page': 3}]

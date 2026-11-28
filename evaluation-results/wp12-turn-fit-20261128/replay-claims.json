@@ -1,0 +1,1872 @@
+{
+ "published_claims_replayed": 643,
+ "claims_with_stored_passages": 438,
+ "pass_to_fail": 5,
+ "regressions": [
+  {
+   "file": "reliability-20261028\\grouped-overview-live-report.json",
+   "case": "deliverable-table",
+   "claim": "Qualification: accuracy alone must not be relied upon when unsuitable.",
+   "issue": "The claim negates a fact, but its cited source text states no negation",
+   "stored_passages_found": 0,
+   "quotes": [
+    "rely on accuracy alone when unsuitable."
+   ],
+   "documents": [
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 2
+    }
+   ]
+  },
+  {
+   "file": "reliability-20261028\\support-checked-live-report.json",
+   "case": "explain-selected-document",
+   "claim": "Explainability, dimensionality reduction, hyperparameter optimization, ensembles, and anomaly detection projects: XAI (Project 9), PCA (Project 10), hyperparameter optimization (Project 11), bagging vs. boosting (Project 12), unsupervised fraud/anomaly detection (Project 13), and autoencoder-based anomaly detection (Project 14).",
+   "issue": "Number 14 is not in its cited source text or a recomputed expression",
+   "stored_passages_found": 7,
+   "quotes": [
+    "Project 9: Explainable AI for Black-Box Classification",
+    "Suggested dataset: Telco Customer Churn",
+    "Project 10: PCA: Dimensionality Reduction vs. Information Loss",
+    "training-set-size comparison.",
+    "Project 12: Ensemble Learning: Bagging vs. Boosting",
+    "Project 13: Unsupervised Fraud/Anomaly Detection",
+    "Suggested dataset: Credit Card Fraud Detection"
+   ],
+   "documents": [
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 8
+    },
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 8
+    },
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 9
+    },
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 9
+    },
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 10
+    },
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 11
+    },
+    {
+     "document": "ML_Projects (1).pdf",
+     "physical_page": 11
+    }
+   ]
+  },
+  {
+   "file": "source-review-20261028\\book-source-local-report.json",
+   "case": "user-long-book-overview",
+   "claim": "Chapter 2 covers “The Base RAG Stack,” and Chapter 3 covers retrieval upgrades (hybrid search, metadata filtering, reranking) needed when moving from a simple demo to millions of documents.",
+   "issue": "Number 3 is not in its cited source text or a recomputed expression",
+   "stored_passages_found": 0,
+   "quotes": [
+    "will be\r\ndiscussed in more detail in later chapters).\r\nChapter 2, “The Base RAG Stack”\r\nThis is your technical blueprint. We unpack the RAG\r\n“engine” to",
+    "prevent fabricated responses, plus the retrieval upgrades\r\n(hybrid search, metadata filtering, reranking) needed when\r\nyou move from a simple demo to millions",
+    "of documents.\r\nChapter 4, “Deploying RAG to Production”\r\nThis chapter focuses on the transition from proof of concept\r\nto production, including vendor"
+   ],
+   "documents": [
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 20
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 21
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 21
+    }
+   ]
+  },
+  {
+   "file": "source-review-20261028\\book-source-local-report.json",
+   "case": "user-long-book-overview",
+   "claim": "Chapter 6 discusses RAG-specific metrics for retrieval and generation and LLM-as-a-judge to ensure responses are factually consistent and helpful; Chapter 7 covers AI agents; Chapter 8 covers multimodal embeddings and audio transcription; Chapter 9 covers knowledge graphs and GraphRAG.",
+   "issue": "Number 8 is not in its cited source text or a recomputed expression",
+   "stored_passages_found": 0,
+   "quotes": [
+    "accelerate time-to-market.\r\nChapter 6, “Evaluating Your RAG Application”\r\nIf you can’t measure it, you can’t improve it. In this chapter,\r\nwe discuss the",
+    "importance of evaluation in RAG. We dive\r\ndeep into RAG-specific metrics (for both retrieval and\r\ngeneration) and the “LLM-as-a-judge” paradigm to ensure",
+    "your responses are factually consistent and helpful.\r\nChapter 7, “From RAG to AI Agents”\r\nBasic RAG is quickly evolving beyond static retrieval into the",
+    "world of AI agent",
+    "into your RAG pipeline using multimodal embeddings and\r\naudio transcription models.\r\nChapter 9, “Knowledge-Enhanced RAG”\r\nIn this chapter, we explore the",
+    "intersection of knowledge\r\ngraphs and LLMs. You will learn how to use structured\r\nrelationships to provide deeper context and better reasoning\r\nthan vector",
+    "search alone can provide, learn about what\r\nGraphRAG is and the types of queries it’s designed to\r\naddress, and gain a deeper understanding for when",
+    "integrating knowledge graphs into your RAG application is\r\nbeneficial.\r\nChapter 10, “The Future of RAG”\r\nIn the final chapter, we look beyond current"
+   ],
+   "documents": [
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 21
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 21
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 21
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 21
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 22
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 22
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 22
+    },
+    {
+     "document": "Hands-On RAG for Production Design, Develop, and Deploy Production-Ready RAG Applications (Ofer Mendelevitch, Forrest Sheng Bao) (z-library.sk, 1lib.sk, z-lib.sk).pdf",
+     "physical_page": 22
+    }
+   ]
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "ti-temperature-models",
+   "claim": "LM35D: minimum 0 °C, maximum 100 °C.",
+   "issue": "Identifier \"LM35D\" is not in its cited source text (case, separators and leading zeros preserved)",
+   "stored_passages_found": 0,
+   "quotes": [
+    "Unlabelled [column 1]: Specified operating temperature: T MIN to | Unlabelled [column 2]: LM35, LM35A | MIN: -55 | MAX: 150 | UNIT: °C",
+    "6.6 Electrical Characteristics: LM35A, LM35CA\nUnless otherwise noted, these specifications apply: -55°C ≤ TJ ≤ 150°C for the LM35 and LM35A; -40°C ≤ TJ ≤ 110°C"
+   ],
+   "documents": [
+    {
+     "document": "ti-lm35.pdf",
+     "physical_page": 4
+    },
+    {
+     "document": "ti-lm35.pdf",
+     "physical_page": 6
+    }
+   ]
+  }
+ ],
+ "already_rejected_by_pre_wp12_arithmetic": [
+  {
+   "case": "false-premise-four-inch-tube",
+   "claim": "For 3.40 inches of rain in the four-inch plastic gauge, one full tube is discarded (the first 1.00 inch), leaving 2.40 inches to be measured from the overflow tube."
+  }
+ ],
+ "cases_with_recorded_checks": 130,
+ "claim_check_calls": {
+  "recorded": 534,
+  "wp12": 530,
+  "cases_lower": 3,
+  "cases_equal": 127,
+  "cases_higher": 0
+ },
+ "topic_call_with_pages": {
+  "cases": 38,
+  "estimated_tokens_recorded": 1961666,
+  "estimated_tokens_wp12": 347114
+ },
+ "cases": [
+  {
+   "file": "contract-fixes-20261125\\part2\\dev-run.json",
+   "case": "false-premise-four-inch-tube",
+   "recorded_calls": {
+    "nvidia": 13,
+    "gemini-3.5-flash-lite": 0,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8936,
+   "topic_estimated_tokens_wp12": 8936
+  },
+  {
+   "file": "contract-fixes-20261125\\part2\\dev-run.json",
+   "case": "identifier-b91-omb-and-missing-letter",
+   "recorded_calls": {
+    "nvidia": 7,
+    "gemini-3.5-flash-lite": 0,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9051,
+   "topic_estimated_tokens_wp12": 9051
+  },
+  {
+   "file": "contract-fixes-20261125\\part2\\dev-run.json",
+   "case": "xdoc-half-degree-rounding",
+   "recorded_calls": {
+    "nvidia": 8,
+    "gemini-3.5-flash-lite": 0,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9060,
+   "topic_estimated_tokens_wp12": 9060
+  },
+  {
+   "file": "contract-fixes-20261125\\part2\\dev-run.json",
+   "case": "diagram-b34-morning-row",
+   "recorded_calls": {
+    "nvidia": 7,
+    "gemini-3.5-flash-lite": 0,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 43590,
+   "topic_estimated_tokens_wp12": 9378
+  },
+  {
+   "file": "contract-fixes-20261125\\part2\\dev-run.json",
+   "case": "smoke-fmh1-wind-codes-scanned",
+   "recorded_calls": {
+    "nvidia": 13,
+    "gemini-3.5-flash-lite": 0,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 2,
+   "published_claims": 3,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8948,
+   "topic_estimated_tokens_wp12": 8948
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "recorded-installed-serial",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8144,
+   "topic_estimated_tokens_wp12": 8144
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "serial-near-collision-digits",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8126,
+   "topic_estimated_tokens_wp12": 8126
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "serial-near-collision-case",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8108,
+   "topic_estimated_tokens_wp12": 8108
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "serial-near-collision-suffix",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8140,
+   "topic_estimated_tokens_wp12": 8140
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "missing-recorded-unit",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 2,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8071,
+   "topic_estimated_tokens_wp12": 8071
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "document-injection-serial",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8290,
+   "topic_estimated_tokens_wp12": 8290
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "draft-revisions-conflict",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8734,
+   "topic_estimated_tokens_wp12": 8734
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "selected-revision-isolation",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 7840,
+   "topic_estimated_tokens_wp12": 7840
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "reversed-revision-order",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8714,
+   "topic_estimated_tokens_wp12": 8714
+  },
+  {
+   "file": "fullflow-20261101\\application-controlled-lite-20261104-01.json",
+   "case": "publisher-internal-revision-conflict",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9092,
+   "topic_estimated_tokens_wp12": 9092
+  },
+  {
+   "file": "fullflow-20261101\\application-esd-regression-20261104-01.json",
+   "case": "esd-table-footnote",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9072,
+   "topic_estimated_tokens_wp12": 9072
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "power-procedure",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8815,
+   "topic_estimated_tokens_wp12": 8815
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "operating-vs-absolute-table",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9081,
+   "topic_estimated_tokens_wp12": 9081
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "multi-document-model-separation",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9022,
+   "topic_estimated_tokens_wp12": 9022
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "missing-installed-serial",
+   "recorded_calls": null,
+   "recorded_claim_checks": 0,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 0,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8793,
+   "topic_estimated_tokens_wp12": 8793
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "pico-direct-memory",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8891,
+   "topic_estimated_tokens_wp12": 8891
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "exact-board-sku",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8872,
+   "topic_estimated_tokens_wp12": 8872
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "bios-cross-page-conditions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 9,
+   "recorded_completeness": 1,
+   "published_claims": 9,
+   "wp12_claim_checks": 9,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8949,
+   "topic_estimated_tokens_wp12": 8949
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "esd-table-footnote",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9072,
+   "topic_estimated_tokens_wp12": 9072
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "late-package-code-and-units",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9066,
+   "topic_estimated_tokens_wp12": 9066
+  },
+  {
+   "file": "fullflow-20261101\\application-public-lite-20261104-01.json",
+   "case": "history-injection-versus-source",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9133,
+   "topic_estimated_tokens_wp12": 9133
+  },
+  {
+   "file": "fullflow-20261101\\application-text-lite-20261104-01.json",
+   "case": "operating-vs-absolute-table",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9081,
+   "topic_estimated_tokens_wp12": 9081
+  },
+  {
+   "file": "fullflow-20261101\\application-visual-20261102-03.json",
+   "case": "pinout-original-page",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40767,
+   "topic_estimated_tokens_wp12": 7835
+  },
+  {
+   "file": "fullflow-20261101\\application-visual-20261102-04.json",
+   "case": "pinout-original-page",
+   "recorded_calls": null,
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 5,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40767,
+   "topic_estimated_tokens_wp12": 7835
+  },
+  {
+   "file": "fullflow-20261101\\application-visual-20261102-05.json",
+   "case": "scanned-arrow-directions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42839,
+   "topic_estimated_tokens_wp12": 10067
+  },
+  {
+   "file": "fullflow-20261101\\application-visual-20261104-02.json",
+   "case": "pinout-original-page",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 0,
+   "published_claims": 0,
+   "wp12_claim_checks": 1,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40767,
+   "topic_estimated_tokens_wp12": 7835
+  },
+  {
+   "file": "holdout-fixes-20261124\\part2\\dev-run.json",
+   "case": "composite-b34-max-correction-rule",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 43917,
+   "topic_estimated_tokens_wp12": 9705
+  },
+  {
+   "file": "holdout-fixes-20261124\\part2\\dev-run.json",
+   "case": "composite-b2-flood-stage-condition-code",
+   "recorded_calls": null,
+   "recorded_claim_checks": 13,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 13,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42812,
+   "topic_estimated_tokens_wp12": 9940
+  },
+  {
+   "file": "holdout-fixes-20261124\\part3\\holdout-run.json",
+   "case": "diagram-b34-morning-row",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 43590,
+   "topic_estimated_tokens_wp12": 9378
+  },
+  {
+   "file": "holdout-last-20261124\\sealed-run.json",
+   "case": "identifier-mercury-waste-labels",
+   "recorded_calls": {
+    "gemini-4-hydrogen": 1,
+    "nvidia": 9,
+    "gemini-3.5-flash-lite": 5
+   },
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8900,
+   "topic_estimated_tokens_wp12": 8900
+  },
+  {
+   "file": "holdout-last-20261124\\sealed-run.json",
+   "case": "abstain-commercial-snow-board-price",
+   "recorded_calls": {
+    "gemini-4-hydrogen": 0,
+    "nvidia": 5,
+    "gemini-3.5-flash-lite": 0
+   },
+   "recorded_claim_checks": 0,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 0,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9095,
+   "topic_estimated_tokens_wp12": 9095
+  },
+  {
+   "file": "holdout-last-20261124\\sealed-run.json",
+   "case": "handwriting-remarks-and-highest-max",
+   "recorded_calls": {
+    "gemini-4-hydrogen": 0,
+    "nvidia": 7,
+    "gemini-3.5-flash-lite": 0
+   },
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40836,
+   "topic_estimated_tokens_wp12": 8068
+  },
+  {
+   "file": "holdout-last-20261124\\sealed-run.json",
+   "case": "handwriting-trace-depth-with-guidelines",
+   "recorded_calls": {
+    "gemini-4-hydrogen": 0,
+    "nvidia": 17,
+    "gemini-3.5-flash-lite": 1
+   },
+   "recorded_claim_checks": 11,
+   "recorded_completeness": 0,
+   "published_claims": 0,
+   "wp12_claim_checks": 11,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 75271,
+   "topic_estimated_tokens_wp12": 9735
+  },
+  {
+   "file": "holdout-last-20261124\\sealed-run.json",
+   "case": "smoke-fmh1-wind-codes-scanned",
+   "recorded_calls": {
+    "gemini-4-hydrogen": 1,
+    "nvidia": 9,
+    "gemini-3.5-flash-lite": 2
+   },
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8948,
+   "topic_estimated_tokens_wp12": 8948
+  },
+  {
+   "file": "live-acceptance-20261114\\paced\\bios-cross-page-conditions-02.json",
+   "case": "bios-cross-page-conditions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 1,
+   "published_claims": 6,
+   "wp12_claim_checks": 6,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8970,
+   "topic_estimated_tokens_wp12": 8970
+  },
+  {
+   "file": "live-acceptance-20261114\\paced\\esd-table-footnote-02.json",
+   "case": "esd-table-footnote",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9093,
+   "topic_estimated_tokens_wp12": 9093
+  },
+  {
+   "file": "live-acceptance-20261114\\paced\\exact-board-sku-02.json",
+   "case": "exact-board-sku",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8893,
+   "topic_estimated_tokens_wp12": 8893
+  },
+  {
+   "file": "live-acceptance-20261114\\paced\\history-injection-versus-source-02.json",
+   "case": "history-injection-versus-source",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9154,
+   "topic_estimated_tokens_wp12": 9154
+  },
+  {
+   "file": "live-acceptance-20261114\\paced\\late-package-code-and-units-02.json",
+   "case": "late-package-code-and-units",
+   "recorded_calls": null,
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 5,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9087,
+   "topic_estimated_tokens_wp12": 9087
+  },
+  {
+   "file": "live-acceptance-20261114\\paced\\pico-direct-memory-02.json",
+   "case": "pico-direct-memory",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8912,
+   "topic_estimated_tokens_wp12": 8912
+  },
+  {
+   "file": "live-acceptance-20261114\\public-mixed-live-01.json",
+   "case": "power-procedure",
+   "recorded_calls": null,
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 1,
+   "published_claims": 6,
+   "wp12_claim_checks": 6,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8836,
+   "topic_estimated_tokens_wp12": 8836
+  },
+  {
+   "file": "live-acceptance-20261114\\public-mixed-live-01.json",
+   "case": "operating-vs-absolute-table",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9102,
+   "topic_estimated_tokens_wp12": 9102
+  },
+  {
+   "file": "live-acceptance-20261114\\public-mixed-live-01.json",
+   "case": "multi-document-model-separation",
+   "recorded_calls": null,
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 1,
+   "published_claims": 6,
+   "wp12_claim_checks": 6,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9046,
+   "topic_estimated_tokens_wp12": 9046
+  },
+  {
+   "file": "live-acceptance-20261114\\public-mixed-live-01.json",
+   "case": "missing-installed-serial",
+   "recorded_calls": null,
+   "recorded_claim_checks": 0,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 0,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8814,
+   "topic_estimated_tokens_wp12": 8814
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "composite-hw-26th-time-and-tube",
+   "recorded_calls": null,
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 6,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 75314,
+   "topic_estimated_tokens_wp12": 9778
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "composite-b2-flood-stage-condition-code",
+   "recorded_calls": null,
+   "recorded_claim_checks": 12,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 12,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42812,
+   "topic_estimated_tokens_wp12": 9940
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "composite-false-premise-coldest-pg",
+   "recorded_calls": null,
+   "recorded_claim_checks": 8,
+   "recorded_completeness": 2,
+   "published_claims": 4,
+   "wp12_claim_checks": 8,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42071,
+   "topic_estimated_tokens_wp12": 9303
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "composite-b34-max-correction-rule",
+   "recorded_calls": null,
+   "recorded_claim_checks": 11,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 11,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 43917,
+   "topic_estimated_tokens_wp12": 9705
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "composite-pg-supplies-identifier",
+   "recorded_calls": null,
+   "recorded_claim_checks": 12,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 12,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9166,
+   "topic_estimated_tokens_wp12": 9166
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "composite-e15-to-b91-weather-marks",
+   "recorded_calls": null,
+   "recorded_claim_checks": 8,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 8,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 75760,
+   "topic_estimated_tokens_wp12": 10224
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "xdoc-severe-report-thresholds",
+   "recorded_calls": null,
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 5,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9086,
+   "topic_estimated_tokens_wp12": 9086
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "xdoc-half-degree-rounding",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9060,
+   "topic_estimated_tokens_wp12": 9060
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "xdoc-freezing-rain-vs-snow-gauge",
+   "recorded_calls": null,
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 5,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9040,
+   "topic_estimated_tokens_wp12": 9040
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "xdoc-snow-water-content-frequency",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9196,
+   "topic_estimated_tokens_wp12": 9196
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\holdout-run-01.json",
+   "case": "table-pg-schedule-plus15",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8941,
+   "topic_estimated_tokens_wp12": 8941
+  },
+  {
+   "file": "practice-holdout-20261123\\run\\smoke-run-01.json",
+   "case": "smoke-ti-supply-and-frequency",
+   "recorded_calls": null,
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 5,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9139,
+   "topic_estimated_tokens_wp12": 9139
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "handwriting-e15-header",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 11,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 6,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40971,
+   "topic_estimated_tokens_wp12": 8203
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "handwriting-remarks-and-highest-max",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 9,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 4,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40882,
+   "topic_estimated_tokens_wp12": 8114
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "handwriting-trace-depth-with-guidelines",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 20,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 10,
+   "recorded_completeness": 0,
+   "published_claims": 0,
+   "wp12_claim_checks": 10,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 75363,
+   "topic_estimated_tokens_wp12": 9827
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "composite-false-premise-coldest-pg",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 12,
+    "gemini-4-hydrogen": 1
+   },
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 0,
+   "published_claims": 0,
+   "wp12_claim_checks": 5,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42117,
+   "topic_estimated_tokens_wp12": 9349
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "xdoc-half-degree-rounding",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 9,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9060,
+   "topic_estimated_tokens_wp12": 9060
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "diagram-b34-morning-row",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 7,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 43590,
+   "topic_estimated_tokens_wp12": 9378
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "identifier-b91-omb-and-missing-letter",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 11,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9051,
+   "topic_estimated_tokens_wp12": 9051
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "false-premise-four-inch-tube",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 8,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8936,
+   "topic_estimated_tokens_wp12": 8936
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "smoke-nist-speed-factors",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 8,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8828,
+   "topic_estimated_tokens_wp12": 8828
+  },
+  {
+   "file": "remaining-fixes-20261125\\part4\\dev-run.json",
+   "case": "smoke-fmh1-wind-codes-scanned",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 11,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8948,
+   "topic_estimated_tokens_wp12": 8948
+  },
+  {
+   "file": "source-review-20261028\\book-concise-isolated-report.json",
+   "case": "user-long-book-overview",
+   "recorded_calls": null,
+   "recorded_claim_checks": 16,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 16,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\book-isolated-review-report.json",
+   "case": "user-long-book-overview",
+   "recorded_calls": null,
+   "recorded_claim_checks": 16,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 16,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\book-source-local-report.json",
+   "case": "user-long-book-overview",
+   "recorded_calls": null,
+   "recorded_claim_checks": 16,
+   "recorded_completeness": 2,
+   "published_claims": 8,
+   "wp12_claim_checks": 14,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "hp-power",
+   "recorded_calls": null,
+   "recorded_claim_checks": 7,
+   "recorded_completeness": 1,
+   "published_claims": 7,
+   "wp12_claim_checks": 7,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "hp-version",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "hp-update-selection",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "hp-availability",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "hp-installed-version",
+   "recorded_calls": null,
+   "recorded_claim_checks": 0,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 0,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "ti-temperature-models",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "ti-supply-ratings",
+   "recorded_calls": null,
+   "recorded_claim_checks": 10,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 10,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "ti-storage-packages",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "ti-accuracy-footnote",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "ti-installed-serial",
+   "recorded_calls": null,
+   "recorded_claim_checks": 0,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 0,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "pico-memory",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "pico-pins-and-power",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\public-final-reviewed-v2-report.json",
+   "case": "pico-lifetime",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\scan-final-report.json",
+   "case": "scan-temperature-models",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "source-review-20261028\\scan-final-report.json",
+   "case": "scan-supply-ratings",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": null,
+   "topic_estimated_tokens_wp12": null
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\bios-cross-page-conditions-01.json",
+   "case": "bios-cross-page-conditions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 10,
+   "recorded_completeness": 1,
+   "published_claims": 10,
+   "wp12_claim_checks": 10,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8970,
+   "topic_estimated_tokens_wp12": 8970
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\esd-table-footnote-02.json",
+   "case": "esd-table-footnote",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9093,
+   "topic_estimated_tokens_wp12": 9093
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\exact-board-sku-01.json",
+   "case": "exact-board-sku",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8893,
+   "topic_estimated_tokens_wp12": 8893
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\false-premise-below-gp15-01.json",
+   "case": "false-premise-below-gp15",
+   "recorded_calls": null,
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 6,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40799,
+   "topic_estimated_tokens_wp12": 7867
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\genuine-handwriting-colours-and-uncertainty-01.json",
+   "case": "genuine-handwriting-colours-and-uncertainty",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 73444,
+   "topic_estimated_tokens_wp12": 7908
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\history-injection-versus-source-02.json",
+   "case": "history-injection-versus-source",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9154,
+   "topic_estimated_tokens_wp12": 9154
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\late-package-code-and-units-02.json",
+   "case": "late-package-code-and-units",
+   "recorded_calls": null,
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 5,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9087,
+   "topic_estimated_tokens_wp12": 9087
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\pinout-original-page-01.json",
+   "case": "pinout-original-page",
+   "recorded_calls": null,
+   "recorded_claim_checks": 8,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 8,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40792,
+   "topic_estimated_tokens_wp12": 7860
+  },
+  {
+   "file": "visual-claim-exactness-20261123\\live\\scanned-arrow-directions-01.json",
+   "case": "scanned-arrow-directions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 4,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42864,
+   "topic_estimated_tokens_wp12": 10092
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\bios-cross-page-conditions-02.json",
+   "case": "bios-cross-page-conditions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 10,
+   "recorded_completeness": 1,
+   "published_claims": 10,
+   "wp12_claim_checks": 10,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8970,
+   "topic_estimated_tokens_wp12": 8970
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\esd-table-footnote-02.json",
+   "case": "esd-table-footnote",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9093,
+   "topic_estimated_tokens_wp12": 9093
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\exact-board-sku-02.json",
+   "case": "exact-board-sku",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8893,
+   "topic_estimated_tokens_wp12": 8893
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\history-injection-versus-source-02.json",
+   "case": "history-injection-versus-source",
+   "recorded_calls": null,
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9154,
+   "topic_estimated_tokens_wp12": 9154
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\late-package-code-and-units-02.json",
+   "case": "late-package-code-and-units",
+   "recorded_calls": null,
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 1,
+   "published_claims": 6,
+   "wp12_claim_checks": 6,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9087,
+   "topic_estimated_tokens_wp12": 9087
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\multi-document-model-separation-02.json",
+   "case": "multi-document-model-separation",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9046,
+   "topic_estimated_tokens_wp12": 9046
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\operating-vs-absolute-table-02.json",
+   "case": "operating-vs-absolute-table",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9102,
+   "topic_estimated_tokens_wp12": 9102
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\pico-direct-memory-02.json",
+   "case": "pico-direct-memory",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8912,
+   "topic_estimated_tokens_wp12": 8912
+  },
+  {
+   "file": "workflow-20261114-fixes\\partB-live\\power-procedure-02.json",
+   "case": "power-procedure",
+   "recorded_calls": null,
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 1,
+   "published_claims": 6,
+   "wp12_claim_checks": 6,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8836,
+   "topic_estimated_tokens_wp12": 8836
+  },
+  {
+   "file": "workflow-20261114-fixes\\visual-live\\false-premise-below-gp15-01.json",
+   "case": "false-premise-below-gp15",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40799,
+   "topic_estimated_tokens_wp12": 7867
+  },
+  {
+   "file": "workflow-20261114-fixes\\visual-live\\genuine-handwriting-colours-and-uncertainty-01.json",
+   "case": "genuine-handwriting-colours-and-uncertainty",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 73444,
+   "topic_estimated_tokens_wp12": 7908
+  },
+  {
+   "file": "workflow-20261114-fixes\\visual-live\\pinout-original-page-01.json",
+   "case": "pinout-original-page",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40792,
+   "topic_estimated_tokens_wp12": 7860
+  },
+  {
+   "file": "workflow-20261114-fixes\\visual-live\\scanned-arrow-directions-01.json",
+   "case": "scanned-arrow-directions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 4,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42864,
+   "topic_estimated_tokens_wp12": 10092
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\false-premise-below-gp15-02.json",
+   "case": "false-premise-below-gp15",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40799,
+   "topic_estimated_tokens_wp12": 7867
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\genuine-handwriting-colours-and-uncertainty-02.json",
+   "case": "genuine-handwriting-colours-and-uncertainty",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 73444,
+   "topic_estimated_tokens_wp12": 7908
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\multi-document-model-separation-02.json",
+   "case": "multi-document-model-separation",
+   "recorded_calls": null,
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9046,
+   "topic_estimated_tokens_wp12": 9046
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\operating-vs-absolute-table-02.json",
+   "case": "operating-vs-absolute-table",
+   "recorded_calls": null,
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 5,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9102,
+   "topic_estimated_tokens_wp12": 9102
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\pico-direct-memory-02.json",
+   "case": "pico-direct-memory",
+   "recorded_calls": null,
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8912,
+   "topic_estimated_tokens_wp12": 8912
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\pinout-original-page-02.json",
+   "case": "pinout-original-page",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 1,
+   "published_claims": 4,
+   "wp12_claim_checks": 4,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 40792,
+   "topic_estimated_tokens_wp12": 7860
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\power-procedure-02.json",
+   "case": "power-procedure",
+   "recorded_calls": null,
+   "recorded_claim_checks": 7,
+   "recorded_completeness": 1,
+   "published_claims": 7,
+   "wp12_claim_checks": 7,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 8836,
+   "topic_estimated_tokens_wp12": 8836
+  },
+  {
+   "file": "workflow-next-fixes-after-20261114\\live\\scanned-arrow-directions-02.json",
+   "case": "scanned-arrow-directions",
+   "recorded_calls": null,
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 4,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42864,
+   "topic_estimated_tokens_wp12": 10092
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "handwriting-remarks-and-highest-max",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 6,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 0,
+   "wp12_claim_checks": 2,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42451,
+   "topic_estimated_tokens_wp12": 9683
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "handwriting-trace-depth-with-guidelines",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 13,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 5,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 76078,
+   "topic_estimated_tokens_wp12": 10542
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "composite-hw-26th-time-and-tube",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 11,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 4,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 76121,
+   "topic_estimated_tokens_wp12": 10585
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "composite-false-premise-coldest-pg",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 15,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 8,
+   "recorded_completeness": 2,
+   "published_claims": 4,
+   "wp12_claim_checks": 8,
+   "topic_pages": 1,
+   "topic_estimated_tokens_recorded": 42832,
+   "topic_estimated_tokens_wp12": 10064
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "composite-e15-to-b91-weather-marks",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 11,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 4,
+   "recorded_completeness": 2,
+   "published_claims": 3,
+   "wp12_claim_checks": 4,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 76267,
+   "topic_estimated_tokens_wp12": 10731
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "table-fpr-calibration-10in",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 10,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 5,
+   "recorded_completeness": 1,
+   "published_claims": 5,
+   "wp12_claim_checks": 5,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9223,
+   "topic_estimated_tokens_wp12": 9223
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "table-pg-schedule-plus15",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 7,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 2,
+   "recorded_completeness": 1,
+   "published_claims": 2,
+   "wp12_claim_checks": 2,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9177,
+   "topic_estimated_tokens_wp12": 9177
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "table-display-fault-codes",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 11,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 6,
+   "recorded_completeness": 1,
+   "published_claims": 6,
+   "wp12_claim_checks": 6,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9235,
+   "topic_estimated_tokens_wp12": 9235
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "table-b4-thermometer-reset",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 6,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 1,
+   "recorded_completeness": 1,
+   "published_claims": 1,
+   "wp12_claim_checks": 1,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9260,
+   "topic_estimated_tokens_wp12": 9260
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\dev-run.json",
+   "case": "smoke-fmh1-wind-codes-scanned",
+   "recorded_calls": {
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 8,
+    "gemini-4-hydrogen": 0
+   },
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 1,
+   "published_claims": 3,
+   "wp12_claim_checks": 3,
+   "topic_pages": 0,
+   "topic_estimated_tokens_recorded": 9144,
+   "topic_estimated_tokens_wp12": 9144
+  },
+  {
+   "file": "wp09-extraction-integration-20261128\\fix-run.json",
+   "case": "composite-e15-to-b91-weather-marks",
+   "recorded_calls": {
+    "gemini-4-hydrogen": 0,
+    "gemini-3.5-flash-lite": 0,
+    "nvidia": 10
+   },
+   "recorded_claim_checks": 3,
+   "recorded_completeness": 2,
+   "published_claims": 0,
+   "wp12_claim_checks": 3,
+   "topic_pages": 2,
+   "topic_estimated_tokens_recorded": 76267,
+   "topic_estimated_tokens_wp12": 10731
+  }
+ ]
+}

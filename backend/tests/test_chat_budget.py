@@ -1540,7 +1540,8 @@ def test_overview_correction_gets_a_new_plan_with_the_same_turn_cap(monkeypatch,
                     elif 'text' in schema['properties']:
                         name='rewrite'
                         span=schema['properties']['evidence']['items']['enum'][0]
-                        data={'text':'Inspect every 17 days.','evidence':[span]}
+                        # A changed point gets a new check; an unchanged one would reuse its rejection (WP-12).
+                        data={'text':'Inspect every 17 days.' if drafts==1 else 'Inspect it every 17 days.','evidence':[span]}
                     elif 'verdicts' in schema['properties']:
                         name='support'
                         data={'verdicts':[{'index':0,'supported':drafts==2,'reason':'Controlled first-pass rejection'}]}

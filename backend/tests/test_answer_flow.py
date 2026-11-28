@@ -147,7 +147,7 @@ def _span(kwargs, definition):
 
 def test_correction_rechecks_only_changed_claims_and_always_reruns_coverage(monkeypatch):
     """Identical claim text and evidence reuse the isolated verdict, including a rejection; coverage reruns."""
-    drafts = [['Charge 1.5 quarts.', 'Use 9 containers.'], ['Charge 1.5 quarts.', 'Use four containers.']]
+    drafts = [['Charge 1.5 quarts.', 'Use nine containers.'], ['Charge 1.5 quarts.', 'Use four containers.']]
     checked, events = [], []
     class Answer:
         async def ainvoke(self, messages, **kwargs):
@@ -162,20 +162,20 @@ def test_correction_rechecks_only_changed_claims_and_always_reruns_coverage(monk
                 return SimpleNamespace(content=json.dumps({'requirements': [{'fact': 'Charge', 'evidence': [_span(kwargs, '_RequiredFact')], 'covered': True}]}))
             claim = json.loads(messages[1].content)['claims'][0]
             checked.append(claim['text'])
-            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': '9' not in claim['text'], 'reason': 'checked'}]}))
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': 'nine' not in claim['text'], 'reason': 'checked'}]}))
     monkeypatch.setattr(chat, 'get_answer_model', lambda: Answer())
     monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
     monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
     answer = asyncio.run(chat._stream_grounded_answer('', 'How much?', {'p1': 'Charge 1.5 quarts. Use four containers.'}, question='How much?'))
     assert 'four containers' in answer
-    assert checked == ['Charge 1.5 quarts.', 'Use 9 containers.', 'coverage', 'Use four containers.', 'coverage']
+    assert checked == ['Charge 1.5 quarts.', 'Use nine containers.', 'coverage', 'Use four containers.', 'coverage']
     assert next(e for e in events if e['step'] == 'claim_check_reused')['claims'] == [0]
 
 
 def test_unchanged_rejected_claim_stays_rejected_without_a_new_check(monkeypatch):
     calls = []
     async def run():
-        claim = {'text': 'Use 9 containers.', 'support': [{'citation': 'p1', 'quote': 'Use four containers.'}]}
+        claim = {'text': 'Use nine containers.', 'support': [{'citation': 'p1', 'quote': 'Use four containers.'}]}
         verdicts = {chat._claim_key(claim): (False, 'Value differs')}
         monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: pytest.fail('A known verdict must not be resent'))
         return await chat._check_claim_support([claim], {'p1': 'Use four containers.'}, verdicts=verdicts)
@@ -257,3 +257,103 @@ def test_claim_check_offers_recorded_metadata_and_derivation_rule_not_headers(mo
     assert 'DERIVED by explicit arithmetic' in system and 'recompute' in system
     assert 'edition, year or author that neither that record nor the cited evidence states is unsupported' in system
     assert 'Section headers are search aids, not metadata' in system
+
+# WP-12, D-11: deterministic literal gate before the model support check.
+_PUMP = 'Model PX-0100 runs at 1,450 rpm. Do not exceed 6 bar. Flow enters from the left inlet.'
+
+
+@pytest.mark.parametrize('text,problem', [
+    ('PX-0100 runs at 1450 rpm.', None),                                       # Number compared by value.
+    ('Model PX-0100 must not exceed 6 bar.', None),                             # Negation and unit stated.
+    ('Flow enters from the left.', None),                                       # Direction stated.
+    ('The sources do not state a flow rate for PX-0100.', None),                # Saying the sources lack a fact is not a negated fact.
+    ('PX-100 runs at 1,450 rpm.', 'Identifier "PX-100"'),                       # Leading zero dropped.
+    ('px-0100 runs at 1,450 rpm.', None),                                       # Lowercase words are compared by their numbers.
+    ('Model PX_0100 runs at 1,450 rpm.', 'Identifier "PX_0100"'),               # Separator changed.
+    ('Model PX-0101 runs at 1,450 rpm.', 'Identifier "PX-0101"'),               # Near-collision identifier.
+    ('PX-0100 runs at 1,540 rpm.', 'Number 1,540'),
+    ('PX-0100 is limited to 6 psi.', 'Unit "psi"'),
+    ('Flow enters from the right inlet.', 'Direction word "right"'),
+])
+def test_literal_gate_rules(text, problem):
+    claim = {'text': text, 'support': [{'citation': 'p1', 'quote': _PUMP}]}
+    issue = chat._literal_issue(claim)
+    assert issue is None if problem is None else problem in issue
+
+
+def test_literal_gate_sources_question_metadata_and_rounding():
+    claim = lambda text, quote='Gauge reads 43.5 °F.': {'text': text, 'support': [{'citation': 'p1', 'quote': quote}]}
+    # The cited passage the model check receives also counts, not only the selected span.
+    assert chat._literal_issue(claim('The limit is 9 bar.', 'The limit is'), passages={'p1': 'The limit is 9 bar.'}) is None
+    assert 'Number 9' in chat._literal_issue(claim('The limit is 9 bar.', 'The limit is'))
+    # A recorded filename names a document without case; an identifier in it is not case-sensitive there.
+    assert chat._literal_issue(claim('The UNO R4 guide lists it.', 'It is listed.'), documents={'p1': {'document': 'uno-r4.pdf'}}) is None
+    # Question numbers are inputs; question identifiers only in a claim that says the sources do not show them.
+    assert chat._literal_issue(claim('At 50 °F the reading differs.'), 'Is 50 °F shown?') is None
+    assert 'Identifier "TX-9"' in chat._literal_issue(claim('TX-9 reads 43.5 °F.'), 'What does TX-9 read?')
+    assert chat._literal_issue(claim('The sources do not show TX-9.'), 'What does TX-9 read?') is None
+    # A stated value rounded to a whole number, and a recomputed expression's result.
+    assert chat._literal_issue(claim('43.5 °F rounds to 44 °F.')) is None
+    assert chat._literal_issue(claim('43.5 + 1.5 = 45 °F.')) is None
+    assert 'negates a fact' in chat._literal_issue(claim('The gauge does not read 43.5 °F.'))
+    # C19: a unit conversion needs a cited factor and a recomputed expression.
+    assert 'Number 87' in chat._literal_issue(claim('The 6 bar limit is about 87 psi.', 'Limit 6 bar.'))
+    assert 'Unit "psi"' in chat._literal_issue(claim('The limit is 6 psi.', 'Limit 6 bar.'))
+    assert chat._literal_issue(claim('6 × 14.5 = 87 psi.', 'Limit 6 bar. 1 bar = 14.5 psi.')) is None
+    # A premise correction "1.00 inch, not 2.00" contrasts values; it is not a negated source fact.
+    assert chat._literal_issue(claim('The tube holds 1.00 inch, not 2.00 inches.', 'The tube holds 1.00 inch.'), 'Is it 2.00 inches?') is None
+
+
+def test_literal_mismatch_fails_without_a_model_check_and_visual_claims_go_to_the_model(monkeypatch):
+    checked, events = [], []
+    class Checks:
+        async def ainvoke(self, messages, **kwargs):
+            claim = json.loads(messages[1].content)['claims'][0]
+            checked.append(claim['text'])
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': True, 'reason': 'accepted'}]}))
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
+    claims = [{'text': 'Model PX-0101 runs at 1,450 rpm.', 'support': [{'citation': 'p1', 'quote': _PUMP}]},
+              {'text': 'Model PX-0100 runs at 1,450 rpm.', 'support': [{'citation': 'p1', 'quote': _PUMP}]}]
+    issues = asyncio.run(chat._check_claim_support(claims, {'p1': _PUMP}))
+    assert checked == ['Model PX-0100 runs at 1,450 rpm.'], 'The mismatched claim made no model call'
+    assert [i['claim'] for i in issues] == [0] and 'PX-0101' in issues[0]['error']
+    plan = next(e for e in events if e['step'] == 'turn_plan')
+    assert (plan['claims'], plan['deterministic_rejections'], plan['model_claim_checks'], plan['completeness'], plan['calls']) == (2, 1, 1, 0, 1)
+    # A claim whose check carries a page image is left to the model: the page can show what derived text misreads.
+    page = {'id': 'V1', 'citation': 'PDF:1:p1:visual', 'cited_by': ['p1']}
+    assert chat._claim_visuals(claims[0], {'V1': page}) and chat._literal_issue(
+        {'text': 'Reads 112KT.', 'support': [{'kind': 'visual', 'citation': 'PDF:1:p1:visual'}]}) is None
+
+
+def test_turn_plan_counts_the_correction_and_reuses_unchanged_verdicts(monkeypatch):
+    """The plan event reports this attempt's model calls and the remaining correction's minimum; a correction
+    re-checks only the changed claim and never a deterministically rejected one."""
+    from app.services import chat_budget as budget
+    drafts = [['Charge 1.5 quarts.', 'Charge 2.5 quarts.'], ['Charge 1.5 quarts.', 'Use four containers.']]
+    checked, events = [], []
+    class Answer:
+        async def ainvoke(self, messages, **kwargs):
+            texts = drafts[len([e for e in events if e['step'] == 'generation_complete'])]
+            span = _span(kwargs, '_ClaimReferences')
+            return SimpleNamespace(content=json.dumps({'answerable': True, 'claims': [{'text': t, 'evidence': [span]} for t in texts]}))
+    class Checks:
+        async def ainvoke(self, messages, **kwargs):
+            if kwargs['response_format']['json_schema']['name'] == 'AnswerCoverage':
+                checked.append('coverage')
+                return SimpleNamespace(content=json.dumps({'requirements': [{'fact': 'Charge', 'evidence': [_span(kwargs, '_RequiredFact')], 'covered': True}]}))
+            claim = json.loads(messages[1].content)['claims'][0]
+            checked.append(claim['text'])
+            return SimpleNamespace(content=json.dumps({'verdicts': [{'index': claim['index'], 'supported': True, 'reason': 'checked'}]}))
+    monkeypatch.setattr(chat, 'get_answer_model', lambda: Answer())
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Checks())
+    monkeypatch.setattr(chat, 'emit', lambda step, message, **data: events.append({'step': step, **data}))
+    monkeypatch.setattr(chat, 'calls_left', lambda: 10)
+    answer = asyncio.run(chat._stream_grounded_answer('', 'How much?', {'p1': 'Charge 1.5 quarts. Use four containers.'}, question='How much?'))
+    assert 'four containers' in answer
+    assert checked == ['Charge 1.5 quarts.', 'coverage', 'Use four containers.', 'coverage']
+    plans = [{k: e[k] for k in ('deterministic_rejections', 'reused', 'model_claim_checks', 'calls', 'correction_minimum', 'correction_fits')}
+             for e in events if e['step'] == 'turn_plan']
+    assert plans == [{'deterministic_rejections': 1, 'reused': 0, 'model_claim_checks': 1, 'calls': 2, 'correction_minimum': 2, 'correction_fits': True},
+                     {'deterministic_rejections': 0, 'reused': 1, 'model_claim_checks': 1, 'calls': 2, 'correction_minimum': 0, 'correction_fits': None}]
+    assert budget.calls_left() is None  # Outside an operation budget there is no turn cap to report.

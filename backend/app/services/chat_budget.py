@@ -113,6 +113,13 @@ def budget_run_id():
     return state['run_id']
 
 
+def calls_left():
+    """Model calls this operation may still reserve, or None outside a budget."""
+    state = _current.get()
+    cap = state and (state.get('max_calls') or getattr(get_settings(), 'chat_max_model_calls', None))
+    return None if not cap else cap - state['calls']
+
+
 def budgeted_workflow(*, encode=None, stream_notify=None):
     """Guard standalone event streams; nested work keeps its parent's allowance."""
     def decorate(function):
