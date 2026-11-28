@@ -1382,7 +1382,8 @@ _AUTO_VISUAL_CLASSES = {'scanned', 'ocr_layer', 'native_figures'}
 
 
 async def _auto_visuals(conn, records, visuals: dict[str, dict]) -> dict[str, dict]:
-    """Visual auto-attach (WP-09 step 5): page images of retrieved scanned, OCR-layer and figure pages, in retrieval
+    """Visual auto-attach (WP-09 step 5): page images of retrieved derived-text (OCR, transcription or table) pages and
+    of scanned, OCR-layer and figure pages, in retrieval
     order, within the four-page turn bound shared with user-selected pages. They go to the draft and to the checks of
     claims that cite a passage from the same page."""
     from app.services.document_visuals import MAX_VISUAL_PAGES
@@ -1391,7 +1392,7 @@ async def _auto_visuals(conn, records, visuals: dict[str, dict]) -> dict[str, di
     for record in records:
         raw = record.raw
         if raw.get('document_id') is None or not raw.get('page') or (
-                raw.get('source_kind') not in ('ocr', 'transcription') and raw.get('page_class') not in _AUTO_VISUAL_CLASSES):
+                raw.get('source_kind', 'native') == 'native' and raw.get('page_class') not in _AUTO_VISUAL_CLASSES):
             continue
         cited.setdefault((raw['document_id'], raw['page']), []).append(record.citation)
     # A user-selected page also goes to the checks of claims citing derived text from it (D-05).
@@ -1402,16 +1403,16 @@ async def _auto_visuals(conn, records, visuals: dict[str, dict]) -> dict[str, di
         return visuals
     settings = get_settings()
     if not any(model in visual_models(settings) for _, model in chat_chain(settings, 'answer')):
-        emit('visual_skipped', 'Page images of the retrieved scanned or figure pages were not attached: no answer model has a validated page-image route')
+        emit('visual_skipped', 'Page images of the retrieved machine-read or figure pages were not attached: no answer model has a validated page-image route')
         return visuals
     try:
         extra = await prepare_visual_pages(conn, [{'document_id': d, 'page': p} for d, p in pages], list({d for d, _ in pages}))
     except VisualEvidenceError as error:
-        emit('visual_skipped', f'Page images of the retrieved scanned or figure pages were not attached: {error}')
+        emit('visual_skipped', f'Page images of the retrieved machine-read or figure pages were not attached: {error}')
         return visuals
     for packet in extra.values():
         packet.update(auto_attached=True, cited_by=cited[(packet['document_id'], packet['physical_page'])])
-    emit('visual_sources', f'Attached {len(extra)} page image(s) of retrieved scanned, OCR-layer or figure pages',
+    emit('visual_sources', f'Attached {len(extra)} page image(s) of retrieved machine-read or figure pages',
          sources=[visual_description(page) for page in extra.values()])
     return {**visuals, **extra}
 

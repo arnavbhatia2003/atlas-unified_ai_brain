@@ -240,11 +240,12 @@ def test_auto_attach_ranks_scanned_and_figure_pages_within_the_four_page_bound(m
     monkeypatch.setattr(chat, "get_fast_chat_model", lambda: object())
     user = _packet(7, "a" * 64, 9, b"%PDF-user", "application/pdf")
     records = [_record(1, "native", "native_text"), _record(3), _record(2, "native", "native_figures"), _record(3),
-               _record(5, "table", "table_heavy"), _record(4), _record(6)]
+               _record(8, "native", "table_heavy"), _record(5, "table", "table_heavy"), _record(4), _record(6)]
     visuals = asyncio.run(chat._auto_visuals(None, records, {user["id"]: user}))
-    assert asked == [[(7, 3), (7, 2), (7, 4)]]  # Retrieval order, distinct pages, 4 minus the user's page; no native-text or table page.
+    # Retrieval order, distinct pages, 4 minus the user's page; a Parse table reading is derived, native table text is not.
+    assert asked == [[(7, 3), (7, 2), (7, 5)]]
     auto = [p for p in visuals.values() if p.get("auto_attached")]
-    assert [p["cited_by"] for p in auto] == [["PDF:7:p3:c3", "PDF:7:p3:c3"], ["PDF:7:p2:c2"], ["PDF:7:p4:c4"]]
+    assert [p["cited_by"] for p in auto] == [["PDF:7:p3:c3", "PDF:7:p3:c3"], ["PDF:7:p2:c2"], ["PDF:7:p5:c5"]]
     # A claim's check gets the page images of the passages it cites, and only those.
     cites_three = {"text": "A reading.", "support": [{"citation": "PDF:7:p3:c3"}]}
     cites_one = {"text": "Native.", "support": [{"citation": "PDF:7:p1:c1"}]}
