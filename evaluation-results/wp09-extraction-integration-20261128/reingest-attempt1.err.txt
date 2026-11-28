@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "C:\Users\there\Downloads\atlas\evaluation-results\wp09-extraction-integration-20261128\reingest.py", line 109, in <module>
+    status = client.get(f"/api/runs/{run['id']}").json()
+                                     ~~~^^^^^^
+KeyError: 'id'

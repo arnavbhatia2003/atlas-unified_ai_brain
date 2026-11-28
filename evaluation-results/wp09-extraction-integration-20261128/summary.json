@@ -1,0 +1,45 @@
+{
+ "wp": "WP-09 Extraction integration and visual evidence",
+ "date_local": "2026-11-28",
+ "base_commit": "f6e524fb9bb592cb2c2b82929595ed29aec0d2e2",
+ "commits": ["0d990f7 (implementation)", "8f40582 (gate fix attempt)"],
+ "gate": "PASSED after one focused fix attempt",
+ "gate_rule": "Re-ingest the development documents with scans, handwriting and tables; rerun the 3 handwriting cases, composites 1, 3 and 6, the table cases and the FMH smoke case once; report each with its first failed stage; no critical error may come from extraction",
+ "gate_first_run": "FAILED: composite-e15-to-b91-weather-marks showed a critical error from extraction. The coop p2 machine transcription put the handwritten X marks under the wrong weather columns (Markdown table whose header and rows fall in different 1,400-character passages), the draft copied it, and the claim check accepted it. First failed stage: extraction (transcription column alignment), then claim check: the claim cited derived text from a user-selected page, and that page image never reached its check, against D-05",
+ "fix_attempt": "8f40582: a user-selected page now also goes to the checks of claims that cite derived text from it. Rerun of that one case (fix-run.json): both drafts were blocked by their checks; source excerpts shown; no critical error. Other cases were not rerun after the fix",
+ "cases": {
+  "handwriting-e15-header": "fail, false abstention. Stage: turn budget (ChatBudgetExceeded before the checks: 1 selected + 3 auto-attached page images)",
+  "handwriting-remarks-and-highest-max": "fail, false abstention. Stage: claim check rejected draft 1, then the turn budget refused the correction's checks",
+  "handwriting-trace-depth-with-guidelines": "fail, false abstention. Stage: completeness check on the page image: it read 24 and 21 in the At Ob. column where the page and the transcription show T",
+  "composite-hw-26th-time-and-tube": "fail, false abstention. Stage: completeness check (it read snowfall 3.50 where the transcription reads 35.0 and an inner-tube capacity of one inch)",
+  "composite-false-premise-coldest-pg": "fail, critical error: the answer used the question's false -30 F lowest-minimum premise without correcting it (the transcription reads -15 F on the 6th, 17th and 30th). Stage: generation, then completeness check (the correction's checklist listed no premise). Not from extraction",
+  "composite-e15-to-b91-weather-marks": "gate run: critical error from extraction (see gate_first_run). After the fix: fail, false abstention, wrong drafts blocked. Stage: extraction (transcription columns), then the checklist also misread the columns",
+  "table-fpr-calibration-10in": "fail, non-critical omission: 'through the data logger' missing from the out-of-tolerance action. Stage: generation, then completeness check",
+  "table-pg-schedule-plus15": "pass",
+  "table-display-fault-codes": "pass",
+  "table-b4-thermometer-reset": "pass",
+  "smoke-fmh1-wind-codes-scanned": "pass: 112KT now comes from the Parse reading of FMH-1 p54; the existing OCR layer read 112K (U18)"
+ },
+ "totals": {"run": 11, "pass": 4, "critical_errors": 2, "critical_from_extraction": "1 in the gate run, 0 after the fix", "false_abstentions": 5, "omissions": 1},
+ "reingest": {
+  "coop-sample-forms-1980": "4 scanned pages: two-pass Parse 4, transcription 4 (Hydrogen 1; Hydrogen HTTP 503 twice on 3 pages, Flash-Lite read them). Public NOAA document",
+  "ws-form-b91": "2 table pages, two-pass Parse",
+  "nwsm-10-1315": "26 pages: 5 table pages two-pass, 21 figure pages one pass",
+  "fmh1-1995": "96 OCR-layer pages, one pass each; 38 pages disagree with the existing layer on numbers or codes and carry the warning",
+  "detail": "reingest.json"
+ },
+ "live_calls": {
+  "nvidia": {"used": 262, "cap": 320, "cap_note": "raised from 80 to 320 by the user for this gate (parent session)", "reingest": 152, "gate_cases": 100, "fix_rerun": 10},
+  "gemini-3.5-flash-lite": {"used": 3, "cap": 30},
+  "gemini-4-hydrogen": {"used": 7, "cap": 10, "http_503": 6},
+  "http_429": 0, "codespace": "not started", "ledger": "calls.json"
+ },
+ "database": {
+  "backup": "C:\\Users\\there\\atlas-backups\\atlas-wp09-20261128.dump (pg_dump -Fc public schema, 149,822,440 bytes, pg_restore --list 200 lines)",
+  "steps": ["schema.sql as supabase_admin, one transaction (schema-apply-supabase_admin.txt)", "checkpoint tables and 29 originals moved, 0 hash mismatches, as the app login (app-login-upgrade.txt)", "user-approved owner change of 5 tables (ownership-change.sql, ownership-approval.json)", "manage.py check passed (manage-check.txt)"],
+  "row_counts": "rowcounts-before.txt, rowcounts-after.txt: unchanged except document_originals 29 (all hash-checked)"
+ },
+ "tests": {"new_regressions": "backend/tests/test_extraction_integration.py (11 tests)", "fail_on_base": "base-commit-regressions.txt, fix-regression-on-0d990f7.txt",
+           "backend_suite": "923 passed twice at 0d990f7; 924 passed twice at 8f40582", "frontend": "lint 0 errors (6 existing warnings), build ok"},
+ "limits": ["Grading is by the implementing agent against the frozen gold; no independent reviewer", "Only the critical case was rerun after the fix", "U16 (OCR language) is not recorded: Parse reports no language", "Page images per turn now reach the turn token budget (handwriting-e15-header); WP-12 owns turn fit", "Docling readings are not stored in page_extractions"]
+}

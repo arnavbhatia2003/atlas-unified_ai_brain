@@ -2,6 +2,16 @@
 
 Review date: 6 November 2026. Scope: the existing working checkout.
 
+## Extraction integration, WP-09 — 28 November 2026
+
+Development evidence only. Evidence: `evaluation-results/wp09-extraction-integration-20261128/summary.json`.
+- Re-ingest: coop (4 scanned pages, two-pass Parse and transcription), B-91 (2 table pages), NWSM (5 table and 21 figure pages) and FMH-1 (96 OCR-layer pages). 38 FMH-1 pages disagree with the existing layer on numbers or codes and carry a warning.
+- Cases: 4 of 11 passed (3 table cases and the FMH smoke case, which now reads "112KT" from Parse). There were 5 false abstentions, 1 omission and 2 critical errors.
+- Critical error from extraction (gate run): the coop p2 transcription put handwritten X marks under the wrong weather columns. The claim check accepted the copied columns, because a user-selected page never reached checks of claims citing its derived text. Fixed in 8f40582; the rerun blocked both wrong drafts.
+- Critical error not from extraction: composite-false-premise-coldest-pg used the question's false −30 °F premise uncorrected, although the transcription reads −15 °F. The correction's checklist listed no premise.
+- Open: the completeness check misreads handwritten columns on the page image (trace-depth, 26th row). One selected page plus 3 auto-attached pages exhausted a turn's token budget (WP-12).
+- Live calls: NVIDIA 262 of a user-raised 320, Flash-Lite 3 of 30, Hydrogen 7 of 10 (6 HTTP 503), no HTTP 429, no Codespace.
+
 ## Answer-contract ValueError, computed claims and checklist gaps, offline — 25 November 2026
 Part 1 of the contract-fixes workflow. Development evidence only; no model call and no holdout accuracy claim. Evidence: `evaluation-results/contract-fixes-20261125/`.
 - ValueError root cause (identifier-b91 both drafts, smoke-fmh1 draft 1). The message was not retained, so the site was found by elimination from the Part 4 events. Every review call succeeded and emitted its finish event, so the completion-budget raise did not fire. FMH draft 2 reused the cached draft-1 verdicts for claims 1-2, so the claim loop finished. The type was a plain ValueError, not a pydantic ValidationError, and evidence IDs are enum-limited in the strict schema. That leaves the premise checks added in 106cb1d, which were new in that run: most likely "Coverage check listed a premise the question does not state" (chat.py `_check_claim_support`). Both questions ask for codes or identifiers (an OMB number and date, METAR groups), and the checker listed values the question does not state. The uncited-contradiction raise cannot be excluded. Either raise also discarded the claim issues already found, so FMH draft 1's "112K" rejection never reached the correction.
