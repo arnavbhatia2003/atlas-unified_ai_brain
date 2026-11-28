@@ -920,7 +920,7 @@ Update a row only with a commit and retained evidence.
 | 08 | Page router and extraction bake-off | Gate failed: typed scans 85.2% Docling / 75.3% two-pass Parse vs 95%, parsing stage; tables passed 94.8%. Handwriting provisional (2 of 6 pages, shortfall accepted). User chose to continue to WP-09 (D-05). Review approved (pass 2) | c71d0f4, f46f232, 39599f6 | evaluation-results/wp08-page-router-20261128/ |
 | 09 | Extraction integration and visual evidence | Done: gate passed after one fix attempt (no critical error from extraction; 4 of 11 cases passed, 5 false abstentions, 1 generation critical error, 1 omission). NVIDIA cap raised to 320 by the user (262 used). Review approved | 0d990f7, 8f40582, e512198, 59ec4c1 | evaluation-results/wp09-extraction-integration-20261128/ |
 | 10 | Chunking and table units | Done: decision recorded, structure-2 not adopted (keyword path: 56/60 page groups against 54/60, MRR 0.472 against 0.583; lower in five categories). One repair attempt. No NVIDIA call spent; vector path not compared. Review approved after document corrections | 3e87870, d2a991d | evaluation-results/wp10-chunking-20261128/ |
-| 11 | Vector index and retrieval scale | Not started | | |
+| 11 | Vector index and retrieval scale | Done: gate passed (HNSW halfvec indexes; recall@12 0.9875 at 50,000 and 0.9992 at 5,000 synthetic passages against 0.98; p95 22.4 ms against 684 ms exact). No NVIDIA call spent. Review approved | 09cfac7, d462296 | evaluation-results/wp11-vector-index-20261128/ |
 | 12 | Answer turn fit and deterministic checks | Not started | | |
 | 13 | Verifier comparison | Not started | | |
 | 14 | Caching | Not started | | |
