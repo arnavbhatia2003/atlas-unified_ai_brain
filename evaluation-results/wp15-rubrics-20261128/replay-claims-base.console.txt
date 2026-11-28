@@ -1,0 +1,18 @@
+﻿{
+ "published_claims_replayed": 643,
+ "claims_with_stored_passages": 438,
+ "pass_to_fail": 6,
+ "cases_with_recorded_checks": 130,
+ "claim_check_calls": {
+  "recorded": 534,
+  "wp12": 530,
+  "cases_lower": 3,
+  "cases_equal": 127,
+  "cases_higher": 0
+ },
+ "topic_call_with_pages": {
+  "cases": 38,
+  "estimated_tokens_recorded": 1961666,
+  "estimated_tokens_wp12": 347114
+ }
+}
