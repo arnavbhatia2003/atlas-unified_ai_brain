@@ -8,10 +8,16 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push replaces an older run of the same branch.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend:
     name: Backend — tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20  # The suite takes about three minutes; a hang must not run for hours.
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -56,7 +62,8 @@ jobs:
           asyncio.run(main())
           PY
 
-      - run: python -m pytest tests -q
+      # Verbose names and a stack dump after 180 s identify a failing or hanging test in the log.
+      - run: python -m pytest tests -v -rf -o faulthandler_timeout=180
 
   frontend:
     name: Frontend — lint + build
