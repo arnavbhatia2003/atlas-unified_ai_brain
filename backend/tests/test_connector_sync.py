@@ -161,9 +161,14 @@ def test_schema_drift_creates_one_review_and_a_resumed_publication_keeps_the_sto
             monkeypatch.setattr(retrieval, 'materialize_okf_bundles', failed_bundle)
             events = [e async for e in pipeline.ingest_records({system: second}, run_id=run_id)]
             assert events[-1]['step'] == 'error' and 'previous graph retained' in events[-1]['message']
-            assert await drift_items() == []  # Publication is atomic: no review item without the new graph.
             expected = {system: {'added': ['owner'], 'removed': ['site'], 'renamed': [{'from': 'serial', 'to': 'serial_number'}]}}
             assert [e['schema_changes'] for e in events if e['step'] == 'schema_drift'] == [expected]
+            assert len(await drift_items()) == 1  # The review item commits with the stored delta, not the failed graph.
+            # A retry or new sync gets a new run ID and compares against the updated records; the review item stays.
+            await conn.execute("insert into runs(id,kind,lane,label,status) values($1,'connector_sync','ingest','drift retry','running')", retry_id := uuid4().hex)
+            events = [e async for e in pipeline.ingest_records({system: second}, run_id=retry_id)]
+            assert events[-1]['step'] == 'error' and not any(e['step'] == 'schema_drift' for e in events)
+            assert len(await drift_items()) == 1
             monkeypatch.setattr(retrieval, 'materialize_okf_bundles', original_bundles)
             for _ in range(2):  # The resumed run reuses its stored delta; a repeat adds no second review.
                 events = [e async for e in pipeline.ingest_records({system: second}, run_id=run_id)]

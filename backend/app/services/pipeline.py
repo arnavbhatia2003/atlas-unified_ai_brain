@@ -278,6 +278,14 @@ async def _ingest_records(
                             if changes := schema_drift(old, recs):
                                 drift[system] = changes
                         counts = {**await store_source_delta(conn, systems), "schema_changes": drift}
+                        # The review item commits with the overwritten records, so a failed or cancelled publication keeps it.
+                        for system, changes in sorted(drift.items()):
+                            payload = json.dumps({"system": system, **changes})
+                            await conn.execute("""insert into review_queue(kind,payload,reason) select 'schema_drift',$1::jsonb,$2
+                                where not exists(select 1 from review_queue where kind='schema_drift' and status='open' and payload=$1::jsonb)""",
+                                payload, f"Fields changed in source {system}: added {changes['added'] or 'none'}, removed {changes['removed'] or 'none'}, "
+                                         f"renamed {[c['from'] + ' to ' + c['to'] for c in changes['renamed']] or 'none'}. "
+                                         "Field discovery reran; check that identifiers and names still map correctly.")
                         if run_id:
                             await conn.execute("""insert into run_items(run_id,item_key,stage,cursor,status)
                                 values($1,'store_delta','store_delta',$2::jsonb,'done')""", run_id, json.dumps(counts))
@@ -481,13 +489,6 @@ async def _ingest_records(
                 async with stage(None, 'sync', 'bundles'):
                     n_emb = await materialize_okf_bundles(conn)
                 missing = await conn.fetchval("select count(*) from okf_documents where embedding is null")
-                for system, changes in sorted(drift.items()):
-                    payload = json.dumps({"system": system, **changes})
-                    await conn.execute("""insert into review_queue(kind,payload,reason) select 'schema_drift',$1::jsonb,$2
-                        where not exists(select 1 from review_queue where kind='schema_drift' and status='open' and payload=$1::jsonb)""",
-                        payload, f"Fields changed in source {system}: added {changes['added'] or 'none'}, removed {changes['removed'] or 'none'}, "
-                                 f"renamed {[c['from'] + ' to ' + c['to'] for c in changes['renamed']] or 'none'}. "
-                                 "Field discovery reran; check that identifiers and names still map correctly.")
                 await conn.execute("insert into graph_publication(id,source_sha256) values(1,$1) on conflict(id) do update set source_sha256=excluded.source_sha256,published_at=now()", source_fingerprint(rows))
         except Exception as exc:
             yield {"step": "error", "message": f"Graph publication failed ({type(exc).__name__}); previous graph retained, source records saved"}
