@@ -917,7 +917,7 @@ Update a row only with a commit and retained evidence.
 | 05 | Frontend background experience and truthful copy | Done | f0c07c5, 32a53a3 | evaluation-results/wp05-background-ui-20261126/ |
 | 06 | Provider lifecycle and waiting | Done | 6724ac5 | evaluation-results/wp06-provider-lifecycle-20261128/ |
 | 07 | Ingestion robustness | Done | e9c0132, 18e4b94 | evaluation-results/wp07-ingestion-robustness-20261128/ |
-| 08 | Page router and extraction bake-off | Gate failed: typed scans 85.2% Docling / 75.3% two-pass Parse vs 95%, parsing stage; tables passed 94.8%. Handwriting provisional (2 of 6 pages, shortfall accepted). User chose to continue to WP-09 (D-05) | c71d0f4, f46f232 | evaluation-results/wp08-page-router-20261128/ |
+| 08 | Page router and extraction bake-off | Gate failed: typed scans 85.2% Docling / 75.3% two-pass Parse vs 95%, parsing stage; tables passed 94.8%. Handwriting provisional (2 of 6 pages, shortfall accepted). User chose to continue to WP-09 (D-05). Review approved (pass 2) | c71d0f4, f46f232, 39599f6 | evaluation-results/wp08-page-router-20261128/ |
 | 09 | Extraction integration and visual evidence | Not started | | |
 | 10 | Chunking and table units | Not started | | |
 | 11 | Vector index and retrieval scale | Not started | | |
