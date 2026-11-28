@@ -192,7 +192,7 @@ async def _extract_one(text: str, raw: dict[str, Any]) -> dict[str, Any]:
         f"Record text:\n{text}{_JSON_SHAPE}"
     )
     out = await model.ainvoke(
-        [SystemMessage(content="detailed thinking off\n" + _SYSTEM),
+        [SystemMessage(content=_SYSTEM),
          HumanMessage(content=human)],
         **structured_output_kwargs("OperationalExtraction", OpsExtraction.model_json_schema()),
     )

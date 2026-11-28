@@ -246,16 +246,16 @@ def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wo
     monkeypatch.setattr(chat,'get_fast_chat_model',lambda:Model())
     monkeypatch.setattr(chat,'emit',lambda *args,**kwargs:None)
     asyncio.run(chat._stream_grounded_answer('','',{}, question='What is below the item?',visuals={packet['id']:packet}))
-    assert 'assumes a position, value or item that the sources contradict' in prompts['ClaimAnswer']
+    assert 'every position, value or item it assumes' in prompts['ClaimAnswer']
     assert '"adjacent" or "near" does not answer it' in prompts['ClaimAnswer']
     # Holdout development evidence (24 Nov): a false numeric premise was adopted and partial facts passed the checklist.
-    assert 'compare every number the question states as a fact about the sources' in prompts['ClaimAnswer']
-    assert "'or' alternative" in prompts['ClaimAnswer'] and "alternative joined by 'or'" in prompts['AnswerCoverage']
+    assert 'Compare every number the question states as a fact about the sources' in prompts['ClaimAnswer']
+    assert "'or' alternative" in prompts['ClaimAnswer'] and "'or' alternative the evidence states" in prompts['AnswerCoverage']
     assert 'premises lists each number the question states' in prompts['AnswerCoverage']
     # Development evidence (25 Nov, part 4): the checklist accepted answers that omitted a source's missing example for
     # a named case and a carried-over value relation; the checklist reply was not retained, so the cause is unknown.
-    assert 'list that absence as a part' in prompts['AnswerCoverage'] and 'Parts are not limited to what a span states' in prompts['AnswerCoverage']
-    assert 'carried over from, copied from or equal to another entry, is its own part' in prompts['AnswerCoverage']
+    assert "a source's silence on a named case" in prompts['AnswerCoverage'] and 'Two more kinds are parts' in prompts['AnswerCoverage']
+    assert 'copied from or equal to another entry: correct values without the relation do not cover it' in prompts['AnswerCoverage']
     assert 'carried over from, copied ' in prompts['ClaimAnswer'] and "'a ÷ b = n remainder r'" in prompts['ClaimAnswer']
     assert 'a value or code the question asks for, are not premises' in prompts['AnswerCoverage']
     assert 'printed numbering order' in prompts['ClaimSupport'] and 'a reversal is never a wording difference' in prompts['ClaimSupport']

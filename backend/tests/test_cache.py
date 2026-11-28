@@ -111,7 +111,7 @@ def test_keys_change_with_model_prompt_and_document_revision(cached, monkeypatch
         assert not _ask(client, question, document_ids=[document])[2].get('reused')
         assert _ask(client, question, document_ids=[document])[2].get('reused')
         from app.workflows import chat
-        monkeypatch.setattr(chat, 'PROMPT_VERSIONS', {**chat.PROMPT_VERSIONS, 'ask': 'changed'})
+        monkeypatch.setattr(chat, 'PROMPT_VERSIONS', {**chat.PROMPT_VERSIONS, 'draft': 'changed'})
         assert not _ask(client, question, document_ids=[document])[2].get('reused')
         os.environ['CHAT_MODEL_CHAIN'] = 'fake:other-answer'  # fake_models restores the chain; monkeypatch would undo after it.
         app_config.get_settings.cache_clear()

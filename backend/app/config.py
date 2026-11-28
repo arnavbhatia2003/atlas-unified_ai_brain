@@ -31,8 +31,6 @@ class Settings(BaseSettings):
             raise ValueError("Gateway mode requires an ATLAS_GATEWAY_TOKEN of at least 32 characters")
         return self
 
-    # Supabase gateway (Kong) URL — kept for later feature use.
-    supabase_url: str = Field(default="http://localhost:8000", alias="SUPABASE_URL")
 
     # CORS: the frontend origin(s) allowed to call this API. In production set
     # FRONTEND_ORIGIN to your deployed frontend URL (e.g. the Vercel domain);

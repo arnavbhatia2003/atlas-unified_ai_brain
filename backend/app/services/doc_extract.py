@@ -172,7 +172,7 @@ async def _ie_chunk(model: Any, chunk_text: str) -> list[dict[str, Any]]:
     human = f"Passage:\n{chunk_text}{_JSON_SHAPE}"
     out = await model.ainvoke(
             [
-                SystemMessage(content="detailed thinking off\n" + _SYSTEM),
+                SystemMessage(content=_SYSTEM),
                 HumanMessage(content=human),
             ], **structured_output_kwargs("AssetMentions", _MENTION_SCHEMA)
     )
@@ -287,7 +287,7 @@ async def classify_doc_type(parsed: ParsedDocument) -> str:
         model = resilient(get_extract_model())
         out = await model.ainvoke(
             [
-                SystemMessage(content="detailed thinking off\n" + _DOCTYPE_SYSTEM),
+                SystemMessage(content=_DOCTYPE_SYSTEM),
                 HumanMessage(content=prompt),
             ]
         )

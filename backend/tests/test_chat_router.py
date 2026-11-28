@@ -13,7 +13,7 @@ import asyncpg
 import pytest
 from dotenv import load_dotenv
 
-from app.workflows.chat import _keyword_intent, build_chat_graph, extract_asset_hint
+from app.workflows.chat import build_chat_graph, extract_asset_hint
 
 load_dotenv()
 DSN = os.environ.get("DATABASE_URL", "")
@@ -28,15 +28,6 @@ def allow_scoped_routing(monkeypatch):
     async def allowed(message, **context):
         return {"scope": "in_scope", "intent": "ask", "clarify": ""}
     monkeypatch.setattr(chat, "_triage", allowed)
-
-
-def test_keyword_routing():
-    assert _keyword_intent("why did pump P-101 fail") == "rca"
-    assert _keyword_intent("what is the root cause of the seizure") == "rca"
-    assert _keyword_intent("which assets are at risk for compliance") == "compliance"
-    assert _keyword_intent("show me the details for SN-100") == "asset_lookup"
-    # a general question has no keyword -> None (falls back to nano/ask at runtime)
-    assert _keyword_intent("what do we know about the feed pump") is None
 
 
 def test_asset_hint_extraction():
@@ -96,7 +87,7 @@ def test_pdf_chat_distinguishes_model_answer_and_fallback(monkeypatch, mode):
         async def fetchval(self, query, ids):
             assert ids == [22]
             return False
-    async def search(conn, message, document_id):
+    async def search(conn, message, document_id, **kwargs):
         assert document_id == 22
         return [] if mode == "no_sources" else [RetrievedRecord(citation="PDF:22:p3:c6", system="test.pdf", text="Inspection interval: 3 days.", raw={"document_status":"processed","parse_warnings":["A table header is missing"]})]
     async def answer(system, human, citations, **kwargs):
@@ -120,7 +111,7 @@ def test_processed_pdf_with_unreadable_pages_names_them_instead_of_incomplete_pr
     from app.workflows.retrieval import RetrievedRecord
     class Connection:
         async def fetch(self, *args): return []
-    async def search(conn, message, document_id):
+    async def search(conn, message, document_id, **kwargs):
         return [RetrievedRecord(citation="PDF:22:p3:c6", system="test.pdf", text="Interval: 3 days.", raw={"document_status":"processed","unreadable_pages":[85,86],"filename":"test.pdf","page":3})]
     async def answer(system, human, citations, **kwargs):
         assert kwargs['documents'] == {"PDF:22:p3:c6": {"document": "test.pdf", "physical_page": 3}}

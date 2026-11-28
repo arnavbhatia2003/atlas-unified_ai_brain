@@ -367,7 +367,7 @@ def test_question_while_a_document_is_processing_answers_from_available_text_wit
     async def allowed(message, **context):
         return {'scope': 'in_scope', 'intent': 'ask', 'clarify': ''}
     monkeypatch.setattr(chat, '_triage', allowed)  # Topic classification is stubbed as in test_chat_router.
-    async def search(conn, message, document_id):
+    async def search(conn, message, document_id, **kwargs):
         return [RetrievedRecord(citation='PDF:22:p3:c6', system='test.pdf', text='Interval: 3 days.',
                                 raw={'document_status': 'parsed', 'filename': 'test.pdf', 'page': 3})]
     async def answer(system, human, citations, **kwargs):

@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 # No number, identifier or negation, so the deterministic claim gate (WP-12) passes it against any passage.
 FIXTURE_TEXT = 'Test model output, a placeholder answer.'
 # Schema names whose first enum value is not the useful test path.
-FIXTURES = {'Intent': {'scope': 'in_scope', 'intent': 'ask', 'clarify': ''}}
+FIXTURES = {'Intent': {'scope': 'in_scope', 'intent': 'ask', 'clarify': '', 'overview': False}}
 
 
 def _fill(schema, defs):

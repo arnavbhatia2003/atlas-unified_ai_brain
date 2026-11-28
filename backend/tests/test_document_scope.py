@@ -14,10 +14,60 @@ from app.workflows import chat
 from app.workflows.retrieval import document_search
 
 
-@pytest.mark.parametrize('question',['Summarize these manuals and cite the relevant pages.','Explain the selected documents.','What are the main topics in those books?'])
-def test_plural_manual_overview_does_not_become_keyword_search(question):
-    from app.workflows.retrieval import document_overview_request
-    assert document_overview_request(question)
+@pytest.mark.parametrize('question,label', [('Summarize these manuals and cite the relevant pages.', True), ('What are the main topics in those books?', True),
+                                            ('Give me a quick rundown of what these cover', True), ('explain this', False), ('Explain the firmware recovery procedure.', False)])
+def test_overview_comes_from_the_topic_label_not_the_wording(monkeypatch, question, label):
+    """WP-15: the topic check's overview label alone selects overview retrieval and the overview draft."""
+    from app.workflows.retrieval import RetrievedRecord
+    seen = {}
+    async def labelled(message, **context):
+        return {'scope': 'in_scope', 'intent': 'ask', 'clarify': '', 'overview': label}
+    async def search(conn, message, document_id=None, k=12, **kwargs):
+        seen['search'] = kwargs.get('overview')
+        return [RetrievedRecord(citation='PDF:5:p1:c0', system='a.pdf', text='Inspection interval: 3 days.', raw={'document_status': 'processed'})]
+    async def answer(system, human, citations, **kwargs):
+        seen['draft'] = kwargs.get('overview')
+        return 'answer'
+    monkeypatch.setattr(chat, '_triage', labelled)
+    monkeypatch.setattr(chat, 'document_search', search)
+    monkeypatch.setattr(chat, '_stream_grounded_answer', answer)
+    class Connection:
+        async def fetch(self, *args): return []
+    asyncio.run(chat.build_chat_graph().ainvoke({'conn': Connection(), 'message': question, 'document_ids': [5, 6], 'stages': []}))
+    assert seen == {'search': label, 'draft': label}
+
+
+def test_all_sources_topic_check_admits_uploaded_document_subjects(monkeypatch):
+    """WP-15: without a selection, the topic check sees the uploads' names and the rubric admits their subjects."""
+    from app.workflows import rubrics
+    class Connection:
+        async def fetch(self, query, *args):
+            assert 'from document_parses' in query and 'limit 30' in query
+            return [{'filename': 'cookbook.pdf' + 'x' * 300, 'title': 'Bread baking'}]
+    class Model:
+        async def ainvoke(self, messages, **kwargs):
+            data = json.loads(messages[1].content.split('\n', 1)[1])
+            assert data['selected_document'] is False
+            assert data['document_context'] == [{'filename': ('cookbook.pdf' + 'x' * 300)[:100], 'title': 'Bread baking'}]
+            assert messages[0].content == rubrics.TOPIC and 'whatever their subject' in rubrics.TOPIC
+            assert kwargs['response_format']['json_schema']['schema']['required'][-1] == 'overview'
+            return SimpleNamespace(content='{"scope":"in_scope","intent":"ask","clarify":"","overview":false}')
+    monkeypatch.setattr(chat, 'get_fast_chat_model', lambda: Model())
+    monkeypatch.setattr(chat, 'resilient', lambda model: model)
+    assert asyncio.run(chat._triage('How long should the dough rise?', conn=Connection()))['scope'] == 'in_scope'
+
+
+def test_one_versioned_rubric_per_stage_without_demo_wording():
+    from app.workflows import compliance, extract_ops, rca, rubrics
+    from app.services import doc_extract
+    import inspect
+    assert set(chat.PROMPT_VERSIONS) == {'topic', 'draft', 'claim_check', 'completeness', 'overview', 'rca', 'compliance'}
+    assert all(version.startswith(f'{stage}.v') for stage, version in chat.PROMPT_VERSIONS.items())
+    assert rca._SYSTEM == rubrics.RCA and compliance._SYSTEM == rubrics.COMPLIANCE
+    texts = [text for _, text in rubrics.RUBRICS.values()] + [rubrics.ASK_SCOPE, rubrics.SELECTED_SCOPE, rubrics.ASSET_SCOPE,
+             chat._OFF_TOPIC_MSG, chat._INJECTION_MSG, inspect.getsource(extract_ops), inspect.getsource(doc_extract)]
+    assert not any('knowledge base' in text or 'detailed thinking' in text or 'WO-1001' in text for text in texts)
+    assert 'uploaded documents and records' in chat._OFF_TOPIC_MSG and 'uploaded documents and records' in chat._INJECTION_MSG
 
 
 @pytest.mark.parametrize('data', [
@@ -80,7 +130,7 @@ def test_selected_corpus_cannot_route_to_assets_or_search_all_sources(monkeypatc
     state = asyncio.run(chat.build_chat_graph().ainvoke({'conn': Connection(), 'message': 'Show the model limits.',
         'document_ids': [12,15], 'intent': 'rca', 'graph_current': False, 'stages': []}))
     assert state['intent'] == 'ask' and state['result']['answer_mode'] == 'no_sources'
-    assert seen == [{'document_ids': [12,15]}]
+    assert seen == [{'document_ids': [12,15], 'overview': False}]
 
 
 @pytest.mark.parametrize('status,unreadable,expected_mode', [
@@ -173,7 +223,7 @@ def test_retrieval_excludes_unselected_documents_and_keeps_source_hashes(query):
                 hashes[id] = digest
                 for index in range(12):
                     await conn.execute('insert into document_chunks(document_id,chunk_index,page,text) values($1,$2,$3,$4)', id, index, index+1, f'Calibration pressure is {value} bar for serial QZ-0081. Warning {index}: retain prerequisites.')
-            records = await document_search(conn, query, document_ids=ids[:2])
+            records = await document_search(conn, query, document_ids=ids[:2], overview=query.startswith('Explain'))
             assert records and {row.raw['document_id'] for row in records}.issubset(set(ids[:2]))
             assert all('999' not in row.text and row.raw['source_sha256'] == hashes[row.raw['document_id']] for row in records)
         finally:

@@ -337,7 +337,7 @@ function Systems() {
           MODULES
         </h2>
         <p data-reveal style={{ ['--d' as string]: '0.12s' }}>
-          THREE SPECIALIZED AGENTIC WORKFLOWS ORCHESTRATED OVER THE UNIFIED RECURSIVE GRAPH.
+          THREE BOUNDED WORKFLOWS OVER THE RECORDED ASSET GRAPH.
         </p>
       </header>
       <div className="sysrows">

@@ -824,12 +824,6 @@ async def most_referenced_asset(conn: asyncpg.Connection) -> str | None:
     return row["unified_id"] if row else None
 
 
-def document_overview_request(message: str) -> bool:
-    import re
-    reference = r"(?:this|these|those|the|my|the selected|selected)(?:\s+(?:pdfs?|documents?|manuals?|uploads?|books?))?"
-    return bool(re.fullmatch(r"\s*(?:please\s+)?(?:(?:explain|summari[sz]e|give (?:me )?an? overview of)\s+" + reference + r"|what is\s+" + reference + r"(?:\s+about)?|what are (?:the )?main (?:topics|sections) (?:of|in)\s+" + reference + r")(?:\s+and cite (?:the )?relevant pages)?[.!?]*\s*", message, re.I))
-
-
 _NO_LOWERCASE = re.compile(r"[^a-z]*")  # Running headers and page numbers carry no lowercase text.
 
 
@@ -896,15 +890,18 @@ async def _with_continuations(conn: Any, rows: list, k: int) -> list:
     return ordered
 
 
-async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12, *, document_ids: list[int] | None = None) -> list[RetrievedRecord]:
-    """Whole short documents, diverse overview passages, or hybrid passage search."""
+async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12, *, document_ids: list[int] | None = None,
+                          overview: bool = False) -> list[RetrievedRecord]:
+    """Whole short documents, diverse overview passages, or hybrid passage search.
+
+    overview: the topic check's whole-document overview label (WP-15), not a phrase match on the query.
+    """
     import re
     if document_ids is not None and (document_id is not None or not 1 <= len(document_ids) <= 8 or len(set(document_ids)) != len(document_ids) or any(type(id) is not int or id <= 0 for id in document_ids)):
         raise ValueError('Invalid document scope')
     scope = document_ids if document_ids is not None else [document_id] if document_id else None
     document_id = scope[0] if scope and len(scope) == 1 else None
     diversify = min(k, len(scope or [])) > 1
-    overview = document_overview_request(query)
     patterns = _identifier_patterns(query)
     rows = []
     if document_id:

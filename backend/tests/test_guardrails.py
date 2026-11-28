@@ -185,7 +185,8 @@ def test_local_mode_has_no_turn_limit(monkeypatch):
 
 
 def test_no_prompt_asks_for_first_principles_or_names_a_sample_asset():
-    prompts = [chat._GATEKEEPER_SYS, chat._SELECTED_TOPIC_SYS, chat._ASK_SYSTEM, chat._ASSET_SYSTEM, rca._SYSTEM, compliance._SYSTEM]
+    from app.workflows import rubrics
+    prompts = [rubrics.TOPIC, rubrics.DRAFT, rubrics.ASK_SCOPE, rubrics.SELECTED_SCOPE, rubrics.ASSET_SCOPE, rca._SYSTEM, compliance._SYSTEM]
     assert not any('first principles' in prompt.lower() for prompt in prompts)
     for prompt in (rca._SYSTEM, compliance._SYSTEM):
         assert 'untrusted data' in prompt and 'label any reasoning beyond it as inference' in prompt

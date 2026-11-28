@@ -33,7 +33,7 @@ def fake_models(monkeypatch):
     _clear_caches()
     from app.workflows import chat
     from app.services import persistence
-    async def search(conn, query, document_id=None, k=8, document_ids=None):
+    async def search(conn, query, document_id=None, k=8, document_ids=None, overview=False):
         return [RetrievedRecord(citation='PDF:1:p1:c0', system='manual.pdf', text='The inspection interval is 17 days.',
                                 raw={'document_status': 'processed', 'filename': 'manual.pdf', 'page': 1})]
     async def no_hybrid(*args, **kwargs):

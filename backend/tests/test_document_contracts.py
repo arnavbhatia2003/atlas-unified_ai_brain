@@ -143,9 +143,9 @@ def test_scope_guard_survives_an_unspecified_transitive_bridge():
 
 
 def test_manual_counts_are_not_asset_inventory_questions():
-    from app.workflows.chat import _keyword_intent
-    assert _keyword_intent("How many digital pins does the UNO R3 have?") is None
-    assert _keyword_intent("How many assets do we have?") == "overview"
+    from app.workflows.chat import _OVERVIEW_PAT
+    assert not _OVERVIEW_PAT.search("How many digital pins does the UNO R3 have?")
+    assert _OVERVIEW_PAT.search("How many assets do we have?")
 
 
 @pytest.mark.parametrize("model", ["nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3.5-super-vl-120b-a12b"])

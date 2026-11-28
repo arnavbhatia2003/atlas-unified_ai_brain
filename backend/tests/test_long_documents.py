@@ -22,7 +22,7 @@ def test_overview_reads_large_custody_metadata_once_after_passage_selection():
             return [{'id':91, 'filename':'arbitrary-long-book.pdf', 'status':'processed', 'sha256':'a'*64,
                      'evidence':'{}', 'chunk_index':i, 'page':i+1, 'text':'A source passage. '*90,
                      'section':'Chapter', 'rank':0} for i in range(24)]
-    rows = asyncio.run(document_search(Conn(), 'explain this', 91))
+    rows = asyncio.run(document_search(Conn(), 'explain this', 91, overview=True))
     assert len(queries) == 2
     assert len(rows) == 24
     assert sum(len(r.text) for r in rows) <= 60000

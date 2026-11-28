@@ -698,10 +698,6 @@ def test_failed_upload_retry_retains_old_job_and_replays_saved_inputs(monkeypatc
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize('question,overview', [('explain this',True),('Summarize this PDF and cite the relevant pages.',True),('Explain the firmware recovery procedure.',False),('Explain the pruning sparsity values.',False)])
-def test_overview_budget_does_not_shorten_named_procedures(question,overview):
-    from app.workflows.chat import _document_overview_request
-    assert _document_overview_request(question) is overview
 
 
 def test_overview_contract_reserves_separate_evidence_for_topic_groups(monkeypatch):
