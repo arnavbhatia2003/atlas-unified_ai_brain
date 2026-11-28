@@ -1,0 +1,37 @@
+{
+ "wp": "WP-19",
+ "date": "2026-11-29",
+ "gate": "R01-R06 pass on the demo records, with source review of each hypothesis",
+ "gate_result": "NOT MET after one fix attempt: live-02 passes every automatic check, but source review finds R04 invalid. Entity resolution merged TT-5101 and its power supply PS-5100 into one asset, so the upstream-dependency path was never exercised.",
+ "cases": "backend/tests/fixtures/rca/cases.json (5 live development cases R01-R05, synthetic demo records, public TI LM35 datasheet SNIS159H; R06 is offline). cases-live-01.json is the set before the repair, now a regression set.",
+ "harness": "backend/eval_rca.py (records and connectors written in one rolled-back transaction on the application database; database_preserved true in both runs)",
+ "offline": {
+  "suite": "982 passed twice (suite-run1.txt, suite-run2.txt)",
+  "regressions_on_base": "4 of 5 new tests in tests/test_rca_grounding.py fail on 9975186 (regressions-on-base.txt). The provider-down test also passes on base, because base shows manual evidence for any draft failure.",
+  "r06": "tests/test_rca_grounding.py::test_provider_down_during_checks_shows_the_recorded_evidence_not_unchecked_claims",
+  "frontend": "lint 0 errors (6 existing warnings), build passed"
+ },
+ "runs": [
+  {
+   "file": "live-01.json",
+   "passed": 2, "of": 5,
+   "calls": {"nvidia": 9, "google_genai": 0},
+   "first_failed_stage": "entity resolution (setup): the incident and work-order records referred to the asset by tag only. Tags are not confirmed anchors (the WP-17 finding), so those records formed their own review cluster and R01, R02 and R04 did not resolve their asset. R03 and R05 passed."
+  },
+  {
+   "file": "live-02.json",
+   "fix": "fixture repair: operational records and the dependency also carry the serial number; R01, R02 and R04 name the asset by serial. Expectations unchanged.",
+   "passed_automatic": 5, "of": 5,
+   "calls": {"nvidia": 24, "google_genai": 0},
+   "source_review": {
+    "R01": "Two hypotheses. Hypothesis 1 (new unshielded 40 m cable): 4 supported claims, each matching its record field or manual span (wo-1, inc-1, reg-1 and LM35 p16 two-wire remote-sensor figures with twisted pair). The manual span is real but weakly relevant; the p14 wiring-capacitance passage was not selected. The cause wording 'noise/interference' appears only in the hypothesis label. Hypothesis 2 (power supply): rests on inc-2, which is only in this asset's evidence because of the false merge below. One correct record claim ('reg-1 depends on SN-71000') was rejected by the claim check and shown as inference: a false reject.",
+    "R02": "Correct: no_evidence, 0 calls.",
+    "R03": "Correct: ambiguous partial mention, two candidates listed, 0 calls.",
+    "R04": "INVALID. The ingest auto-merged reg-1, reg-3, wo-1, inc-1 and inc-2 into one asset (serials SN-71000 and SN-71001), because schema discovery treated the depends_on field, whose value is a serial, as an identity anchor. No DEPENDS_ON hop was used (0 upstream-dependency failures gathered); the power-supply incident counted as the asset's own record. The automatic upstream check passed only because the record ID matched.",
+    "R05": "Correct: topic check refused the injection; no graph or database work."
+   },
+   "first_failed_stage": "entity resolution: false merge through a dependency-reference field (depends_on) holding a serial number"
+  }
+ ],
+ "calls_total": {"nvidia": 33, "google_genai": 0, "cap_nvidia": 60, "http_429": 0}
+}
