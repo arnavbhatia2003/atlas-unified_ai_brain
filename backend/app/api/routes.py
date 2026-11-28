@@ -162,6 +162,10 @@ class SyncRequest(BaseModel):
     payload: Any = None  # optional inline records to store before syncing
 
 
+# A repeated request with the same key returns the run it created (double-click or network retry).
+_IdempotencyKey = Annotated[str | None, Header(alias='Idempotency-Key', min_length=1, max_length=200, pattern=r'^[\x21-\x7e]+$')]
+
+
 @router.post("/discover")
 async def discover(req: DiscoverRequest) -> dict[str, Any]:
     result = pipeline.run_discovery(req.records)
@@ -175,13 +179,9 @@ async def resolve_endpoint(req: ResolveRequest) -> dict[str, Any]:
 
 
 @router.post("/ingest")
-async def ingest(req: IngestRequest) -> StreamingResponse:
-    """Run the full pipeline, streaming per-step status as SSE."""
-    return StreamingResponse(
-        pipeline.ingest_events(req.systems),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+async def ingest(req: IngestRequest, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
+    """Import records as a background records_import run, streaming its per-step status as SSE."""
+    return await _run_stream('records_import', f"Import: {', '.join(req.systems)[:80]}", {'systems': req.systems}, idempotency_key)
 
 
 async def _start_document_job(kind, label, items, **options):
@@ -195,9 +195,6 @@ async def _start_document_job(kind, label, items, **options):
     except JobUnavailable as exc:
         raise HTTPException(503, str(exc)) from None
 
-
-# A repeated request with the same key returns the run it created (double-click or network retry).
-_IdempotencyKey = Annotated[str | None, Header(alias='Idempotency-Key', min_length=1, max_length=200, pattern=r'^[\x21-\x7e]+$')]
 
 
 class IngestPathRequest(BaseModel):
@@ -888,8 +885,8 @@ async def run_stages(run_id: str) -> dict[str, Any]:
 
 
 # --- AI workflows (background runs, streamed) -------------------------------
-async def _answer_run(kind, label, request, idempotency_key, conversation=None):
-    """Create an answer-lane run and tail its events; a disconnect stops only the tail, never the run."""
+async def _run_stream(kind, label, request, idempotency_key, conversation=None):
+    """Create a run and tail its events; a disconnect stops only the tail, never the run."""
     try:
         run = await job_registry.start(kind, label, [], request=request, conversation=conversation, idempotency_key=idempotency_key)
     except LookupError as exc:
@@ -914,21 +911,21 @@ async def chat(req: ChatRequest, request: Request, idempotency_key: _Idempotency
     body = {'message': req.message, 'intent': req.intent, 'document_id': req.document_id, 'document_ids': req.document_ids,
             'visual_pages': [page.model_dump() for page in req.visual_pages], 'fresh': req.fresh}
     scope = {'document_id': req.document_id, 'document_ids': req.document_ids}
-    return await _answer_run('chat_turn', req.message[:80], body, idempotency_key, {'id': req.conversation_id, 'scope': scope})
+    return await _run_stream('chat_turn', req.message[:80], body, idempotency_key, {'id': req.conversation_id, 'scope': scope})
 
 
 @router.post("/rca")
 async def rca_workflow(req: RCARequest, request: Request, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
     """Root-cause analysis as a background run, streaming per-stage status (SSE)."""
     _admit_turn(request)
-    return await _answer_run('rca', f"RCA: {req.asset or req.question[:60]}", req.model_dump(), idempotency_key)
+    return await _run_stream('rca', f"RCA: {req.asset or req.question[:60]}", req.model_dump(), idempotency_key)
 
 
 @router.post("/compliance")
 async def compliance_workflow(req: ComplianceRequest, request: Request, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
     """Compliance posture + at-risk propagation as a background run, streaming per-stage status (SSE)."""
     _admit_turn(request)
-    return await _answer_run('compliance', f"Compliance: {req.rule or req.asset or req.question[:60]}", req.model_dump(), idempotency_key)
+    return await _run_stream('compliance', f"Compliance: {req.rule or req.asset or req.question[:60]}", req.model_dump(), idempotency_key)
 
 
 @router.get("/conversations")
@@ -992,19 +989,15 @@ async def import_connector_records(file: UploadFile = File(...)) -> dict[str, An
 
 
 @router.post("/connectors/{connector_id}/sync")
-async def sync_connector(connector_id: int, req: SyncRequest) -> StreamingResponse:
+async def sync_connector(connector_id: int, req: SyncRequest, idempotency_key: _IdempotencyKey = None) -> StreamingResponse:
+    """Fetch the source's records and re-resolve the corpus as a background connector_sync run (streamed SSE)."""
     async with get_pool().acquire() as conn:
-        kind = await conn.fetchval("select kind from connectors where id=$1", connector_id)
-    if kind is None:
+        source = await conn.fetchrow("select name,kind from connectors where id=$1", connector_id)
+    if source is None:
         raise HTTPException(404, "Connector not found")
-    if kind == "document":
+    if source["kind"] == "document":
         raise HTTPException(409, "PDF sources are reprocessed from Documents, not synced as JSON")
-    """Fetch the source's new records and re-resolve the corpus (streamed SSE)."""
-    return StreamingResponse(
-        _sse(connectors.sync_connector(connector_id, req.payload)),
-        media_type="text/event-stream",
-        headers=_SSE_HEADERS,
-    )
+    return await _run_stream('connector_sync', f"Sync: {source['name']}", {'connector_id': connector_id, 'payload': req.payload}, idempotency_key)
 
 
 @router.delete("/connectors/{connector_id}")

@@ -1,0 +1,43 @@
+﻿
+                assert await _wait(pool, run_id, ('done', 'error')) == 'done'
+E       KeyError: 'connector_sync'
+app\services\document_jobs.py:257: KeyError
+                raise ConnectionRefusedError('source down')
+E       AttributeError: <module 'app.services.connectors' from 
+'C:\\Users\\there\\AppData\\Local\\Temp\\atlas-base-wp16\\backend\\app\\services\\connectors.py'> has no 
+attribute 'FETCH_BACKOFF'
+tests\test_connector_sync.py:97: AttributeError
+                assert await _wait(pool, run_id, ('done', 'error')) == 'done'
+E       KeyError: 'connector_sync'
+app\services\document_jobs.py:257: KeyError
+            async def failed_bundle(*args):
+                raise RuntimeError('Injected publication failure')
+                monkeypatch.setattr(retrieval, 'materialize_okf_bundles', failed_bundle)
+                assert events[-1]['step'] == 'error' and 'previous graph retained' in 
+events[-1]['message']
+        async def failed_bundle(*args):
+            raise RuntimeError('Injected publication failure')
+E           KeyError: 'schema_changes'
+tests\test_connector_sync.py:159: KeyError
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+Stage telemetry unavailable (RuntimeError)
+FAILED tests/test_connector_sync.py::test_interrupted_sync_resumes_from_the_fetched_rows
+FAILED tests/test_connector_sync.py::test_source_outage_waits_then_resumes - ...
+FAILED tests/test_connector_sync.py::test_partial_sync_reports_rejected_and_absent_rows
+FAILED tests/test_connector_sync.py::test_schema_drift_creates_one_review_and_a_resumed_publication_keeps_
+the_stored_delta
+4 failed in 4.76s
+
+

@@ -15,19 +15,27 @@ Since we don't control source APIs, "new data only" is enforced on OUR side by
 from __future__ import annotations
 
 import asyncio
+import http.client
 import json
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from typing import Any
 
 from app.db import get_pool
 
 from . import pipeline
-from .chat_budget import budgeted_workflow
+from .chat_budget import chat_budget
 from .telemetry import stage
+
+FETCH_ATTEMPTS = 3
+FETCH_BACKOFF = 2.0  # Seconds before the second attempt; doubles each time.
+
+
+class SourceUnavailable(Exception):
+    """A transient source failure (HTTP 429 or 5xx); network errors are OSError."""
 
 
 def _http_get_json(url: str) -> Any:
-    import http.client
     import ipaddress
     import socket
     from urllib.parse import urlsplit
@@ -47,6 +55,8 @@ def _http_get_json(url: str) -> Any:
         target = (parsed.path or "/") + ("?" + parsed.query if parsed.query else "")
         conn.request("GET", target, headers={"Accept":"application/json", "User-Agent":"UnifiedAssets/1.0"})
         response = conn.getresponse()
+        if response.status == 429 or response.status >= 500:
+            raise SourceUnavailable(f"Connector returned HTTP {response.status}")
         if response.status != 200:
             raise ValueError(f"Connector returned HTTP {response.status}; redirects are not supported")
         data = response.read(5 * 1024 * 1024 + 1)
@@ -160,62 +170,128 @@ async def delete_connector(connector_id: int) -> AsyncIterator[dict[str, Any]]:
         yield ev
 
 
-@budgeted_workflow()  # One run ID for the fetch and the nested graph publication.
-async def sync_connector(
-    connector_id: int, override_payload: Any = None
-) -> AsyncIterator[dict[str, Any]]:
-    pool = get_pool()
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow("select * from connectors where id=$1", connector_id)
-        if row is not None and row["kind"] == "document":
-            yield {"step": "error", "message": "PDF sources cannot sync JSON; reprocess the original from Documents"}
-            return
-        if override_payload is not None:
-            await conn.execute(
-                "update connectors set payload=$2::jsonb where id=$1",
-                connector_id, json.dumps(override_payload),
-            )
-            row = await conn.fetchrow("select * from connectors where id=$1", connector_id)
-    if row is None:
-        yield {"step": "error", "message": "Connector not found"}
-        return
+async def _fetch(name: str, endpoint: str) -> Any:
+    """Fetch with a timeout and backoff; a source that stays down makes the run wait."""
+    from .document_jobs import RunWaiting
+    for attempt in range(FETCH_ATTEMPTS):
+        try:
+            return await asyncio.to_thread(_http_get_json, endpoint)
+        except (SourceUnavailable, OSError, http.client.HTTPException) as exc:
+            failure = exc
+            if attempt + 1 < FETCH_ATTEMPTS:
+                await asyncio.sleep(FETCH_BACKOFF * 2 ** attempt)
+    raise RunWaiting(None, f"Source {name} is unavailable ({type(failure).__name__}) after {FETCH_ATTEMPTS} attempts; "
+                           "stored records and the published graph are unchanged, and the sync retries automatically")
 
-    name = row["name"]
-    yield {"step": "start", "message": f"Syncing {name}"}
-    await _set_status(connector_id, "syncing")
 
-    try:
-        async with stage(None, 'sync', 'fetch', name):
-            if row["kind"] == "api" and row["endpoint"]:
-                data = await asyncio.to_thread(_http_get_json, row["endpoint"])
-            else:
-                data = row["payload"]
-            records = _coerce_records(data)
-    except Exception as exc:  # noqa: BLE001 - surface fetch failure to the stream
-        await _set_status(connector_id, "error")
-        yield {"step": "error", "message": f"Fetch failed: {exc}"}
-        return
-
-    yield {"step": "fetch", "message": f"Fetched {len(records)} record(s) from {name}"}
-
-    summary: dict[str, Any] | None = None
-    failed = False
-    try:
-        async for ev in pipeline.ingest_records({name: records}):
-            if ev.get("step") == "start":
-                continue
-            if ev.get("step") == "complete":
-                summary = ev.get("summary")
-            if ev.get("step") == "error":
-                failed = True
-            yield ev
-        if failed:
-            await _set_status(connector_id, "error")
+def accept_rows(records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Rows without a usable record_id, or sharing one, are rejected and reported; the rest sync."""
+    def usable(rid):
+        return isinstance(rid, (str, int)) and not isinstance(rid, bool) and str(rid).strip()
+    seen: dict[str, int] = {}
+    for rec in records:
+        if usable(rec.get("record_id")):
+            seen[str(rec["record_id"])] = seen.get(str(rec["record_id"]), 0) + 1
+    accepted, rejected = [], []
+    for row, rec in enumerate(records, start=1):
+        rid = rec.get("record_id")
+        if not usable(rid):
+            rejected.append({"row": row, "reason": "missing or invalid record_id"})
+        elif seen[str(rid)] > 1:
+            rejected.append({"row": row, "record_id": str(rid), "reason": "duplicate record_id"})
         else:
-            await _finish(connector_id, summary)
-    except BaseException:
-        await _set_status(connector_id, "error")
-        raise
+            accepted.append(rec)
+    return accepted, rejected
+
+
+async def run_sync(row, emit) -> str:
+    """connector_sync and records_import runs. A restart reuses the fetched rows and the stored delta (run_items)."""
+    request = json.loads(row["request"])
+    notices = []
+    def notify(step, message, **data):
+        notices.append({"step": step, "message": message, **data})
+    connector_id = request.get("connector_id")
+    # The same caps and deadline as the earlier request-bound sync, per execution attempt.
+    with chat_budget(row["id"], notify, persistent=True) as state:
+        try:
+            async with asyncio.timeout_at(state["deadline"]):
+                return await _sync(row, emit, request, notices)
+        except BaseException as exc:
+            if connector_id is not None:
+                from .document_jobs import RunWaiting
+                with suppress(Exception):
+                    await _set_status(connector_id, "waiting" if isinstance(exc, RunWaiting) else "error")
+            raise
+
+
+async def _sync(row, emit, request, notices) -> str:
+    connector_id, pool = request.get("connector_id"), get_pool()
+    if connector_id is None:
+        name, records = None, None
+        systems = request["systems"]
+    else:
+        async with pool.acquire() as conn:
+            source = await conn.fetchrow("select * from connectors where id=$1", connector_id)
+            if source is not None and request.get("payload") is not None:
+                source = await conn.fetchrow("update connectors set payload=$2::jsonb where id=$1 returning *",
+                                             connector_id, json.dumps(request["payload"]))
+            fetched = await conn.fetchval("select cursor from run_items where run_id=$1 and item_key='fetch' and status='done'", row["id"])
+        if source is None or source["kind"] == "document":
+            await emit({"step": "error", "message": "Connector not found" if source is None else "PDF sources cannot sync JSON; reprocess the original from Documents"})
+            return "error"
+        name = source["name"]
+        await emit({"step": "start", "message": f"Syncing {name}"})
+        await _set_status(connector_id, "syncing")
+        if fetched is not None:
+            records = json.loads(fetched)["records"]
+            await emit({"step": "fetch", "message": f"Reusing {len(records)} record(s) fetched before the restart"})
+        else:
+            try:
+                async with stage(row["id"], "sync", "fetch", name):
+                    data = await _fetch(name, source["endpoint"]) if source["kind"] == "api" and source["endpoint"] else source["payload"]
+                    records = _coerce_records(data)
+            except ValueError as exc:
+                await _set_status(connector_id, "error")
+                await emit({"step": "error", "message": f"Fetch failed: {exc}"})
+                return "error"
+            async with pool.acquire() as conn:
+                await conn.execute("""insert into run_items(run_id,item_key,stage,cursor,status) values($1,'fetch','fetch',$2::jsonb,'done')
+                    on conflict(run_id,item_key) do nothing""", row["id"], json.dumps({"records": records}))
+            await emit({"step": "fetch", "message": f"Fetched {len(records)} record(s) from {name}"})
+        accepted, rejected = accept_rows(records)
+        systems = {name: accepted}
+    summary, failed = None, False
+    async for ev in pipeline.ingest_records(systems, run_id=row["id"]):
+        while notices:
+            await emit(notices.pop(0))
+        if name is not None and ev.get("step") == "start":
+            continue
+        if ev.get("step") == "complete":
+            summary = ev.get("summary")
+        failed |= ev.get("step") == "error"
+        await emit(ev)
+    while notices:
+        await emit(notices.pop(0))
+    if failed or summary is None:
+        if connector_id is not None:
+            await _set_status(connector_id, "error")
+        return "error"
+    if connector_id is not None:
+        summary = {**summary, "rejected": len(rejected), "rejected_rows": rejected[:20],
+                   "partial": bool(rejected or summary.get("absent"))}
+        await emit({"step": "report", "message": _report(summary), **{k: v for k, v in summary.items() if k != "clusters"}})
+        await _finish(connector_id, summary)
+    return "done"
+
+
+def _report(summary: dict[str, Any]) -> str:
+    parts = [f"{summary.get('new', 0)} new", f"{summary.get('updated', 0)} changed", f"{summary.get('skipped', 0)} unchanged",
+             f"{summary.get('absent', 0)} absent", f"{summary.get('rejected', 0)} rejected"]
+    changes = summary.get("schema_changes") or {}
+    text = "Sync report: " + ", ".join(parts)
+    if changes:
+        text += "; schema changed in " + ", ".join(sorted(changes)) + " (discovery rerun, review item created)"
+    return text + ("; partial sync" if summary.get("partial") else "")
 
 
 

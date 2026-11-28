@@ -1,0 +1,25 @@
+{
+  "wp": "WP-16",
+  "title": "Records and connector sync as durable runs",
+  "date": "2026-11-28",
+  "base": "1173f89",
+  "live_calls": {"nvidia": 0, "google": 0, "public_sample_api": 0},
+  "regressions": "backend/tests/test_connector_sync.py: 4 tests; all 4 fail on 1173f89 (regressions-on-base-1173f89.txt) and pass after",
+  "timing": {
+    "method": "bench_resolution.py: synthetic register, work-order and incident records (half register rows, serials shared across sources, 20% near-collision serials in incidents); discover + normalize + resolve, the same full re-resolution as pipeline._ingest_records; one process, no database",
+    "rows": [
+      {"records": 1000, "embeddings": false, "resolve_s": 0.48, "rss_mb": 66.4},
+      {"records": 10000, "embeddings": false, "resolve_s": 63.91, "rss_mb": 102.7},
+      {"records": 50000, "embeddings": false, "resolve_s": 1618.59, "rss_mb": 222.9},
+      {"records": 1000, "embeddings": true, "resolve_s": 379.24, "rss_mb": 113.3}
+    ],
+    "not_run": "10,000 and 50,000 records with embeddings: extrapolated as quadratic from the 1,000-record run, about 10.5 hours and 11 days",
+    "scaling": "Time grows with the square of the record count (10x records -> 133x time; 5x -> 25x)",
+    "incremental_needed_at": {
+      "embeddings_on_default": "about 1,000 records: resolution alone reaches the 360 s CHAT_TIMEOUT_SECONDS sync deadline at about 975 records",
+      "identifier_only": "about 24,000 records reach 360 s",
+      "event_loop": "resolve() runs synchronously in the backend's event loop, so the API stalls for the whole resolution (64 s at 10,000 identifier-only records). Measured, not changed in WP-16"
+    }
+  },
+  "gate": "tests pass twice; timing table recorded"
+}

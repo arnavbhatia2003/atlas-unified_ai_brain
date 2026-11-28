@@ -15,6 +15,7 @@ const KIND: Record<string, { label: string; variant: 'critical' | 'review' | 'li
   suggest_merge: { label: 'Suggested merge', variant: 'review' },
   review: { label: 'Weak match', variant: 'review' },
   anchor_confirm: { label: 'Confirm identifier', variant: 'linked' },
+  schema_drift: { label: 'Source schema change', variant: 'review' },
 }
 
 export function Review() {
@@ -112,6 +113,7 @@ function ReviewRow({
         )}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
+          {item.kind !== 'schema_drift' && <>
           <Button
             variant="outline"
             size="sm"
@@ -130,6 +132,7 @@ function ReviewRow({
             <Split />
             Keep separate
           </Button>
+          </>}
           <Button
             variant="ghost"
             size="sm"

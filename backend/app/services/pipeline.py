@@ -214,8 +214,31 @@ async def store_source_delta(conn, systems):
     return counts
 
 
+def schema_drift(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> dict[str, list] | None:
+    """Fields added, removed or renamed since the source's stored records.
+
+    A rename is a removed and an added field that hold equal values on every shared record."""
+    if not old or not new:
+        return None
+    before = set().union(*(r.keys() for r in old)) - {"record_id"}
+    after = set().union(*(r.keys() for r in new)) - {"record_id"}
+    added, removed, renamed = sorted(after - before), sorted(before - after), []
+    current = {str(r["record_id"]): r for r in new}
+    for gone in list(removed):
+        for field in added:
+            pairs = [(r[gone], current[str(r["record_id"])][field]) for r in old
+                     if gone in r and field in current.get(str(r["record_id"]), {})]
+            if pairs and all(a == b for a, b in pairs):
+                renamed.append({"from": gone, "to": field})
+                removed.remove(gone)
+                added.remove(field)
+                break
+    return {"added": added, "removed": removed, "renamed": renamed} if added or removed or renamed else None
+
+
 @budgeted_workflow()
-async def ingest_records(systems: dict[str, list[dict[str, Any]]]) -> AsyncIterator[dict[str, Any]]:
+async def ingest_records(systems: dict[str, list[dict[str, Any]]], run_id: str | None = None) -> AsyncIterator[dict[str, Any]]:
+    """run_id: a durable run's ID; a resumed run reuses its stored delta and report instead of storing again."""
     async with _pipeline_lock:
         async with get_pool().acquire() as lock_conn:
             locked = await lock_conn.fetchval("select pg_try_advisory_lock(hashtext('atlas:graph-publication'))")
@@ -223,14 +246,14 @@ async def ingest_records(systems: dict[str, list[dict[str, Any]]]) -> AsyncItera
                 yield {"step": "error", "message": "Another graph rebuild is active; retry after it finishes"}
                 return
             try:
-                async for event in _ingest_records(systems):
+                async for event in _ingest_records(systems, run_id):
                     yield event
             finally:
                 await lock_conn.execute("select pg_advisory_unlock(hashtext('atlas:graph-publication'))")
 
 
 async def _ingest_records(
-    systems: dict[str, list[dict[str, Any]]],
+    systems: dict[str, list[dict[str, Any]]], run_id: str | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """Store the new delta, re-resolve the full corpus, rebuild the projection."""
     yield {"step": "start", "message": f"Ingesting into {len(systems)} source(s)"}
@@ -239,12 +262,29 @@ async def _ingest_records(
     warnings: list[str] = []
 
     async with pool.acquire() as conn:
+        stored = run_id and await conn.fetchval(
+            "select cursor from run_items where run_id=$1 and item_key='store_delta' and status='done'", run_id)
         try:
-            async with stage(None, 'sync', 'store_delta'):
-                counts = await store_source_delta(conn, systems)
+            async with stage(None, 'sync', 'store_delta') as record:
+                if stored:
+                    record['cache_hit'] = True  # Resumed: the delta was stored before the restart.
+                    counts = json.loads(stored)
+                else:
+                    async with conn.transaction():
+                        drift = {}
+                        for system, recs in systems.items():
+                            old = [json.loads(r) if isinstance(r, str) else r for r in await conn.fetchval(
+                                "select coalesce(array_agg(raw_json),'{}') from source_records where system=$1", system)]
+                            if changes := schema_drift(old, recs):
+                                drift[system] = changes
+                        counts = {**await store_source_delta(conn, systems), "schema_changes": drift}
+                        if run_id:
+                            await conn.execute("""insert into run_items(run_id,item_key,stage,cursor,status)
+                                values($1,'store_delta','store_delta',$2::jsonb,'done')""", run_id, json.dumps(counts))
         except ValueError as exc:
             yield {"step": "error", "message": str(exc)}
             return
+        drift = counts.get("schema_changes") or {}
         new_count, skip_count = counts["new"], counts["skipped"]
         yield {
             "step": "delta",
@@ -255,6 +295,9 @@ async def _ingest_records(
             "skipped": skip_count,
             "updated": counts["updated"],
         }
+        if drift:
+            yield {"step": "schema_drift", "schema_changes": drift,
+                   "message": f"Source fields changed in {', '.join(sorted(drift))}; discovery reruns and a review item records the change"}
 
         # 2. Load the FULL accumulated corpus.
         rows = await conn.fetch(
@@ -438,6 +481,13 @@ async def _ingest_records(
                 async with stage(None, 'sync', 'bundles'):
                     n_emb = await materialize_okf_bundles(conn)
                 missing = await conn.fetchval("select count(*) from okf_documents where embedding is null")
+                for system, changes in sorted(drift.items()):
+                    payload = json.dumps({"system": system, **changes})
+                    await conn.execute("""insert into review_queue(kind,payload,reason) select 'schema_drift',$1::jsonb,$2
+                        where not exists(select 1 from review_queue where kind='schema_drift' and status='open' and payload=$1::jsonb)""",
+                        payload, f"Fields changed in source {system}: added {changes['added'] or 'none'}, removed {changes['removed'] or 'none'}, "
+                                 f"renamed {[c['from'] + ' to ' + c['to'] for c in changes['renamed']] or 'none'}. "
+                                 "Field discovery reran; check that identifiers and names still map correctly.")
                 await conn.execute("insert into graph_publication(id,source_sha256) values(1,$1) on conflict(id) do update set source_sha256=excluded.source_sha256,published_at=now()", source_fingerprint(rows))
         except Exception as exc:
             yield {"step": "error", "message": f"Graph publication failed ({type(exc).__name__}); previous graph retained, source records saved"}
@@ -459,6 +509,7 @@ async def _ingest_records(
                 "updated": counts["updated"],
                 "skipped": skip_count,
                 "absent": counts["absent"],
+                "schema_changes": drift,
                 "unified_assets": len(result.clusters),
                 "edges": len(edges),
                 "review_items": len(result.review_items),
@@ -481,14 +532,6 @@ def _empty_summary() -> dict[str, Any]:
         "new": 0, "skipped": 0, "unified_assets": 0, "edges": 0,
         "review_items": 0, "clusters": [],
     }
-
-
-async def ingest_events(
-    systems: dict[str, list[dict[str, Any]]],
-) -> AsyncIterator[str]:
-    """SSE wrapper over ingest_records (used by POST /api/ingest)."""
-    async for ev in ingest_records(systems):
-        yield sse(ev)
 
 
 def run_discovery(records: list[dict[str, Any]]) -> SchemaDiscoveryResult:

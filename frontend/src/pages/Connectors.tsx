@@ -198,6 +198,12 @@ function ConnectorCard({
                 <span>+{c.last_result.new} new last sync</span>
               )}
               {!!c.last_result?.updated && <span>{c.last_result.updated} updated last sync</span>}
+              {!!c.last_result?.absent && <span>{c.last_result.absent} absent from the source (kept)</span>}
+              {!!c.last_result?.rejected && <span className="text-critical">{c.last_result.rejected} rows rejected</span>}
+              {c.last_result?.schema_changes && Object.keys(c.last_result.schema_changes).length > 0 && <span>Source fields changed; see Review</span>}
+              {!isPdf && !syncing && (c.status === 'syncing' || c.status === 'waiting') && (
+                <span>{c.status === 'waiting' ? 'Sync waiting for the source; it retries automatically' : 'Sync running in the background'}</span>
+              )}
             </div>
             {isPdf && c.documents.map(d => <div key={d.id} className="mt-2 text-xs text-muted-foreground">
               <Link className="underline" to={`/ask?document=${d.id}`}>{d.filename}</Link> · {d.page_count} pages · {d.status}

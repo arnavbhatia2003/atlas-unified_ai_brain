@@ -15,6 +15,9 @@ export interface Connector {
     updated?: number
     skipped?: number
     absent?: number
+    rejected?: number
+    partial?: boolean
+    schema_changes?: Record<string, { added: string[]; removed: string[]; renamed: { from: string; to: string }[] }>
     unified_assets?: number
     edges?: number
     review_items?: number

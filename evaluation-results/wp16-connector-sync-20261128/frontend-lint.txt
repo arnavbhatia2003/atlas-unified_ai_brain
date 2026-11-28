@@ -1,0 +1,113 @@
+﻿
+> frontend@0.0.0 lint
+> eslint .
+
+
+C:\Users\there\Downloads\atlas\frontend\src\components\NodeInspector.tsx
+  31:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\there\Downloads\atlas\frontend\src\components\NodeInspector.tsx:31:5
+  29 |   useEffect(() => {
+  30 |     const controller = new AbortController()
+> 31 |     setLoading(true)
+     |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  32 |     setError(null)
+  33 |     setDoc(null)
+  34 |     api  react-hooks/set-state-in-effect
+
+C:\Users\there\Downloads\atlas\frontend\src\components\workflows\WorkflowViews.tsx
+  192:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\there\Downloads\atlas\frontend\src\components\workflows\WorkflowViews.tsx:192:5
+  190 |   useEffect(() => {
+  191 |     if (!open) return
+> 192 |     setItems(null)
+      |     ^^^^^^^^ Avoid calling setState() directly within an effect
+  193 |     setError(null)
+  194 |     setSelected(null)
+  195 |     const controller = new AbortController()  react-hooks/set-state-in-effect
+
+C:\Users\there\Downloads\atlas\frontend\src\lib\useAnswerRun.ts
+  29:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\there\Downloads\atlas\frontend\src\lib\useAnswerRun.ts:29:5
+  27 |     if (!runId) return
+  28 |     const controller = new AbortController()
+> 29 |     setEvents([])
+     |     ^^^^^^^^^ Avoid calling setState() directly within an effect
+  30 |     setEnded(null)
+  31 |     setError(null)
+  32 |     ;(async () => {  react-hooks/set-state-in-effect
+
+C:\Users\there\Downloads\atlas\frontend\src\lib\useAsync.ts
+  24:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\there\Downloads\atlas\frontend\src\lib\useAsync.ts:24:5
+  22 |   useEffect(() => {
+  23 |     const controller = new AbortController()
+> 24 |     setLoading(true)
+     |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  25 |     setError(null)
+  26 |     loader(controller.signal)
+  27 |       .then((d) => {  react-hooks/set-state-in-effect
+
+C:\Users\there\Downloads\atlas\frontend\src\pages\workflows\Documents.tsx
+   97:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\there\Downloads\atlas\frontend\src\pages\workflows\Documents.tsx:97:5
+   95 |   // Runs continue on the server; this page only polls their status and follows one log.
+   96 |   useEffect(() => {
+>  97 |     refreshDocs()
+      |     ^^^^^^^^^^^ Avoid calling setState() directly within an effect
+   98 |     refreshRuns().then(found => {
+   99 |       // On return, show a live run's log, else the latest run's.
+  100 |       const shown = found?.find(r => LIVE_RUN.includes(r.status)) ?? found?.[0]  react-hooks/set-state-in-effect
+  113:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Users\there\Downloads\atlas\frontend\src\pages\workflows\Documents.tsx:113:5
+  111 |     const controller = new AbortController()
+  112 |     abortRef.current = controller
+> 113 |     setLog([])
+      |     ^^^^^^ Avoid calling setState() directly within an effect
+  114 |     ;(async () => {
+  115 |       try {
+  116 |         for await (const ev of streamRun(selected, controller.signal)) {                                                                                                                  react-hooks/set-state-in-effect
+
+Γ£û 6 problems (0 errors, 6 warnings)
+

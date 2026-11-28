@@ -149,6 +149,13 @@ async def _compliance(row, emit):
     return await run_compliance(row, emit)
 
 
+@register('records_import', 'ingest')
+@register('connector_sync', 'ingest')
+async def _sync_records(row, emit):
+    from .connectors import run_sync
+    return await run_sync(row, emit)
+
+
 @register('document_reprocess', 'ingest')
 @register('document_ingest', 'ingest')
 async def _ingest_documents(row, emit):
@@ -386,7 +393,7 @@ class RunRegistry:
                 since = await conn.fetchval("""update runs set waiting_since=case when $2 then coalesce(waiting_since,now()) end
                     where id=$1 returning extract(epoch from now()-waiting_since)::float8""", row['id'], wait.resume_at is None)
             if since is not None and since >= UNKNOWN_WAIT_LIMIT.total_seconds():
-                await self._add(row['id'], {'step': 'error', 'message': f'{wait.reason}. No model capacity returned within 6 hours, so the run failed; inputs retained'})
+                await self._add(row['id'], {'step': 'error', 'message': f'{wait.reason}. The wait passed 6 hours, so the run failed; inputs retained'})
                 status = 'error'
             else:
                 resume_at = wait.resume_at or datetime.now(timezone.utc) + UNKNOWN_POLL
