@@ -47,6 +47,25 @@ async def run(action, document_id=None, job_output=None, probe=False):
             return await preflight(probe)
         conn = await asyncpg.connect(settings.database_url, timeout=10)
         try:
+            if action == "vector-index":
+                # D-07: build outside a transaction so reads and writes continue. Back up first (OPERATIONS.md).
+                skipped = 0
+                for table in ("document_chunks", "source_records", "okf_documents"):
+                    name = f"{table}_embedding_hnsw"
+                    try:
+                        if await conn.fetchval("select 1 from pg_index i join pg_class c on c.oid=i.indexrelid where c.relname=$1 and not i.indisvalid", name):
+                            await conn.execute(f"drop index concurrently {name}")  # An interrupted concurrent build leaves an invalid index.
+                        await conn.execute(f"create index concurrently if not exists {name} on {table} using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops)")
+                    except asyncpg.InsufficientPrivilegeError:
+                        skipped += 1
+                        print(f"{name}: not built. Another role owns {table}; run the same statement as that owner.")
+                        continue
+                    except asyncpg.PostgresError as exc:
+                        skipped += 1
+                        print(f"{name}: not built ({type(exc).__name__}). halfvec indexes need pgvector 0.7 or later.")
+                        continue
+                    print(f"{name}: ready ({await conn.fetchval('select pg_size_pretty(pg_relation_size($1::regclass))', name)}).")
+                return int(bool(skipped))
             if action in ("init-db", "upgrade"):
                 # The schema is additive; upgrade also renames the upload queue to the run queue in place.
                 async with conn.transaction():
@@ -146,7 +165,7 @@ async def reembed(settings):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "import-figure-hints", "reembed", "preflight"))
+    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "vector-index", "import-figure-hints", "reembed", "preflight"))
     parser.add_argument('--document-id', type=int)
     parser.add_argument('--job-output', type=Path)
     parser.add_argument('--probe', action='store_true', help='preflight: one tiny real call per role (can spend quota)')

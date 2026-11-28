@@ -1,0 +1,59 @@
+{
+ "target": "5000",
+ "embedded_passages": 5000,
+ "distinct_vectors": 5000,
+ "pgvector": "0.8.7",
+ "path": "retrieval._knn (plan_cache_mode=force_custom_plan, hnsw.ef_search=100)",
+ "queries": 100,
+ "k": 12,
+ "scopes": {
+  "all documents": {
+   "plan": "hnsw index",
+   "recall_at_12_by_id": 0.9992,
+   "worst_query_by_id": 0.917,
+   "queries_below_0.9_by_id": 0,
+   "recall_at_12_by_distance": 0.9992,
+   "worst_query_by_distance": 0.917,
+   "knn": {
+    "p50_ms": 12.25,
+    "p95_ms": 25.61
+   },
+   "exact": {
+    "p50_ms": 37.68,
+    "p95_ms": 50.05
+   }
+  },
+  "one document": {
+   "plan": "exact (no vector index)",
+   "recall_at_12_by_id": 1.0,
+   "worst_query_by_id": 1.0,
+   "queries_below_0.9_by_id": 0,
+   "recall_at_12_by_distance": 1.0,
+   "worst_query_by_distance": 1.0,
+   "knn": {
+    "p50_ms": 10.77,
+    "p95_ms": 13.02
+   },
+   "exact": {
+    "p50_ms": 3.54,
+    "p95_ms": 4.24
+   }
+  },
+  "eight documents": {
+   "plan": "exact (no vector index)",
+   "recall_at_12_by_id": 1.0,
+   "worst_query_by_id": 1.0,
+   "queries_below_0.9_by_id": 0,
+   "recall_at_12_by_distance": 1.0,
+   "worst_query_by_distance": 1.0,
+   "knn": {
+    "p50_ms": 36.97,
+    "p95_ms": 61.91
+   },
+   "exact": {
+    "p50_ms": 9.51,
+    "p95_ms": 19.29
+   }
+  }
+ }
+}

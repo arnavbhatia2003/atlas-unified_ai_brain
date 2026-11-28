@@ -732,3 +732,41 @@ def test_structure_2_unit_takes_a_same_section_neighbour_as_its_parent_window():
     # page-window-1 passages keep the page-boundary rule only.
     stored = {i: row(i, 'Pump > Start', 'page-window-1') for i in (1, 2, 3)}
     assert [r['chunk_index'] for r in asyncio.run(_with_continuations(Conn(), [stored[2]], 12))] == [2]
+
+
+def test_vector_queries_order_by_the_indexed_halfvec_expression():
+    """WP-11 (D-07): a nearest-neighbour query uses the HNSW index only when it orders by the indexed expression."""
+    import re
+    from pathlib import Path
+    from app.workflows import retrieval
+    source = Path(retrieval.__file__).read_text(encoding="utf-8")
+    orders = re.findall(r"order by [^\n]*<=>[^\n]*", source)
+    assert len(orders) == 4 and all("embedding::halfvec(2048) <=> $1::vector::halfvec(2048)" in order for order in orders)
+    schema = (Path(retrieval.__file__).parents[1] / "db/schema.sql").read_text(encoding="utf-8")
+    for table in ("document_chunks", "source_records", "okf_documents"):
+        assert f"on {table} using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops)" in schema
+    assert source.count("await _knn(conn,") == 4  # Each of them is planned per call.
+
+
+def test_nearest_neighbour_fetch_forces_a_per_call_plan():
+    """WP-11: the cached generic plan ignored the HNSW index, and the default search width missed the recall gate."""
+    from contextlib import asynccontextmanager
+    from app.workflows.retrieval import _knn
+    calls = []
+    class Conn:
+        @asynccontextmanager
+        async def transaction(self):
+            calls.append("begin")
+            yield
+            calls.append("end")
+        async def execute(self, sql):
+            calls.append(sql)
+        async def fetch(self, sql, *args):
+            calls.append((sql, args))
+            return ["row"]
+    assert asyncio.run(_knn(Conn(), "select 1", 2)) == ["row"]
+    assert calls == ["begin", "set local plan_cache_mode=force_custom_plan", "set local hnsw.ef_search=100", ("select 1", (2,)), "end"]
+    class Pool:
+        async def fetch(self, sql, *args):
+            return ["pooled"]
+    assert asyncio.run(_knn(Pool(), "select 1")) == ["pooled"]

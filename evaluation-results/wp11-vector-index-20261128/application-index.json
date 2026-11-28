@@ -1,0 +1,27 @@
+{
+ "application_database": {
+  "queries": 31,
+  "recall_at_12": 1.0,
+  "indexed_p50_ms": 106.91,
+  "indexed_p95_ms": 214.38,
+  "exact_p50_ms": 73.72,
+  "exact_p95_ms": 81.78
+ },
+ "indexes": [
+  [
+   "source_records_embedding_hnsw",
+   true,
+   "16 kB"
+  ],
+  [
+   "document_chunks_embedding_hnsw",
+   true,
+   "42 MB"
+  ],
+  [
+   "okf_documents_embedding_hnsw",
+   true,
+   "16 kB"
+  ]
+ ]
+}

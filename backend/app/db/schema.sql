@@ -379,3 +379,9 @@ create table if not exists page_extractions (
     unique (page_image_sha256, extractor, version, settings_hash)
 );
 create index if not exists run_stages_stage_time on run_stages(stage,started_at);
+
+-- D-07 (WP-11): approximate vector search. A query must order by the same halfvec expression to use these indexes.
+-- An installation with data builds them first with `manage.py vector-index` (CONCURRENTLY, after a backup).
+create index if not exists document_chunks_embedding_hnsw on document_chunks using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops);
+create index if not exists source_records_embedding_hnsw on source_records using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops);
+create index if not exists okf_documents_embedding_hnsw on okf_documents using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops);

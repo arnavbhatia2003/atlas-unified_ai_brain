@@ -159,6 +159,15 @@ The current local database upgrade is complete. Earlier ownership failures were 
 
 WP-09 upgrade (28 November 2026), after a `pg_dump -Fc` backup of the public schema (`pg_restore --list` read 200 entries). The app login could not run `manage.py upgrade`, because supabase_admin owns the older tables. So `app/db/schema.sql` was applied as supabase_admin with `psql --single-transaction`. Then, as the app login, the checkpoint tables were created and 29 originals moved out of the parse JSON, all hash-checked. The backend's startup DDL then failed: "must be owner of table conversation_turns". With the user's explicit approval, supabase_admin ran one transaction of `ALTER TABLE public.<t> OWNER TO postgres` for exactly run_items, run_stages, document_originals, conversations and conversation_turns. Their sequences and indexes followed the owner, and no data changed. Reverse: the same five statements with `OWNER TO supabase_admin`. Steps and row counts: `evaluation-results/wp09-extraction-integration-20261128/`.
 
+Vector index (WP-11, 28 November 2026). A new database gets the HNSW indexes from `app/db/schema.sql`. A database with data builds them first, without blocking reads or writes:
+
+```powershell
+# After a pg_dump -Fc backup and pg_restore --list.
+backend/.venv/Scripts/python.exe backend/manage.py vector-index
+```
+
+The action drops an invalid index left by an interrupted build, then builds each index CONCURRENTLY. It names any table another role owns; run the same `create index concurrently` statement as that owner. It needs pgvector 0.7 or later for halfvec. The local application database (pgvector 0.8.2) was backed up first (272 entries listed; copy checksum matched). `document_chunks` took the index as the app login (42 MB). The two empty record tables took theirs as supabase_admin. Document, passage and original counts were unchanged. At 50,000 synthetic passages the build took 42 s and 391 MB with maintenance_work_mem at 512 MB.
+
 The example environment defines CHAT_MAX_MODEL_CALLS=24, CHAT_MAX_ESTIMATED_TOKENS=400000 and CHAT_TIMEOUT_SECONDS=360. These limits apply separately to a complete chat turn or upload job across both providers, not to each file. Google additionally uses GEMINI_MAX_ESTIMATED_TPM=200000, GEMINI_MAX_RPD=20 and GEMINI_FAST_MAX_RPD=500. Existing model/shared NVIDIA pacing remains. Read actual provider limits before changing values; no NVIDIA daily/TPM allowance is inferred from Google's settings. NVIDIA_MAX_RPD=0 leaves NVIDIA without a daily cap. For a capped live evaluation, set it in the backend process env to the current rolling 24-hour NVIDIA ledger count plus the calls still allowed.
 
 The required-fact parts and question-premise checks (25 November) run inside the existing completeness call. They add no model call; the checklist reply is longer and is counted in the same turn caps. A rejected premise or uncovered part spends the turn's single correction, so a run plan should not count on a third draft.

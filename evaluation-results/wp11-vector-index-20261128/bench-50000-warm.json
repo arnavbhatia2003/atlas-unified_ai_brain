@@ -1,0 +1,24 @@
+{
+ "database": "atlas_wp11_50000",
+ "queries": 100,
+ "note": "second measurement with a warm cache and queries near stored passages; unscoped",
+ "warm-up": {
+  "recall_at_12": 0.9983,
+  "p50_ms": 3261.91,
+  "p95_ms": 3586.86
+ },
+ "default (ef_search 40)": {
+  "recall_at_12": 0.9983,
+  "p50_ms": 3250.78,
+  "p95_ms": 4232.23
+ },
+ "ef_search 100": {
+  "recall_at_12": 0.9983,
+  "p50_ms": 3183.12,
+  "p95_ms": 4075.68
+ },
+ "exact": {
+  "p50_ms": 625.34,
+  "p95_ms": 789.39
+ }
+}

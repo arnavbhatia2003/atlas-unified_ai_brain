@@ -1,0 +1,120 @@
+{
+ "rows": 5000,
+ "documents": 50,
+ "queries": 100,
+ "k": 12,
+ "limit": 36,
+ "index_build_seconds": 3.3,
+ "index_size": "39 MB",
+ "pgvector": "0.8.7",
+ "variants": {
+  "default (ef_search 40)": {
+   "all documents": {
+    "recall_at_12": 0.9992,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 4.94,
+    "p95_ms": 9.24,
+    "exact_p50_ms": 45.35,
+    "exact_p95_ms": 73.75
+   },
+   "one document": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 5.93,
+    "p95_ms": 7.22,
+    "exact_p50_ms": 3.05,
+    "exact_p95_ms": 3.59
+   },
+   "eight documents": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 33.78,
+    "p95_ms": 45.99,
+    "exact_p50_ms": 10.17,
+    "exact_p95_ms": 12.77
+   },
+   "plan_uses_hnsw_unscoped": true
+  },
+  "iterative strict_order": {
+   "all documents": {
+    "recall_at_12": 0.9992,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 3.59,
+    "p95_ms": 4.14,
+    "exact_p50_ms": 45.35,
+    "exact_p95_ms": 73.75
+   },
+   "one document": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 6.03,
+    "p95_ms": 7.41,
+    "exact_p50_ms": 3.05,
+    "exact_p95_ms": 3.59
+   },
+   "eight documents": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 34.19,
+    "p95_ms": 66.12,
+    "exact_p50_ms": 10.17,
+    "exact_p95_ms": 12.77
+   },
+   "plan_uses_hnsw_unscoped": true
+  },
+  "ef_search 100": {
+   "all documents": {
+    "recall_at_12": 0.9992,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 4.12,
+    "p95_ms": 4.74,
+    "exact_p50_ms": 45.35,
+    "exact_p95_ms": 73.75
+   },
+   "one document": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 6.43,
+    "p95_ms": 8.62,
+    "exact_p50_ms": 3.05,
+    "exact_p95_ms": 3.59
+   },
+   "eight documents": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 33.49,
+    "p95_ms": 41.96,
+    "exact_p50_ms": 10.17,
+    "exact_p95_ms": 12.77
+   },
+   "plan_uses_hnsw_unscoped": true
+  },
+  "ef_search 100 + iterative strict_order": {
+   "all documents": {
+    "recall_at_12": 0.9992,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 4.23,
+    "p95_ms": 5.09,
+    "exact_p50_ms": 45.35,
+    "exact_p95_ms": 73.75
+   },
+   "one document": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 6.16,
+    "p95_ms": 7.33,
+    "exact_p50_ms": 3.05,
+    "exact_p95_ms": 3.59
+   },
+   "eight documents": {
+    "recall_at_12": 1.0,
+    "queries_returning_fewer_rows_than_exact": 0,
+    "p50_ms": 34.25,
+    "p95_ms": 63.69,
+    "exact_p50_ms": 10.17,
+    "exact_p95_ms": 12.77
+   },
+   "plan_uses_hnsw_unscoped": true
+  }
+ }
+}

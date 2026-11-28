@@ -26,6 +26,21 @@ from app.services.evidence import retrieval_text, text_hash
 from app.services.telemetry import stage
 
 
+async def _knn(conn: Any, sql: str, *args: Any) -> list:
+    """A nearest-neighbour fetch planned per call, with the measured HNSW search width.
+
+    After five executions on one connection Postgres may reuse a generic plan that ignores the HNSW index: the unscoped
+    passage query then took a median 3.2 s instead of 38 ms at 50,000 passages. The default ef_search of 40 gave
+    recall@12 of 0.96 there; 100 gave 0.9875 (WP-11 gate: 0.98). A pool has no transaction, so it fetches directly.
+    """
+    if not hasattr(conn, "transaction"):
+        return await conn.fetch(sql, *args)
+    async with conn.transaction():
+        await conn.execute("set local plan_cache_mode=force_custom_plan")
+        await conn.execute("set local hnsw.ef_search=100")
+        return await conn.fetch(sql, *args)
+
+
 class RetrievedRecord(BaseModel):
     """One source record retrieved as evidence, with its citation handle."""
 
@@ -73,15 +88,15 @@ async def semantic_search(
     if literal is None:
         return []
 
-    rows = await conn.fetch(
+    rows = await _knn(conn,
         """
         select sr.system, sr.record_id, sr.semantic_text, sr.raw_json,
                asr.unified_id,
-               1 - (sr.embedding <=> $1::vector) as similarity
+               1 - (sr.embedding::halfvec(2048) <=> $1::vector::halfvec(2048)) as similarity
         from source_records sr
         left join asset_source_records asr on asr.source_record_id = sr.id
         where sr.embedding is not null
-        order by sr.embedding <=> $1::vector
+        order by sr.embedding::halfvec(2048) <=> $1::vector::halfvec(2048)
         limit $2
         """,
         literal, k,
@@ -663,14 +678,14 @@ async def hybrid_search(
     # Retriever 1 — dense vector over source records.
     vec_rows: list[Any] = []
     if literal is not None:
-        vec_rows = await conn.fetch(
+        vec_rows = await _knn(conn,
             """
             select sr.record_id, sr.system, sr.semantic_text, sr.raw_json,
-                   asr.unified_id, 1 - (sr.embedding <=> $1::vector) as sim
+                   asr.unified_id, 1 - (sr.embedding::halfvec(2048) <=> $1::vector::halfvec(2048)) as sim
             from source_records sr
             left join asset_source_records asr on asr.source_record_id = sr.id
             where sr.embedding is not null
-            order by sr.embedding <=> $1::vector limit 12
+            order by sr.embedding::halfvec(2048) <=> $1::vector::halfvec(2048) limit 12
             """,
             literal,
         )
@@ -700,12 +715,12 @@ async def hybrid_search(
     # Retriever 3 — dense vector over OKF bundles (consolidated knowledge).
     bundle_rows: list[Any] = []
     if literal is not None:
-        bundle_rows = await conn.fetch(
+        bundle_rows = await _knn(conn,
             """
-            select unified_id, title, body, 1 - (embedding <=> $1::vector) as sim
+            select unified_id, title, body, 1 - (embedding::halfvec(2048) <=> $1::vector::halfvec(2048)) as sim
             from okf_documents
             where embedding is not null
-            order by embedding <=> $1::vector limit 4
+            order by embedding::halfvec(2048) <=> $1::vector::halfvec(2048) limit 4
             """,
             literal,
         )
@@ -950,11 +965,11 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
                 literal = None
                 warnings.append(f"PDF query embedding failed ({type(exc).__name__}); keyword retrieval only")
             if literal:
-                vec_rows = await conn.fetch("""
-                    select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,1-(c.embedding <=> $1::vector) as rank
+                vec_rows = await _knn(conn, """
+                    select d.id,d.filename,d.status,d.sha256,c.evidence,c.chunk_index,c.page,c.text,c.section,1-(c.embedding::halfvec(2048) <=> $1::vector::halfvec(2048)) as rank
                     from document_chunks c join document_parses d on d.id=c.document_id
                     where ($2::bigint[] is null or c.document_id=any($2)) and c.embedding is not null and c.embedding_model=$3
-                    order by c.embedding <=> $1::vector limit $4
+                    order by c.embedding::halfvec(2048) <=> $1::vector::halfvec(2048) limit $4
                 """, literal, scope, model, k*3)
             else:
                 warnings.append("PDF query embedding unavailable; keyword retrieval only")
