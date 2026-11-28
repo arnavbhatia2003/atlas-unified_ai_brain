@@ -379,11 +379,11 @@ async def _run_source_requests(requests, *, overview_attempt=None, reserved=None
 
 
 def _claim_visuals(claim, visuals):
-    """Original pages a claim's check receives: pages it cites, plus auto-attached pages of passages it cites (D-05)."""
+    """Original pages a claim's check receives: pages it cites, plus the page images of derived passages it cites (D-05)."""
     by_citation = {page['citation']: page for page in visuals.values()}
     explicit = sorted({s['citation'] for s in claim['support'] if s.get('kind') == 'visual'})
     text = {s['citation'] for s in claim['support'] if s.get('kind') != 'visual'}
-    auto = sorted(p['citation'] for p in visuals.values() if p.get('auto_attached') and text & set(p.get('cited_by', ())))
+    auto = sorted(p['citation'] for p in visuals.values() if text & set(p.get('cited_by', ())))
     return [by_citation[citation] for citation in dict.fromkeys(explicit + auto) if citation in by_citation]
 
 
@@ -1393,10 +1393,11 @@ async def _auto_visuals(conn, records, visuals: dict[str, dict]) -> dict[str, di
         if raw.get('document_id') is None or not raw.get('page') or (
                 raw.get('source_kind') not in ('ocr', 'transcription') and raw.get('page_class') not in _AUTO_VISUAL_CLASSES):
             continue
-        key = (raw['document_id'], raw['page'])
-        if key not in have:
-            cited.setdefault(key, []).append(record.citation)
-    pages = list(cited)[:max(0, MAX_VISUAL_PAGES - len(visuals))]
+        cited.setdefault((raw['document_id'], raw['page']), []).append(record.citation)
+    # A user-selected page also goes to the checks of claims citing derived text from it (D-05).
+    visuals = {id: {**page, 'cited_by': cited[key]} if (key := (page['document_id'], page['physical_page'])) in cited else page
+               for id, page in visuals.items()}
+    pages = [key for key in cited if key not in have][:max(0, MAX_VISUAL_PAGES - len(visuals))]
     if not pages:
         return visuals
     settings = get_settings()

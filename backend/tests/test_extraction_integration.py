@@ -256,6 +256,20 @@ def test_auto_attach_ranks_scanned_and_figure_pages_within_the_four_page_bound(m
     assert isinstance(requests[0][1][-1].content, list) and isinstance(requests[1][1][-1].content, str)
 
 
+def test_a_user_selected_page_goes_to_checks_of_claims_citing_its_derived_text(monkeypatch):
+    """WP-09 gate: a claim cited a transcription of a user-selected page, and its check did not receive that page."""
+    from app.services.document_visuals import _packet
+    from app.workflows import chat
+    monkeypatch.setattr(chat, "get_fast_chat_model", lambda: object())
+    user = _packet(7, "a" * 64, 2, b"%PDF-user", "application/pdf")
+    visuals = asyncio.run(chat._auto_visuals(None, [_record(2, "transcription")], {user["id"]: user}))
+    claim = {"text": "X marks on the 2nd.", "support": [{"citation": "PDF:7:p2:c2"}]}
+    assert [p["physical_page"] for p in chat._claim_visuals(claim, visuals)] == [2]
+    requests, _ = chat._prepare_claim_checks([claim], {"PDF:7:p2:c2": "page 2"}, "", visuals)
+    assert isinstance(requests[0][1][-1].content, list)
+    assert "difference" in requests[0][2]["response_format"]["json_schema"]["schema"]["$defs"]["_ClaimVerdict"]["properties"]
+
+
 def test_auto_attach_is_skipped_without_a_visual_answer_model(monkeypatch):
     from app.workflows import chat
     monkeypatch.setenv("CHAT_VISUAL_MODELS", "none")
