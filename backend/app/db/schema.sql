@@ -385,3 +385,11 @@ create index if not exists run_stages_stage_time on run_stages(stage,started_at)
 create index if not exists document_chunks_embedding_hnsw on document_chunks using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops);
 create index if not exists source_records_embedding_hnsw on source_records using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops);
 create index if not exists okf_documents_embedding_hnsw on okf_documents using hnsw ((embedding::halfvec(2048)) halfvec_cosine_ops);
+
+-- D-08 (WP-14): exact-key caches of successful results. Keys carry revisions, models, prompts and settings.
+create table if not exists cache_entries (
+    namespace text not null, key_hash text not null, value jsonb, bytes bytea,
+    created_at timestamptz not null default now(), expires_at timestamptz not null,
+    hits bigint not null default 0, last_hit_at timestamptz, meta jsonb not null default '{}'::jsonb,
+    primary key (namespace, key_hash)
+);

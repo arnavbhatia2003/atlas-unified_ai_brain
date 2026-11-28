@@ -257,10 +257,11 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
     )
   }
 
-  async function submit() {
-    const message = input.trim()
+  /** again: "Ask again" resends an earlier question with fresh=true, so no cached result is reused. */
+  async function submit(again?: string) {
+    const message = (again ?? input).trim()
     if (!message || streaming) return
-    setInput('')
+    if (again === undefined) setInput('')
     setStick(true)
     const aId = uid()
     setTurns((ts) => [
@@ -281,7 +282,7 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
       },
     ])
     try {
-      const started = await startAnswerRun('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages: visualPages, conversation_id: conversationId ?? undefined })
+      const started = await startAnswerRun('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages: visualPages, conversation_id: conversationId ?? undefined, fresh: again !== undefined })
       patchAssistant(aId, t => ({ ...t, runId: started.runId }))
       // The URL names the conversation, so a refresh or another tab reattaches to this run.
       if (started.conversationId && started.conversationId !== conversationId) {
@@ -358,7 +359,7 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
     <Composer
       value={input}
       onChange={setInput}
-      onSubmit={submit}
+      onSubmit={() => submit()}
       streaming={streaming}
     />
   )
@@ -394,13 +395,15 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
             className="flex-1 overflow-y-auto pb-2"
           >
             <div className="mx-auto max-w-3xl space-y-5">
-              {turns.map((t) =>
+              {turns.map((t, i) =>
                 t.role === 'user' ? (
                   <UserBubble key={t.id} text={t.text} />
                 ) : (
                   <AssistantMessage
                     key={t.id}
                     turn={t}
+                    question={turns[i - 1]?.role === 'user' ? (turns[i - 1] as UserTurn).text : ''}
+                    onAskAgain={(question) => submit(question)}
                     onStop={() => stop(t)}
                     onRetry={() => retry(t)}
                     onOpenWorkflow={setWorkflow}
@@ -513,12 +516,16 @@ function UserBubble({ text }: { text: string }) {
 /** Assistant message — left-aligned card-surface bubble with rich content. */
 function AssistantMessage({
   turn,
+  question,
+  onAskAgain,
   onStop,
   onRetry,
   onOpenWorkflow,
   onHistory,
 }: {
   turn: AssistantTurn
+  question: string
+  onAskAgain: (question: string) => void
   onStop: () => void
   onRetry: () => void
   onOpenWorkflow: (r: ChatResult) => void
@@ -529,6 +536,10 @@ function AssistantMessage({
     <div className="flex justify-start">
       <div className="w-full max-w-[90%] space-y-3 rounded-2xl rounded-bl-md border border-border/60 bg-card px-4 py-3 shadow-soft md:max-w-[85%]">
         {result?.test_model && <p role="status" className="border border-critical px-2 py-1 text-xs font-semibold text-critical">Test model, not a real answer</p>}
+        {result?.reused && <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant="outline" className="whitespace-normal break-all">Reused from run {result.reused.run_id} at {new Date(result.reused.at).toLocaleString()}</Badge>
+          {question && <Button variant="outline" size="sm" onClick={() => onAskAgain(question)}><RefreshCw />Ask again</Button>}
+        </div>}
         {turn.model && <p className="break-words text-xs text-muted-foreground">{turn.model}</p>}
         {!turn.streaming && [...(result?.retrieval_warnings ?? []), ...(result?.parsing_warnings ?? [])].map(warning => <p key={warning} className="text-xs text-critical">{warning}</p>)}
         {turn.activity.length > 0 && <details open={turn.streaming} className="border border-border p-3 text-xs text-muted-foreground">

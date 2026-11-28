@@ -41,6 +41,32 @@ async def _knn(conn: Any, sql: str, *args: Any) -> list:
         return await conn.fetch(sql, *args)
 
 
+async def _query_vector(query: str) -> list[float] | None:
+    """The query embedding, reused for the same model and text (D-08). A failed embedding (None) is never stored."""
+    from app.services import cache
+    entry = cache.key(get_settings().embedding_model, query)
+    if (hit := await cache.get("query_embedding", entry)) is not None:
+        return hit
+    vector = await asyncio.to_thread(get_embedding_client().embed_query, query)
+    if vector is not None:
+        await cache.put("query_embedding", entry, vector)
+    return vector
+
+
+async def _rerank(k: int, query: str, documents: list, field: str) -> list:
+    """Reranked metadata[field] values, reused for the same model, query, size and candidate texts (D-08)."""
+    from app.services import cache
+    from app.services.llm import get_reranker
+    entry = cache.key(get_settings().rerank_model, k, query, [(d.page_content, d.metadata[field]) for d in documents])
+    async with stage(None, 'chat', 'rerank') as timeline:
+        if (hit := await cache.get("rerank", entry)) is not None:
+            timeline['cache_hit'] = True
+            return hit
+        order = [d.metadata.get(field) for d in await get_reranker(k).acompress_documents(documents=documents, query=query)]
+        await cache.put("rerank", entry, order)
+        return order
+
+
 class RetrievedRecord(BaseModel):
     """One source record retrieved as evidence, with its citation handle."""
 
@@ -82,8 +108,7 @@ async def semantic_search(
     query = (query or "").strip()
     if not query:
         return []
-    client = get_embedding_client()
-    vector = await asyncio.to_thread(client.embed_query, query)
+    vector = await _query_vector(query)
     literal = _vector_literal(vector)
     if literal is None:
         return []
@@ -667,7 +692,7 @@ async def hybrid_search(
         retrieval_warnings.append("Dense retrieval and reranking disabled; keyword retrieval only")
     if settings.embeddings_enabled:
         try:
-            vec = await asyncio.to_thread(get_embedding_client().embed_query, query)
+            vec = await _query_vector(query)
             literal = _vector_literal(vec)
         except Exception as exc:
             literal = None
@@ -745,7 +770,6 @@ async def hybrid_search(
         try:
             from langchain_core.documents import Document
 
-            from app.services.llm import get_reranker
 
             docs = [
                 Document(
@@ -754,9 +778,7 @@ async def hybrid_search(
                 )
                 for rid in pool
             ]
-            async with stage(None, 'chat', 'rerank'):
-                reranked = await get_reranker(k).acompress_documents(documents=docs,query=query)
-            rr_ids = [d.metadata["rid"] for d in reranked if d.metadata.get("rid")]
+            rr_ids = [rid for rid in await _rerank(k, query, docs, "rid") if rid]
             if rr_ids:
                 final_ids = rr_ids[:k]
                 reranker_used = True
@@ -960,7 +982,7 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         vec_rows = []
         if settings.embeddings_enabled and indexed:
             try:
-                literal = _vector_literal(await asyncio.to_thread(get_embedding_client().embed_query, query))
+                literal = _vector_literal(await _query_vector(query))
             except Exception as exc:
                 literal = None
                 warnings.append(f"PDF query embedding failed ({type(exc).__name__}); keyword retrieval only")
@@ -984,11 +1006,8 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
             if len(rows)>1:
                 try:
                     from langchain_core.documents import Document
-                    from app.services.llm import get_reranker
                     candidates = [Document(page_content=retrieval_text(r['text'],r['section']),metadata={'key':key(r)}) for r in rows]
-                    async with stage(None, 'chat', 'rerank'):
-                        reranked = await get_reranker(k).acompress_documents(documents=candidates,query=query)
-                    rows = [by_id[tuple(d.metadata['key'])] for d in reranked]
+                    rows = [by_id[tuple(value)] for value in await _rerank(k, query, candidates, 'key')]
                     method = "pdf_hybrid_reranked"
                 except Exception as exc:
                     warnings.append(f"PDF reranking unavailable ({type(exc).__name__}); retaining fused ranking")

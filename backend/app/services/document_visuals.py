@@ -19,6 +19,8 @@ MAX_RENDER_PIXELS = 4_000_000
 # (evaluation-results/remaining-fixes-20261125/ocr). Copies use only the cap left after every selected page.
 ROTATIONS_OMITTED = 'Turned copies of this scanned page were omitted to stay within 8 MiB; the original page is attached.'
 _FILE_BYTES = 50 * 1024**2
+# The render cache key: this file holds the renderer and its settings, so any change to it is a new render.
+_RENDERER = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 class VisualEvidenceError(ValueError):
@@ -99,6 +101,7 @@ async def _pdf_pages(data: bytes, pages: list[int]) -> list[dict]:
 
 async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[int]) -> dict[str, dict]:
     import psutil
+    from app.services import cache
     pairs = [(item['document_id'], item['page']) for item in selections]
     if not 1 <= len(pairs) <= MAX_VISUAL_PAGES or len(set(pairs)) != len(pairs) or any(id not in allowed_ids or type(page) is not int or page <= 0 for id, page in pairs):
         raise VisualEvidenceError('Choose up to four distinct physical pages from the selected manuals.')
@@ -131,7 +134,11 @@ async def prepare_visual_pages(conn, selections: list[dict], allowed_ids: list[i
         else:
             if b'%PDF-' not in data[:1024]:
                 raise VisualEvidenceError('Original PDF signature is invalid.')
-            items = await _pdf_pages(data, pages)
+            # D-08: the same source hash, page selection and renderer reuse the stored render.
+            entry = cache.key(row['sha256'], pages, MAX_VISUAL_BYTES, _RENDERER)
+            if (items := await cache.page_get(entry)) is None:
+                items = await _pdf_pages(data, pages)
+                cache.page_put(entry, items)
         del data
         for item in items:
             content = base64.b64decode(item['data'], validate=True)

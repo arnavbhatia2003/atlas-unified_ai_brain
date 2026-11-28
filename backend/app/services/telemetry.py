@@ -180,6 +180,9 @@ async def metrics_summary(conn, hours=24):
     cache = await conn.fetchrow(f"""
         select count(*) filter (where cache_hit) as hits, count(*) as total
         from run_stages where {window} and status <> 'started'""", hours)
+    lookups = await conn.fetch(f"""
+        select item as namespace, count(*) as lookups, count(*) filter (where cache_hit) as hits
+        from run_stages where {window} and stage = 'cache' group by item order by item""", hours)
     return {
         'hours': hours,
         'stages': [dict(r) for r in stages],
@@ -187,4 +190,6 @@ async def metrics_summary(conn, hours=24):
         'provider_errors': [dict(r) for r in provider_errors],
         'runs': [{**dict(r), 'tokens': int(r['tokens'])} for r in runs],
         'cache_hit_rate': cache['hits'] / cache['total'] if cache['total'] else None,
+        # D-08 lookups per cache namespace (WP-14).
+        'cache': [{**dict(r), 'hit_rate': r['hits'] / r['lookups']} for r in lookups],
     }

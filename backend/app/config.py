@@ -123,6 +123,10 @@ class Settings(BaseSettings):
     # Passage units (D-06): page-bounded windows, or the structure-aware candidate measured in WP-10.
     chunking_version: Literal["page-window-1", "structure-2"] = Field(default="page-window-1", alias="CHUNKING_VERSION")
 
+    # D-08 exact-key caches (WP-14). Off in unit tests; a request with fresh=true bypasses every read for its run.
+    cache_enabled: bool = Field(default=True, alias="CACHE_ENABLED")
+    page_cache_max_mb: int = Field(default=1024, ge=1, alias="PAGE_CACHE_MAX_MB")
+
     # Test-only provider (D-16): fake: chain members run only with this switch in local access mode.
     allow_fake_models: bool = Field(default=False, alias="ATLAS_ALLOW_FAKE_MODELS")
 

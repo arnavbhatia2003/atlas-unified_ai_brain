@@ -343,7 +343,7 @@ def test_health_reports_storage_and_low_disk_refuses_uploads(monkeypatch):
         conn = await asyncpg.connect(get_settings().database_url)
         try:
             storage = await document_ingest.storage_status(conn)
-            assert storage['ok'] and storage['database_bytes'] > 0 and storage['originals_bytes'] >= 0 and storage['page_cache_bytes'] == 0
+            assert storage['ok'] and storage['database_bytes'] > 0 and storage['originals_bytes'] >= 0 and storage['page_cache_bytes'] >= 0
             monkeypatch.setattr(document_ingest, 'disk_free_bytes', lambda: 10 * 1024**2)
             low = await document_ingest.storage_status(conn)
             assert not low['ok'] and 'below the 1024 MB upload floor' in low['warning']

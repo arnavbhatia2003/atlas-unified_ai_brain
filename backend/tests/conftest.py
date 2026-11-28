@@ -15,6 +15,7 @@ os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["EMBEDDINGS_ENABLED"] = "false"
 os.environ["DOCUMENT_EXTRACTION_ENABLED"] = "false"  # Hosted page readers; extraction tests enable them with fake transports.
 os.environ["PYTHON_DOTENV_DISABLED"] = "true"
+os.environ["CACHE_ENABLED"] = "false"  # Cross-test reuse would hide model calls; cache tests enable it.
 os.environ["REMOTE_PARSER_CODESPACE"] = ""  # Tests use a fake gh runner, never the user's Codespace.
 
 from app.config import Settings

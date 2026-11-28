@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from app.config import ENV_FILE, get_settings
 
 
-async def run(action, document_id=None, job_output=None, probe=False):
+async def run(action, document_id=None, job_output=None, probe=False, cache_action='stats', namespace=None):
     load_dotenv(ENV_FILE)
     try:
         settings = get_settings()
@@ -47,6 +47,14 @@ async def run(action, document_id=None, job_output=None, probe=False):
             return await preflight(probe)
         conn = await asyncpg.connect(settings.database_url, timeout=10)
         try:
+            if action == 'cache':
+                from app.services import cache
+                if cache_action == 'clear':
+                    print(f"Removed {await cache.clear(conn, namespace)} cache entries ({namespace or 'all namespaces'}). Source data is unchanged.")
+                    return 0
+                for row in await cache.stats(conn):
+                    print(f"{row['namespace']}: {row['entries']} entries, {row['expired']} expired, hits {row['hits'] if row['hits'] is not None else 'not counted'}, {row['bytes']} bytes")
+                return 0
             if action == "vector-index":
                 # D-07: build outside a transaction so reads and writes continue. Back up first (OPERATIONS.md).
                 skipped = 0
@@ -165,11 +173,13 @@ async def reembed(settings):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "vector-index", "import-figure-hints", "reembed", "preflight"))
+    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "vector-index", "import-figure-hints", "reembed", "preflight", "cache"))
+    parser.add_argument('cache_action', nargs='?', choices=('stats', 'clear'), default='stats', help='cache: show stats or clear entries')
+    parser.add_argument('--namespace', choices=('query_embedding', 'rerank', 'topic', 'claim_verdict', 'answer', 'page_render'), help='cache clear: one namespace')
     parser.add_argument('--document-id', type=int)
     parser.add_argument('--job-output', type=Path)
     parser.add_argument('--probe', action='store_true', help='preflight: one tiny real call per role (can spend quota)')
     args = parser.parse_args()
     if args.action == 'import-figure-hints' and (args.document_id is None or not 1 <= args.document_id <= 2**63 - 1 or args.job_output is None):
         parser.error('import-figure-hints requires --document-id and --job-output')
-    raise SystemExit(asyncio.run(run(args.action, args.document_id, args.job_output, args.probe)))
+    raise SystemExit(asyncio.run(run(args.action, args.document_id, args.job_output, args.probe, args.cache_action, args.namespace)))

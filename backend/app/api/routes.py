@@ -94,6 +94,7 @@ class ChatRequest(BaseModel):
     # evaluate.py still sends case history, so remove the field when evaluation uses conversations.
     history: list[ChatTurn] = Field(default_factory=list, max_length=6)
     conversation_id: str | None = Field(default=None, pattern=_UUID)
+    fresh: bool = False  # "Ask again": this turn reads no cached result (D-08).
 
     @model_validator(mode='after')
     def validate_document_scope(self):
@@ -911,7 +912,7 @@ async def chat(req: ChatRequest, request: Request, idempotency_key: _Idempotency
     _admit_turn(request)
     # req.history is accepted but ignored; the server reads stored turns.
     body = {'message': req.message, 'intent': req.intent, 'document_id': req.document_id, 'document_ids': req.document_ids,
-            'visual_pages': [page.model_dump() for page in req.visual_pages]}
+            'visual_pages': [page.model_dump() for page in req.visual_pages], 'fresh': req.fresh}
     scope = {'document_id': req.document_id, 'document_ids': req.document_ids}
     return await _answer_run('chat_turn', req.message[:80], body, idempotency_key, {'id': req.conversation_id, 'scope': scope})
 

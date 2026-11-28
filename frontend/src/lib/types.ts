@@ -174,6 +174,7 @@ export interface ChatResult {
   candidates?: unknown[]
   evidence_from?: string
   test_model?: boolean
+  reused?: { run_id: string; at: string }
   parsing_warnings?: string[]
   retrieval_warnings?: string[]
   // rca/compliance results are spread in when intent is rca/compliance

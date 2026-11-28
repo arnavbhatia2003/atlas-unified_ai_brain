@@ -655,12 +655,13 @@ def disk_low() -> str | None:
 
 
 async def storage_status(conn: Any) -> dict[str, Any]:
-    """Sizes for /api/health. Atlas has no page render cache yet (D-08), so its size is 0."""
+    """Sizes for /api/health, including the page render cache (D-08)."""
+    from .cache import page_cache_bytes
     row = await conn.fetchrow("""select pg_database_size(current_database()) as database_bytes,
         coalesce((select sum(size) from document_originals),0)::bigint as originals_bytes""")
     low = disk_low()
     return {"ok": low is None, "database_bytes": row["database_bytes"], "originals_bytes": row["originals_bytes"],
-            "page_cache_bytes": 0, "disk_free_bytes": disk_free_bytes(), **({"warning": low} if low else {})}
+            "page_cache_bytes": page_cache_bytes(), "disk_free_bytes": disk_free_bytes(), **({"warning": low} if low else {})}
 
 
 async def migrate_originals(conn: Any) -> dict[str, int]:

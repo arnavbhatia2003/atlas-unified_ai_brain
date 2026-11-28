@@ -193,7 +193,7 @@ def load_corpus(path):
     return documents, hashlib.sha256(data).hexdigest()
 
 
-def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, read_timeout=360):
+def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, read_timeout=360, use_cache=False):
     if output.exists():
         raise ValueError("Refusing to overwrite a retained evaluation; choose a new output path")
     data = cases_path.read_bytes()
@@ -203,7 +203,7 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
         raise ValueError('Each document_key must exist in the supplied corpus')
     report = {"started_utc": datetime.now(timezone.utc).isoformat(), "cases_sha256": hashlib.sha256(data).hexdigest(), "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               "scope": "Structural and phrase checks only. Independently review factual correctness, completeness, relevance and cited pages.",
-              "prepare_only": prepare_only, "corpus_sha256": corpus_hash, "documents": corpus,
+              "prepare_only": prepare_only, "use_cache": use_cache, "corpus_sha256": corpus_hash, "documents": corpus,
               "code_sha256": {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "backend/app").rglob("*.py"))}, "cases": []}
     output.parent.mkdir(parents=True, exist_ok=True)
     def save():
@@ -283,7 +283,8 @@ def run(cases_path, output, base_url, *, corpus_path=None, prepare_only=False, r
             events = []
             item = {"case": case}
             try:
-                with client.stream("POST", "/api/chat", json=request_for_case(case)) as response:
+                # Caches stay off unless the evaluation is about caching (D-08): fresh=true reads no cached result.
+                with client.stream("POST", "/api/chat", json={**request_for_case(case), 'fresh': not use_cache}) as response:
                     response.raise_for_status()
                     for line in response.iter_lines():
                         if line.startswith("data:"):
@@ -317,9 +318,10 @@ if __name__ == "__main__":
     parser.add_argument('--corpus', type=Path, help='Explicit local PDF paths, keys and original SHA-256 values')
     parser.add_argument('--prepare-only', action='store_true', help='Upload and inspect jobs without question/judge calls; ingestion may still call configured indexing providers')
     parser.add_argument('--read-timeout', type=float, default=360, help='HTTP inactivity timeout, not a total run deadline')
+    parser.add_argument('--use-cache', action='store_true', help='Allow cached results (D-08); off by default')
     args = parser.parse_args()
     if not 1 <= args.read_timeout <= 900:
         parser.error('--read-timeout must be between 1 and 900 seconds')
     if args.prepare_only and not args.corpus:
         parser.error('--prepare-only requires --corpus')
-    raise SystemExit(run(args.cases, args.output, args.base_url, corpus_path=args.corpus, prepare_only=args.prepare_only, read_timeout=args.read_timeout))
+    raise SystemExit(run(args.cases, args.output, args.base_url, corpus_path=args.corpus, prepare_only=args.prepare_only, read_timeout=args.read_timeout, use_cache=args.use_cache))
