@@ -116,6 +116,56 @@ def test_restart_mid_embedding_resumes_from_the_batch_cursor(ingest, monkeypatch
     asyncio.run(scenario())
 
 
+def test_two_queued_uploads_run_in_order_with_separate_cursors_and_budgets(ingest):
+    import threading
+    tag = uuid4().hex
+    first = _unique(pdf_bytes([f'First manual page {i}: torque {i} Nm.' for i in range(1, 51)]), tag)
+    second = _unique(pdf_bytes([f'Second manual page {i}: pressure {i} bar.' for i in range(1, 51)]), tag)
+    release, calls = threading.Event(), []
+    def embed(texts):
+        calls.append('First' if 'First manual' in texts[0] else 'Second')
+        if len(calls) == 1:
+            release.wait(10)  # Hold the first run inside its embedding stage.
+        return _vectors(texts)
+    async def scenario():
+        # 50 passages in batches of 25 use exactly the ceil(50/50) x 2 = 2 call budget, so any sharing between runs would refuse.
+        async with ingest([('wp07-q1-' + tag, 'first.pdf', first), ('wp07-q2-' + tag, 'second.pdf', second)], embed, batch_size=25) as env:
+            await env.pool.execute("update runs set status='done' where id=$1", env.row['id'])  # The fixture row is not part of this queue.
+            await env.registry.initialize(env.pool)
+            run_ids = []
+            try:
+                a = await env.registry.start('document_ingest', 'WP-07 queue A ' + tag, [('wp07-q1-' + tag, 'first.pdf', first)])
+                # The second upload repeats the first manual with reprocessing, so both runs embed the same embed:<sha> item.
+                b = await env.registry.start('document_ingest', 'WP-07 queue B ' + tag, [('wp07-q2-' + tag, 'second.pdf', second),
+                                                                                        ('wp07-q1-' + tag, 'first.pdf', first)], force=True)
+                run_ids = [a['job_id'], b['job_id']]
+                async with asyncio.timeout(10):
+                    while not calls:
+                        await asyncio.sleep(0.05)
+                await asyncio.sleep(0.3)  # The ingest lane would claim B within this window if it over-admitted.
+                assert [await env.pool.fetchval('select status from runs where id=$1', r) for r in run_ids] == ['running', 'queued']
+                release.set()
+                async with asyncio.timeout(30):
+                    while await env.pool.fetchval("select count(*) from runs where id=any($1::text[]) and status in ('queued','running')", run_ids):
+                        await asyncio.sleep(0.1)
+                assert [await env.pool.fetchval('select status from runs where id=$1', r) for r in run_ids] == ['done', 'done']
+                assert calls == ['First', 'First', 'Second', 'Second', 'First', 'First']  # A finished before B started.
+                items = {r: sorted((i['item_key'], i['stage'], i['status']) for i in await env.pool.fetch(
+                    'select item_key,stage,status from run_items where run_id=$1', r)) for r in run_ids}
+                assert items[a['job_id']] == [(sha256_of(first), 'done', 'done')]
+                assert items[b['job_id']] == sorted([(sha256_of(first), 'done', 'done'), (sha256_of(second), 'done', 'done')])
+                ledger = {r: sorted((x['item'], x['n']) for x in await env.pool.fetch(
+                    "select item,count(*) n from chat_model_attempts where run_id=$1 and item like 'embed:%' group by item", r)) for r in run_ids}
+                assert ledger[a['job_id']] == [('embed:' + sha256_of(first), 2)]
+                assert ledger[b['job_id']] == sorted([('embed:' + sha256_of(first), 2), ('embed:' + sha256_of(second), 2)])
+            finally:
+                release.set()
+                await env.registry.close()
+                await env.pool.execute('delete from chat_model_attempts where run_id=any($1::text[])', run_ids)
+                await env.pool.execute('delete from runs where id=any($1::text[])', run_ids)
+    asyncio.run(scenario())
+
+
 def test_embedding_429_sets_waiting_then_resumes(ingest):
     tag = uuid4().hex
     data = _unique(pdf_bytes(['The relief valve opens at 12 bar.']), tag)
