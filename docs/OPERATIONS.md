@@ -652,7 +652,7 @@ The user confirmed remaining free tokens before inference. The [documented allow
 ## Deployment and recovery
 
 Local mode accepts loopback clients only. It does not trust forwarded client addresses. Use one backend worker and one replica.
-The full Dockerfile includes OCR dependencies; Dockerfile.slim does not.
+The Dockerfile includes OCR dependencies. Atlas is run locally; cloud hosting files (Render, Railway, Vercel) were removed on 29 November 2026.
 The VM Compose configuration builds a Caddy gateway that serves the frontend and proxies the API on the same HTTPS origin. Browser users sign in through Caddy. All authorised users share the same corpus; this does not provide tenant isolation.
 The backend checks an internal gateway token, and its container has no published host port. Do not publish the backend port when using this boundary.
 Server-folder ingestion is disabled in gateway mode. Use uploads there.
