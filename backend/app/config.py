@@ -158,6 +158,8 @@ class Settings(BaseSettings):
         return parse_chain(self.chat_fast_model_chain)[0][1]
 
     chat_temperature: float = Field(default=0.2, alias="CHAT_TEMPERATURE")
+    # conversational: one streamed cited Markdown reply (user decision, 29 Nov 2026); verified: claim JSON + per-claim checks.
+    chat_answer_mode: Literal["conversational", "verified"] = Field(default="conversational", alias="CHAT_ANSWER_MODE")
 
     # Cross-encoder reranker (NVIDIA NIM) for the final precision pass in hybrid
     # retrieval. One call per query; reorders the fused candidate pool.

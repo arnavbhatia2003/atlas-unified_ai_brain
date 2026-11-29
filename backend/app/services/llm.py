@@ -420,6 +420,8 @@ def transport_retry_delay(error: Exception, reason: str | None) -> float | None:
 
 def provider_kwargs(provider: str, kwargs: dict) -> dict:
     """Translate the canonical JSON-schema request into the member provider's native form."""
+    if provider == 'google_genai' and 'chat_template_kwargs' in kwargs:
+        kwargs = {k: v for k, v in kwargs.items() if k != 'chat_template_kwargs'}  # NVIDIA-only request field.
     if provider != 'google_genai' or 'response_format' not in kwargs:
         return kwargs
     kwargs = dict(kwargs)

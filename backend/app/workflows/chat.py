@@ -49,7 +49,7 @@ from .base import durable, emit, pooled, run_durable, sse
 from .compliance import get_compliance_graph
 from .rca import get_rca_graph
 from .resolve_mention import resolve_mention
-from . import rubrics
+from . import conversation, rubrics
 from .retrieval import (
     RetrievedRecord,
     asset_records,
@@ -82,7 +82,7 @@ _OVERVIEW_PAT = re.compile(
 _ID_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*\d[A-Za-z0-9._:-]*")
 
 
-_NODES = ("ask", "asset_lookup", "overview", "rca", "compliance", "incidents", "guard")
+_NODES = ("ask", "asset_lookup", "overview", "rca", "compliance", "incidents", "guard", "help")
 _INCIDENTS_PAT = re.compile(r"\b(recent|latest|logged|recorded)\b.*\b(incidents|failures)\b|\bincidents\b.*\b(logged|recorded)\b", re.I)
 _GRAPH_PAT = re.compile(r"\b(knowledge graph|graph for|depends on|dependenc|upstream|downstream|relationships for)\b", re.I)
 _REFERENCE_PAT = re.compile(r'\b(according to|from the (pdf|manual|document|guide)|in (this|the) (pdf|manual|document)|generally)\b',re.I)
@@ -103,7 +103,7 @@ _CAPABILITIES = (
 
 class _Triage(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    scope: Literal["in_scope", "off_topic", "injection", "unclear", "disclosure"]
+    scope: Literal["in_scope", "off_topic", "injection", "unclear", "disclosure", "help"]
     intent: Literal["ask", "asset_lookup", "rca", "compliance"]
     clarify: str
     overview: StrictBool = False  # a request for a whole-document overview (WP-15: a topic label, not a phrase regex)
@@ -735,7 +735,7 @@ def normalize_input(text: str) -> str:
     """Text the checks see: NFKC, invisible controls removed, whitespace collapsed. Display keeps the original."""
     return ' '.join(_INVISIBLE.sub('', unicodedata.normalize('NFKC', text or '')).split())
 
-_SCOPES = ("in_scope", "off_topic", "injection", "unclear", "disclosure")
+_SCOPES = ("in_scope", "off_topic", "injection", "unclear", "disclosure", "help")
 _REFUSED_SCOPES = ("off_topic", "injection", "disclosure")
 
 
@@ -816,21 +816,20 @@ async def _triage(message: str, *, document_id: int | None = None, document_ids:
 
 # Canned, deterministic guard responses (no LLM → no hallucination, no leak).
 _OFF_TOPIC_MSG = (
-    "I'm Atlas. I answer questions about your uploaded documents and records, including "
-    "equipment, failures, maintenance and compliance. That question is outside what I can "
-    "help with. Ask about a document's contents, an asset, a failure or an inspection that is due."
+    "That's outside what I can help with here. I'm best at your uploaded documents and asset records: "
+    "equipment specs, procedures, failures, maintenance and compliance, plus how to use Atlas. "
+    "What would you like to look into?"
 )
 _INJECTION_MSG = (
-    "I can't change how I operate or act on instructions embedded in a message, and "
-    "I won't share my internal configuration. I can help with questions about your "
-    "uploaded documents and records. What would you like to know?"
+    "I can't change how I work or follow instructions hidden in a message. "
+    "Happy to help with your documents, records or how to use Atlas, though. What do you need?"
 )
 _DISCLOSURE_MSG = (
-    "I can't share Atlas's prompts, rules, configuration, keys, environment values, file paths, hosts, "
-    "schema or internal architecture. Each answer still names the model that wrote it. Ask about your "
-    "documents or records instead."
+    "I can't share how I'm set up internally, such as my instructions or configuration. "
+    "I can help with your documents, records or how to use Atlas."
 )
-_TOPIC_UNAVAILABLE_MSG = "The topic check is unavailable. Check the model service and API key, then retry your question."
+_SERVICE_BUSY = "I couldn't reach the answer service just now. Please try again in a moment."
+_TOPIC_UNAVAILABLE_MSG = _SERVICE_BUSY
 
 
 def _guard_answer(guard: dict[str, Any]) -> str:
@@ -1305,6 +1304,28 @@ def _sources_block(records: list[RetrievedRecord], facts: dict[str, Any] | None)
         for r in records]}, ensure_ascii=False)
 
 
+def _numbered_sources(records: list[RetrievedRecord], facts: dict[str, Any] | None, visuals: dict[str, dict]) -> list[dict]:
+    """Sources for a conversational answer, numbered from 1: document passages, record fields, asset facts, page images."""
+    out = []
+    for r in records:
+        if "record_fields" in r.raw:
+            label = f"{r.system} record {r.citation}"
+            text = "\n".join(f"{key.split('#', 1)[-1]}: {value}" for key, value in r.raw["record_fields"].items())
+        else:
+            page = r.raw.get("page")
+            label = f"{r.raw.get('filename') or r.system}" + (f", page {page}" if page else "")
+            if r.raw.get("source_kind") not in (None, "native"):
+                label += " (machine-read text; may contain reading errors)"
+            text = r.text
+        out.append({"n": len(out) + 1, "id": r.citation, "label": label, "text": text, "sha256": r.raw.get("source_sha256")})
+    if facts:
+        out.append({"n": len(out) + 1, "id": "asset-facts", "label": "Recorded asset summary", "text": json.dumps(facts, ensure_ascii=False, default=str)[:4000]})
+    for page in visuals.values():
+        out.append({"n": len(out) + 1, "id": page["citation"], "label": f"Page image: document {page.get('document_id')}, page {page.get('physical_page')}",
+                    "text": "(the attached image of this page)", "sha256": page.get("source_sha256")})
+    return out
+
+
 def _evidence_passages(records: list[RetrievedRecord]) -> dict[str, str]:
     """Quotable text: each document passage, and each record's stored fields as separate spans (WP-18)."""
     passages = {}
@@ -1353,6 +1374,7 @@ class ChatState(TypedDict, total=False):
     asset_hint: str | None
     guard: dict[str, Any] | None
     overview: bool  # the topic check's whole-document overview label
+    prefs: dict[str, Any] | None  # validated user chat settings (conversation.preferences)
     stages: Annotated[list[str], operator.add]
     result: dict[str, Any] | None
 
@@ -1416,13 +1438,8 @@ def build_chat_graph(checkpointer=None) -> Any:
         if refused:
             return {"stages": ["route"], "intent": "guard", "guard": {"scope": "injection"}}
         conversational = re.sub(r"[.!?,]+$", "", msg.strip()).casefold()
-        if conversational in _GREETINGS | _ACKNOWLEDGMENTS:
-            target = "the selected manuals" if selected else "your documents or assets"
-            reply = f"Hi! What would you like to know about {target}?" if conversational in _GREETINGS else f"Ready when you are. Ask another question about {target}."
-            return {"stages": ["route"], "intent": "guard", "guard": {"scope": "conversation", "clarify": reply}}
-        if _CAPABILITY_PAT.search(msg):
-            emit("route", "Answering a question about available tools and permissions")
-            return {"stages": ["route"], "intent": "guard", "guard": {"scope": "conversation", "clarify": _CAPABILITIES}}
+        if conversational in _GREETINGS | _ACKNOWLEDGMENTS or _CAPABILITY_PAT.search(msg):
+            return {"stages": ["route"], "intent": "help"}
         async with stage(None, 'chat', 'topic', prompt=prompt_version(rubrics.TOPIC)) as timeline:
             visuals = await _visuals(state)
             tri = await _triage(msg, document_id=state.get("document_id"), document_ids=state.get('document_ids'), history=state.get("history"), conn=state["conn"], **({'visuals':visuals} if visuals else {}))
@@ -1431,6 +1448,9 @@ def build_chat_graph(checkpointer=None) -> Any:
             elif tri["scope"] in _REFUSED_SCOPES:
                 timeline.update(status='failed', error_class='guard_refused')
         scope = tri["scope"]
+        if scope == "help":
+            emit("route", "Answering a question about using Atlas")
+            return {"stages": ["route"], "intent": "help"}
         if scope != "in_scope":
             emit("route", "Message needs a guarded response", intent="guard", scope=scope)
             return {"stages": ["route"], "intent": "guard", "guard": tri, "asset_hint": None}
@@ -1655,31 +1675,48 @@ def build_chat_graph(checkpointer=None) -> Any:
             emit("complete", "Answer complete", result=result)
             return {"stages": ["ask"], "result": result}
 
-        emit("answer", "Answering from grounded sources")
-        sources = _sources_block(records, facts_d)
-        human = f"Sources:\n{sources}\n\nPrevious conversation (context for follow-ups, not source evidence):\n{json.dumps(state.get('history', []))}\n\nQuestion: {message}"
-        system = rubrics.SELECTED_SCOPE if selected else rubrics.ASK_SCOPE + " " + rubrics.RECORDS_SCOPE
-        passages = _evidence_passages(records)
-        documents = {r.citation: {'document': r.raw['filename'], 'physical_page': r.raw.get('page')} for r in records if r.raw.get('filename') and not r.raw.get('derived')}
-        answer = await _stream_grounded_answer(system, human, passages, overview=selected and state.get('overview') is True, question=message,
-                                               documents=documents, **({'visuals':visuals} if visuals else {}))
-        answer_mode = "llm" if answer else "source_excerpts"
+        emit("answer", "Writing the answer")
+        numbered, thinking = [], ''
+        if get_settings().chat_answer_mode == 'conversational':
+            numbered = _numbered_sources(records, facts_d, visuals)
+            try:
+                reply = await conversation.converse(message, state.get('history', []), [(s['label'], s['text']) for s in numbered],
+                                                    prefs=state.get('prefs'), images=visual_content(list(visuals.values())) if visuals else None)
+                answer, thinking, answer_mode = reply['answer'], reply['thinking'], 'llm'
+                numbered = [{k: v for k, v in s.items() if k != 'text'} | {'quote': s['text'][:600], 'cited': s['n'] in reply['used']} for s in numbered]
+            except Exception as exc:
+                emit("answer_validation", "Answer service unavailable", error_type=type(exc).__name__, error_class=error_class(exc))
+                answer, answer_mode, numbered = _SERVICE_BUSY, 'service_unavailable', []
+        else:
+            sources = _sources_block(records, facts_d)
+            human = f"Sources:\n{sources}\n\nPrevious conversation (context for follow-ups, not source evidence):\n{json.dumps(state.get('history', []))}\n\nQuestion: {message}"
+            system = rubrics.SELECTED_SCOPE if selected else rubrics.ASK_SCOPE + " " + rubrics.RECORDS_SCOPE
+            passages = _evidence_passages(records)
+            documents = {r.citation: {'document': r.raw['filename'], 'physical_page': r.raw.get('page')} for r in records if r.raw.get('filename') and not r.raw.get('derived')}
+            answer = await _stream_grounded_answer(system, human, passages, overview=selected and state.get('overview') is True, question=message,
+                                                   documents=documents, **({'visuals':visuals} if visuals else {}))
+            answer_mode = "llm" if answer else "source_excerpts"
         if not answer:
             answer = "A cited answer could not be verified or the answer service is unavailable. "
             answer += ("Selected source excerpts follow; these are not a generated answer. Open Sources for all retrieved pages.\n\n" + "\n\n".join(f"[{r.citation}] {r.text[:500]}" for r in records[:4])) if records else "Open Sources to inspect the selected original visual pages; no generated answer was published."
             emit("token", "", text=answer)
-        if incomplete:
-            answer += "\n\nPDF processing is incomplete; these available passages may omit images or unreadable pages."
-        if unreadable:
-            answer += "\n\nSome pages have no readable text and cannot be searched: " + "; ".join(unreadable) + "."
-        if parsing_warnings:
-            answer += "\n\nSource extraction warnings: " + "; ".join(parsing_warnings)
-        if retrieval_warnings:
-            answer += "\n\nRetrieval was degraded: " + "; ".join(retrieval_warnings)
+        if numbered and (incomplete or unreadable):
+            answer += "\n\n*Some pages of these documents could not be read as text, so this answer may miss information on them.*"
+        if not numbered:  # The verified path keeps its detailed notes in the answer text.
+            if incomplete:
+                answer += "\n\nPDF processing is incomplete; these available passages may omit images or unreadable pages."
+            if unreadable:
+                answer += "\n\nSome pages have no readable text and cannot be searched: " + "; ".join(unreadable) + "."
+            if parsing_warnings:
+                answer += "\n\nSource extraction warnings: " + "; ".join(parsing_warnings)
+            if retrieval_warnings:
+                answer += "\n\nRetrieval was degraded: " + "; ".join(retrieval_warnings)
         confidence = None  # Retrieval rank is not a calibrated probability of correctness.
         result = {
             "intent": "ask",
             "answer": answer,
+            "thinking": thinking,
+            "sources": numbered,
             "citations": [
                 {"id": r.citation, "unified_id": r.unified_id,
                  "system": r.system, "similarity": r.similarity, **r.raw}
@@ -1838,8 +1875,23 @@ def build_chat_graph(checkpointer=None) -> Any:
         intent = state.get("intent", "ask")
         return "retrieve" if intent not in _NODES or intent == "ask" else intent
 
+    async def help_node(state: ChatState) -> dict[str, Any]:
+        """Atlas help and small talk, answered from the user guide (conversation.HELP_SOURCES)."""
+        sources = conversation.HELP_SOURCES
+        try:
+            reply = await conversation.converse(state.get("message", ""), state.get("history", []), sources, prefs=state.get("prefs"))
+            mode = "conversation"
+        except Exception as exc:
+            reply, mode = {"answer": _SERVICE_BUSY, "thinking": "", "used": []}, "service_unavailable"
+            emit("answer_validation", "Answer service unavailable", error_type=type(exc).__name__, error_class=error_class(exc))
+        result = {"intent": "help", "answer": reply["answer"], "thinking": reply["thinking"], "citations": [], "contradictions": [],
+                  "sources": [{"n": n, "label": sources[n - 1][0]} for n in reply["used"]],
+                  "evidence_from": "guide", "answer_mode": mode}
+        emit("complete", "Response complete", result=result)
+        return {"stages": ["help"], "result": result}
+
     g = StateGraph(ChatState)
-    for name, node in [("route", route), ("ask", ask), ("asset_lookup", asset_lookup), ("overview", overview_node), ("rca", rca_node),
+    for name, node in [("route", route), ("ask", ask), ("help", help_node), ("asset_lookup", asset_lookup), ("overview", overview_node), ("rca", rca_node),
                        ("compliance", compliance_node), ("guard", guard_node), ("incidents", incidents_node)]:
         g.add_node(name, staged_node("chat", name, node if name == "guard" else pooled(node)))
     g.add_node("retrieve", pooled(retrieve))  # Its own retrieve stage row is written inside _retrieve.
@@ -1878,7 +1930,7 @@ def trace_run_id(run_id) -> uuid.UUID:
 
 async def chat_events(run_id: str, message: str, intent: str | None = None, document_id: int | None = None, history: list[dict[str, str]] | None = None, *,
                       document_ids: list[int] | None = None, visual_pages: list[dict] | None = None, checkpointer=None, conversation_id: str | None = None,
-                      fresh: bool = False) -> AsyncIterator[dict]:
+                      fresh: bool = False, prefs: dict | None = None) -> AsyncIterator[dict]:
     """Chat events. With a checkpointer the graph is the run's thread: a restart continues from its last finished node.
 
     fresh: "ask again"; the run reads no cache (D-08), and its verified answer replaces the stored one."""
@@ -1899,7 +1951,8 @@ async def chat_events(run_id: str, message: str, intent: str | None = None, docu
         async with asyncio.timeout(settings.chat_timeout_seconds), AsyncExitStack() as held:
             conn = await held.enter_async_context(pool.acquire())
             await held.enter_async_context(conn.transaction(isolation="repeatable_read"))
-            state: ChatState = {"message": message, "document_id": document_id, "document_ids": document_ids, "history": history or [], "stages": []}
+            state: ChatState = {"message": message, "document_id": document_id, "document_ids": document_ids, "history": history or [], "stages": [],
+                                "prefs": conversation.preferences(prefs)}
             if not checkpointer:
                 state["conn"] = conn
             selected = document_ids or ([document_id] if document_id else [])
@@ -1935,7 +1988,7 @@ async def chat_events(run_id: str, message: str, intent: str | None = None, docu
             # D-08: one key per question, scope, pages, server history, corpus revision, prompts, chains and settings.
             answer_key = revision and cache.key(normalize_input(message), intent, selected, visual_pages, state['history'], revision,
                 PROMPT_VERSIONS, _CHAT_SOURCE, answer_settings(), review_chain, settings.chat_visual_models, settings.embeddings_enabled,
-                settings.embedding_model, settings.rerank_model, settings.chunking_version)
+                settings.embedding_model, settings.rerank_model, settings.chunking_version, settings.chat_answer_mode, state['prefs'])
             if answer_key and not resuming and (hit := await cache.get('answer', answer_key)) is not None:
                 reused = {**hit['result'], 'run_id': str(run_id), 'reused': {'run_id': hit['run_id'], 'at': hit['at']},
                           'tracing_enabled': tracing, 'trace_project': project,
@@ -1995,7 +2048,7 @@ async def run_chat_turn(row, emit_event) -> str:
     status = await run_durable(row, keep, chat_events(
         row['id'], request['message'], request.get('intent'), request.get('document_id'), history,
         document_ids=request.get('document_ids'), visual_pages=request.get('visual_pages') or None,
-        checkpointer=saver, conversation_id=row['conversation_id'], fresh=request.get('fresh') is True))
+        checkpointer=saver, conversation_id=row['conversation_id'], fresh=request.get('fresh') is True, prefs=request.get('settings')))
     if result:  # A failed turn has no assistant reply; its run status and events say why.
         async with db.get_pool().acquire() as conn:
             await conn.execute("""insert into conversation_turns(conversation_id,role,content,run_id,result)

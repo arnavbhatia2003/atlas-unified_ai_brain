@@ -49,12 +49,21 @@ def test_manual_questions_do_not_become_site_rca_or_inventory(monkeypatch, messa
     assert result["answer_mode"] == "no_sources"
 
 
+@pytest.fixture
+def guide_reply(monkeypatch):
+    from app.workflows import conversation
+    seen = []
+    async def converse(message, history, sources, **kwargs):
+        seen.append(sources)
+        return {'answer': 'Atlas can run root-cause analysis [1].', 'thinking': '', 'used': [1]}
+    monkeypatch.setattr(conversation, 'converse', converse)
+    return seen
 @pytest.mark.parametrize('document_id', [None,29])
-def test_capability_questions_never_search_pdf(document_id):
+def test_capability_questions_never_search_pdf(document_id, guide_reply):
     state=asyncio.run(build_chat_graph().ainvoke({'conn':object(),'message':'what all permissions you have what i can do with this chatbot','document_id':document_id,'stages':[]}))
-    assert state['result']['answer_mode']=='conversation'
-    assert 'root-cause' in state['result']['answer']
-    assert 'cannot operate' in state['result']['answer']
+    assert state['stages']==['route','help'] and state['result']['answer_mode']=='conversation'
+    from app.workflows.conversation import HELP_SOURCES
+    assert guide_reply==[HELP_SOURCES] and state['result']['sources'][0]['label']==HELP_SOURCES[0][0]
 
 
 def test_recent_incidents_use_ledger_and_do_not_invent_pdf_recency():
@@ -69,12 +78,11 @@ def test_recent_incidents_use_ledger_and_do_not_invent_pdf_recency():
 
 
 @pytest.mark.parametrize("message, document_id", [("hi", 22), ("okay", 22), (" Hello!! ", None), ("thank you", None)])
-def test_conversation_does_not_search_documents_or_call_model(message, document_id):
+def test_conversation_does_not_search_documents(message, document_id, guide_reply):
     state = asyncio.run(build_chat_graph().ainvoke({"conn": object(), "message": message, "document_id": document_id, "stages": []}))
-    assert state["stages"] == ["route", "guard"]
-    assert state["result"]["intent"] == "conversation"
+    assert state["stages"] == ["route", "help"]
+    assert state["result"]["intent"] == "help"
     assert state["result"]["answer_mode"] == "conversation"
-    assert "couldn't find" not in state["result"]["answer"]
 
 
 @pytest.mark.parametrize("mode", ["llm", "source_excerpts", "no_sources"])
