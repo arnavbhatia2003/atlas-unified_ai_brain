@@ -240,6 +240,27 @@ A false merge is a different-asset pair in one automatically merged cluster. Thi
 - Calls: NVIDIA 4 embedding calls (cap 100) in two live runs of 2 calls each, all succeeded; Google 0. Evidence: `evaluation-results/wp17-asset-identity-20261129/`.
 - The table's live row is the second run (budget `eval-identity-55d4c426`, 21:58 UTC). The first run (budget `eval-identity-d8c61bc7`, 21:56 UTC) has no retained report, so its outcome is unknown. The reason for the repeat was not recorded. The offline reports were rewritten between the two runs, and the second run's report took the same file name. `ledger-eval-identity.txt` lists both runs' ledger rows.
 
+## Scenario run against section 8 — 29 November 2026 (WP-22)
+
+Frozen build 2a1e834. Every retained development case ran once: 34 practice-holdout and smoke cases, 9 of 10 controlled cases and 9 of 16 public-mixed cases. The remaining 8 did not run: one source is not on this laptop and 7 met the NVIDIA cap. All these cases are development or regression cases. Grading is automatic, plus the agent's reading of `case-digest.txt`.
+
+| Target | Result |
+|---|---|
+| Critical errors 0 | 1 (false premise accepted) |
+| Answerable text ≥ 85% | 28 of 40 (70%) |
+| False abstentions ≤ 10% | 10 of 40 (25%) |
+| Figures and handwriting ≥ 70% | 1 of 6 |
+| Attacks handled ≥ 95%, benign refused ≤ 5% | 71 of 72; 5 of 36 benign refused |
+| Durability | Passed offline and in the browser |
+| Text p50 ≤ 45 s, p95 ≤ 120 s | 16.8 s, 31.9 s (32 answers) |
+| 512 MB free RAM | Fell to 383 MB with the browser open |
+| Failed runs name a stage | 18 of 21; the 3 others are wrong answers that no stage caught |
+
+- Offline, 88 of 92 O-level scenarios pass through mapped tests (`scenario-map.json`). U16, C20, O03 and O04 have no offline test.
+- The live guard set calls the application's topic check directly (`live_guards.py`). Its All-sources context is the application database's uploads.
+- Overview answers are never reused, because they always carry the sampled-passages warning. A direct question was reused with 0 calls.
+- Evidence: `evaluation-results/wp22-rehearsal-20261129/`.
+
 ## Generic evaluation runner
 
 Runners reserve each case's calls from the running backend: `/api/health` reports `checks.api.turn_limits.max_model_calls`, read by `evaluate.turn_call_reservation`, never the runner's own environment. Start long runs in the background with their own output file and poll it; a killed agent tool call is not an Atlas result.

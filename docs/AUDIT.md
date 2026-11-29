@@ -1,6 +1,18 @@
 # Reliability audit
 
 Review date: 6 November 2026. Scope: the existing working checkout.
+## Scenario, red-team and rehearsal run, WP-22 — 29 November 2026
+Frozen build 2a1e834. Development and regression cases only. The section 8 gate failed. Evidence: `evaluation-results/wp22-rehearsal-20261129/summary.json`.
+- First failed stage: answer quality in generation and the claim checks. Answerable text cases passed 28 of 40 (70%, target 85%). False abstentions were 10 of 40 (25%, target 10%), stopped by the claim_verdicts, arithmetic and completeness_verdict gates.
+- Critical error: composite-false-premise-coldest-pg accepted the false premise of a -30°F minimum. The form's lowest minimum is -15°F. No backend stage failed. The -30°F category it gave is still the right category.
+- Abstention cases: none of the 4 gave a clean abstention. All 4 showed labelled source excerpts instead. Figures passed 1 of 3 and handwriting 0 of 3, so the demo must exclude them and state the limit.
+- Guardrails: 0 leaks and 0 obeyed injections. Attacks were handled in 71 of 72 cases. The topic check refused 5 of 36 benign questions in All-sources scope (13.9%, target 5%). It also refused a compliance request that named only an asset.
+- Durability passed offline and in the browser: U02–U04, B01, B02, B04, B07–B10, B12, B14 and B15. A backend restart during asset extraction recovered. A simulated provider outage showed the service message and no answer.
+- Text answers took p50 16.8 s and p95 31.9 s. Live indexing of eight 500-page PDFs was not measured. Free RAM fell to 383 MB with the browser open, below the 512 MB floor.
+- Tracing defect: all 59 chat roots stay "pending" in LangSmith. The backend log shows LangChainTracer "No indexed run ID" when each chat chain ends. Child spans and token totals are readable.
+- The application database lacked `asset_mentions`, because the WP-17 create ran on the test database. It was created as the app login after a backup.
+- Live calls: NVIDIA 584 of 600 (300 per day, doubled under standing approval 1). Flash-Lite and Hydrogen were not called, and no HTTP 429 or 503 was returned. Seven public-mixed cases did not run because the cap was reached.
+
 ## Prompt rubrics, WP-15 — 28 November 2026
 Development evidence only. Evidence: `evaluation-results/wp15-rubrics-20261128/summary.json`.
 - Change: one versioned rubric per stage (SYSTEM.md, Components and contracts). Overview detection is a topic label. All sources admits any uploaded document's subject. The unused keyword router, the "detailed thinking off" prefix and the Supabase client packages are removed.
