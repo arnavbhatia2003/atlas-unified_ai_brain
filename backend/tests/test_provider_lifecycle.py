@@ -120,6 +120,60 @@ def test_resume_time_comes_from_retry_after_the_cooling_window_or_the_daily_wind
     asyncio.run(scenario())
 
 
+def test_nvidia_429_without_retry_after_pauses_five_minutes_doubling_to_one_hour(ledger):
+    """29 November user decision: NVIDIA's limit is per minute, so its unknown cooldown is a short backoff."""
+    names, config, open_pool, close_pool = ledger
+    run = 'wp23-nvidia-' + uuid4().hex
+    model = 'nvidia-backoff-' + uuid4().hex[:8]
+    async def row(status='failed', provider_status=429, retry_after=None, age=timedelta(0)):
+        await pool.execute("""insert into chat_model_attempts(run_id,model,status,reserved_tokens,provider_status,provider_retry_after,provider,pending,started_at,finished_at)
+            values($1,$2,$3,10,$4,$5,'nvidia',false,now()-$6::interval,now()-$6::interval)""", run, model, status, provider_status, retry_after, age)
+    async def resume():
+        return await budget.capacity_resume_at([('nvidia', model)])
+    async def reset():
+        await pool.execute('delete from chat_model_attempts where run_id=$1', run)
+        await row('succeeded', None, age=timedelta(hours=3))  # Earlier NVIDIA rows in this database do not join the streak.
+    async def scenario():
+        nonlocal pool
+        pool = await open_pool()
+        try:
+            await reset()
+            await row()
+            kind, at = await resume()
+            assert kind == 'known' and _near(at, datetime.now(timezone.utc) + timedelta(minutes=5)), 'First 429: 5 minutes'
+            await row()
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(minutes=10)), 'Second consecutive 429: doubled'
+            for _ in range(5):
+                await row()
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(hours=1)), 'Seventh consecutive 429: capped at 1 hour'
+            await reset()
+            for _ in range(6):
+                await row(age=timedelta(hours=2))
+            assert await resume() == ('ready', None), 'A 2-hour-old 429 without Retry-After no longer blocks NVIDIA'
+            await row(age=timedelta(minutes=50))
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(minutes=10)), 'The streak continues without a success'
+            await reset()
+            for _ in range(7):
+                await row(age=timedelta(hours=2))
+            await row('succeeded', None, age=timedelta(hours=1))
+            await row()
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(minutes=5)), 'A success resets the pause'
+            await reset()
+            await row(retry_after=30)
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(seconds=30), 5), 'Retry-After wins over 5 minutes'
+            await row(retry_after=7200)
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(hours=2)), 'Retry-After wins over the 1-hour cap'
+            google = names['a']
+            await _row(pool, google, age=timedelta(hours=2))
+            kind, at = await budget.capacity_resume_at([('google_genai', google)])
+            assert _near(at, datetime.now(timezone.utc) + timedelta(hours=22)), 'Google keeps the 24-hour window'
+        finally:
+            await pool.execute('delete from chat_model_attempts where run_id=$1', run)
+            await close_pool()
+    pool = None
+    asyncio.run(scenario())
+
+
 def _chain_run(config_names, outcomes, members, max_wait, events):
     names, config = config_names
     calls = members(config, outcomes)
