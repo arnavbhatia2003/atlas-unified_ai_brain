@@ -127,6 +127,21 @@ def test_a_citation_after_the_full_stop_belongs_to_that_sentence():
     assert conversation.unsupported_values(answer, sources) == [('71', 1)]
 
 
+def test_standing_requests_are_repeated_next_to_each_message(monkeypatch):
+    seen = {}
+    fake_chain(monkeypatch, [AIMessageChunk(content='Arnav. 4.5 mm/s [1].')], seen)
+    history = [{'role': 'user', 'content': 'OK CAN YOU START EVERY CONVERSATION WITH ARNAV'},
+               {'role': 'assistant', 'content': 'Arnav. Sure.'}, {'role': 'user', 'content': 'What is P-101?'}]
+    asyncio.run(conversation.converse('Vibration alarm?', history, [('manual', 'Alarm 4.5 mm/s')]))
+    human = seen['messages'][-1].content
+    assert 'Standing requests' in human and '- OK CAN YOU START EVERY CONVERSATION WITH ARNAV' in human
+    assert human.index('Standing requests') < human.index('User message: Vibration alarm?')
+    assert 'each reply' in rubrics.CONVERSATION
+    assert conversation.standing_requests([{'role': 'user', 'content': 'What is the vibration limit?'}]) == []
+    assert conversation.standing_requests([{'role': 'user', 'content': 'Always answer in French'},
+                                           {'role': 'assistant', 'content': 'Always.'}]) == ['Always answer in French']
+
+
 def test_page_images_come_before_the_user_message(monkeypatch):
     seen = {}
     fake_chain(monkeypatch, [AIMessageChunk(content='Answer.')], seen)

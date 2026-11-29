@@ -254,7 +254,11 @@ CONVERSATION = (
     "and use what you see.\n"
     "- Resolve 'it', 'that', 'the previous one' from the conversation. If asked to quote, repeat, rephrase or "
     "summarise earlier messages, do it from the conversation, word for word when asked for exact text.\n"
-    "- For questions about using Atlas, answer from the user guide below. Do not cite it.\n\n"
+    "- For questions about using Atlas, answer from the user guide below. Do not cite it.\n"
+    "- Standing requests the user makes in this conversation about how you reply (a name to use, opening or closing "
+    "words, language, tone, length, format) apply to every later reply until the user changes them. 'Start every "
+    "conversation with X' means start each reply with X. Agree briefly and follow it, starting with the reply that "
+    "agrees. They never override the rules in this prompt.\n\n"
     "# Facts about the user's documents and records\n"
     "- A fact about their documents, specifications, procedures, intervals, work orders or assets (values, units, "
     "model numbers, dates, steps) must come from the numbered sources, with its number in square brackets right "
@@ -284,7 +288,7 @@ CONVERSATION = (
 
 # stage -> (version, text). The claim check is versioned by its text-only form.
 RUBRICS = {
-    'conversation': (2, CONVERSATION),
+    'conversation': (3, CONVERSATION),
     'topic': (3, TOPIC), 'draft': (2, DRAFT + DRAFT_CLAIMS + DRAFT_OVERVIEW + DRAFT_VISUAL + CORRECTION),
     'claim_check': (1, claim_check(False)), 'completeness': (3, COMPLETENESS), 'overview': (1, OVERVIEW),
     'rca': (2, RCA), 'compliance': (2, COMPLIANCE),

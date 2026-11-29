@@ -2078,6 +2078,17 @@ async def run_chat_turn(row, emit_event) -> str:
               and created_at <= (select started_at from runs where id=$2)
             order by id desc limit 20""", row['conversation_id'], row['id'], row['parent_id'])
     history = conversation.history_window([{'role': t['role'], 'content': t['content']} for t in reversed(turns)])
+    # Standing requests ("start every reply with X") must outlive the 20-turn window.
+    async with db.get_pool().acquire() as conn:
+        older = await conn.fetch("""select content from conversation_turns
+            where conversation_id=$1::uuid and role='user' and run_id is distinct from $2
+              and id < coalesce((select min(id) from (select id from conversation_turns where conversation_id=$1::uuid
+                                 order by id desc limit 20) recent), 0)
+            order by id desc limit 200""", row['conversation_id'], row['id'])
+    kept = [t['content'] for t in history]
+    early = [{'role': 'user', 'content': s} for s in conversation.standing_requests(
+        [{'role': 'user', 'content': t['content']} for t in reversed(older)]) if s not in kept]
+    history = early + history
     saver = await get_checkpointer()
     result = {}
     async def keep(event):

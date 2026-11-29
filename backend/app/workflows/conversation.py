@@ -79,6 +79,18 @@ def split_chunk(chunk) -> tuple[str, str]:
     return ''.join(thinking), ''.join(text)
 
 
+# A user request about how every later reply should look ("always", "from now on", "every reply").
+STANDING = re.compile(r"\b(every|each|all)\s+(of\s+your\s+)?(reply|replies|answer|answers|response|responses|message|"
+                      r"messages|conversation|conversations|chat|time)\b|\b(always|from now on|going forward|"
+                      r"in future|for the rest of)\b|\b(call me|my name is|address me)\b", re.I)
+
+
+def standing_requests(history: list[dict], limit: int = 5) -> list[str]:
+    """The user's most recent standing requests, oldest first, each cut to 300 chars."""
+    found = [t['content'][:300] for t in history if t['role'] == 'user' and STANDING.search(t['content'])]
+    return found[-limit:]
+
+
 def history_window(turns: list[dict], budget: int = 24000, newest: int = 2) -> list[dict]:
     """About 6k tokens of recent turns. The newest two stay whole (up to 12,000 chars each); older ones shrink first."""
     kept, left = [], budget
@@ -110,8 +122,12 @@ async def converse(message: str, history: list[dict], sources: list[tuple[str, s
     prefs = preferences(prefs)
     numbered = '\n\n'.join(f'[{n}] {label}\n{text}' for n, (label, text) in enumerate(sources, 1))
     detail = _DETAIL[prefs['detail']]
+    standing = standing_requests(history)
+    # Repeated next to each message: a weak or busy model forgets a request made many turns ago.
+    reminder = ('Standing requests from the user earlier in this conversation (still apply unless changed):\n' +
+                '\n'.join(f'- {s}' for s in standing) + '\n\n') if standing else ''
     human = (f'Sources:\n{numbered}\n\n' if sources else 'Sources: none for this message.\n\n') + \
-            (f'Answer preference: {detail}\n\n' if detail else '') + f'User message: {message}'
+            (f'Answer preference: {detail}\n\n' if detail else '') + reminder + f'User message: {message}'
     messages = [SystemMessage(content=SYSTEM)]
     for turn in history:  # Already token-bounded by the caller, newest turns whole.
         messages.append((HumanMessage if turn['role'] == 'user' else AIMessage)(content=turn['content']))
