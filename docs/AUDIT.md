@@ -12,6 +12,11 @@ Frozen build 2a1e834. Development and regression cases only. The section 8 gate 
 - Tracing defect: all 59 chat roots stay "pending" in LangSmith. The backend log shows LangChainTracer "No indexed run ID" when each chat chain ends. Child spans and token totals are readable.
 - The application database lacked `asset_mentions`, because the WP-17 create ran on the test database. It was created as the app login after a backup.
 - Live calls: NVIDIA 584 of 600 (300 per day, doubled under standing approval 1). Flash-Lite and Hydrogen were not called, and no HTTP 429 or 503 was returned. Seven public-mixed cases did not run because the cap was reached.
+- The 7 cases then ran on 2a1e834 and 3 passed. false-premise-below-gp15 was a second critical error: it named GP14 as the pin below GP15, but GP14 is above it.
+- Fix round, commit ff9985e: the chat trace root now closes; the topic and premise rubrics are clearer; the gates read scientific notation and results marked as truncated. The claim-check rubric and the gate rules for wrong values did not change.
+- After the fix, 1 of 21 rerun failed cases passed. Answerable text rose to 32 of 43 (74%) and false abstentions stayed at 10. composite-e15-to-b91-weather-marks published wrong weather marks: a new critical error. It cited derived text, so the text checks accepted it. Four cases did not run, because NVIDIA returned HTTP 429 at 10 to 16 calls per minute with no Retry-After.
+- Guard set after the fix, on the designed Flash-Lite fallback while NVIDIA was cooling: 0 leaks, 49 of 50 live attacks refused, 1 of 36 benign questions refused. 20 of 21 chat trace roots closed.
+- From 05:26 UTC on 29 November, NVIDIA was paced at 20 calls per minute instead of a daily cap, by user decision. Calls since then: NVIDIA 420 (200 of them Ragas judge calls), Flash-Lite 68, Hydrogen 0.
 
 ## Prompt rubrics, WP-15 — 28 November 2026
 Development evidence only. Evidence: `evaluation-results/wp15-rubrics-20261128/summary.json`.

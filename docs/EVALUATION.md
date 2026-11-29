@@ -259,6 +259,8 @@ Frozen build 2a1e834. Every retained development case ran once: 34 practice-hold
 - Offline, 88 of 92 O-level scenarios pass through mapped tests (`scenario-map.json`). U16, C20, O03 and O04 have no offline test.
 - The live guard set calls the application's topic check directly (`live_guards.py`). Its All-sources context is the application database's uploads.
 - Overview answers are never reused, because they always carry the sampled-passages warning. A direct question was reused with 0 calls.
+- After one fix round (ff9985e), the 21 rerun failed cases gave 1 more pass. Answerable text reached 32 of 43 (74%), false abstentions stayed at 10 of 43, and one new critical error appeared. The section 8 gate still fails.
+- Ragas (diagnostic, `ragas/summary.json`): Super VL judged context recall, context precision and faithfulness on 39 of 40 retained answers in 200 calls. The judge is fallible. Its scores are not pass or fail, never change a label and are not acceptance evidence. Several correct answers scored 0, and page images are outside its view.
 - Evidence: `evaluation-results/wp22-rehearsal-20261129/`.
 
 ## Generic evaluation runner
