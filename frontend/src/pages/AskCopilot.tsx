@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, ChevronDown, History, Loader2, Maximize2, RefreshCw, Square } from 'lucide-react'
+import { ArrowRight, ChevronDown, FileText, History, Loader2, Maximize2, MessagesSquare, Paperclip, Plus, RefreshCw, SlidersHorizontal, Square, X } from 'lucide-react'
+
+import { ChatSettingsPanel, useChatSettings, type ChatSettings } from '@/components/chat/ChatSettings'
+import { Markdown, type NumberedSource } from '@/components/chat/Markdown'
+import { useAttachments } from '@/components/chat/useAttachments'
 
 import {
   ComplianceReportView,
@@ -16,10 +20,13 @@ import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 import type { ChatResult, Citation, ComplianceResult, RcaResult } from '@/lib/types'
 
-const EXAMPLES = [
-  'Summarize the most-referenced asset and flag any contradicting evidence.',
-  'What recent incidents have been logged, and which assets do they affect?',
-]
+const EXAMPLES = ['What can you help me with?', 'Which assets have recent incidents?', 'How do I upload a manual?']
+
+// Plain progress lines for users; internal steps stay in LangSmith and the run log.
+const FRIENDLY_STATUS: Record<string, string> = {
+  route: 'Understanding your question', retrieve: 'Searching your documents', retrieved: 'Reading the most relevant passages',
+  prepare_visuals: 'Looking at the page images', answer: 'Writing the answer', generation: 'Writing the answer',
+}
 
 interface UserTurn {
   role: 'user'
@@ -34,6 +41,7 @@ interface AssistantTurn {
   tracing: boolean
   model: string
   answer: string
+  thinking: string
   result: ChatResult | null
   status: string
   error: string | null
@@ -50,8 +58,11 @@ export function AskCopilot() {
   const raw = params.get('documents') ?? params.get('document')
   const ids = raw === null ? [] : raw.split(',').map(Number)
   const invalid = raw !== null && (ids.length > 8 || !ids.length || new Set(ids).size !== ids.length || ids.some(id => !Number.isSafeInteger(id) || id <= 0)) || params.has('documents') && params.has('document')
-  const allSources = params.get('source') === 'all' && raw === null
-  const [pickerOpen,setPickerOpen] = useState((!ids.length && !allSources) || invalid)
+  // No selection means All sources, so the chat is ready on arrival.
+  const allSources = raw === null
+  const [panel, setPanel] = useState<null | 'sources' | 'conversations' | 'settings'>(invalid ? 'sources' : null)
+  const [settings, setSettings] = useChatSettings()
+  const toggle = (name: 'sources' | 'conversations' | 'settings') => setPanel(current => current === name ? null : name)
   const visualRaw = params.get('pages')
   const visualPages = visualRaw?.split(',').map(value => {
     const match = /^(\d+):(\d+)$/.exec(value)
@@ -60,7 +71,6 @@ export function AskCopilot() {
   const invalidPages = visualRaw !== null && (visualPages.length > 4 || new Set(visualPages.map(item => `${item.document_id}:${item.page}`)).size !== visualPages.length || visualPages.some(item => !ids.includes(item.document_id) || !Number.isSafeInteger(item.page) || item.page < 1 || item.page > 1000))
   const conversationId = params.get('conversation')
   function choose(next: number[]) {
-    setPickerOpen(true)
     setParams(next.length ? { [next.length === 1 ? 'document' : 'documents']: [...next].sort((a,b) => a-b).join(',') } : {})
   }
   // Opening a conversation restores its stored scope, then the chat loads its turns.
@@ -75,51 +85,69 @@ export function AskCopilot() {
     return () => loading.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId])
-  return <>
-    <ConversationList current={conversationId} onOpen={openConversation} />
-    <details className="mb-4 border border-border p-3 text-sm" open={pickerOpen} onToggle={event => setPickerOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer">{invalid ? 'Invalid source selection' : ids.length ? `${ids.length} selected manual(s)` : allSources ? 'All sources and asset records' : 'Choose manuals before asking'}</summary>
-      <p className="my-2 text-muted-foreground">Choose up to eight manuals. Questions use only these files. Changing the selection starts a new conversation.</p>
-      {documents.error && <p role="alert" className="text-destructive">{documents.error}</p>}
-      {documents.loading && <p>Loading uploaded manuals…</p>}
-      <div className="max-h-60 space-y-2 overflow-y-auto">
-        {documents.data?.map(doc => <label key={doc.id} className="flex items-start gap-2">
-          <input type="checkbox" checked={!invalid && ids.includes(doc.id)} disabled={!invalid && !ids.includes(doc.id) && ids.length >= 8} onChange={event => choose(event.target.checked ? [...(invalid ? [] : ids), doc.id] : ids.filter(id => id !== doc.id))} />
-          <span>{doc.filename} · {doc.page_count} pages · {doc.sha256?.slice(0,12) ?? 'hash unavailable'}</span>
-        </label>)}
-      </div>
-      <div className="mt-3 flex gap-3">
-        <Button size="sm" variant="outline" onClick={() => setParams({source:'all'})}>Use all sources and asset records</Button>
-        <Link className="underline" to="/workflows/documents">Upload manuals</Link>
-      </div>
-    </details>
-    {!invalid && ids.length > 0 && documents.data && <VisualPagePicker key={`${ids.join(',')}:${visualRaw}`} documents={documents.data.filter(doc => ids.includes(doc.id))} pages={visualPages} onApply={pages => {
-      const next = new URLSearchParams(params)
-      next.delete('conversation')
-      if (pages.length) next.set('pages', pages.map(item => `${item.document_id}:${item.page}`).join(','))
-      else next.delete('pages')
-      setParams(next)
-    }} />}
+  const scopeLabel = invalid ? 'Fix the source selection' : ids.length ? `${ids.length} document${ids.length === 1 ? '' : 's'}` : 'All sources'
+  const tab = (name: 'sources' | 'conversations' | 'settings', icon: React.ReactNode, label: string) => (
+    <button type="button" onClick={() => toggle(name)} aria-expanded={panel === name}
+      className={cn('inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs transition-colors', panel === name ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground')}>
+      {icon}{label}
+    </button>
+  )
+  return <div className="mx-auto max-w-3xl">
+    <div className="mb-3 flex flex-wrap items-center gap-1 border-b border-border/60 pb-2">
+      {tab('sources', <FileText className="size-3.5" />, scopeLabel)}
+      {tab('conversations', <MessagesSquare className="size-3.5" />, 'Conversations')}
+      {tab('settings', <SlidersHorizontal className="size-3.5" />, 'Settings')}
+      <Link to={ids.length ? `/ask?${ids.length === 1 ? 'document' : 'documents'}=${ids.join(',')}` : '/ask'} className="ml-auto inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"><Plus className="size-3.5" />New chat</Link>
+    </div>
+    {panel && <div className="mb-4 rounded-lg border border-border/60 bg-card p-4 text-sm">
+      {panel === 'conversations' && <ConversationList current={conversationId} onOpen={(id, scope) => { openConversation(id, scope); setPanel(null) }} />}
+      {panel === 'settings' && <ChatSettingsPanel value={settings} onChange={setSettings} />}
+      {panel === 'sources' && <div className="space-y-3">
+        <p className="text-muted-foreground">Answer from everything, or pick up to eight documents. Changing this starts a new conversation.</p>
+        {documents.error && <p role="alert" className="text-destructive">{documents.error}</p>}
+        <label className="flex items-center gap-2"><input type="radio" checked={allSources} onChange={() => setParams({})} />All documents and asset records</label>
+        <div className="max-h-56 space-y-1.5 overflow-y-auto pl-1">
+          {documents.loading && <p className="text-muted-foreground">Loading documents…</p>}
+          {documents.data?.map(doc => <label key={doc.id} className="flex items-center gap-2">
+            <input type="checkbox" checked={!invalid && ids.includes(doc.id)} disabled={!invalid && !ids.includes(doc.id) && ids.length >= 8} onChange={event => choose(event.target.checked ? [...(invalid ? [] : ids), doc.id] : ids.filter(id => id !== doc.id))} />
+            <span className="truncate">{doc.filename}</span><span className="shrink-0 text-xs text-muted-foreground">{doc.page_count} p</span>
+          </label>)}
+        </div>
+        {!invalid && ids.length > 0 && documents.data && <VisualPagePicker key={`${ids.join(',')}:${visualRaw}`} documents={documents.data.filter(doc => ids.includes(doc.id))} pages={visualPages} onApply={pages => {
+          const next = new URLSearchParams(params)
+          next.delete('conversation')
+          if (pages.length) next.set('pages', pages.map(item => `${item.document_id}:${item.page}`).join(','))
+          else next.delete('pages')
+          setParams(next)
+        }} />}
+      </div>}
+    </div>}
     {invalid || invalidPages ? <p role="alert" className="text-destructive">Invalid manual or physical-page selection. Correct the selection before asking; it was not changed to All sources.</p> : (ids.length > 0 || allSources) && <DocumentChat key={`${ids.join(',') || 'all'}:${visualRaw ?? ''}:${conversationId ?? ''}`} documentId={ids.length === 1 ? ids[0] : undefined} documentIds={ids.length > 1 ? ids : undefined} visualPages={visualPages}
-      conversationId={conversationId} />}
-  </>
+      conversationId={conversationId} settings={settings} onAttached={added => {
+        // Attached files join the selected documents (or become the scope); the stored conversation continues.
+        const next = [...new Set([...ids, ...added])].slice(-8)
+        setParams(current => { const p = new URLSearchParams(current); p.delete('document'); p.delete('pages'); p.set(next.length === 1 ? 'document' : 'documents', next.join(',')); if (next.length === 1) p.delete('documents'); return p })
+      }} />}
+  </div>
 }
 
 function ConversationList({ current, onOpen }: { current: string | null; onOpen: (id: string, scope: ConversationSummary['scope']) => void }) {
   const list = useAsync(api.conversations)
-  return <details className="mb-4 border border-border p-3 text-sm">
-    <summary className="cursor-pointer">Conversations · {list.data?.conversations.length ?? '…'}</summary>
+  return <div>
     {list.error && <p role="alert" className="text-destructive">{list.error}</p>}
-    <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+    {list.data && !list.data.conversations.length && <p className="text-muted-foreground">No conversations yet.</p>}
+    <ul className="max-h-64 space-y-0.5 overflow-y-auto">
       {list.data?.conversations.map(c => <li key={c.id}>
-        <button className={cn('text-left underline-offset-2 hover:underline', c.id === current && 'font-semibold')} onClick={() => onOpen(c.id, c.scope)}>
-          {c.title || 'Untitled'} · {new Date(c.updated_at).toLocaleString()}
+        <button className={cn('flex w-full items-baseline justify-between gap-3 rounded-md px-2 py-1.5 text-left hover:bg-secondary', c.id === current && 'bg-secondary')} onClick={() => onOpen(c.id, c.scope)}>
+          <span className="truncate">{c.title || 'Untitled'}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{new Date(c.updated_at).toLocaleDateString()}</span>
         </button>
       </li>)}
     </ul>
-  </details>
+  </div>
 }
 
+/** Advanced: send chosen page images (diagrams, scans) with the question. Collapsed unless pages are chosen. */
 function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; filename:string; page_count:number; sha256:string}[]; pages:VisualPage[]; onApply:(pages:VisualPage[]) => void}) {
   const [draft, setDraft] = useState<Record<number,string>>(() => Object.fromEntries(documents.map(doc => [doc.id, pages.filter(item => item.document_id === doc.id).map(item => item.page).join(', ')])))
   const [error, setError] = useState('')
@@ -142,9 +170,9 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
     }
   }
 
-  return <details className="mb-4 border border-border p-3 text-sm" open={pages.length > 0}>
-    <summary className="cursor-pointer">Original visual pages · {pages.length} selected</summary>
-    <p className="my-2 text-muted-foreground">For diagrams, scans or missing table labels, select up to four physical pages in total, within pages 1–1000 (8 MiB prepared input). For a longer manual, open the original to find its physical page. A supported Gemini model must inspect the selected pages. This does not run Docling. Changing pages starts a new conversation.</p>
+  return <details className="border-t border-border/60 pt-3 text-sm" open={pages.length > 0}>
+    <summary className="cursor-pointer text-muted-foreground">Advanced: include page images{pages.length ? ` · ${pages.length} selected` : ''}</summary>
+    <p className="my-2 text-muted-foreground">For diagrams or scanned pages, choose up to four pages; their images are sent with your question. Scanned and figure pages are attached automatically when they are relevant.</p>
     <form className="mb-3 flex items-end gap-2" onSubmit={findFigure}>
       <label className="space-y-1">Figure number
         <Input required maxLength={14} pattern={'[0-9]{1,4}(?:[.\\-][0-9]{1,4}){0,2}'} placeholder="e.g. 1-4" value={figure} disabled={finding} onChange={event => { setFigure(event.target.value); setMatches(null); setFindError('') }} />
@@ -189,7 +217,8 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
   </details>
 }
 
-function DocumentChat({ documentId, documentIds, visualPages, conversationId }: { documentId?: number; documentIds?: number[]; visualPages:VisualPage[]; conversationId: string | null }) {
+function DocumentChat({ documentId, documentIds, visualPages, conversationId, settings, onAttached }: { documentId?: number; documentIds?: number[]; visualPages:VisualPage[]; conversationId: string | null; settings: ChatSettings; onAttached: (ids: number[]) => void }) {
+  const attachments = useAttachments(onAttached)
   const [, setParams] = useSearchParams()
   const [input, setInput] = useState('')
   const [turns, setTurns] = useState<Turn[]>([])
@@ -221,7 +250,7 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
         const aId = uid()
         const result = (reply?.result as ChatResult | null) ?? null
         loaded.push({ role: 'user', id: uid(), text: turn.content }, {
-          role: 'assistant', id: aId, activity: [], runId, tracing: false, model: '', answer: reply?.content ?? '', result,
+          role: 'assistant', id: aId, activity: [], runId, tracing: false, model: '', answer: reply?.content ?? '', thinking: result?.thinking ?? '', result,
           status: 'Reconnecting to the running answer', streaming: !reply && LIVE_RUN.includes(status),
           error: reply || LIVE_RUN.includes(status) ? null : `This turn did not finish (run ${status}). Retry starts a new run.`,
         })
@@ -275,14 +304,15 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
         tracing: false,
         model: '',
         answer: '',
+        thinking: '',
         result: null,
-        status: 'Routing your question',
+        status: 'Thinking',
         error: null,
         streaming: true,
       },
     ])
     try {
-      const started = await startAnswerRun('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages: visualPages, conversation_id: conversationId ?? undefined, fresh: again !== undefined })
+      const started = await startAnswerRun('/api/chat', { message, document_id: documentId, document_ids: documentIds, visual_pages: visualPages, conversation_id: conversationId ?? undefined, fresh: again !== undefined, settings })
       patchAssistant(aId, t => ({ ...t, runId: started.runId }))
       // The URL names the conversation, so a refresh or another tab reattaches to this run.
       if (started.conversationId && started.conversationId !== conversationId) {
@@ -305,23 +335,25 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
     try {
       for await (const ev of streamRun(runId, controller.signal)) {
         if (ev.step === 'start') {
-          patchAssistant(aId, t => ({...t, runId, tracing: ev.tracing_enabled === true, model: Array.isArray(ev.answer_chain) ? `Answer models in order: ${ev.answer_chain.join(' → ')} · text review ${(Array.isArray(ev.review_chain) ? ev.review_chain : []).join(' → ')}` : `${ev.provider ?? 'unknown provider'} · answer ${ev.answer_model ?? 'unknown'} · text review ${ev.review_model ?? 'unknown'}`, activity:ev.message ? [...t.activity,ev.message] : t.activity}))
+          patchAssistant(aId, t => ({...t, runId}))
         } else if (ev.step === 'token') {
           patchAssistant(aId, t => ({...t, answer: t.answer + (ev.text ?? '')}))
+        } else if (ev.step === 'thinking') {
+          patchAssistant(aId, t => ({...t, thinking: t.thinking + (ev.text ?? '')}))
         } else if (ev.step === 'error') {
           failure = ev.message || 'The workflow failed'
         } else if (ev.step === 'complete' || ev.step === 'recovered_result') {
           completed = true
           const r = (ev.result as ChatResult) ?? null
-          patchAssistant(aId, (t) => ({ ...t, result: r, answer: r?.answer || t.answer }))
+          patchAssistant(aId, (t) => ({ ...t, result: r, answer: r?.answer || t.answer, thinking: r?.thinking ?? t.thinking }))
           if (r && (r.intent === 'rca' || r.intent === 'compliance')) setWorkflow(r)
         } else if (ev.step === 'waiting') {
-          const until = typeof ev.resume_at === 'number' ? ` · resumes at ${new Date(ev.resume_at * 1000).toLocaleTimeString()}` : ''
-          patchAssistant(aId, (t) => ({ ...t, status: `${ev.message ?? 'Waiting'}${until}`, activity: [...t.activity, `${ev.message ?? 'Waiting'}${until}`] }))
+          const until = typeof ev.resume_at === 'number' ? ` until ${new Date(ev.resume_at * 1000).toLocaleTimeString()}` : ''
+          patchAssistant(aId, (t) => ({ ...t, status: `The service is busy; waiting${until}` }))
         } else if (ev.step === '_end') {
-          if (!completed) failure ||= ev.status === 'cancelled' ? 'Stopped. Retry starts a new run.' : `The run ended (${String(ev.status)}) without an answer. Retry starts a new run.`
-        } else if (ev.message && ev.step !== 'heartbeat') {
-          patchAssistant(aId, (t) => ({ ...t, status: ev.message as string, activity: [...t.activity, ev.message as string] }))
+          if (!completed) failure ||= ev.status === 'cancelled' ? 'Stopped.' : 'Something went wrong before the answer finished. Try again.'
+        } else if (FRIENDLY_STATUS[ev.step]) {
+          patchAssistant(aId, (t) => ({ ...t, status: FRIENDLY_STATUS[ev.step] }))
         }
       }
       if (failure) patchAssistant(aId, (t) => ({ ...t, error: failure }))
@@ -348,7 +380,7 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
     try {
       const next = await api.retryRun(turn.runId)
       if (!next.job_id) throw new Error('The run could not be retried')
-      patchAssistant(turn.id, (t) => ({ ...t, runId: next.job_id as string, error: null, answer: '', result: null, activity: [], status: 'Retrying', streaming: true }))
+      patchAssistant(turn.id, (t) => ({ ...t, runId: next.job_id as string, error: null, answer: '', thinking: '', result: null, activity: [], status: 'Trying again', streaming: true }))
       await follow(turn.id, next.job_id)
     } catch (e) {
       patchAssistant(turn.id, (t) => ({ ...t, error: e instanceof Error ? e.message : 'Retry failed' }))
@@ -360,13 +392,13 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
       value={input}
       onChange={setInput}
       onSubmit={() => submit()}
-      streaming={streaming}
+      streaming={streaming || attachments.busy}
+      attachments={attachments}
     />
   )
 
   return (
     <>
-      {(documentId || documentIds) && <p className="mb-3 text-sm text-muted-foreground">Document evidence is scoped to {(documentIds ?? [documentId]).join(', ')}. <Link className="underline" to="/ask?source=all">All sources and asset workflows</Link></p>}
       {loadError && <p role="alert" className="mb-3 text-sm text-critical">{loadError}</p>}
       {!hasThread ? (
         // Empty state: centered composer + quick questions (Claude-style).
@@ -374,13 +406,13 @@ function DocumentChat({ documentId, documentIds, visualPages, conversationId }: 
           <div className="w-full max-w-2xl">
             {composer}
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {(documentId || documentIds ? ['Summarize these manuals and cite the relevant pages.', 'Are any specifications missing or contradictory? Cite the pages.'] : EXAMPLES).map((ex) => (
+              {(documentId || documentIds ? ['Summarize these documents', 'Are any specifications missing or contradictory?'] : EXAMPLES).map((ex) => (
                 <button
                   key={ex}
                   onClick={() => setInput(ex)}
-                  className="border border-border bg-card px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                  className="rounded-full border border-border/70 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
                 >
-                  {ex.length > 48 ? ex.slice(0, 48) + '…' : ex}
+                  {ex}
                 </button>
               ))}
             </div>
@@ -471,14 +503,30 @@ function Composer({
   onChange,
   onSubmit,
   streaming,
+  attachments,
 }: {
   value: string
   onChange: (v: string) => void
   onSubmit: () => void
   streaming: boolean
+  attachments: ReturnType<typeof useAttachments>
 }) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
   return (
-    <div className="rounded-2xl border border-border bg-card p-2 shadow-soft transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
+    <div
+      onDragOver={e => { e.preventDefault(); setDragging(true) }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={e => { e.preventDefault(); setDragging(false); attachments.add([...e.dataTransfer.files]) }}
+      className={cn('rounded-2xl border bg-card p-2 shadow-soft transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30', dragging ? 'border-primary' : 'border-border')}
+    >
+      {attachments.items.length > 0 && <div className="flex flex-wrap gap-2 px-2 pt-1">
+        {attachments.items.map(a => <span key={a.name} title={a.detail} className={cn('inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs', a.status === 'failed' ? 'border-critical/50 text-critical' : 'border-border text-muted-foreground')}>
+          {a.status === 'uploading' || a.status === 'reading' ? <Loader2 className="size-3 animate-spin" /> : <Paperclip className="size-3" />}
+          {a.name}{a.status === 'reading' ? ' · reading' : a.status === 'failed' ? ` · ${a.detail ?? 'failed'}` : ''}
+        </span>)}
+        {!attachments.busy && <button type="button" onClick={attachments.clear} className="text-xs text-muted-foreground hover:text-foreground" aria-label="Clear attachments"><X className="size-3.5" /></button>}
+      </div>}
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -488,14 +536,18 @@ function Composer({
             onSubmit()
           }
         }}
-        placeholder="Ask about an asset, a failure, a permit clause, or how records connect…"
+        placeholder="Ask anything about your documents, assets or Atlas…"
         rows={2}
         className="w-full resize-none bg-transparent px-3 py-2.5 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
       />
-      <div className="flex items-center justify-end px-1.5 pb-1.5">
-        <Button onClick={onSubmit} disabled={streaming || !value.trim()}>
+      <div className="flex items-center justify-between px-1.5 pb-1.5">
+        <input ref={fileRef} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" className="hidden"
+          onChange={e => { attachments.add([...(e.target.files ?? [])]); e.target.value = '' }} />
+        <Button type="button" variant="ghost" size="icon" onClick={() => fileRef.current?.click()} disabled={attachments.busy} aria-label="Attach a PDF or image" title="Attach a PDF or image">
+          <Paperclip />
+        </Button>
+        <Button onClick={onSubmit} disabled={streaming || !value.trim()} aria-label="Send">
           {streaming ? <Loader2 className="animate-spin" /> : <ArrowRight />}
-          Ask Copilot
         </Button>
       </div>
     </div>
@@ -540,12 +592,9 @@ function AssistantMessage({
           <Badge variant="outline" className="whitespace-normal break-all">Reused from run {result.reused.run_id} at {new Date(result.reused.at).toLocaleString()}</Badge>
           {question && <Button variant="outline" size="sm" onClick={() => onAskAgain(question)}><RefreshCw />Ask again</Button>}
         </div>}
-        {turn.model && <p className="break-words text-xs text-muted-foreground">{turn.model}</p>}
-        {!turn.streaming && [...(result?.retrieval_warnings ?? []), ...(result?.parsing_warnings ?? [])].map(warning => <p key={warning} className="text-xs text-critical">{warning}</p>)}
-        {turn.activity.length > 0 && <details open={turn.streaming} className="border border-border p-3 text-xs text-muted-foreground">
-          <summary className="cursor-pointer">Tool activity & evidence checks</summary>
-          <ol className="mt-2 list-decimal space-y-1 pl-4">{turn.activity.map((line,i) => <li key={i}>{line}</li>)}</ol>
-          <p className="mt-2">These are actual processing steps. Model private reasoning is not displayed.</p>
+        {turn.thinking && <details open={turn.streaming && !turn.answer} className="rounded-md border border-border/60 px-3 py-2 text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none">Thinking</summary>
+          <p className="mt-2 whitespace-pre-wrap leading-6">{turn.thinking}</p>
         </details>}
         {turn.error ? (
           <p className="text-sm text-critical">{turn.error}</p>
@@ -557,23 +606,11 @@ function AssistantMessage({
                 {turn.status}…
               </p>
             )}
-            {turn.answer && <AnswerBody text={turn.answer} />}
-            {!turn.streaming && result?.answer_mode && (
-              <p className="text-xs text-muted-foreground">
-                {{llm: 'Model answer · retrieved sources', source_excerpts: 'Source excerpts · generated answer unavailable', no_sources: 'No matching passages · generation skipped', incomplete_evidence: 'Incomplete document evidence · generation skipped', conversation: 'Conversation reply', guard: 'Guarded response', computed: 'Computed from recorded graph data · model not called'}[result.answer_mode]}
-              </p>
-            )}
-            {!turn.streaming && result?.metrics?.generations.map((m,i) => <p key={i} className="text-[10px] text-muted-foreground">
-              {m.answer_model ? `Answered by ${m.answer_model} (${m.answer_provider ?? 'unknown provider'})${m.fallbacks ? ` after ${m.fallbacks} unavailable model(s)` : ''} · ` : ''}First output including wait: {m.model_ttft_seconds == null ? 'unavailable' : `${m.model_ttft_seconds}s`} · Output tokens: {m.output_tokens ?? 'provider did not report'} · {m.tokens_per_second == null ? 'Token rate unavailable' : `${m.tokens_per_second} tokens/s`} · Answer displayed after validation
-            </p>)}
+            {turn.answer && <Markdown text={turn.answer} sources={(result?.sources as NumberedSource[] | undefined) ?? []} />}
+            {!turn.streaming && result?.answer_mode === 'source_excerpts' && <p className="text-xs text-muted-foreground">These are source excerpts; a written answer was not available.</p>}
             {!turn.streaming && result && !turn.answer && <RoutedResult result={result} />}
           </>
         )}
-        {/* Failed runs keep their ID so the trace and ledger rows can be found. */}
-        {!turn.streaming && turn.runId && <p className="break-all font-mono text-[10px] text-muted-foreground">
-          Run {turn.runId} · {turn.tracing ? 'LangSmith tracing enabled' : 'LangSmith tracing disabled'}
-          {result?.metrics && ` · ${result.metrics.total_seconds.toFixed(2)}s total`}
-        </p>}
 
         {turn.streaming && (
           <Button variant="outline" size="sm" onClick={onStop} disabled={!turn.runId}>
@@ -588,11 +625,11 @@ function AssistantMessage({
           </Button>
         )}
 
-        {!turn.streaming &&
-          result &&
-          (result.intent === 'ask' || result.intent === 'asset_lookup') && (
-            <AssessmentDetails result={result} />
-          )}
+        {!turn.streaming && result && (result.sources as NumberedSource[] | undefined)?.length ? (
+          <NumberedSources sources={result.sources as NumberedSource[]} />
+        ) : !turn.streaming && result && (result.intent === 'ask' || result.intent === 'asset_lookup') && (
+          <AssessmentDetails result={result} />
+        )}
 
         {!turn.streaming &&
           result &&
@@ -617,24 +654,22 @@ function AssistantMessage({
   )
 }
 
-/** Renders answer prose, turning [citation] markers into small chips. */
-function AnswerBody({ text }: { text: string }) {
-  const parts = text.split(/(\[[^\]]+\])/g)
+/** Numbered sources of a conversational answer; cited ones first, the rest behind a toggle. */
+function NumberedSources({ sources }: { sources: NumberedSource[] }) {
+  const cited = sources.filter(s => s.cited)
+  const shown = cited.length ? cited : sources
   return (
-    <p className="whitespace-pre-wrap text-sm leading-7 text-foreground/90">
-      {parts.map((p, i) =>
-        /^\[[^\]]+\]$/.test(p) ? (
-          <span
-            key={i}
-            className="mx-0.5 inline-flex items-center rounded-md bg-linked-soft px-1.5 py-0.5 align-baseline font-mono text-[11px] font-medium text-linked"
-          >
-            {p.slice(1, -1)}
-          </span>
-        ) : (
-          <span key={i}>{p}</span>
-        ),
-      )}
-    </p>
+    <details className="border-t border-border/60 pt-3 text-sm">
+      <summary className="cursor-pointer select-none text-xs text-muted-foreground">Sources · {shown.length}</summary>
+      <ol className="mt-3 space-y-3">
+        {shown.map(s => <li key={s.n} id={`source-${s.n}`} className="space-y-1">
+          <p className="text-xs font-medium"><span className="mr-1.5 font-mono text-linked">{s.n}</span>
+            {s.id?.startsWith('PDF:') ? <a className="underline-offset-2 hover:underline" target="_blank" rel="noreferrer" href={sourceUrl(s.id, s.sha256 ?? undefined)}>{s.label}</a> : s.label}
+          </p>
+          {s.quote && <p className="line-clamp-4 border-l-2 border-border pl-3 text-xs leading-5 text-muted-foreground">{s.quote}</p>}
+        </li>)}
+      </ol>
+    </details>
   )
 }
 

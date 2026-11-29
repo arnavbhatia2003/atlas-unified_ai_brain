@@ -27,15 +27,9 @@ function runLink(run: RunSummary): string {
   return `/workflows/documents?run=${run.id}`
 }
 
-/** Preflight warnings: models missing from provider lists, retired models and rejected credentials. */
+/** Only a problem users can act on is shown; model lists and fallbacks are operator detail (/api/health, LangSmith). */
 function modelWarnings(models: ModelPreflight | undefined): string[] {
-  if (!models || models.ok) return []
-  return [
-    ...(models.missing ?? []).map(m => `${m.model} missing from the ${m.provider} list (${m.role})`),
-    ...(models.retired ?? []).map(m => `${m.model} retired (HTTP ${m.status})`),
-    ...Object.entries(models.credential_rejected ?? {}).map(([p, s]) => `${p} credential rejected (HTTP ${s})`),
-    ...Object.entries(models.unchecked ?? {}).map(([p, e]) => `${p} model list unavailable (${e})`),
-  ]
+  return Object.keys(models?.credential_rejected ?? {}).length ? ['The AI service rejected its access key. Ask your administrator to check the setup.'] : []
 }
 
 /** Active runs by kind, with status and wait reason; each opens its page. Runs continue without this view. */
@@ -52,22 +46,22 @@ function Activity({ collapsed }: { collapsed: boolean }) {
     const healthTimer = setInterval(check, 60000)
     return () => { clearInterval(timer); clearInterval(healthTimer); controller.abort() }
   }, [])
-  if (collapsed) return runs?.length || warnings.length ? <p className="text-center text-xs text-primary" title="Active runs and model warnings">{(runs?.length ?? 0) + warnings.length}</p> : null
+  if (collapsed) return runs?.length || warnings.length ? <p className="text-center text-xs text-primary" title="Background tasks">{(runs?.length ?? 0) + warnings.length}</p> : null
+  if (!runs?.length && !warnings.length) return null
   return (
-    <section aria-label="Active runs" className="px-3 text-xs">
-      <p className="pb-1 text-[10px] font-medium uppercase tracking-[0.24em] text-muted-foreground">Activity</p>
+    <section aria-label="Background tasks" className="px-3 text-xs">
+      <p className="pb-1 text-[10px] font-medium uppercase tracking-[0.24em] text-muted-foreground">In progress</p>
       {warnings.length > 0 && (
-        <ul aria-label="Model warnings" className="mb-1 space-y-1 text-destructive">
+        <ul className="mb-1 space-y-1 text-destructive">
           {warnings.map(w => <li key={w}>{w}</li>)}
         </ul>
       )}
-      {runs === null ? <p className="text-muted-foreground">Run status unavailable</p> : runs.length === 0 ? <p className="text-muted-foreground">No active runs</p> : (
+      {runs && runs.length > 0 && (
         <ul className="space-y-1">
           {runs.slice(0, 6).map(run => (
             <li key={run.id}>
               <Link to={runLink(run)} className="block hover:text-primary">
-                <span className="font-medium">{KIND_LABEL[run.kind] ?? run.kind}</span> · {run.status}
-                {run.wait_reason && run.status === 'waiting' ? ` · ${run.wait_reason}` : ''}
+                <span className="font-medium">{KIND_LABEL[run.kind] ?? run.kind}</span> · {run.status === 'waiting' ? 'waiting for the service' : run.status}
                 {run.resume_at && run.status === 'waiting' ? ` until ${new Date(run.resume_at * 1000).toLocaleTimeString()}` : ''}
                 <span className="block truncate text-muted-foreground">{run.label}</span>
               </Link>

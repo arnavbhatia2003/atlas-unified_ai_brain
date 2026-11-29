@@ -23,7 +23,11 @@ interface LogLine {
   step: string
   message: string
   tone: 'info' | 'good' | 'warn' | 'bad'
+  technical: boolean
 }
+
+// Provider, model and admission detail: hidden unless "Technical details" is on (LangSmith keeps the full trace).
+const TECHNICAL = /model attempt|application attempt|local admission|transport retry|retry-after|http \d{3}|nvidia\/|gemini-|nemotron|provider|ledger|budget/i
 
 function toneFor(step: string): LogLine['tone'] {
   if (step === 'extracted' || step === 'complete' || step === 'done') return 'good'
@@ -57,9 +61,11 @@ export function Documents() {
   const [docs, setDocs] = useState<DocumentParse[]>([])
   const [docsLoading, setDocsLoading] = useState(true)
   const [docsError, setDocsError] = useState<string | null>(null)
-  const [ocr, setOcr] = useState<Awaited<ReturnType<typeof api.health>>['checks']['docling'] | null>(null)
+  const [technical, setTechnical] = useState(false)
+  const [allRuns, setAllRuns] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
-  const logEndRef = useRef<HTMLDivElement>(null)
+  const logBoxRef = useRef<HTMLDivElement>(null)
+  const logStick = useRef(true)
   const selected = params.get('run')
 
   async function refreshDocs() {
@@ -83,14 +89,6 @@ export function Documents() {
       return null
     }
   }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const refresh = () => api.health(controller.signal).then(h => setOcr(h.checks.docling)).catch(() => setOcr(null))
-    refresh()
-    const timer = setInterval(refresh, 10000)
-    return () => { clearInterval(timer); controller.abort() }
-  }, [])
 
   // Runs continue on the server; this page only polls their status and follows one log.
   useEffect(() => {
@@ -119,7 +117,8 @@ export function Documents() {
           if (step === '_end') { refreshDocs(); refreshRuns(); break }
           if (step === 'searchable' || step === 'saved') refreshDocs()
           const until = step === 'waiting' && typeof ev.resume_at === 'number' ? ` (resumes at ${new Date(ev.resume_at * 1000).toLocaleTimeString()})` : ''
-          setLog(prev => [...prev, { step, message: `${ev.message || step}${until}`, tone: toneFor(step) }])
+          const message = `${ev.message || step}${until}`
+          setLog(prev => [...prev, { step, message, tone: toneFor(step), technical: TECHNICAL.test(message) }])
         }
       } catch (e) {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Lost connection to the run')
@@ -129,9 +128,11 @@ export function Documents() {
     return () => controller.abort()
   }, [selected])
 
+  // Follow new lines inside the log box only, and only while the reader is at its bottom; never move the page.
   useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [log])
+    const box = logBoxRef.current
+    if (box && logStick.current) box.scrollTop = box.scrollHeight
+  }, [log, technical])
 
   function started(job: { job_id?: string; error?: string }) {
     if (job.job_id) {
@@ -173,25 +174,14 @@ export function Documents() {
       </div>
 
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
-          Ingest documents & scans
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Documents</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Upload manuals, datasheets and scans. They are read in the background, so you can leave this page.</p>
       </div>
 
-      {/* Upload */}
-      <Card className="mb-4 px-5 py-4" role="status">
-        <p className="text-sm font-medium">Local Docling OCR: {ocr?.state ?? 'status unavailable'}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {ocr?.ok ? `Layout, table and OCR models loaded · ${ocr.device.toUpperCase()} · ${ocr.threads} threads · up to ${ocr.stage_batch_pages} page${ocr.stage_batch_pages === 1 ? '' : 's'} per stage batch` :
-            'Selectable text can be indexed independently. For scans or diagrams, select original physical pages in Ask Copilot with a supported Gemini profile. Remote OCR integration is pending.'}
-        </p>
-      </Card>
-      <Card className="mb-4 gap-4 py-5">
+      <Card className="mb-6 gap-4 py-5">
         <div className="px-5">
-          <h2 className="text-base font-semibold">Upload PDFs or images</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Up to eight PDF, PNG or JPEG files: 50 MB each, 100 MB total. Uploads queue and run one at a time in the background; you can leave this page. Original-page visual questions are experimental; handwriting is unvalidated. Image upload limit: 20 megapixels; visual input limit: 16 megapixels.
-          </p>
+          <h2 className="text-base font-semibold">Upload</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Up to eight PDF, PNG or JPEG files, 50 MB each and 100 MB in total.</p>
         </div>
         <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-center">
           <label
@@ -216,27 +206,18 @@ export function Documents() {
           </label>
           <Button onClick={runUpload} disabled={files.length === 0}>
             <Upload />
-            Ingest {files.length || ''} document{files.length === 1 ? '' : 's'}
+            Upload {files.length || ''}
           </Button>
         </div>
-      </Card>
-
-      <label className="mb-6 flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={extractAssets} onChange={(e) => setExtractAssets(e.target.checked)} />
-        Extract installed assets and build the graph after upload, as a separate background run that reads every passage (one model call each). Manuals and reference PDFs work for questions without asset extraction.
-      </label>
-      {/* Folder path (local dev) */}
-      <Card className="mb-6 gap-4 py-5">
-        <div className="px-5">
-          <h2 className="text-base font-semibold">Ingest a server folder</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Reads PDFs from a path on the machine running the backend. Handy for a
-            local dataset inside this project. Limit: eight PDFs per batch, 50 MB each, 100 MB total.
-          </p>
-        </div>
-        <div className="flex flex-col gap-3 px-5 sm:flex-row sm:items-end">
+        <details className="border-t border-border/60 px-5 pt-3 text-sm">
+          <summary className="cursor-pointer select-none text-muted-foreground">More options</summary>
+          <label className="mt-3 flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={extractAssets} onChange={(e) => setExtractAssets(e.target.checked)} />
+            <span>Also find equipment in these documents and add it to the knowledge graph <span className="text-muted-foreground">(slower; not needed for asking questions)</span></span>
+          </label>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <label className="flex-1 text-sm">
-            <span className="mb-1.5 block font-medium">Folder or file path</span>
+            <span className="mb-1.5 block text-muted-foreground">Or read a folder on the server</span>
             <Input
               value={folder}
               onChange={(e) => setFolder(e.target.value)}
@@ -246,9 +227,10 @@ export function Documents() {
           </label>
           <Button variant="outline" onClick={runFolder} disabled={!folder.trim()}>
             <FolderUp />
-            Ingest folder
+            Read folder
           </Button>
-        </div>
+          </div>
+        </details>
       </Card>
 
       {error && (
@@ -259,17 +241,19 @@ export function Documents() {
 
       {/* Upload runs: queue, status, wait reasons and controls */}
       <Card className="mb-6 py-5">
-        <h2 className="px-5 text-base font-semibold">Upload runs</h2>
-        {runs.length === 0 ? <p className="px-5 pt-3 text-sm text-muted-foreground">No upload runs yet.</p> : (
+        <div className="flex items-center justify-between px-5">
+          <h2 className="text-base font-semibold">Recent uploads</h2>
+          {runs.length > 5 && <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setAllRuns(a => !a)}>{allRuns ? 'Show fewer' : `Show all ${Math.min(runs.length, 30)}`}</button>}
+        </div>
+        {runs.length === 0 ? <p className="px-5 pt-3 text-sm text-muted-foreground">No uploads yet.</p> : (
           <div className="mt-3 divide-y divide-border/60">
-            {runs.slice(0, 10).map(run => (
+            {runs.filter((run, i) => allRuns ? i < 30 : LIVE_RUN.includes(run.status) || i < 5).map(run => (
               <div key={run.id} className={cn('flex flex-wrap items-center gap-2 px-5 py-3', run.id === selected && 'bg-secondary')}>
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="truncate text-sm font-medium">{run.label}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {run.last_message || 'Queued'}
-                    {run.status === 'waiting' && run.wait_reason ? ` · waiting: ${run.wait_reason}` : ''}
-                    {run.status === 'waiting' && run.resume_at ? ` until ${new Date(run.resume_at * 1000).toLocaleTimeString()}` : ''}
+                    {run.status === 'waiting' ? 'Waiting for the reading service' : run.last_message && !TECHNICAL.test(run.last_message) ? run.last_message : LIVE_RUN.includes(run.status) ? 'Working' : 'Finished'}
+                    {run.status === 'waiting' && run.resume_at ? ` · resumes at ${new Date(run.resume_at * 1000).toLocaleTimeString()}` : ''}
                   </p>
                 </div>
                 <Badge variant={statusTone(run.status)}>{run.status}</Badge>
@@ -287,13 +271,17 @@ export function Documents() {
       {/* Selected run log */}
       {selected && (
         <Card className="mb-6 py-5">
-          <div className="flex items-center gap-2 px-5">
-            <h2 className="text-base font-semibold">Run log</h2>
-            <span className="font-mono text-xs text-muted-foreground">{selected}</span>
+          <div className="flex items-center justify-between gap-2 px-5">
+            <h2 className="text-base font-semibold">Progress</h2>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="checkbox" checked={technical} onChange={e => setTechnical(e.target.checked)} />
+              Technical details
+            </label>
           </div>
-          <div className="mt-3 max-h-72 overflow-auto px-5">
+          <div ref={logBoxRef} onScroll={e => { const el = e.currentTarget; logStick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}
+            className="mt-3 max-h-72 overflow-auto overscroll-contain px-5">
             <ul className="space-y-1.5">
-              {log.map((l, i) => (
+              {log.filter(l => technical || !l.technical).map((l, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm">
                   <StatusDot
                     tone={
@@ -322,7 +310,6 @@ export function Documents() {
                 </li>
               ))}
             </ul>
-            <div ref={logEndRef} />
           </div>
         </Card>
       )}
@@ -352,17 +339,20 @@ export function Documents() {
                     {d.error ? ` · ${d.error.slice(0, 80)}` : ''}
                     {d.unreadable_pages?.length ? ` · unreadable pages: ${d.unreadable_pages.join(', ')}` : ''}
                   </p>
-                  <p className="text-xs text-muted-foreground">{d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.read_passages !== undefined ? ` (${d.extraction.read_passages}/${d.extraction.eligible_passages} passages read)` : d.extraction.sampled_passages !== undefined ? ` (${d.extraction.sampled_passages}/${d.extraction.eligible_passages} passages sampled)` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
                   <p className="text-xs text-muted-foreground">{availability(d)}</p>
-                  {d.parse_warnings?.map((warning) => <p key={warning} className="text-xs text-critical">{warning}</p>)}
-                  {!!d.text_quality_pages?.length && <p className="text-xs text-critical">Check source text on pages {d.text_quality_pages.join(', ')}.</p>}
+                  {(!!d.parse_warnings?.length || !!d.text_quality_pages?.length || d.extraction?.status === 'done') && <details className="mt-1 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer select-none">Reading notes</summary>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                      {d.parse_warnings?.map((warning) => <li key={warning}>{warning}</li>)}
+                      {!!d.text_quality_pages?.length && <li>Check the text on pages {d.text_quality_pages.join(', ')} against the page image.</li>}
+                      {d.extraction && <li>Equipment extraction: {d.extraction.status}</li>}
+                    </ul>
+                  </details>}
                 </div>
                 <Button variant="outline" size="sm" asChild><Link to={`/ask?document=${d.id}`}>Ask document</Link></Button>
                 <Button variant="outline" size="sm" onClick={() => reprocess(d.id)}>Reprocess</Button>
                 <Button variant="outline" size="sm" disabled={d.status !== 'processed'} onClick={() => startAssetExtraction(d.id)}>Extract assets</Button>
-                <Badge variant={d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'review' : statusTone(d.status)}>
-                  {d.status === 'processed' && (d.parse_warnings?.length || d.unreadable_pages?.length || d.text_quality_pages?.length) ? 'processed · review warnings' : d.status}
-                </Badge>
+                <Badge variant={statusTone(d.status)}>{d.status === 'processed' ? 'ready' : d.status}</Badge>
               </div>
             ))}
           </div>

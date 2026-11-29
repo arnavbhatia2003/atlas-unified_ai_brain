@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+
+import { GraphSimulation } from '@/components/GraphSimulation'
 import { api } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
 import type { Overview } from '@/lib/types'
@@ -87,10 +89,8 @@ function useReveal(): React.RefObject<HTMLDivElement | null> {
 const NAV_LINKS = [
   ['CAPABILITIES', '#capabilities'],
   ['SYSTEMS', '#systems'],
-  ['EVIDENCE', '#grid'],
+  ['GRAPH', '#grid'],
   ['CONNECTORS', '#network'],
-  ['TOPOLOGY', '#procurement'],
-  ['DOCTRINE', '#manifesto'],
 ] as const
 
 function Nav({ clock }: { clock: string }) {
@@ -115,10 +115,6 @@ function Nav({ clock }: { clock: string }) {
         ))}
       </nav>
       <div className="nav__meta">
-        <span className="status">
-          <i aria-hidden />
-          <span>LOCAL DEMONSTRATOR</span>
-        </span>
         <span className="clock" aria-hidden>
           {clock}
         </span>
@@ -155,7 +151,7 @@ function Hero() {
         <p className="tag">
           <b>[ ATLAS-CORE ]</b> /// INDUSTRIAL KNOWLEDGE INTELLIGENCE
         </p>
-        <p className="tag">POSTGRESQL 16 + PGVECTOR (2048-DIM) + RECURSIVE SQL CTES</p>
+        <p className="tag">CITED ANSWERS · ASSET GRAPH · HUMAN REVIEW</p>
       </div>
 
       <h1 className="hero__title">
@@ -210,14 +206,13 @@ function Hero() {
 }
 
 const MQ_ITEMS = [
-  'RESOLUTION: REVIEWABLE MATCHES',
-  'PDF SOURCE HANDLE VALIDATION',
-  'SINGLE POSTGRESQL ENGINE',
-  'ANSI SQL:1999 RECURSIVE CTES',
-  'NVIDIA NEMOTRON-3 2048-DIM',
-  'SHA-256 CUSTODY OF ORIGINALS',
-  'DETERMINISTIC SQL COMPLIANCE',
-  'OCR REQUIRES THE FULL BACKEND',
+  'ANSWERS CITE THE PAGE',
+  'MANUALS, SCANS AND TABLES',
+  'ONE GRAPH OF EVERY ASSET',
+  'UNCERTAIN MATCHES GO TO REVIEW',
+  'ROOT-CAUSE HYPOTHESES',
+  'COMPLIANCE AS OF ANY DATE',
+  'ORIGINALS KEPT UNCHANGED',
 ]
 
 function Marquee() {
@@ -242,12 +237,12 @@ function Marquee() {
 }
 
 const CAPS = [
-  { idx: '01', h: '[ INGESTION ]', p: 'Native PDF text locally. Docling layout and OCR run only in the remote Codespace parser, which is not yet an upload integration. Every original is kept with its SHA-256 hash.', stat: 'DURABLE CUSTODY HASH' },
-  { idx: '02', h: '[ DISCOVERY ]', p: 'Autonomous Tri-Signal Voting (Pattern ≥0.80, Cardinality ≥0.80, Semantics ≥0.80) with sequential ID arithmetic guards.', stat: 'INFERRED SCHEMA NEEDS REVIEW' },
-  { idx: '03', h: '[ RESOLUTION ]', p: 'Physics-weighted Union-Find clustering (Serial w=0.95, MAC w=0.90) with Transitive Bridge-Conflict Guard (×0.40 penalty).', stat: 'MATCH QUALITY REQUIRES EVALUATION' },
-  { idx: '04', h: '[ GRAPH CTE ]', p: 'Dual-Layer Knowledge Graph projected into PostgreSQL. Multi-hop traversal via ANSI SQL:1999 Recursive CTEs.', stat: 'BOUNDED SQL TRAVERSAL' },
-  { idx: '05', h: '[ HYBRID RRF ]', p: 'Asset source retrieval fuses pgvector and PostgreSQL text search with RRF, then reranks with Nemotron. Embedded OKF dossiers add consolidated context.', stat: 'RRF FUSION (K=60)' },
-  { idx: '06', h: '[ COMPLIANCE ]', p: 'Deterministic SQL anti-join (NOT EXISTS) regulatory safety audits. The LLM only authors prose; SQL decides compliance.', stat: 'DETERMINISTIC RULE CHECKS' },
+  { idx: '01', h: '[ READ ]', p: 'Upload manuals, datasheets, procedures and scanned forms. Text, tables and scanned pages are read and kept with their original pages.', stat: 'PDF, PNG AND JPEG' },
+  { idx: '02', h: '[ CONNECT ]', p: 'Import equipment lists and work orders from files or an API. Atlas maps their fields for you to confirm.', stat: 'JSON, CSV, EXCEL, API' },
+  { idx: '03', h: '[ MATCH ]', p: 'Records that describe the same asset are linked. When Atlas is unsure, the match waits in the review queue.', stat: 'HUMAN REVIEW' },
+  { idx: '04', h: '[ GRAPH ]', p: 'Assets, documents, sensors and incidents form one knowledge graph you can explore and query.', stat: 'MULTI-HOP LINKS' },
+  { idx: '05', h: '[ ASK ]', p: 'Chat with your documents and records. Answers follow the conversation and cite the pages they used.', stat: 'CITED ANSWERS' },
+  { idx: '06', h: '[ CHECK ]', p: 'Root-cause hypotheses for a failed asset, and inspection status worked out from recorded intervals.', stat: 'RCA AND COMPLIANCE' },
 ]
 
 function Capabilities() {
@@ -372,12 +367,10 @@ function Systems() {
 }
 
 function Telemetry() {
-  const { data, error } = useAsync<Overview>(s => api.overview(s))
   return <section className="section" id="grid">
-    <header className="sec-head"><span className="sec-head__tag">[ SEC.04 ]</span><h2>STORED EVIDENCE</h2><p>DATABASE SNAPSHOT. OPEN WORKFLOWS TO SEE ACTUAL EXECUTION STATUS.</p></header>
-    <div className="term-wrap"><div className="term__bar"><b>ATLAS://EVIDENCE</b><i>ACTUAL SOURCE RECORDS</i></div>
-      <div className="term__body">{error ? <p>Backend unavailable — counts could not be loaded.</p> : data?.recent_evidence.length ? data.recent_evidence.map(r => <p key={r.citation}><b>{r.system} · {r.citation}</b> {r.text.slice(0,240)}</p>) : <p>No asset evidence loaded.</p>}</div>
-      <aside className="term-side"><h3>// CURRENT INDEX</h3><ul><li><span>SOURCE RECORDS</span><span>{data?.source_records ?? '—'}</span></li><li><span>CANONICAL ASSETS</span><span>{data?.unified_assets ?? '—'}</span></li><li><span>OPEN REVIEWS</span><span>{data?.review_open ?? '—'}</span></li></ul></aside>
+    <header className="sec-head"><span className="sec-head__tag">[ SEC.04 ]</span><h2>HOW IT<br />CONNECTS</h2><p>EVERY ASSET, MANUAL, WORK ORDER AND INCIDENT BECOMES ONE GRAPH. QUESTIONS FOLLOW ITS LINKS AND CITE WHAT THEY USED.</p></header>
+    <div className="term-wrap"><div className="term__bar"><b>ATLAS://GRAPH</b><i>ILLUSTRATIVE EXAMPLE</i></div>
+      <div className="term__body"><GraphSimulation /></div>
     </div>
   </section>
 }
@@ -387,7 +380,7 @@ const REGIONS = [
   { idx: 'C-01', name: 'RECORD FILE IMPORT', nodes: 'JSON, CSV OR XLSX REGISTERS', geo: 'REVIEW, THEN SYNC', status: 'IMPLEMENTED' },
   { idx: 'C-02', name: 'PUBLIC JSON API', nodes: 'HTTP GET, 5 MB RESPONSE CAP', geo: 'NO VENDOR LOGIN', status: 'IMPLEMENTED' },
   { idx: 'C-03', name: 'PDF / IMAGE UPLOAD', nodes: 'MANUALS AND SCANS', geo: 'NATIVE TEXT', status: 'IMPLEMENTED' },
-  { idx: 'C-04', name: 'REMOTE DOCLING OCR', nodes: 'LAYOUT, TABLES, OCR', geo: 'STUDENT CODESPACE', status: 'NOT IN UPLOADS YET' },
+  { idx: 'C-04', name: 'SCANS AND TABLES', nodes: 'HOSTED PAGE READER', geo: 'LABELLED AS MACHINE-READ', status: 'IMPLEMENTED' },
   { idx: 'C-05', name: 'SAP PM, MAXIMO, SCADA', nodes: 'VENDOR SYSTEMS', geo: 'EXPORT TO FILE', status: 'NO ADAPTER' },
 ]
 
@@ -433,138 +426,6 @@ function Connectors() {
   )
 }
 
-const TIERS = [
-  {
-    tag: 'TIER / A',
-    h: '[ EDGE SLIM ]',
-    price: 'TEXT ONLY',
-    unit: 'SINGLE-CONTAINER DOCKER',
-    rows: [
-      ['DATABASE', 'POSTGRESQL + PGVECTOR'],
-      ['PARSER', 'PYPDFIUM2 STREAM'],
-      ['HARDWARE', '2GB RAM EDGE RACK'],
-      ['OCR', 'FULL BACKEND REQUIRED'],
-    ],
-    to: '/connectors',
-    cta: 'DEPLOY SLIM',
-    hot: false,
-  },
-  {
-    tag: 'TIER / B',
-    h: '[ HYBRID CLOUD ]',
-    price: 'DEPLOYMENT OPTION',
-    unit: 'NOT DEPLOYED OR VALIDATED',
-    rows: [
-      ['DATA TIER', 'SUPABASE POSTGRESQL 16'],
-      ['APP TIER', 'FASTAPI DOCKERIZED (RAILWAY)'],
-      ['UI TIER', 'STATIC VITE BUILD'],
-      ['MODELS', 'NVIDIA NIM + GEMINI FREE TIERS'],
-    ],
-    to: '/ask',
-    cta: 'OPEN COPILOT',
-    hot: true,
-  },
-  {
-    tag: 'TIER / C',
-    h: '[ FUTURE SELF-HOSTED ]',
-    price: 'SOVEREIGN',
-    unit: 'REQUIRES NEW INFERENCE CONFIGURATION',
-    rows: [
-      ['INFERENCE', 'LOCAL VLLM / NIM RACK'],
-      ['STATUS', 'NOT IMPLEMENTED / VERIFIED'],
-      ['COMPLIANCE', 'NO CERTIFICATION CLAIM'],
-      ['AUDIT', 'DETERMINISTIC SQL'],
-    ],
-    to: '/review',
-    cta: 'REVIEW ENGINE',
-    hot: false,
-  },
-]
-
-function Topology() {
-  return (
-    <section className="section" id="procurement">
-      <header className="sec-head">
-        <span className="sec-head__tag" data-reveal>
-          [ SEC.06 ]
-        </span>
-        <h2 data-reveal style={{ ['--d' as string]: '0.06s' }}>
-          DEPLOYMENT
-          <br />
-          TOPOLOGY
-        </h2>
-        <p data-reveal style={{ ['--d' as string]: '0.12s' }}>
-          LOCAL DEMONSTRATOR WITH HOSTED NVIDIA INFERENCE. PRODUCTION NEEDS AUTHENTICATION, DURABLE JOBS, AND DEPLOYMENT VALIDATION.
-        </p>
-      </header>
-      <div className="proc gridlines">
-        {TIERS.map((t, i) => (
-          <article className={`proc-card${t.hot ? ' proc-card--hot' : ''}`} data-reveal key={t.tag} style={{ ['--d' as string]: `${i * 0.08}s` }}>
-            <span className="proc-card__tag">{t.tag}</span>
-            <h3>{t.h}</h3>
-            <div className="proc-card__price">{t.price}</div>
-            <div className="proc-card__unit">{t.unit}</div>
-            <ul>
-              {t.rows.map(([k, v]) => (
-                <li key={k}>
-                  <span>{k}</span>
-                  <span>{v}</span>
-                </li>
-              ))}
-            </ul>
-            <Link className={`btn proc-card__cta${t.hot ? ' btn--red' : ''}`} to={t.to}>
-              {t.cta}
-            </Link>
-          </article>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-const BENCH = [
-  ['TEST-01', 'REGRESSION', 'CONFLICT AND HUMAN SEPARATION CHECKS — SYNTHETIC FIXTURES'],
-  ['TEST-02', 'REGRESSION', 'NEGATED FAULTS AND HEALTHY LOGS — DETERMINISTIC CHECKS'],
-  ['TEST-03', 'DOCUMENT QA', 'PAGE CITATIONS AND MISSING-EVIDENCE FALLBACK — BOUNDED PDF RETRIEVAL'],
-  ['TEST-04', 'LIMITATION', 'INDUSTRIAL ACCURACY AND CROSS-SECTOR GENERALIZATION ARE NOT ESTABLISHED'],
-  ['TEST-05', 'COMPLIANCE', 'RULE AND PERIOD MATCHING — DECISION SUPPORT REQUIRES HUMAN REVIEW'],
-  ['TEST-06', '24 NOV 2026', 'SEALED HOLDOUT RUN: 2 OF 9 CASES PASSED, 0 CRITICAL ERRORS, 7 FALSE ABSTENTIONS'],
-]
-
-function Dispatches() {
-  return (
-    <section className="section" id="transmissions">
-      <header className="sec-head">
-        <span className="sec-head__tag" data-reveal>
-          [ SEC.07 ]
-        </span>
-        <h2 data-reveal style={{ ['--d' as string]: '0.06s' }}>
-          BENCHMARK
-          <br />
-          DISPATCHES
-        </h2>
-        <p data-reveal style={{ ['--d' as string]: '0.12s' }}>
-          CHECK TYPES IN THE OFFLINE SUITE, AND THE LATEST SEALED RUN. DATED RESULTS ARE IN DOCS/AUDIT.MD.
-        </p>
-      </header>
-      <ol className="news">
-        {BENCH.map(([idx, date, head], i) => (
-          <li className="news-row" data-reveal key={idx} style={{ ['--d' as string]: `${i * 0.05}s` }}>
-            <span className="news-row__idx">{idx}</span>
-            <time className="news-row__date" dateTime={date}>
-              {date}
-            </time>
-            <span className="news-row__head">{head}</span>
-            <span className="news-row__arrow" aria-hidden>
-              &gt;&gt;&gt;
-            </span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
 function Manifesto() {
   return (
     <section className="manifesto" id="manifesto">
@@ -596,8 +457,8 @@ function Operate() {
           <em>BRAIN</em>
         </h2>
         <p data-reveal style={{ ['--d' as string]: '0.12s' }}>
-          LOCAL DEMONSTRATOR WITH HOSTED FREE-TIER MODELS. ON 24 NOV 2026 IT PASSED 2 OF 9 SEALED CASES WITH 0 CRITICAL ERRORS.
-          RCA GIVES HYPOTHESES; COMPLIANCE CHECKS RECORDED OBLIGATIONS AND CERTIFIES NOTHING.
+          UPLOAD A MANUAL, CONNECT YOUR RECORDS AND START ASKING.
+          RCA GIVES HYPOTHESES TO INVESTIGATE; COMPLIANCE CHECKS RECORDED OBLIGATIONS AND CERTIFIES NOTHING.
         </p>
         <div data-reveal style={{ ['--d' as string]: '0.18s' }}>
           <Link className="btn btn--red" to="/ask">
@@ -614,7 +475,6 @@ function Operate() {
 }
 
 function Footer() {
-  const navigate = useNavigate()
   return (
     <footer>
       <div className="foot-grid gridlines">
@@ -629,10 +489,7 @@ function Footer() {
               <span className="brand__sub">SOURCE EVIDENCE + HUMAN REVIEW</span>
             </span>
           </span>
-          <p>
-            ATLAS ANSWERS FROM UPLOADED OR SYNCED RECORDS ONLY. IT HAS NO WEB SEARCH.
-            HANDWRITING READING IS UNVALIDATED.
-          </p>
+          <p>ATLAS ANSWERS FROM YOUR UPLOADED DOCUMENTS AND SYNCED RECORDS. IT DOES NOT SEARCH THE WEB.</p>
           <div className="barcode" aria-hidden />
         </div>
         <div className="foot-col">
@@ -668,37 +525,6 @@ function Footer() {
               <Link to="/workflows/documents">DOCUMENT INGEST</Link>
             </li>
           </ul>
-        </div>
-        <div className="foot-col">
-          <h4>// REFERENCED STANDARDS (NO CONFORMANCE CLAIM)</h4>
-          <ul>
-            <li>
-              <a href="#manifesto">ISO 14224 (RELIABILITY)</a>
-            </li>
-            <li>
-              <a href="#manifesto">ISO 55000 (ASSETS)</a>
-            </li>
-            <li>
-              <a href="#manifesto">IEEE 830 (SRS)</a>
-            </li>
-            <li>
-              <a href="#manifesto">GREEN SOFTWARE (IT)</a>
-            </li>
-          </ul>
-        </div>
-        <div className="foot-col">
-          <h4>// AUDIT BUS</h4>
-          <form
-            className="news-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              navigate('/ask?source=all')
-            }}
-          >
-            <input type="text" placeholder="QUERY ASSET / SERIAL..." aria-label="Query Asset" required />
-            <button type="submit">→</button>
-          </form>
-          <p className="news-note">OPENS ASK COPILOT OVER ALL SOURCES.</p>
         </div>
       </div>
       <div className="foot-bottom">
@@ -747,8 +573,6 @@ export function Landing() {
         <Systems />
         <Telemetry />
         <Connectors />
-        <Topology />
-        <Dispatches />
         <Manifesto />
         <Operate />
       </main>
