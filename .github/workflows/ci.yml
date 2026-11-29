@@ -47,20 +47,12 @@ jobs:
 
       # Slim set (no torch/Docling): enough for FastAPI, LangChain/LangGraph,
       # asyncpg, pydantic — everything the test suite imports.
-      - run: pip install -r requirements-slim.txt pytest
+      # docling-core (pure Python, pinned as in requirements.txt) lets parser tests build Docling documents.
+      - run: pip install -r requirements-slim.txt pytest docling-core==2.87.1
 
-      - name: Apply database schema
-        run: |
-          python - <<'PY'
-          import asyncio, os
-          from pathlib import Path
-          import asyncpg
-          async def main():
-              conn = await asyncpg.connect(os.environ['DATABASE_URL'])
-              await conn.execute(Path('app/db/schema.sql').read_text())
-              await conn.close()
-          asyncio.run(main())
-          PY
+      # schema.sql alone lacks the LangGraph checkpoint tables that durable chat, RCA and compliance runs need.
+      - name: Apply database schema and checkpoint tables
+        run: python manage.py upgrade
 
       # Verbose names and a stack dump after 180 s identify a failing or hanging test in the log.
       - run: python -m pytest tests -v -rf -o faulthandler_timeout=180

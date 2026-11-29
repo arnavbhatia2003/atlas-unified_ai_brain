@@ -197,6 +197,7 @@ def test_restart_during_claim_checks_resumes_without_a_second_draft(fake_models,
             turns = await pool.fetch("select role from conversation_turns where conversation_id=$1::uuid order by id", run['conversation_id'])
             assert [t['role'] for t in turns] == ['user', 'assistant']
         finally:
+            await registry.close()  # Idempotent; after an early failure the owner connection would block close_pool.
             await db.close_pool()
     asyncio.run(scenario())
 
@@ -282,5 +283,6 @@ def test_rca_and_compliance_resume_after_a_restart(fake_models, monkeypatch, reg
             assert result['test_model'] is True and [e['step'] for e in events].count('start') == 1
             assert await pool.fetchval('select count(*) from workflow_runs where kind=$1 and result @> $2::jsonb', kind, json.dumps({'test_model': True})) >= 1
         finally:
+            await registry.close()
             await db.close_pool()
     asyncio.run(scenario())
