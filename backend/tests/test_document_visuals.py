@@ -249,9 +249,9 @@ def test_visual_prompts_correct_premises_state_directions_and_judge_facts_not_wo
     assert 'every position, value or item it assumes' in prompts['ClaimAnswer']
     assert '"adjacent" or "near" does not answer it' in prompts['ClaimAnswer']
     # Holdout development evidence (24 Nov): a false numeric premise was adopted and partial facts passed the checklist.
-    assert 'Compare every number the question states as a fact about the sources' in prompts['ClaimAnswer']
+    assert 'Compare every number the question attributes to the sources' in prompts['ClaimAnswer']
     assert "'or' alternative" in prompts['ClaimAnswer'] and "'or' alternative the evidence states" in prompts['AnswerCoverage']
-    assert 'premises lists each number the question states' in prompts['AnswerCoverage']
+    assert 'premises lists each number the question attributes to the sources' in prompts['AnswerCoverage']
     # Development evidence (25 Nov, part 4): the checklist accepted answers that omitted a source's missing example for
     # a named case and a carried-over value relation; the checklist reply was not retained, so the cause is unknown.
     assert "a source's silence on a named case" in prompts['AnswerCoverage'] and 'Two more kinds are parts' in prompts['AnswerCoverage']

@@ -147,7 +147,7 @@ def _abstention_issues(models, question="What is the serial number of the instal
 def test_abstention_passes_when_only_other_variants_are_recorded():
     # Completeness v2: LM35D and LM35CA records cannot demand a serial for an LM35A, nor contradict its premise.
     assert _abstention_issues(["LM35D", "LM35CA"]) == []
-    assert "Atlas completeness rubric v2." in rubrics.COMPLETENESS and chat.PROMPT_VERSIONS["completeness"].startswith("completeness.v2.")
+    assert "Atlas completeness rubric v3." in rubrics.COMPLETENESS and chat.PROMPT_VERSIONS["completeness"].startswith("completeness.v3.")
 
 
 def test_abstention_still_fails_when_a_record_carries_the_named_model():

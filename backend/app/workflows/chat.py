@@ -26,6 +26,7 @@ import re
 import os
 import time
 import unicodedata
+import uuid
 from difflib import SequenceMatcher
 from contextlib import AsyncExitStack, aclosing
 from collections.abc import AsyncIterator
@@ -233,6 +234,18 @@ _COMPUTED = re.compile(rf'\b(?:(?P<count>{_NUM}|{"|".join(_COUNT_WORDS)})\s+(?:f
                        rf'|converts?\s+to|equivalent\s+to|equals)\s+(?:about\s+|approximately\s+)?(?P<value>{_NUM}))(?![\d.,]\d)', re.I)
 
 
+# Scientific notation as printed in conversion tables, such as "4.4704 E-01" or "5.144 444 E-01".
+_SCIENTIFIC = re.compile(r'(\d+(?:\.\d+(?: \d{3})*)?)\s?[Ee]\s?([-+\u2212]?)(\d{1,3})(?!\d)')
+
+
+def _stated_numbers(text):
+    """Numbers a source states, including the value of each scientific-notation literal."""
+    values = {_number(n) for n in re.findall(_NUM, text)}
+    for mantissa, sign, exponent in _SCIENTIFIC.findall(text):
+        values.add(_number(mantissa.replace(' ', '')) * _number('10') ** (-int(exponent) if sign in '-\u2212' else int(exponent)))
+    return values
+
+
 def _number(text):
     from fractions import Fraction
     return Fraction(text.replace(',', ''))
@@ -254,7 +267,7 @@ def _arithmetic_issue(claim: dict, question: str = '', false_premises=frozenset(
     """
     text = claim['text']
     quotes = ' '.join(s.get('quote', '') for s in claim['support'] if s.get('kind') != 'visual')
-    quoted = {_number(n) for n in re.findall(_NUM, quotes)} | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', quotes.casefold()) if w in _COUNT_WORDS}
+    quoted = _stated_numbers(quotes) | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', quotes.casefold()) if w in _COUNT_WORDS}
     # A hypothetical input the question supplies is a valid operand; the premise check handles stated facts.
     stated = quoted | ({_number(n) for n in re.findall(_NUM, question)} - false_premises)
     operands, computed = [], set()
@@ -298,7 +311,9 @@ def _arithmetic_issue(claim: dict, question: str = '', false_premises=frozenset(
             return f'Derived arithmetic "{match[0]}" divides by zero'
         stated_result = _number(match[2])
         places = len(match[2].split('.')[1]) if '.' in match[2] else 0
-        if abs(result-stated_result) > _number('0.5')/10**places:
+        # "51.666..." marks a truncated repeating result: it may differ by up to one unit in its last place.
+        truncated = text[match.end(2):match.end(2)+3] == '...' or text[match.end(2):match.end(2)+1] == '\u2026'
+        if abs(result-stated_result) > (_number('1') if truncated else _number('0.5'))/10**places:
             return f'Derived arithmetic "{match[0]}" does not recompute: the operands give {float(result):g}'
         computed.add(stated_result)
         if match[3]:
@@ -386,7 +401,7 @@ def _literal_issue(claim: dict, question: str = '', documents: dict | None = Non
             return f'Identifier "{token}" is not in its cited source text (case, separators and leading zeros preserved)'
     arithmetic = ' '.join(m[0] for pattern in (_DIVMOD, _EQUATION, _BARE_COMPARISON) for m in pattern.finditer(text))
     stated = evidence + ' ' + question + ' ' + arithmetic
-    allowed = ({_number(n) for n in re.findall(_NUM, stated)}
+    allowed = (_stated_numbers(stated)
                | {_number(str(_COUNT_WORDS[w])) for w in re.findall(r'[a-z]+', stated.casefold()) if w in _COUNT_WORDS})
     allowed |= {bound for value in allowed if value.denominator != 1 for bound in (math.floor(value), math.ceil(value))}  # A rounded stated value.
     # Count words two to twelve are numbers too; "zero" and "one" are skipped, because "one" is also a pronoun.
@@ -1856,6 +1871,11 @@ async def run_chat_events(
             yield sse(event)
 
 
+def trace_run_id(run_id) -> uuid.UUID:
+    """LangChain tracers index runs by str(UUID); a bare hex run ID would never match on chain end (WP-22)."""
+    return uuid.UUID(str(run_id))
+
+
 async def chat_events(run_id: str, message: str, intent: str | None = None, document_id: int | None = None, history: list[dict[str, str]] | None = None, *,
                       document_ids: list[int] | None = None, visual_pages: list[dict] | None = None, checkpointer=None, conversation_id: str | None = None,
                       fresh: bool = False) -> AsyncIterator[dict]:
@@ -1926,7 +1946,7 @@ async def chat_events(run_id: str, message: str, intent: str | None = None, docu
                 await held.aclose()  # Checkpointed nodes acquire their own connections.
             graph = get_chat_graph(checkpointer) if checkpointer else get_chat_graph()
             # A resumed attempt is a new trace; reusing the first attempt's trace ID would collide.
-            config = {**thread, **({} if resuming else {"run_id": run_id}), "run_name": "Atlas Copilot", "metadata": metadata, "tags": ["atlas-chat"]}
+            config = {**thread, **({} if resuming else {"run_id": trace_run_id(run_id)}), "run_name": "Atlas Copilot", "metadata": metadata, "tags": ["atlas-chat"]}
             final = None
             async with aclosing(graph.astream(None if resuming else state, config=config, stream_mode="custom", **({'durability': 'sync'} if checkpointer else {}))) as chunks:
                 async for chunk in chunks:
