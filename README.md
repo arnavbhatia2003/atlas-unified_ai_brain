@@ -1,37 +1,35 @@
-<div align="center">
-<img src="docs/images/atlas-logo.png" alt="Atlas" height="90" />
-
 # Atlas — Unified Asset Intelligence
 
-An AI copilot for industrial asset management. Ask questions of your manuals and asset records, get cited answers, and trace failures through a knowledge graph.
+An AI copilot for industrial asset management. Ask questions of your manuals and asset records, get cited answers, and trace failures through a knowledge graph. Runs locally.
 
-[Live demo](https://atlas-panda-psi.vercel.app/)
-</div>
-
-![Ask Copilot](docs/images/screen-ask-copilot.png)
+![Atlas landing page](docs/images/screen-landing.png)
 
 ## What it does
 
 - **Ask Copilot** — chat with your documents and records. Answers follow the conversation, cite the exact page, render tables and diagrams, and can show the model's thinking. Attach PDFs or images straight into the chat.
-- **Document ingestion** — PDFs, scans and images are read in the background (native text, hosted page reader for scans and tables) and kept with their original pages.
-- **Connectors** — import equipment lists, work orders and incidents from JSON, CSV, Excel or an API. Fields are mapped for you to confirm.
+- **Documents** — PDFs, scans and images are read in the background and kept with their original pages.
+- **Connectors** — import equipment lists, work orders and incidents from JSON, CSV, Excel or an API.
 - **Knowledge graph** — records describing the same asset are linked; uncertain matches go to a review queue.
-- **RCA** — root-cause hypotheses for a failed asset, built from incidents, dependencies and manuals.
-- **Compliance** — inspection status worked out from recorded intervals, as of any date.
+- **RCA** — root-cause hypotheses for a failed asset, from its incidents, dependencies and manuals.
+- **Compliance** — inspection status from recorded intervals, as of any date.
 
-| Knowledge graph | Root-cause analysis |
+![Ask Copilot](docs/images/screen-ask-copilot.png)
+
+| Documents | Root-cause analysis |
 |---|---|
-| ![Graph](docs/images/screen-graph-sphere.png) | ![RCA](docs/images/screen-rca.png) |
+| ![Documents](docs/images/screen-documents.png) | ![RCA](docs/images/screen-rca.png) |
 | **Compliance** | **Connectors** |
 | ![Compliance](docs/images/screen-compliance.png) | ![Connectors](docs/images/screen-connectors.png) |
 
+![How the knowledge graph connects](docs/images/screen-landing-graph.png)
+
 ## Stack
 
-FastAPI · LangGraph (durable runs, Postgres checkpoints) · PostgreSQL + pgvector · React 19 + Vite + Tailwind · NVIDIA NIM and Google Gemini (free tiers, with retries and fallback) · LangSmith tracing.
+FastAPI · LangGraph (durable runs, Postgres checkpoints) · PostgreSQL + pgvector · React 19 + Vite + Tailwind · NVIDIA NIM and Google Gemini free tiers, with retries and fallback · LangSmith tracing.
 
 ## Run locally
 
-Prerequisites: Python 3.13, Node.js 22, Docker. Copy `backend/.env.example` to `backend/.env` and add your NVIDIA and Gemini keys.
+Prerequisites: Python 3.13, Node.js 22 and Docker (for PostgreSQL with pgvector). Copy `backend/.env.example` to `backend/.env` and add your NVIDIA and Gemini keys.
 
 ```powershell
 py -3.13 -m venv backend/.venv
@@ -46,7 +44,7 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open http://localhost:5173. Database setup, deployment and configuration are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Open http://localhost:5173. Database setup and configuration are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Docs
 
