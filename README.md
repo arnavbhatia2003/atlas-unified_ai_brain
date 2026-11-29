@@ -29,14 +29,26 @@ FastAPI · LangGraph (durable runs, Postgres checkpoints) · PostgreSQL + pgvect
 
 ## Run locally
 
-Prerequisites: Python 3.13, Node.js 22 and Docker (for PostgreSQL with pgvector). Copy `backend/.env.example` to `backend/.env` and add your NVIDIA and Gemini keys.
+Prerequisites: Python 3.13, Node.js 22 and Docker Desktop.
+
+1. Copy `backend/.env.example` to `backend/.env` and set `NVIDIA_API_KEY` and `GEMINI_API_KEY`. The database settings already match step 2. Copy `frontend/.env.example` to `frontend/.env`.
+2. Start PostgreSQL with pgvector (port 5434; the schema is applied on first start):
+
+```powershell
+docker compose --env-file backend/.env -f deploy/compose.local.yml up -d --wait
+```
+
+3. Install and start the backend:
 
 ```powershell
 py -3.13 -m venv backend/.venv
 backend/.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
+backend/.venv/Scripts/python.exe backend/manage.py upgrade
 backend/.venv/Scripts/python.exe backend/manage.py check
 backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001 --workers 1
 ```
+
+4. In a second terminal, start the frontend:
 
 ```powershell
 cd frontend
@@ -44,7 +56,7 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open http://localhost:5173. Database setup and configuration are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`, or the browser blocks API calls). More options are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Docs
 
