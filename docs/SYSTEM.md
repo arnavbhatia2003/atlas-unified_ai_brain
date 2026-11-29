@@ -227,6 +227,12 @@ Compliance obligations (WP-20). A rule record that resolves to an asset becomes 
 
 ## Retrieval and answer checks
 
+**Conversational answers (user decision, 29 November 2026).** `CHAT_ANSWER_MODE=conversational` is the default. Chat sends the stored conversation (last 6 turns), the retrieved passages and record fields as numbered sources, and any page images to the answer chain in one call. The model streams a Markdown reply that cites sources as [n], and the UI renders it as it arrives.
+- Server checks: a citation number outside the source list is removed, and a reply or thinking text that repeats eight consecutive words of a system prompt is replaced (`workflows/conversation.py`). There is no per-claim model check in this mode.
+- Greetings and questions about using Atlas route to `help` and answer from `workflows/atlas_help.md`, a user guide without internal design.
+- User settings, validated by the API: temperature 0 to 1, maximum length 256 to 4,096 tokens, detail (brief, balanced or detailed) and thinking. Thinking sends `enable_thinking` to NVIDIA members only and adds 4,096 output tokens. Models, chains, retrieval k, reranking and budgets stay server settings.
+- `CHAT_ANSWER_MODE=verified` keeps the claim-JSON draft, literal quote copy and isolated claim checks described below. The offline suite runs in verified mode; `tests/test_conversation.py` covers the default.
+
 Short selected documents use complete text up to a 60,000-character limit.
 Long documents use keyword and optional vector retrieval, with optional reranking.
 Passage construction groups headings and following text within a physical page, then uses character windows with overlap. Windows do not overlap across pages. When a hybrid-search passage starts mid-sentence at a page boundary (after header-only lines), retrieval adds the stored previous chunk; when it ends mid-sentence there, it adds the next chunk. Missing beginnings come first. At most k//4 neighbours (3 of 12) are added and no ranked passage is displaced, because displacement lost gold pages in the development replay. Neighbours keep their own citations and spans. Table rows retain labels and cells. Tables of at most 6,000 characters also have a complete-table passage alongside individual rows. Repeated or blank headers do not discard values.

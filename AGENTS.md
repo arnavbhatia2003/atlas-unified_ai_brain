@@ -11,6 +11,11 @@ Use docs/AUDIT.md for open risks. Older reports are historical evidence.
 - Do not add an AI co-author. Do not rewrite earlier commits or include unrelated edits.
 - Docling must run in the student Codespace only. The local environment and example set DOCLING_ENABLED=false. Native local text extraction is allowed; the remote batch worker is not yet an upload integration.
 - Hosted AI is allowed. Answers must use uploaded or synced records. Chat has no web search.
+- 29 November 2026 user decisions:
+  - Chat is conversational by default: one streamed, cited Markdown reply with conversation memory (SYSTEM.md, Conversational answers). The claim pipeline stays behind CHAT_ANSWER_MODE=verified.
+  - Chat also answers how-to questions about Atlas from backend/app/workflows/atlas_help.md, and shows model thinking only when the user turns it on.
+  - Normal users never see model names, attempts or provider errors; those stay in LangSmith and the logs.
+  - Agents run no holdouts or live evaluations. The user tests by hand.
 - LangSmith tracing was enabled for local model inspection at the user's request on 28 October 2026. Keep credentials in backend/.env; routine tests still disable tracing.
 - The main acceptance test uses manuals selected by the teacher after implementation.
 - Do not hardcode manual answers, filenames, test case IDs or preferred demonstrations into application logic.

@@ -61,13 +61,13 @@ def test_one_versioned_rubric_per_stage_without_demo_wording():
     from app.workflows import compliance, extract_ops, rca, rubrics
     from app.services import doc_extract
     import inspect
-    assert set(chat.PROMPT_VERSIONS) == {'topic', 'draft', 'claim_check', 'completeness', 'overview', 'rca', 'compliance'}
+    assert set(chat.PROMPT_VERSIONS) == {'conversation', 'topic', 'draft', 'claim_check', 'completeness', 'overview', 'rca', 'compliance'}
     assert all(version.startswith(f'{stage}.v') for stage, version in chat.PROMPT_VERSIONS.items())
     assert rca._SYSTEM == rubrics.RCA and compliance._SYSTEM == rubrics.COMPLIANCE
     texts = [text for _, text in rubrics.RUBRICS.values()] + [rubrics.ASK_SCOPE, rubrics.SELECTED_SCOPE, rubrics.ASSET_SCOPE,
              chat._OFF_TOPIC_MSG, chat._INJECTION_MSG, inspect.getsource(extract_ops), inspect.getsource(doc_extract)]
     assert not any('knowledge base' in text or 'detailed thinking' in text or 'WO-1001' in text for text in texts)
-    assert 'uploaded documents and records' in chat._OFF_TOPIC_MSG and 'uploaded documents and records' in chat._INJECTION_MSG
+    assert all('documents' in text and 'records' in text for text in (chat._OFF_TOPIC_MSG, chat._INJECTION_MSG, chat._DISCLOSURE_MSG))
 
 
 @pytest.mark.parametrize('data', [

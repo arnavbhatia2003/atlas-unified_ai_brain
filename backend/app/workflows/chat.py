@@ -1677,7 +1677,7 @@ def build_chat_graph(checkpointer=None) -> Any:
 
         emit("answer", "Writing the answer")
         numbered, thinking = [], ''
-        if get_settings().chat_answer_mode == 'conversational':
+        if getattr(get_settings(), 'chat_answer_mode', 'verified') == 'conversational':  # Test doubles predate the setting.
             numbered = _numbered_sources(records, facts_d, visuals)
             try:
                 reply = await conversation.converse(message, state.get('history', []), [(s['label'], s['text']) for s in numbered],
@@ -1988,7 +1988,7 @@ async def chat_events(run_id: str, message: str, intent: str | None = None, docu
             # D-08: one key per question, scope, pages, server history, corpus revision, prompts, chains and settings.
             answer_key = revision and cache.key(normalize_input(message), intent, selected, visual_pages, state['history'], revision,
                 PROMPT_VERSIONS, _CHAT_SOURCE, answer_settings(), review_chain, settings.chat_visual_models, settings.embeddings_enabled,
-                settings.embedding_model, settings.rerank_model, settings.chunking_version, settings.chat_answer_mode, state['prefs'])
+                settings.embedding_model, settings.rerank_model, settings.chunking_version, getattr(settings, 'chat_answer_mode', 'verified'), state['prefs'])
             if answer_key and not resuming and (hit := await cache.get('answer', answer_key)) is not None:
                 reused = {**hit['result'], 'run_id': str(run_id), 'reused': {'run_id': hit['run_id'], 'at': hit['at']},
                           'tracing_enabled': tracing, 'trace_project': project,
