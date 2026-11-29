@@ -170,6 +170,31 @@ async def delete_connector(connector_id: int) -> AsyncIterator[dict[str, Any]]:
         yield ev
 
 
+async def delete_document(document_id: int) -> AsyncIterator[dict[str, Any]]:
+    """Hard-delete one uploaded document: bytes, passages, extracted records; then re-resolve."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            row = await conn.fetchrow("select system,sha256 from document_parses where id=$1", document_id)
+            if row is None:
+                yield {"step": "error", "message": "Document not found"}
+                return
+            system, sha = row["system"], row["sha256"]
+            # Extracted record ids embed '#<sha256[:16]>#', so only this version's records go.
+            await conn.execute("delete from source_records where system=$1 and position($2 in record_id) > 0",
+                               system, f"#{sha[:16]}#")
+            await conn.execute("delete from doc_extractions where sha256=$1", sha)
+            await conn.execute("delete from document_parses where id=$1", document_id)  # cascades bytes, passages
+            if not await conn.fetchval("select exists(select 1 from document_parses where system=$1)", system):
+                await conn.execute("delete from source_records where system=$1", system)
+                await conn.execute("delete from connectors where name=$1 and kind='document'", system)
+    yield {"step": "start", "message": "Removed the document; re-resolving remaining sources"}
+    async for ev in pipeline.ingest_records({}):
+        if ev.get("step") == "start":
+            continue
+        yield ev
+
+
 async def _fetch(name: str, endpoint: str) -> Any:
     """Fetch with a timeout and backoff; a source that stays down makes the run wait."""
     from .document_jobs import RunWaiting

@@ -8,6 +8,7 @@ import {
   Play,
   RefreshCw,
   Square,
+  Trash2,
   Upload,
 } from 'lucide-react'
 
@@ -157,6 +158,10 @@ export function Documents() {
   const startAssetExtraction = (id: number) => act(async () => started(await api.extractAssets(id)), 'Could not start asset extraction')
   const retry = (id: string) => act(async () => started(await api.retryRun(id)), 'Could not retry the saved inputs')
   const control = (id: string, action: 'cancel' | 'pause' | 'resume') => act(() => api.runControl(id, action), `Could not ${action} the run`)
+  const remove = (id: number, filename: string) => {
+    if (!window.confirm(`Delete ${filename}? Its file, passages and extracted records are removed permanently.`)) return
+    act(async () => { await api.deleteDocument(id); refreshDocs() }, 'Could not delete the document')
+  }
 
   return (
     <>
@@ -353,6 +358,7 @@ export function Documents() {
                 <Button variant="outline" size="sm" onClick={() => reprocess(d.id)}>Reprocess</Button>
                 <Button variant="outline" size="sm" disabled={d.status !== 'processed'} onClick={() => startAssetExtraction(d.id)}>Extract assets</Button>
                 <Badge variant={statusTone(d.status)}>{d.status === 'processed' ? 'ready' : d.status}</Badge>
+                <Button variant="ghost" size="icon" aria-label={`Delete ${d.filename}`} onClick={() => remove(d.id, d.filename)}><Trash2 /></Button>
               </div>
             ))}
           </div>

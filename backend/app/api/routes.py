@@ -1032,3 +1032,14 @@ async def remove_connector(connector_id: int) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from None
     return {"ok": True}
+
+
+@router.delete("/documents/{document_id}")
+async def remove_document(document_id: int) -> dict[str, Any]:
+    """Hard-delete an uploaded document and its extracted records, then republish the graph."""
+    async for event in connectors.delete_document(document_id):
+        if event.get("step") == "error":
+            if event.get("message") == "Document not found":
+                raise HTTPException(404, "Document not found")
+            raise HTTPException(503, "The document was removed but the graph was not republished. Sync a connector to retry.")
+    return {"ok": True}

@@ -1,10 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Check,
   Database,
   FileJson,
-  FileText,
   Globe,
   Loader2,
   Plus,
@@ -26,7 +24,8 @@ import { cn } from '@/lib/utils'
 import type { Connector, WorkflowEvent } from '@/lib/types'
 
 export function Connectors() {
-  const { data, loading, error, reload } = useAsync<Connector[]>((s) => api.connectors(s))
+  const { data: all, loading, error, reload } = useAsync<Connector[]>((s) => api.connectors(s))
+  const data = all?.filter((c) => c.kind !== 'document')
   const [addOpen, setAddOpen] = useState(false)
   const [syncId, setSyncId] = useState<number | null>(null)
   const [syncLines, setSyncLines] = useState<string[]>([])
@@ -75,7 +74,7 @@ export function Connectors() {
       <PageHeader
         eyebrow="Incremental · accumulative"
         title="Connectors"
-        description="Import JSON, CSV or XLSX records, or sync a public JSON API. Changes retain prior record values. Upload manuals in Documents."
+        description="Paste or import JSON records, or sync a JSON API endpoint. Changes keep prior record values. Manage PDFs in Documents."
         action={
           <Button onClick={() => setAddOpen(true)}>
             <Plus />
@@ -162,8 +161,7 @@ function ConnectorCard({
   onSync: () => void
   onDelete: () => void
 }) {
-  const isPdf = c.kind === 'document'
-  const Icon = isPdf ? FileText : c.kind === 'api' ? Globe : FileJson
+  const Icon = c.kind === 'api' ? Globe : FileJson
   return (
     <Card className="gap-0 py-5">
       <div className="flex flex-col gap-4 px-6 sm:flex-row sm:items-start sm:justify-between">
@@ -175,25 +173,25 @@ function ConnectorCard({
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold">{c.name}</h2>
               <Badge variant={c.kind === 'api' ? 'linked' : 'neutral'}>
-                {isPdf ? 'PDF' : c.kind === 'api' ? 'API' : 'JSON'}
+                {c.kind === 'api' ? 'API' : 'JSON'}
               </Badge>
             </div>
             {c.description && (
               <p className="mt-0.5 text-sm text-muted-foreground">{c.description}</p>
             )}
             <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-              {isPdf ? `${c.documents.length} stored PDF version(s)` : c.endpoint ?? 'inline JSON payload'}
+              {c.endpoint ?? 'inline JSON payload'}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <StatusDot tone={(isPdf ? c.documents.some(d => d.passages > 0) : c.records > 0) ? 'verified' : 'primary'} />
-                {isPdf ? `${c.documents.reduce((n,d) => n+d.passages,0)} searchable passages · ${c.records} asset mentions` : `${c.records} records`}
+                <StatusDot tone={c.records > 0 ? 'verified' : 'primary'} />
+                {c.records} records
               </span>
-              {!isPdf && <span>
+              <span>
                 {c.last_synced_at
                   ? `Last synced ${new Date(c.last_synced_at).toLocaleString()}`
                   : 'Never synced'}
-              </span>}
+              </span>
               {c.last_result && (c.last_result.new ?? 0) > 0 && (
                 <span>+{c.last_result.new} new last sync</span>
               )}
@@ -201,20 +199,14 @@ function ConnectorCard({
               {!!c.last_result?.absent && <span>{c.last_result.absent} absent from the source (kept)</span>}
               {!!c.last_result?.rejected && <span className="text-critical">{c.last_result.rejected} rows rejected</span>}
               {c.last_result?.schema_changes && Object.keys(c.last_result.schema_changes).length > 0 && <span>Source fields changed; see Review</span>}
-              {!isPdf && !syncing && (c.status === 'syncing' || c.status === 'waiting') && (
+              {!syncing && (c.status === 'syncing' || c.status === 'waiting') && (
                 <span>{c.status === 'waiting' ? 'Sync waiting for the source; it retries automatically' : 'Sync running in the background'}</span>
               )}
             </div>
-            {isPdf && c.documents.map(d => <div key={d.id} className="mt-2 text-xs text-muted-foreground">
-              <Link className="underline" to={`/ask?document=${d.id}`}>{d.filename}</Link> · {d.page_count} pages · {d.status}
-              <p>{d.extraction?.status === 'not_requested' ? 'Asset extraction not requested — PDF questions are available.' : d.extraction ? `Asset extraction: ${d.extraction.status}${d.extraction.read_passages !== undefined ? ` · ${d.extraction.read_passages}/${d.extraction.eligible_passages} eligible passages read` : d.extraction.sampled_passages !== undefined ? ` · ${d.extraction.sampled_passages}/${d.extraction.eligible_passages} eligible passages sampled` : ''}` : 'Asset extraction coverage unknown for this earlier upload.'}</p>
-              {d.error && <p className="text-critical">{d.error}</p>}
-            </div>)}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {isPdf ? <Button variant="outline" size="sm" asChild><Link to="/workflows/documents">Manage PDFs</Link></Button> : <>
-          <Button variant="outline" size="sm" onClick={onSync} disabled={syncing || disabled}>
+                    <Button variant="outline" size="sm" onClick={onSync} disabled={syncing || disabled}>
             {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
             {syncing ? 'Syncing…' : 'Sync'}
           </Button>
@@ -227,7 +219,6 @@ function ConnectorCard({
           >
             {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
           </Button>
-          </>}
         </div>
       </div>
 
@@ -321,7 +312,7 @@ function AddConnectorModal({
       open={open}
       onClose={onClose}
       title="Add connector"
-      description="Name a source, then enter an API URL, paste JSON or import a file. Review records before you save and sync."
+      description="Name a source, then enter an API URL or paste or import JSON. Review records before you save and sync."
     >
       <div className="space-y-4">
         <label className="block text-sm">
@@ -353,7 +344,7 @@ function AddConnectorModal({
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {k === 'manual' ? 'Records / file' : 'API endpoint'}
+              {k === 'manual' ? 'JSON' : 'API endpoint'}
             </button>
           ))}
         </div>
@@ -375,8 +366,8 @@ function AddConnectorModal({
             <span className="mb-1.5 block font-medium">Records (JSON)</span>
             <Input
               type="file"
-              aria-label="Import JSON, CSV or XLSX records"
-              accept=".json,.csv,.xlsx"
+              aria-label="Import a JSON file"
+              accept=".json,application/json"
               disabled={importing || submitting}
               className="mb-2"
               onChange={async (event) => {
@@ -396,7 +387,7 @@ function AddConnectorModal({
               }}
             />
             <span className="mb-2 block text-xs text-muted-foreground">
-              {importing ? 'Reading file…' : 'Up to 5 MB / 10,000 rows. CSV/XLSX need column names and stable record_id values. XLSX: one sheet, no formulas. Store identifiers as text.'}
+              {importing ? 'Reading file…' : 'Up to 5 MB / 10,000 records. Each record needs a stable record_id.'}
             </span>
             <Textarea
               value={json}

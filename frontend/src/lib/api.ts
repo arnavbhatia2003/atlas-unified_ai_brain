@@ -76,6 +76,8 @@ export const api = {
   },
   deleteConnector: (id: number) =>
     sendJSON<{ ok: boolean }>('DELETE', `/api/connectors/${id}`),
+  deleteDocument: (id: number) =>
+    sendJSON<{ ok: boolean }>('DELETE', `/api/documents/${id}`),
   resolveReview: (id: number, action: 'merge' | 'separate' | 'dismiss') =>
     sendJSON<{ ok: boolean; status?: string }>(
       'POST',

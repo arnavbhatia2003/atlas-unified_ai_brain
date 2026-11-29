@@ -728,6 +728,38 @@ def test_connector_removal_cannot_report_success_after_publication_failure(monke
     assert error.value.status_code == 503
 
 
+def test_document_hard_delete_removes_only_that_version_then_its_source(monkeypatch):
+    from app import db
+    from app.services import connectors
+    async def republish(systems): yield {'step':'complete'}
+    monkeypatch.setattr(connectors.pipeline,'ingest_records',republish)
+    async def scenario():
+        pool=await db.init_pool();system=f'delete-{uuid4().hex[:8]}';a,b=uuid4().hex*2,uuid4().hex*2
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute("insert into connectors(name,kind) values($1,'document')",system)
+                ids=[await conn.fetchval("insert into document_parses(system,filename,sha256,parsed) values($1,'m.pdf',$2,'{}') returning id",system,s) for s in (a,b)]
+                await conn.execute("insert into document_chunks(document_id,chunk_index,text) values($1,0,'x')",ids[0])
+                await conn.executemany("insert into source_records(system,record_id,raw_json) values($1,$2,'{}')",[(system,f'{system}:m.pdf#{s[:16]}#p1#c0#0') for s in (a,b)])
+            assert [e['step'] async for e in connectors.delete_document(ids[0])][-1]=='complete'
+            async with pool.acquire() as conn:
+                assert await conn.fetchval("select count(*) from document_chunks where document_id=$1",ids[0])==0
+                assert [r['record_id'] for r in await conn.fetch("select record_id from source_records where system=$1",system)]==[f'{system}:m.pdf#{b[:16]}#p1#c0#0']
+                assert await conn.fetchval("select count(*) from connectors where name=$1",system)==1
+            [e async for e in connectors.delete_document(ids[1])]
+            async with pool.acquire() as conn:
+                assert await conn.fetchval("select count(*) from source_records where system=$1",system)==0
+                assert await conn.fetchval("select count(*) from connectors where name=$1",system)==0
+            assert [e['message'] async for e in connectors.delete_document(ids[1])]==['Document not found']
+        finally:
+            async with pool.acquire() as conn:
+                await conn.execute("delete from source_records where system=$1",system)
+                await conn.execute("delete from document_parses where system=$1",system)
+                await conn.execute("delete from connectors where name=$1",system)
+            await db.close_pool()
+    asyncio.run(scenario())
+
+
 def test_repeatedly_interrupted_job_is_terminal_instead_of_a_restart_loop():
     from app.services.document_jobs import RunRegistry, RUN_SQL
     async def scenario():
