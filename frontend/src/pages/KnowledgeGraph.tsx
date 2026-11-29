@@ -153,7 +153,7 @@ export function KnowledgeGraph() {
           {loading ? (
             <Skeleton className="m-4 h-[520px] rounded-xl" />
           ) : error ? (
-            <EmptyCanvas message="Couldn't load the graph. Is the backend running?" />
+            <EmptyCanvas message={/fetch|network/i.test(error) ? "Couldn't reach the backend. Is it running?" : `${error.replace(/Sync the sources or retry ingestion/, 'Open Connectors and sync, or re-run asset extraction,')}`} />
           ) : display && display.nodes.length > 0 ? (
             <GraphSphere
               ref={canvasRef}

@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     frontend_origin: str = Field(
         default="http://localhost:5173", alias="FRONTEND_ORIGIN"
     )
-    frontend_origins: str = Field(default="", alias="FRONTEND_ORIGINS")
+    # 127.0.0.1 and localhost are different browser origins; both open the local dev server.
+    frontend_origins: str = Field(default="http://127.0.0.1:5173", alias="FRONTEND_ORIGINS")
 
     @property
     def allowed_origins(self) -> list[str]:
