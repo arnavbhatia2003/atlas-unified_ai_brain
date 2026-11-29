@@ -24,7 +24,8 @@ def release_record(settings, out_dir=ROOT / 'evaluation-results' / 'releases'):
     git = lambda *args: subprocess.run(('git', *args), cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     sha = git('rev-parse', 'HEAD')
     rows = []
-    for line in (ROOT / 'docs/IMPLEMENTATION_PLAN.md').read_text(encoding='utf-8').split('## Work package status', 1)[-1].splitlines():
+    plan = ROOT / 'docs/IMPLEMENTATION_PLAN.md'  # A local working file; public clones do not have it.
+    for line in (plan.read_text(encoding='utf-8') if plan.exists() else '').split('## Work package status', 1)[-1].splitlines():
         cells = [c.strip() for c in line.strip().strip('|').split('|')]
         if len(cells) == 5 and cells[0].isdigit():
             rows.append(dict(zip(('wp', 'title', 'status', 'commits', 'evidence'), cells)))

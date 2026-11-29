@@ -1,5 +1,0 @@
-INFO:     Started server process [26944]
-INFO:     Waiting for application startup.
-WARNING:  Model preflight: nvidia/nemotron-3.5-rerank-8b (nvidia) for role rerank is not in the provider model list
-INFO:     Application startup complete.
-INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)

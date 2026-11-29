@@ -178,6 +178,6 @@ def test_release_record_names_the_revision_versions_chains_and_evidence(tmp_path
     assert record['model_chains']['answer'] and record['model_chains']['fast']
     assert record['chunking_version'] == get_settings().chunking_version and record['cache']['enabled'] is get_settings().cache_enabled
     wps = [row['wp'] for row in record['evaluation_evidence']]
-    assert '01' in wps and all(row['evidence'].startswith('evaluation-results/') for row in record['evaluation_evidence'])
+    assert ('01' in wps) == (manage.ROOT / 'docs/IMPLEMENTATION_PLAN.md').exists() and all(row['evidence'].startswith('evaluation-results/') for row in record['evaluation_evidence'])
     assert all(not limit.split(': ', 1)[1].startswith('Done') for limit in record['known_limits'])
     assert not any(key in json.dumps(record).lower() for key in ('api_key', 'nvapi-', 'aiza', 'password'))

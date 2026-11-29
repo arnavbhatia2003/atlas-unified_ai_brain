@@ -1,7 +1,0 @@
-{
- "reader": "native",
- "page": "lm35-p15",
- "status": 200,
- "seconds": 0,
- "text": "±2.0 \r\n±1.5 \r\n±1.0 \r\n±0.5 \r\n0.0\r\n0.5\r\n1.0\r\n1.5\r\n2.0\r\n±75 ±25 25 75 125 175\r\nTEMPERATURE ERROR (ÉC) \r\nTEMPERATURE (ÉC) C008 \r\nLM35 \r\nLM35A \r\nLM35 \r\nLM35A TYPICAL \r\nLM35\r\n+VS\r\n(4 V to 20 V)\r\nOUTPUT\r\n0 mV + 10.0 mV/°C\r\n15\r\nLM35\r\nwww.ti.com SNIS159H –AUGUST 1999–REVISED DECEMBER 2017\r\nProduct Folder Links: LM35\r\nCopyright © 1999–2017, Texas Instruments Incorporated Submit Documentation Feedback\r\n8.2 Typical Application\r\n8.2.1 Basic Centigrade Temperature Sensor\r\nFigure 14. Basic Centigrade Temperature Sensor (2 °C to 150 °C)\r\n8.2.1.1 Design Requirements\r\nTable 1. Design Parameters\r\nPARAMETER VALUE\r\nAccuracy at 25°C ±0.5°C\r\nAccuracy from –55 °C to 150°C ±1°C\r\nTemperature Slope 10 mV/°C\r\n8.2.1.2 Detailed Design Procedure\r\nBecause the LM35 device is a simple temperature sensor that provides an analog output, design requirements\r\nrelated to layout are more important than electrical requirements. For a detailed description, refer to the Layout.\r\n8.2.1.3 Application Curve\r\nFigure 15. Accuracy vs Temperature (Ensured)"
-}

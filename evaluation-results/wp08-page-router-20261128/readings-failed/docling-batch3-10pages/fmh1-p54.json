@@ -1,8 +1,0 @@
-{
- "reader": "docling",
- "page": "fmh1-p54",
- "utc": "2026-11-28T07:06:43+00:00",
- "status": "failed",
- "error": "ValueError: Remote parser reported memory_limit for page(s) [1, 2, 3, 4, 5, 6, 7, 8]",
- "seconds": 82.3
-}

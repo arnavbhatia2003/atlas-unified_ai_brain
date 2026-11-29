@@ -1,5 +1,0 @@
-coop-sample-forms-1980 done 2.2 s {'nvidia': 8, 'gemini-3.5-flash-lite': 3, 'gemini-4-hydrogen': 7}
-ws-form-b91 done 17.2 s {'nvidia': 5, 'gemini-3.5-flash-lite': 0, 'gemini-4-hydrogen': 0}
-nwsm-10-1315 done 134.1 s {'nvidia': 38, 'gemini-3.5-flash-lite': 0, 'gemini-4-hydrogen': 0}
-fmh1-1995 done 386.3 s {'nvidia': 101, 'gemini-3.5-flash-lite': 0, 'gemini-4-hydrogen': 0}
-{"used": {"nvidia": 152, "gemini-3.5-flash-lite": 3, "gemini-4-hydrogen": 7}, "stop_reason": null}

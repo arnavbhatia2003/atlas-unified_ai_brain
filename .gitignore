@@ -65,3 +65,22 @@ Thumbs.db
 .firecrawl/
 .logs/
 evaluation-results/
+
+# Local AI-agent notes, plans and generated evaluation outputs (kept on disk, not published)
+.agents/
+.codex/
+.kiro/
+.claude/
+AGENTS.md
+CLAUDE.md
+TASKS.md
+docs/IMPLEMENTATION_PLAN.md
+evaluation-results/
+docs/atlas-*.json
+!docs/atlas-unseen-gold.json
+docs/atlas-audit-probes.py
+docs/atlas-assessment.html
+docs/images/*.json
+docs/images/*visual-check*
+docs/project-readiness.md
+docs/architecture/manus-brief-pdf.md

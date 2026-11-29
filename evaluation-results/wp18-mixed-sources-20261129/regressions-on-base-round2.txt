@@ -1,5 +1,0 @@
-﻿
-FAILED tests/test_mixed_sources.py::test_abstention_passes_when_only_other_variants_are_recorded
-1 failed, 8 passed in 3.15s
-
-

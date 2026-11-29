@@ -1,6 +1,0 @@
-interface:
-  display_name: "Atlas Project Tools"
-  short_description: "Context7, Ponytail and task-based plugin routing"
-  default_prompt: "Use $atlas-tools to choose and verify the development tools needed for this Atlas task."
-policy:
-  allow_implicit_invocation: true

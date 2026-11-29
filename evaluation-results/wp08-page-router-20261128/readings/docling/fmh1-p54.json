@@ -1,8 +1,0 @@
-{
- "reader": "docling",
- "page": "fmh1-p54",
- "utc": "2026-11-28T07:14:17+00:00",
- "status": "failed",
- "error": "ValueError: Remote parser reported validation_failed for page(s) [1]. Validation errors: Requested page previews are missing or duplicated",
- "seconds": 67.3
-}
