@@ -923,7 +923,7 @@ async def _with_continuations(conn: Any, rows: list, k: int) -> list:
 
 
 async def document_search(conn: Any, query: str, document_id: int | None = None, k: int = 12, *, document_ids: list[int] | None = None,
-                          overview: bool = False) -> list[RetrievedRecord]:
+                          overview: bool = False, diversify: bool = True) -> list[RetrievedRecord]:
     """Whole short documents, diverse overview passages, or hybrid passage search.
 
     overview: the topic check's whole-document overview label (WP-15), not a phrase match on the query.
@@ -933,7 +933,8 @@ async def document_search(conn: Any, query: str, document_id: int | None = None,
         raise ValueError('Invalid document scope')
     scope = document_ids if document_ids is not None else [document_id] if document_id else None
     document_id = scope[0] if scope and len(scope) == 1 else None
-    diversify = min(k, len(scope or [])) > 1
+    # diversify=False: relevance alone decides, so an unrelated selected document is not forced into the answer.
+    diversify = diversify and min(k, len(scope or [])) > 1
     patterns = _identifier_patterns(query)
     rows = []
     if document_id:

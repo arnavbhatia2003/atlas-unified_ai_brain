@@ -402,13 +402,22 @@ _RETRY_BACKOFF = (1.0, 3.0)
 _MAX_RETRY_AFTER = 30.0
 
 
-def transport_retry_delay(error: Exception, reason: str | None) -> float | None:
-    """Pause before one same-model retry after HTTP 503 or a timeout; None means no retry.
-
-    A Retry-After up to 30 s is honoured; a longer one moves to the next member instead.
-    HTTP 429 cools the provider, 404/410 retire the model and other 4xx are request errors: none is retried.
+# Same-model waits after HTTP 429 (29 Nov user decision): free tiers limit requests per minute, so a short wait
+# usually succeeds; only after these does the chain move on. They stay above chat_budget's 5 s doubling pause.
+_RATE_BACKOFF = (5.0, 10.0, 20.0)
+def transport_retry_delay(error: Exception, reason: str | None, attempt: int = 1) -> float | None:
+    """Pause before a same-model retry; None means no retry.
+    503 or timeout: one retry. 429: up to three, at about 5, 10 and 20 s. A Retry-After up to 30 s is honoured;
+    a longer one moves to the next member instead. 404/410 retire the model and other 4xx are request errors.
     """
-    if reason not in ('HTTP 503', 'timeout'):
+    if reason == 'HTTP 429' and attempt <= len(_RATE_BACKOFF):
+        after = getattr(error, 'atlas_retry_after', None)
+        if after is None:
+            after = retry_after_seconds(getattr(getattr(error, 'response', None), 'headers', None))
+        if after is not None:
+            return after if after <= _MAX_RETRY_AFTER else None
+        return _RATE_BACKOFF[attempt - 1] * random.uniform(1.05, 1.3)
+    if reason not in ('HTTP 503', 'timeout') or attempt > 1:
         return None
     after = getattr(error, 'atlas_retry_after', None)
     if after is None:
@@ -522,10 +531,10 @@ class ModelChain:
         return message
 
     @staticmethod
-    async def _retry_once(provider, model, error, reason, timeout):
-        """One delayed same-model retry, only if the pause plus a full attempt fits the operation deadline.
+    async def _retry_once(provider, model, error, reason, timeout, attempt=1):
+        """A delayed same-model retry, only if the pause plus a full attempt fits the operation deadline.
         The retry is admitted like any call, so it counts against the turn, minute and daily caps."""
-        delay = transport_retry_delay(error, reason)
+        delay = transport_retry_delay(error, reason, attempt)
         left = operation_seconds_left()
         if delay is None or left is not None and delay + timeout >= left:
             return False
@@ -542,7 +551,7 @@ class ModelChain:
         waits = waiting_enabled()
         for index, (provider, model) in enumerate(members):
             last = index == len(members) - 1
-            for attempt in (1, 2):
+            for attempt in range(1, 2 + len(_RATE_BACKOFF)):
                 token = _single_attempt.set(True)
                 try:
                     with fallback_pending(not last or waits):
@@ -557,7 +566,7 @@ class ModelChain:
                     reason = fallback_reason(error)
                     _retire_if_gone(provider, model, error)
                     error.atlas_transport_attempts = attempt
-                    if attempt == 1 and await self._retry_once(provider, model, error, reason, timeout):
+                    if await self._retry_once(provider, model, error, reason, timeout, attempt):
                         continue
                     if last or reason is None:
                         raise
@@ -573,7 +582,7 @@ class ModelChain:
         waits = waiting_enabled()
         for index, (provider, model) in enumerate(members):
             last = index == len(members) - 1
-            for attempt in (1, 2):
+            for attempt in range(1, 2 + len(_RATE_BACKOFF)):
                 async with aclosing(self._client(provider, model).astream(messages, **provider_kwargs(provider, kwargs))) as stream:
                     # Context variables are reset before each yield so they cannot leak into the consumer.
                     token = _single_attempt.set(True)
@@ -591,7 +600,7 @@ class ModelChain:
                         _retire_if_gone(provider, model, error)
                         error.atlas_transport_attempts = attempt
                         # Retry only before output starts; a partial stream is never repeated or mixed.
-                        if attempt == 1 and await self._retry_once(provider, model, error, reason, timeout):
+                        if await self._retry_once(provider, model, error, reason, timeout, attempt):
                             continue
                         if last or reason is None:
                             raise

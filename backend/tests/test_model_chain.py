@@ -79,13 +79,14 @@ def run_in_budget(coroutine_factory):
 
 @pytest.mark.parametrize('error,reason', [(Status(503), 'HTTP 503'), (Status(404), 'HTTP 404'), (Status(410), 'HTTP 410'), ('slow', 'timeout'),
                                           (ConnectionError('refused'), 'connection error'), (Status(429), 'HTTP 429')])
-def test_availability_failure_moves_to_the_next_model_once(members, error, reason):
+def test_availability_failure_moves_to_the_next_model_once(members, error, reason, monkeypatch):
+    monkeypatch.setattr(llm, '_RATE_BACKOFF', (0.01, 0.01, 0.01))
     calls = members(chain_config(), {'first': error, 'second': 'answer', 'third': 'unused'})
     result, events = run_in_budget(lambda: llm.ModelChain('answer', 0.0, llm._LIMITS, None).ainvoke([HumanMessage(content='q')]))
-    # Only HTTP 503 and timeouts get the one same-model transport retry before the fallback.
-    retried = reason in ('HTTP 503', 'timeout')
-    assert [model for model, _ in calls] == ['first', 'first', 'second'] if retried else ['first', 'second']
-    assert [e['reason'] for e in events if e['step'] == 'model_retry'] == ([reason] if retried else [])
+    # 503 and timeouts get one same-model retry; 429 gets three (29 Nov policy); then the fallback.
+    retries = 3 if reason == 'HTTP 429' else 1 if reason in ('HTTP 503', 'timeout') else 0
+    assert [model for model, _ in calls] == ['first'] * (retries + 1) + ['second']
+    assert [e['reason'] for e in events if e['step'] == 'model_retry'] == [reason] * retries
     assert result.content == 'answer' and result.response_metadata['atlas_model'] == 'second'
     assert result.response_metadata['atlas_provider'] == 'nvidia' and result.response_metadata['atlas_fallbacks'] == 1
     fallback = [e for e in events if e['step'] == 'model_fallback']
@@ -283,6 +284,7 @@ def scripted(model, provider, sent, error=None):
 
 
 def test_429_cools_the_provider_and_later_turns_use_the_next_provider(monkeypatch, ledger):
+    monkeypatch.setattr(llm, '_RATE_BACKOFF', (0.01, 0.01, 0.01))  # Shorter than the pause, so the retry is refused locally.
     open, close = ledger
     nvidia, google = 'chain-nvidia-'+uuid4().hex, 'chain-google-'+uuid4().hex
     config = chain_config(chat_model_chain=f'nvidia:{nvidia},google_genai:{google}')
@@ -536,11 +538,14 @@ def test_retry_without_retry_after_uses_a_short_jittered_backoff(members, monkey
     delays = {llm.transport_retry_delay(Status(503), 'HTTP 503') for _ in range(20)}
     assert all(1.0 <= d <= 3.0 for d in delays) and len(delays) > 1
     assert llm.transport_retry_delay(TimeoutError(), 'timeout') is not None
-    for reason in ('HTTP 429', 'HTTP 404', 'HTTP 410', 'connection error', None):
+    for reason in ('HTTP 404', 'HTTP 410', 'connection error', None):
         assert llm.transport_retry_delay(Status(503), reason) is None
+    assert llm.transport_retry_delay(Status(503), 'HTTP 503', 2) is None
+    waits = [llm.transport_retry_delay(Status(429), 'HTTP 429', n) for n in (1, 2, 3, 4)]
+    assert 5 < waits[0] < waits[1] < waits[2] <= 26 and waits[3] is None
 
 
-@pytest.mark.parametrize('error', [Status(429), Status(400), Status(401), Status(404), Status(410)])
+@pytest.mark.parametrize('error', [Status(400), Status(401), Status(404), Status(410)])
 def test_4xx_is_never_retried_on_the_same_model(members, error):
     calls = members(chain_config(), {'first': error, 'second': 'answer', 'third': 'unused'})
     try:

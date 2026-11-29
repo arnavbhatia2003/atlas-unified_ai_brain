@@ -369,8 +369,8 @@ function Systems() {
 function Telemetry() {
   return <section className="section" id="grid">
     <header className="sec-head"><span className="sec-head__tag">[ SEC.04 ]</span><h2>HOW IT<br />CONNECTS</h2><p>EVERY ASSET, MANUAL, WORK ORDER AND INCIDENT BECOMES ONE GRAPH. QUESTIONS FOLLOW ITS LINKS AND CITE WHAT THEY USED.</p></header>
-    <div className="term-wrap"><div className="term__bar"><b>ATLAS://GRAPH</b><i>ILLUSTRATIVE EXAMPLE</i></div>
-      <div className="term__body"><GraphSimulation /></div>
+    <div className="term-wrap" style={{ gridTemplateColumns: '1fr' }}><div className="term__bar"><b>ATLAS://GRAPH</b><i>ILLUSTRATIVE EXAMPLE</i></div>
+      <div className="term__body" style={{ height: 'auto', overflow: 'visible' }}><GraphSimulation /></div>
     </div>
   </section>
 }

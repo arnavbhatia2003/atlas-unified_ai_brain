@@ -212,9 +212,10 @@ async def keep_coverage_call(*models):
 
 
 # When a 429 row's cooldown ends. A structured Retry-After wins. An NVIDIA 429 without one pauses all NVIDIA models
-# for 5 minutes, doubling per consecutive NVIDIA 429 since the last NVIDIA success, up to 1 hour (29 November user
-# decision: NVIDIA's limit is per minute). A Google 429 without one pauses its model for the rolling 24 hours.
-NVIDIA_429_PAUSE_SECONDS, NVIDIA_429_MAX_PAUSE_SECONDS = 300, 3600
+# for 5 seconds, doubling per consecutive NVIDIA 429 since the last NVIDIA success, up to 60 seconds; a Google 429
+# without one pauses its model for 60 seconds (29 Nov user decision: free tiers limit requests per minute, and
+# llm.ModelChain retries the same model at about 5, 10 and 20 s before moving on).
+NVIDIA_429_PAUSE_SECONDS, NVIDIA_429_MAX_PAUSE_SECONDS = 5, 60
 _STREAK = ("(select count(*) from chat_model_attempts c429 where c429.provider='nvidia' and c429.provider_status=429"
            " and c429.id<=chat_model_attempts.id and c429.id>coalesce((select max(ok.id) from chat_model_attempts ok"
            " where ok.provider='nvidia' and ok.status='succeeded' and ok.id<chat_model_attempts.id),0))")
@@ -222,7 +223,7 @@ _COOL_END = ("(case when provider_retry_after is not null"
              " then coalesce(finished_at,started_at)+make_interval(secs=>provider_retry_after)"
              f" when provider='nvidia' then coalesce(finished_at,started_at)+make_interval(secs=>least({NVIDIA_429_MAX_PAUSE_SECONDS},"
              f" {NVIDIA_429_PAUSE_SECONDS}*power(2,least(16,{_STREAK}-1))))"
-             " else started_at+interval '24 hours' end)")
+             " else coalesce(finished_at,started_at)+interval '60 seconds' end)")
 _COOLING = f"provider_status=429 and {_COOL_END}>now()"
 _COUNTED = "(status!='cancelled' or actual_tokens is distinct from 0)"
 
@@ -293,7 +294,7 @@ async def _reserve_calls(requests, estimates=None, *, provider='google_genai', k
                 if daily is not None and (daily <= 0 or usage['daily']+len(own)+review_floor > daily):
                     reason = 'The local rolling 24-hour allowance cannot fit the required calls. No new request was sent. Provider/project usage elsewhere is not known.'
                 elif usage['cooling']:
-                    reason = 'This provider/model returned HTTP 429. Local admission is paused until its Retry-After; without one, NVIDIA pauses 5 minutes (doubling per consecutive 429, at most 1 hour) and a Google model 24 hours. Check the provider quota/cooldown. No new key was used.'
+                    reason = 'This provider/model returned HTTP 429. Local admission is paused until its Retry-After; without one, NVIDIA pauses 5 seconds (doubling per consecutive 429, at most 60 seconds) and a Google model 60 seconds. Check the provider quota/cooldown. No new key was used.'
                 elif provider=='google_genai' and any(p['estimated']>settings.gemini_max_estimated_tpm for p in own):
                     reason = 'A required call exceeds the local estimated token-per-minute allowance. Select fewer passages/pages; no request from this plan was sent.'
                     model_level = False

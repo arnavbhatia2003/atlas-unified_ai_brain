@@ -62,8 +62,7 @@ def guide_reply(monkeypatch):
 def test_capability_questions_never_search_pdf(document_id, guide_reply):
     state=asyncio.run(build_chat_graph().ainvoke({'conn':object(),'message':'what all permissions you have what i can do with this chatbot','document_id':document_id,'stages':[]}))
     assert state['stages']==['route','help'] and state['result']['answer_mode']=='conversation'
-    from app.workflows.conversation import HELP_SOURCES
-    assert guide_reply==[HELP_SOURCES] and state['result']['sources'][0]['label']==HELP_SOURCES[0][0]
+    assert guide_reply==[[]] and state['result']['sources']==[]  # The guide is in the system prompt, never a cited source.
 
 
 def test_recent_incidents_use_ledger_and_do_not_invent_pdf_recency():

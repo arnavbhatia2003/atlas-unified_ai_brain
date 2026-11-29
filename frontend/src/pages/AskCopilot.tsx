@@ -26,6 +26,7 @@ const EXAMPLES = ['What can you help me with?', 'Which assets have recent incide
 const FRIENDLY_STATUS: Record<string, string> = {
   route: 'Understanding your question', retrieve: 'Searching your documents', retrieved: 'Reading the most relevant passages',
   prepare_visuals: 'Looking at the page images', answer: 'Writing the answer', generation: 'Writing the answer',
+  model_retry: 'The AI service is busy; retrying in a few seconds', model_fallback: 'Switching to a backup model',
 }
 
 interface UserTurn {
@@ -71,7 +72,8 @@ export function AskCopilot() {
   const invalidPages = visualRaw !== null && (visualPages.length > 4 || new Set(visualPages.map(item => `${item.document_id}:${item.page}`)).size !== visualPages.length || visualPages.some(item => !ids.includes(item.document_id) || !Number.isSafeInteger(item.page) || item.page < 1 || item.page > 1000))
   const conversationId = params.get('conversation')
   function choose(next: number[]) {
-    setParams(next.length ? { [next.length === 1 ? 'document' : 'documents']: [...next].sort((a,b) => a-b).join(',') } : {})
+    // The conversation continues with the new selection.
+    setParams({ ...(next.length ? { [next.length === 1 ? 'document' : 'documents']: [...next].sort((a,b) => a-b).join(',') } : {}), ...(conversationId ? { conversation: conversationId } : {}) })
   }
   // Opening a conversation restores its stored scope, then the chat loads its turns.
   function openConversation(id: string, scope: ConversationSummary['scope']) {
@@ -103,9 +105,9 @@ export function AskCopilot() {
       {panel === 'conversations' && <ConversationList current={conversationId} onOpen={(id, scope) => { openConversation(id, scope); setPanel(null) }} />}
       {panel === 'settings' && <ChatSettingsPanel value={settings} onChange={setSettings} />}
       {panel === 'sources' && <div className="space-y-3">
-        <p className="text-muted-foreground">Answer from everything, or pick up to eight documents. Changing this starts a new conversation.</p>
+        <p className="text-muted-foreground">Answer from everything, or pick up to eight documents. The conversation continues with the new selection.</p>
         {documents.error && <p role="alert" className="text-destructive">{documents.error}</p>}
-        <label className="flex items-center gap-2"><input type="radio" checked={allSources} onChange={() => setParams({})} />All documents and asset records</label>
+        <label className="flex items-center gap-2"><input type="radio" checked={allSources} onChange={() => setParams(conversationId ? { conversation: conversationId } : {})} />All documents and asset records</label>
         <div className="max-h-56 space-y-1.5 overflow-y-auto pl-1">
           {documents.loading && <p className="text-muted-foreground">Loading documents…</p>}
           {documents.data?.map(doc => <label key={doc.id} className="flex items-center gap-2">
@@ -122,7 +124,7 @@ export function AskCopilot() {
         }} />}
       </div>}
     </div>}
-    {invalid || invalidPages ? <p role="alert" className="text-destructive">Invalid manual or physical-page selection. Correct the selection before asking; it was not changed to All sources.</p> : (ids.length > 0 || allSources) && <DocumentChat key={`${ids.join(',') || 'all'}:${visualRaw ?? ''}:${conversationId ?? ''}`} documentId={ids.length === 1 ? ids[0] : undefined} documentIds={ids.length > 1 ? ids : undefined} visualPages={visualPages}
+    {invalid || invalidPages ? <p role="alert" className="text-destructive">Invalid manual or physical-page selection. Correct the selection before asking; it was not changed to All sources.</p> : (ids.length > 0 || allSources) && <DocumentChat key={conversationId ?? 'new'} documentId={ids.length === 1 ? ids[0] : undefined} documentIds={ids.length > 1 ? ids : undefined} visualPages={visualPages}
       conversationId={conversationId} settings={settings} onAttached={added => {
         // Attached files join the selected documents (or become the scope); the stored conversation continues.
         const next = [...new Set([...ids, ...added])].slice(-8)

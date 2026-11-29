@@ -97,18 +97,18 @@ def test_resume_time_comes_from_retry_after_the_cooling_window_or_the_daily_wind
         try:
             now = datetime.now(timezone.utc)
             await _row(pool, names['a'], retry_after=90)
-            await _row(pool, names['b'], age=timedelta(hours=1))  # No Retry-After: the rolling 24-hour window.
+            await _row(pool, names['b'], age=timedelta(seconds=30))  # No Retry-After: a 60-second pause.
             for age in (23, 22, 1):  # Three counted calls against a daily cap of two.
                 await _row(pool, names['c'], status='succeeded', provider_status=None, age=timedelta(hours=age))
             await _row(pool, names['e'], retry_after=1, age=timedelta(seconds=5))  # Its Retry-After has passed.
             kind, at = await budget.capacity_resume_at([('google_genai', names['a'])])
             assert kind == 'known' and _near(at, now + timedelta(seconds=90))
             kind, at = await budget.capacity_resume_at([('google_genai', names['b'])])
-            assert kind == 'known' and _near(at, now + timedelta(hours=23))
+            assert kind == 'known' and _near(at, now + timedelta(seconds=30), 3)
             kind, at = await budget.capacity_resume_at([('google_genai', names['c'])])
             assert kind == 'known' and _near(at, now + timedelta(hours=2)), 'The cap frees when the second-oldest call leaves the window'
             kind, at = await budget.capacity_resume_at([('google_genai', names['b']), ('google_genai', names['a'])])
-            assert _near(at, now + timedelta(seconds=90)), 'The earliest member decides'
+            assert _near(at, now + timedelta(seconds=30), 3), 'The earliest member decides'
             assert await budget.capacity_resume_at([('google_genai', names['d'])]) == ('ready', None)
             assert await budget.capacity_resume_at([('google_genai', names['e'])]) == ('ready', None)
             assert await budget.capacity_resume_at([]) == ('unknown', None)
@@ -120,7 +120,7 @@ def test_resume_time_comes_from_retry_after_the_cooling_window_or_the_daily_wind
     asyncio.run(scenario())
 
 
-def test_nvidia_429_without_retry_after_pauses_five_minutes_doubling_to_one_hour(ledger):
+def test_nvidia_429_without_retry_after_pauses_five_seconds_doubling_to_one_minute(ledger):
     """29 November user decision: NVIDIA's limit is per minute, so its unknown cooldown is a short backoff."""
     names, config, open_pool, close_pool = ledger
     run = 'wp23-nvidia-' + uuid4().hex
@@ -140,33 +140,33 @@ def test_nvidia_429_without_retry_after_pauses_five_minutes_doubling_to_one_hour
             await reset()
             await row()
             kind, at = await resume()
-            assert kind == 'known' and _near(at, datetime.now(timezone.utc) + timedelta(minutes=5)), 'First 429: 5 minutes'
+            assert kind == 'known' and _near(at, datetime.now(timezone.utc) + timedelta(seconds=5), 2), 'First 429: 5 seconds'
             await row()
-            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(minutes=10)), 'Second consecutive 429: doubled'
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(seconds=10), 2), 'Second consecutive 429: doubled'
             for _ in range(5):
                 await row()
-            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(hours=1)), 'Seventh consecutive 429: capped at 1 hour'
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(seconds=60), 2), 'Seventh consecutive 429: capped at 60 seconds'
             await reset()
             for _ in range(6):
                 await row(age=timedelta(hours=2))
             assert await resume() == ('ready', None), 'A 2-hour-old 429 without Retry-After no longer blocks NVIDIA'
-            await row(age=timedelta(minutes=50))
-            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(minutes=10)), 'The streak continues without a success'
+            await row(age=timedelta(seconds=30))
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(seconds=30), 2), 'The streak continues without a success (capped 60 s)'
             await reset()
             for _ in range(7):
                 await row(age=timedelta(hours=2))
             await row('succeeded', None, age=timedelta(hours=1))
             await row()
-            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(minutes=5)), 'A success resets the pause'
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(seconds=5), 2), 'A success resets the pause'
             await reset()
             await row(retry_after=30)
-            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(seconds=30), 5), 'Retry-After wins over 5 minutes'
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(seconds=30), 5), 'Retry-After wins over the 5-second pause'
             await row(retry_after=7200)
-            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(hours=2)), 'Retry-After wins over the 1-hour cap'
+            assert _near((await resume())[1], datetime.now(timezone.utc) + timedelta(hours=2)), 'Retry-After wins over the 60-second cap'
             google = names['a']
-            await _row(pool, google, age=timedelta(hours=2))
+            await _row(pool, google, age=timedelta(seconds=20))
             kind, at = await budget.capacity_resume_at([('google_genai', google)])
-            assert _near(at, datetime.now(timezone.utc) + timedelta(hours=22)), 'Google keeps the 24-hour window'
+            assert _near(at, datetime.now(timezone.utc) + timedelta(seconds=40), 2), 'A Google 429 without Retry-After pauses 60 seconds'
         finally:
             await pool.execute('delete from chat_model_attempts where run_id=$1', run)
             await close_pool()
@@ -183,7 +183,8 @@ def _chain_run(config_names, outcomes, members, max_wait, events):
     return calls, scenario
 
 
-def test_background_runs_raise_waiting_and_answer_runs_wait_in_place(ledger, members):
+def test_background_runs_raise_waiting_and_answer_runs_wait_in_place(ledger, members, monkeypatch):
+    monkeypatch.setattr(llm, '_RATE_BACKOFF', (0.01, 0.01, 0.01))  # Retries inside the pause are refused locally.
     names, config, open_pool, close_pool = ledger
     a, b = names['a'], names['b']
     async def scenario():
@@ -195,8 +196,9 @@ def test_background_runs_raise_waiting_and_answer_runs_wait_in_place(ledger, mem
             calls, run = _chain_run((names, config), {a: Status(429), b: Status(429)}, members, 0, events)
             with pytest.raises(RunWaiting) as waiting:
                 await run()
-            assert _near(waiting.value.resume_at, datetime.now(timezone.utc) + timedelta(seconds=90)) and 'background' in waiting.value.reason
-            assert [m for m, _ in calls] == [a, b], 'HTTP 429 is never retried on the same model'
+            # The new 429 rows pause for 60 s at most, so they decide the resume time before the 90 s Retry-After.
+            assert datetime.now(timezone.utc) < waiting.value.resume_at <= datetime.now(timezone.utc) + timedelta(seconds=91) and 'background' in waiting.value.reason
+            assert [m for m, _ in calls] == [a] * 4 + [b] * 4, 'Each 429 member gets three same-model retries before the next'
             # An answer run whose capacity returns within CHAT_MAX_WAIT_SECONDS waits with a countdown, then answers.
             await pool.execute('delete from chat_model_attempts where model=any($1::text[])', [a, b])
             await _row(pool, a, retry_after=1)
@@ -234,6 +236,7 @@ def test_every_member_retired_waits_with_an_unknown_reset(members, monkeypatch):
 
 def test_an_answer_run_beyond_the_in_place_wait_finishes_in_the_background(runs, ledger, members, monkeypatch):
     from app.workflows.base import run_durable
+    monkeypatch.setattr(llm, '_RATE_BACKOFF', (0.01, 0.01, 0.01))
     names, config, open_pool, close_pool = ledger
     a, b = names['a'], names['b']
     outcomes = {a: Status(429), b: Status(429)}
@@ -253,7 +256,7 @@ def test_an_answer_run_beyond_the_in_place_wait_finishes_in_the_background(runs,
                 run = await registry.start('test_answer', f'wait {tag}', [])
                 await _until(lambda: _is(pool, run['job_id'], 'waiting'))
                 resume = await pool.fetchval('select resume_at from runs where id=$1', run['job_id'])
-                assert _near(resume, datetime.now(timezone.utc) + timedelta(seconds=600))
+                assert datetime.now(timezone.utc) < resume <= datetime.now(timezone.utc) + timedelta(seconds=601)
                 # Capacity returns: the cooldown ends and the provider answers.
                 await pool.execute('delete from chat_model_attempts where model=any($1::text[])', [a, b])
                 async def answer(messages, kwargs):

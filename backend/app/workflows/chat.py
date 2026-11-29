@@ -83,6 +83,12 @@ _ID_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*\d[A-Za-z0-9._:-]*")
 
 
 _NODES = ("ask", "asset_lookup", "overview", "rca", "compliance", "incidents", "guard", "help")
+_CONVERSATION_ONLY = re.compile(r"\b(quote|repeat|rephrase|reword|paraphrase|summari[sz]e|translate|shorten|expand on)\b.{0,40}\b(previous|last|above|earlier|that|your|my)\b.{0,20}\b(message|answer|reply|response|question|turn|point)s?\b|\bwhat did (i|you) (just )?(say|ask|write)\b", re.I)
+_COMPARE_PAT = re.compile(r"\b(compare|comparison|versus|vs\.?|differ\w*|both|each (document|manual|file)|all (the )?(documents|manuals|files))\b", re.I)
+_RCA_PAT = re.compile(r"\b(root cause|why did .{1,60} (fail|trip|break|stop|leak)|rca for)\b", re.I)
+_COMPLIANCE_PAT = re.compile(r"\b(complian\w*|overdue|audit status|inspection status)\b", re.I)
+def _conversational_mode() -> bool:
+    return getattr(get_settings(), 'chat_answer_mode', 'verified') == 'conversational'  # Test doubles predate the setting.
 _INCIDENTS_PAT = re.compile(r"\b(recent|latest|logged|recorded)\b.*\b(incidents|failures)\b|\bincidents\b.*\b(logged|recorded)\b", re.I)
 _GRAPH_PAT = re.compile(r"\b(knowledge graph|graph for|depends on|dependenc|upstream|downstream|relationships for)\b", re.I)
 _REFERENCE_PAT = re.compile(r'\b(according to|from the (pdf|manual|document|guide)|in (this|the) (pdf|manual|document)|generally)\b',re.I)
@@ -1427,6 +1433,21 @@ async def _auto_visuals(conn, records, visuals: dict[str, dict]) -> dict[str, di
     return {**visuals, **extra}
 
 
+async def _attached_images(conn, selected: list[int], visuals: dict[str, dict]) -> dict[str, dict]:
+    """Selected image uploads go to vision models as the picture itself (max 4); their page text stays a source."""
+    if not selected or len(visuals) >= 4:
+        return {}
+    images = [r['document_id'] for r in await conn.fetch("select document_id from document_originals where document_id=any($1::bigint[]) and mime like 'image/%' order by document_id", selected)]
+    images = [d for d in images if not any(v['document_id'] == d for v in visuals.values())][:4 - len(visuals)]
+    if not images or not any(model in visual_models(get_settings()) for _, model in chat_chain(get_settings(), 'answer')):
+        return {}
+    try:
+        return await prepare_visual_pages(conn, [{'document_id': d, 'page': 1} for d in images], selected)
+    except VisualEvidenceError as error:
+        emit('visual_skipped', f'Image attachments were not sent as pictures: {error}')
+        return {}
+
+
 def build_chat_graph(checkpointer=None) -> Any:
     async def route(state: ChatState) -> dict[str, Any]:
         msg = normalize_input(state.get("message", ""))
@@ -1438,8 +1459,21 @@ def build_chat_graph(checkpointer=None) -> Any:
         if refused:
             return {"stages": ["route"], "intent": "guard", "guard": {"scope": "injection"}}
         conversational = re.sub(r"[.!?,]+$", "", msg.strip()).casefold()
-        if conversational in _GREETINGS | _ACKNOWLEDGMENTS or _CAPABILITY_PAT.search(msg):
+        if conversational in _GREETINGS | _ACKNOWLEDGMENTS or _CAPABILITY_PAT.search(msg) or _CONVERSATION_ONLY.search(msg):
             return {"stages": ["route"], "intent": "help"}
+        if _conversational_mode():
+            # 29 Nov design: no topic classifier; the answer model sees everything and keeps to scope by its prompt.
+            if state.get("intent") in ("rca", "compliance"):
+                return {"stages": ["route"], "intent": state["intent"], "asset_hint": extract_asset_hint(msg)}
+            if not selected and _RCA_PAT.search(msg):
+                return {"stages": ["route"], "intent": "rca", "asset_hint": extract_asset_hint(msg)}
+            if not selected and _COMPLIANCE_PAT.search(msg):
+                return {"stages": ["route"], "intent": "compliance", "asset_hint": extract_asset_hint(msg)}
+            if not selected and _INCIDENTS_PAT.search(msg):
+                return {'stages': ['route'], 'intent': 'incidents'}
+            if not selected and _GRAPH_PAT.search(msg):
+                return {'stages': ['route'], 'intent': 'asset_lookup', 'asset_hint': extract_asset_hint(msg)}
+            return {"stages": ["route"], "intent": "ask", "asset_hint": None if selected else extract_asset_hint(msg)}
         async with stage(None, 'chat', 'topic', prompt=prompt_version(rubrics.TOPIC)) as timeline:
             visuals = await _visuals(state)
             tri = await _triage(msg, document_id=state.get("document_id"), document_ids=state.get('document_ids'), history=state.get("history"), conn=state["conn"], **({'visuals':visuals} if visuals else {}))
@@ -1593,7 +1627,8 @@ def build_chat_graph(checkpointer=None) -> Any:
                     emit('retrieve_document',f"Searching the explicitly named document {d['filename']}")
                     records += await document_search(conn,query,d['id'],k=8,overview=overview)
             elif document_ids:
-                records = await document_search(conn, query, document_ids=document_ids, overview=overview)
+                records = await document_search(conn, query, document_ids=document_ids, overview=overview,
+                                                **({'diversify': False} if _conversational_mode() and not _COMPARE_PAT.search(message) else {}))
             else:
                 records = await document_search(conn, query, document_id, overview=overview)
             incomplete = sorted({r.system for r in records if r.raw.get("document_status") in {"parsed", "error"}})
@@ -1646,7 +1681,9 @@ def build_chat_graph(checkpointer=None) -> Any:
         cited_records = [r.citation for r in records] + (
             facts_d["source_records"] if facts_d else []
         )
-        if not records and not facts_d and not visuals:
+        if _conversational_mode():
+            visuals = {**visuals, **await _attached_images(conn, document_ids or ([document_id] if document_id else []), visuals)}
+        if not records and not facts_d and not visuals and not _conversational_mode():
             selected_ids = document_ids or ([document_id] if document_id else [])
             incomplete_sources = bool(selected_ids) and await conn.fetchval("""
                 select exists (
@@ -1877,7 +1914,7 @@ def build_chat_graph(checkpointer=None) -> Any:
 
     async def help_node(state: ChatState) -> dict[str, Any]:
         """Atlas help and small talk, answered from the user guide (conversation.HELP_SOURCES)."""
-        sources = conversation.HELP_SOURCES
+        sources = []  # The Atlas guide is in the system prompt; conversation-only requests use the history.
         try:
             reply = await conversation.converse(state.get("message", ""), state.get("history", []), sources, prefs=state.get("prefs"))
             mode = "conversation"
@@ -1885,7 +1922,7 @@ def build_chat_graph(checkpointer=None) -> Any:
             reply, mode = {"answer": _SERVICE_BUSY, "thinking": "", "used": []}, "service_unavailable"
             emit("answer_validation", "Answer service unavailable", error_type=type(exc).__name__, error_class=error_class(exc))
         result = {"intent": "help", "answer": reply["answer"], "thinking": reply["thinking"], "citations": [], "contradictions": [],
-                  "sources": [{"n": n, "label": sources[n - 1][0]} for n in reply["used"]],
+                  "sources": [],
                   "evidence_from": "guide", "answer_mode": mode}
         emit("complete", "Response complete", result=result)
         return {"stages": ["help"], "result": result}
@@ -2037,8 +2074,8 @@ async def run_chat_turn(row, emit_event) -> str:
         turns = await conn.fetch("""select role,content from conversation_turns
             where conversation_id=$1::uuid and run_id is distinct from $2 and run_id is distinct from $3
               and created_at <= (select started_at from runs where id=$2)
-            order by id desc limit 6""", row['conversation_id'], row['id'], row['parent_id'])
-    history = [{'role': t['role'], 'content': t['content'][:2000]} for t in reversed(turns)]
+            order by id desc limit 20""", row['conversation_id'], row['id'], row['parent_id'])
+    history = conversation.history_window([{'role': t['role'], 'content': t['content']} for t in reversed(turns)])
     saver = await get_checkpointer()
     result = {}
     async def keep(event):

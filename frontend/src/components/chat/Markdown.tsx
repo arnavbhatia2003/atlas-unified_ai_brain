@@ -17,8 +17,10 @@ export function Markdown({ text, sources = [] }: { text: string; sources?: Numbe
               const source = sources.find(s => s.n === Number(n))
               return <a href={`#source-${n}`} title={source?.label} className="mx-0.5 inline-flex items-center rounded bg-linked-soft px-1.5 align-baseline font-mono text-[11px] font-medium text-linked no-underline">{n}</a>
             }
-            return <a href={href} target="_blank" rel="noreferrer" className="underline">{children}</a>
+            // External links are shown as text, never followed: model output must not exfiltrate or redirect.
+            return <span className="underline decoration-dotted" title={href}>{children}</span>
           },
+          img: ({ alt }) => <span className="text-muted-foreground">[image: {alt || 'not shown'}]</span>,
           table: ({ children }) => <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-[13px]">{children}</table></div>,
           th: ({ children }) => <th className="border-b border-border px-2 py-1.5 font-medium text-muted-foreground">{children}</th>,
           td: ({ children }) => <td className="border-b border-border/50 px-2 py-1.5 align-top">{children}</td>,

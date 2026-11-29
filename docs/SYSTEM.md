@@ -228,8 +228,10 @@ Compliance obligations (WP-20). A rule record that resolves to an asset becomes 
 ## Retrieval and answer checks
 
 **Conversational answers (user decision, 29 November 2026).** `CHAT_ANSWER_MODE=conversational` is the default. Chat sends the stored conversation (last 6 turns), the retrieved passages and record fields as numbered sources, and any page images to the answer chain in one call. The model streams a Markdown reply that cites sources as [n], and the UI renders it as it arrives.
-- Server checks: a citation number outside the source list is removed, and a reply or thinking text that repeats eight consecutive words of a system prompt is replaced (`workflows/conversation.py`). There is no per-claim model check in this mode.
-- Greetings and questions about using Atlas route to `help` and answer from `workflows/atlas_help.md`, a user guide without internal design.
+- Routing (29 November, second pass): no topic classifier in this mode. A narrow injection regex still refuses. Greetings, how-to questions and conversation-only requests (quote, repeat, rephrase or summarise an earlier message) go to `help` with no retrieval. RCA, compliance, incident and graph wording use regexes; everything else is `ask`. The prompt keeps scope with one soft paragraph.
+- Context: the stored conversation as a window of about 24,000 characters from the last 20 turns, the newest two whole (up to 12,000 characters each). Selected image uploads go to vision models as the picture (max 4); if no vision model answers, the reply uses the page text and says so. Several selected documents are ranked by relevance alone unless the question compares them.
+- The user guide `workflows/atlas_help.md` sits in the system prompt, so how-to answers carry no citation.
+- Server checks: a citation number outside the source list is removed; a number in a cited sentence that appears in none of its cited sources gets a visible "Check" note; a reply or thinking text that repeats twelve consecutive words of a system prompt is replaced. The chat renders external links as text and never loads images from the reply. There is no per-claim model check in this mode.
 - User settings, validated by the API: temperature 0 to 1, maximum length 256 to 4,096 tokens, detail (brief, balanced or detailed) and thinking. Thinking sends `enable_thinking` to NVIDIA members only and adds 4,096 output tokens. Models, chains, retrieval k, reranking and budgets stay server settings.
 - `CHAT_ANSWER_MODE=verified` keeps the claim-JSON draft, literal quote copy and isolated claim checks described below. The offline suite runs in verified mode; `tests/test_conversation.py` covers the default.
 
@@ -384,6 +386,9 @@ Any future escalation must stay within the existing one-correction and overall c
 Enforce request/token budgets and provider cooldowns across generation and checking. Unknown reset times stay unknown; do not rotate keys or retry through models to evade them. A separately configured provider fallback would need its own quality, privacy, quota and deadline checks. LangChain's shared interface does not equalise schemas, streaming or tool/image support. In particular, Groq's documented strict-output path requires a non-streaming compatibility check; the browser can still show workflow progress before a validated final answer.
 
 ### Model roles and fallback — 13 November 2026
+
+Retry policy (29 November 2026, user decision): HTTP 429 retries the same model at about 5, 10 and 20 s (a Retry-After up to 30 s wins), then the next member. 503 and timeouts retry once. Local cooling after a 429 without Retry-After: NVIDIA 5 s doubling per consecutive 429 to at most 60 s, reset by a success; a Google model 60 s. The per-day Gemini caps still apply.
+
 
 Decision (parent session, delegated by the user, from the two 13 November screens): the answer chain is nvidia/nemotron-3.5-super-vl-120b-a12b, then gemini-4-hydrogen on AI Studio. NVIDIA retired google/gemma-4-31b-it (HTTP 410, 24 November), so it was removed from the chain on 25 November. The fast chain (topic checks, routing, claim and completeness checks, extraction) is Super VL, then gemini-3.5-flash-lite. Flash-Lite never writes answer text: drafts, overview rewrites and the RCA and compliance narratives use the answer chain. Embeddings and reranking stay on NVIDIA with no fallback, because the 2048-dimension index would need reindexing.
 

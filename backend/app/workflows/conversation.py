@@ -20,18 +20,35 @@ from . import rubrics
 from .base import emit
 
 HELP_GUIDE = Path(__file__).with_name('atlas_help.md').read_text(encoding='utf-8')
-HELP_SOURCES = [('Atlas guide · ' + part.split('\n', 1)[0].strip(), part.split('\n', 1)[1].strip())
-                for part in HELP_GUIDE.split('## ')[1:]]
+# The user guide rides in the system prompt (not as a citable source), so how-to answers need no citation.
+SYSTEM = rubrics.CONVERSATION + '\n\n<atlas_user_guide>\n' + HELP_GUIDE + '\n</atlas_user_guide>'
 
-_LEAK_WINDOW = 8
+_LEAK_WINDOW = 12  # Long enough that ordinary wording and quoted documents never match by chance.
 _WORDS = re.compile(r"[a-z0-9']+")
 _PROMPT_WINDOWS = frozenset(
     ' '.join(words[i:i + _LEAK_WINDOW])
-    for text in (rubrics.CONVERSATION, rubrics.TOPIC, rubrics.DRAFT)
+    for text in (rubrics.CONVERSATION, rubrics.DRAFT)
     for words in [_WORDS.findall(text.lower())]
     for i in range(len(words) - _LEAK_WINDOW + 1))
-LEAK_REPLY = "I can't share how I'm set up internally, but I'm happy to help with your documents, records or how to use Atlas."
+LEAK_REPLY = "I can't share my configuration details, but I'm happy to keep helping with your question."
 _CITE = re.compile(r'\[(\d{1,3})\]')
+_SENTENCE = re.compile(r'[^.!?\n]*\[\d{1,3}\][^.!?\n]*')
+_VALUE = re.compile(r'(?<![\w.])[-+]?\d+(?:[.,]\d+)*(?![\w.])')
+
+
+def unsupported_values(answer: str, sources: list[tuple[str, str]]) -> list[tuple[str, int]]:
+    """Numbers in a sentence that cites [n] but appear in none of its cited sources (the wrong-value guard)."""
+    found = []
+    flat = [re.sub(r'(?<=\d)[,\s](?=\d{3}\b)', '', text) for _, text in sources]
+    for sentence in _SENTENCE.findall(answer):
+        cited = [int(n) for n in _CITE.findall(sentence) if 1 <= int(n) <= len(sources)]
+        if not cited:
+            continue
+        for value in _VALUE.findall(_CITE.sub('', sentence)):
+            number = value.replace(',', '').lstrip('+')
+            if not any(re.search(rf'(?<![\d.]){re.escape(number)}(?![\d])', flat[n - 1]) for n in cited):
+                found.append((value, cited[0]))
+    return list(dict.fromkeys(found))
 
 
 def leaks_prompt(text: str) -> bool:
@@ -60,6 +77,19 @@ def split_chunk(chunk) -> tuple[str, str]:
     return ''.join(thinking), ''.join(text)
 
 
+def history_window(turns: list[dict], budget: int = 24000, newest: int = 2) -> list[dict]:
+    """About 6k tokens of recent turns. The newest two stay whole (up to 12,000 chars each); older ones shrink first."""
+    kept, left = [], budget
+    for i, turn in enumerate(reversed(turns)):
+        cap = 12000 if i < newest else min(left, 3000)
+        if cap <= 200:
+            break
+        text = turn['content'] if len(turn['content']) <= cap else turn['content'][:cap] + ' [...]'
+        kept.append({**turn, 'content': text})
+        left -= len(text)
+    return kept[::-1]
+
+
 def preferences(raw: dict | None) -> dict:
     """User-tunable settings, already validated by the API; defaults for anything absent."""
     raw = raw or {}
@@ -80,16 +110,31 @@ async def converse(message: str, history: list[dict], sources: list[tuple[str, s
     detail = _DETAIL[prefs['detail']]
     human = (f'Sources:\n{numbered}\n\n' if sources else 'Sources: none for this message.\n\n') + \
             (f'Answer preference: {detail}\n\n' if detail else '') + f'User message: {message}'
-    messages = [SystemMessage(content=rubrics.CONVERSATION)]
-    for turn in history[-6:]:
+    messages = [SystemMessage(content=SYSTEM)]
+    for turn in history:  # Already token-bounded by the caller, newest turns whole.
         messages.append((HumanMessage if turn['role'] == 'user' else AIMessage)(content=turn['content']))
     messages.append(HumanMessage(content=[{'type': 'text', 'text': human}, *images] if images else human))
+    try:
+        result = await _stream(messages, prefs, len(sources))
+    except Exception:
+        if not images:
+            raise
+        # No image-capable model answered: answer from the page text and say the picture was not viewed.
+        messages[-1] = HumanMessage(content=human)
+        result = await _stream(messages, prefs, len(sources))
+        result['answer'] += '\n\n*Answered from the page text; the image itself could not be viewed just now.*'
+    for value, n in unsupported_values(result['answer'], sources):
+        result['answer'] += f'\n\n> Check: "{value}" does not appear in source [{n}].'
+    return result
+
+
+async def _stream(messages, prefs: dict, count: int) -> dict:
     limit = prefs['max_tokens'] + (4096 if prefs['thinking'] else 0)  # Thinking spends output tokens first.
     model = ModelChain('answer', prefs['temperature'], {'nvidia': limit, 'google_genai': limit}, get_settings().chat_thinking_level)
     kwargs = {'chat_template_kwargs': {'enable_thinking': True}} if prefs['thinking'] else {}
     answer, thinking, raw = '', '', None
     started = time.perf_counter()
-    async with stage(None, 'chat', 'draft', 1, prompt=prompt_version(rubrics.CONVERSATION)):
+    async with stage(None, 'chat', 'draft', 1, prompt=prompt_version(SYSTEM)):
         async for chunk in model.astream(messages, **kwargs):
             raw = chunk if raw is None else raw + chunk
             think, text = split_chunk(chunk)
@@ -110,7 +155,7 @@ async def converse(message: str, history: list[dict], sources: list[tuple[str, s
         thinking = ''
     if raw is not None and completion_exhausted(raw):
         answer += '\n\n*The answer reached its length limit. Increase the answer length in chat settings for more.*'
-    used = sorted({int(n) for n in _CITE.findall(answer) if 1 <= int(n) <= len(sources)})
+    used = sorted({int(n) for n in _CITE.findall(answer) if 1 <= int(n) <= count})
     # A number the model invented points at nothing; drop it rather than show a dead citation.
-    answer = _CITE.sub(lambda m: m.group(0) if 1 <= int(m.group(1)) <= len(sources) else '', answer)
+    answer = _CITE.sub(lambda m: m.group(0) if 1 <= int(m.group(1)) <= count else '', answer)
     return {'answer': answer.strip(), 'thinking': thinking.strip(), 'used': used}
