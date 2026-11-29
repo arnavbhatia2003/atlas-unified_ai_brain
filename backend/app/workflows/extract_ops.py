@@ -372,7 +372,7 @@ async def rebuild_operational_edges(
     # asset can be traced to a failure on the upstream asset it relies on.
     for rec in records:
         raw = raw_by_record.get(rec.record_id, {})
-        dep = raw.get("depends_on") or raw.get("upstream")
+        dep = raw.get("depends_on") or raw.get("upstream")  # schema_discovery.RELATION_FIELDS keeps these out of identity
         if not dep:
             continue
         src_uid = member_to_cluster.get(rec.record_id)

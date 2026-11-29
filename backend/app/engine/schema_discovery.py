@@ -41,6 +41,11 @@ SEMANTIC_LOW_THRESHOLD = 0.50
 PROBABLE_MIN_WEIGHT = 0.40
 SAMPLE_SIZE = 100
 
+# Fields that name ANOTHER node: operational extraction (workflows/extract_ops.py) reads them as relation targets
+# (DEPENDS_ON an upstream asset, SUBJECT_TO a rule, HAS_SENSOR a signal). A serial in depends_on identifies the
+# upstream asset, not this record's asset, so these fields are never identity anchors (WP-19 false merge).
+RELATION_FIELDS = ("depends_on", "upstream", "rule_id", "sensors")
+
 # Concepts that are explicitly NOT identity anchors (descriptive/transactional).
 _NON_ANCHOR_CONCEPTS = {
     CanonicalConcept.WORK_ORDER,
@@ -269,6 +274,8 @@ def discover_schema(records: list[dict[str, object]]) -> SchemaDiscoveryResult:
         _classify_field(name, _sample_values(records, name), detection.industry)
         for name in field_names
     ]
+    fields = [f.model_copy(update={"role": FieldRole.DESCRIPTIVE}) if f.field_name.casefold() in RELATION_FIELDS else f
+              for f in fields]
     return SchemaDiscoveryResult(
         industry=detection.industry,
         industry_confidence=detection.confidence,

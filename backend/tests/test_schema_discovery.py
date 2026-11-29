@@ -122,3 +122,17 @@ def test_u_asset_tag_is_probable_weak_identifier(result):
 def test_anchors_are_the_serials(result):
     anchor_fields = {f.field_name for f in result.anchors}
     assert anchor_fields == {"serge", "u_serial_no"}
+
+
+def test_a_dependency_reference_never_merges_with_the_asset_it_names():
+    """WP-19: a record whose depends_on value equals another asset's serial must not merge with that asset."""
+    from app.engine.resolution import MergeDecision, resolve
+    from app.services.pipeline import normalize_records
+    # One record declares its dependency; a unique serial-shaped value otherwise passes the anchor vote.
+    register = [{"record_id": f"reg-{i}", "asset_tag": f"TT-{5100 + i}", "serial_number": f"SN-{71000 + i}",
+                 **({"depends_on": "SN-71000"} if i == 1 else {})} for i in range(3)]
+    disc = discover_schema(register)
+    assert next(f for f in disc.fields if f.field_name == "depends_on").role == FieldRole.DESCRIPTIVE
+    result = resolve(normalize_records("register", register, disc))
+    supply = result.cluster_of("register:reg-0")
+    assert supply.members == ["register:reg-0"] and result.cluster_of("register:reg-1").decision != MergeDecision.AUTO_MERGED
