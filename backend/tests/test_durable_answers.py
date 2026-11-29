@@ -243,10 +243,14 @@ def _graph_stubs(monkeypatch, module, counts):
         monkeypatch.setattr(module, 'graph_neighborhood', nothing)
         monkeypatch.setattr(module, '_upstream_failures', nothing)
     else:
-        async def rules(conn, node):
+        table = module.obligation_rows
+        def rules(subjects, work, as_of, due_soon_days):
             counts['gather'] += 1
-            return [{'rule': 'rule:R-1', 'satisfied': False}]
-        monkeypatch.setattr(module, '_asset_rule_status', rules)
+            return table([{'source_id': 'asset:ua-durable', 'target_id': 'rule:R-1', 'metadata': {}}], [], as_of, due_soon_days)
+        monkeypatch.setattr(module, 'obligation_rows', rules)
+        # The model summary is off by default; switch it on so the run has a model call to restart in.
+        monkeypatch.setenv('COMPLIANCE_MODEL_SUMMARY', 'true')
+        app_config.get_settings.cache_clear()
 
 
 @pytest.mark.parametrize('kind', ['rca', 'compliance'])
@@ -257,7 +261,7 @@ def test_rca_and_compliance_resume_after_a_restart(fake_models, monkeypatch, reg
     module = rca if kind == 'rca' else compliance
     counts = {'resolve': 0, 'gather': 0}
     _graph_stubs(monkeypatch, module, counts)
-    entered, calls = _blocking(monkeypatch, 'RCAReport' if kind == 'rca' else 'ComplianceNarrative')
+    entered, calls = _blocking(monkeypatch, 'RCAReport' if kind == 'rca' else 'ComplianceSummary')
     request = {'question': 'Why did it fail?', 'asset': 'ua-durable', **({} if kind == 'rca' else {'rule': None})}
     async def scenario():
         registry, pool = await registry_env()

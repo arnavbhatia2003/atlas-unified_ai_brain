@@ -363,11 +363,11 @@ def test_workflow_failure_cannot_masquerade_as_model_analysis(monkeypatch, workf
         return Model()
     monkeypatch.setattr(module, "get_answer_model", model)
     monkeypatch.setattr(module, "resilient", lambda m: m)
-    evidence = {"at_risk":[{"asset":"test", "rule":"R1"}], "observed_failures":[{"citation":"INC-1", "detail":"Alarm"}]}
+    evidence = {"obligations":[{"id":"O1", "sentence":"test R1: never completed."}], "observed_failures":[{"citation":"INC-1", "detail":"Alarm"}]}
     result = asyncio.run(module._default_reason("Analyze", evidence))
     assert result["generation_mode"] == "manual_evidence"
     if workflow == "rca": assert result["hypotheses"] == []
-    else: assert result["posture"] == "at_risk"
+    else: assert result["claims"] == []
 
 
 def test_dead_ocr_worker_cannot_report_model_readiness(monkeypatch):

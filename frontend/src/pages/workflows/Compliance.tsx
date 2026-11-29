@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, History, Loader2, Play, ShieldAlert, ShieldCheck } from 'lucide-react'
 
-import { HistoryDialog } from '@/components/workflows/WorkflowViews'
+import { HistoryDialog, ObligationTable } from '@/components/workflows/WorkflowViews'
 import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -24,6 +24,7 @@ export function Compliance() {
   const [rule, setRule] = useState('')
   const [asset, setAsset] = useState('')
   const [question, setQuestion] = useState('')
+  const [asOf, setAsOf] = useState('')
   const [historyOpen, setHistoryOpen] = useState(false)
   const runState = useAnswerRun('compliance')
   const { streaming, status, error } = runState
@@ -31,7 +32,12 @@ export function Compliance() {
 
   function run() {
     if ((!rule.trim() && !asset.trim()) || streaming) return
-    runState.start({ question: question.trim(), rule: rule.trim() || null, asset: asset.trim() || null })
+    runState.start({
+      question: question.trim(),
+      rule: rule.trim() || null,
+      asset: asset.trim() || null,
+      as_of: asOf || null,
+    })
   }
   const narrative = result?.narrative
   const posture = POSTURE[narrative?.posture ?? 'unknown'] ?? POSTURE.unknown
@@ -101,9 +107,22 @@ export function Compliance() {
             disabled={streaming}
           />
         </label>
+        <label className="px-5 text-sm">
+          <span className="mb-1.5 block font-medium">
+            As of{' '}
+            <span className="font-normal text-muted-foreground">— optional, defaults to today</span>
+          </span>
+          <Input
+            type="date"
+            value={asOf}
+            onChange={(e) => setAsOf(e.target.value)}
+            disabled={streaming}
+            className="sm:w-48"
+          />
+        </label>
         <p className="px-5 text-xs text-muted-foreground">
-          The question only shapes the written summary. The at-risk list is always
-          computed from the records — the model can't add to or remove from it.
+          The status table and its summary are computed from the records as of the date
+          (today if empty). A model summary is off by default and cannot change the table.
         </p>
       </Card>
 
@@ -158,6 +177,16 @@ export function Compliance() {
             {narrative && (
               <p className="mt-4 px-5 text-sm leading-relaxed">{narrative.summary}</p>
             )}
+            {narrative?.model_claims && narrative.model_claims.length > 0 && (
+              <ul className="mt-2 list-disc space-y-1 px-5 pl-10 text-sm">
+                {narrative.model_claims.map((c, i) => (
+                  <li key={i}>{c.text}</li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-4 px-5">
+              <ObligationTable result={result} />
+            </div>
           </Card>
 
           {atRisk.length > 0 && (
@@ -165,7 +194,7 @@ export function Compliance() {
               <div className="px-5 py-4">
                 <h2 className="text-base font-semibold">At-risk assets</h2>
                 <p className="text-sm text-muted-foreground">
-                  Computed from the graph — subject to a rule with no completed work order.
+                  Computed from the records: overdue, or no completed work order for the rule.
                 </p>
               </div>
               {atRisk.map((a, i) => (

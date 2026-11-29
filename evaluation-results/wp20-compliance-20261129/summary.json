@@ -1,0 +1,23 @@
+{
+  "wp": "WP-20 Compliance obligations",
+  "date": "2026-11-29",
+  "base": "f9a14a0",
+  "gate": "L01-L07 on the demo records plus synthetic stale and contradictory records (backend/tests/fixtures/compliance/synthetic_records.json), as of 2026-11-29, offline",
+  "result": "passed",
+  "scenarios": {
+    "L01": "SYN-A RULE-SYN-LUBE compliant: last completed 2026-10-01, 90 days, next due 2026-12-30",
+    "L02": "SYN-B RULE-SYN-LUBE overdue by 122 days: last completed 2026-05-01, due 2026-07-30",
+    "L03": "SYN-C RULE-SYN-LUBE never completed (only an open work order); demo P-101 RULE-VIB-Q and db-prod-02 RULE-PATCH-Q never completed (no demo work order cites a rule ID); SYN-F completion after the as-of date does not count",
+    "L04": "SYN-D RULE-SYN-CAL unknown (no interval); SYN-D RULE-SYN-LUBE unknown (completion without a date); SYN-G unknown (unreadable interval 'when needed'), each listed in narrative.unresolved",
+    "L05": "SYN-E RULE-SYN-LUBE conflicting (intervals 90 and 180 days from two register records); SYN-E RULE-SYN-PATCH conflicting (2026-10-10 is both completed and cancelled), each listed in narrative.contradictions",
+    "L06": "SYN-A has two rules with separate statuses: RULE-SYN-LUBE compliant, RULE-SYN-FILTER due soon in 6 days",
+    "L07": "Narrative counts and row sentences are copied from the table (test asserts exact summary and lists); every summary ends 'Status from recorded obligations only; not legal certification.'"
+  },
+  "as_of_checks": "2026-12-20: SYN-F compliant (due 2027-01-15), SYN-A filter overdue by 15 days; 2026-07-30: SYN-B due soon (0 days)",
+  "files": ["gate-table.json (tables for three as-of dates)", "gate-tests.txt", "suite-run-1.txt", "suite-run-2.txt", "gate_table.py"],
+  "regressions_on_base": "tests/test_compliance_obligations.py imports compliance.obligation_rows and table_narrative, which do not exist at f9a14a0; the at-risk SQL there has no interval, date or conflict logic",
+  "suite": {"run_1": "988 passed", "run_2": "988 passed"},
+  "frontend": {"lint": "0 errors, 6 existing warnings", "build": "passed"},
+  "live_calls": {"nvidia": "0 of the optional 20", "google": 0},
+  "not_done": ["Asset-class applicability: Atlas records no asset class; applicability is the asset each rule record resolves to", "The optional model summary was tested offline only; no live run"]
+}

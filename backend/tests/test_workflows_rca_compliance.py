@@ -215,6 +215,10 @@ def test_compliance_workflow_at_risk_is_deterministic():
             at_risk_assets = [a["asset"] for a in state["result"]["at_risk_assets"]]
             assert asset_node(COMP_ASSET) in at_risk_assets
             assert state["has_compliance_evidence"] is True
+            # WP-20: the default narrative is the deterministic table; no model summary unless it is switched on.
+            assert state["result"]["obligations"][0]["status"] == "never_completed"
+            assert state["result"]["narrative"]["generation_mode"] == "table"
+            assert "not legal certification" in state["result"]["narrative"]["summary"]
         finally:
             await tr.rollback()
             await conn.close()

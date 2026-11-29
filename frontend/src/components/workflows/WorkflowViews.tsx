@@ -111,6 +111,56 @@ export function HypothesisRow({ h }: { h: Hypothesis }) {
   )
 }
 
+const OBLIGATION_TONE: Record<string, 'verified' | 'critical' | 'minor'> = {
+  compliant: 'verified',
+  due_soon: 'minor',
+  overdue: 'critical',
+  never_completed: 'critical',
+  unknown: 'minor',
+  conflicting: 'critical',
+}
+
+/** The deterministic status table: one row per rule and asset as of the stated date. */
+export function ObligationTable({ result }: { result: ComplianceResult }) {
+  const rows = result.obligations ?? []
+  if (rows.length === 0) return null
+  return (
+    <div className="overflow-x-auto">
+      <p className="mb-2 text-xs font-medium text-muted-foreground">
+        Status per rule and asset{result.as_of ? ` as of ${result.as_of}` : ''} · {result.certification ?? 'not legal certification'}
+      </p>
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-muted-foreground">
+          <tr>
+            <th className="py-1 pr-3 font-medium">Asset</th>
+            <th className="py-1 pr-3 font-medium">Rule</th>
+            <th className="py-1 pr-3 font-medium">Status</th>
+            <th className="py-1 font-medium">Detail</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/60">
+          {rows.map((r) => (
+            <tr key={r.id} className="align-top">
+              <td className="py-1.5 pr-3 font-mono text-xs">{r.asset}</td>
+              <td className="py-1.5 pr-3 font-mono text-xs">{r.rule}</td>
+              <td className="py-1.5 pr-3">
+                <span className="flex items-center gap-1.5 whitespace-nowrap">
+                  <StatusDot tone={OBLIGATION_TONE[r.status] ?? 'minor'} />
+                  {r.status.replace('_', ' ')}
+                </span>
+              </td>
+              <td className="py-1.5 text-xs text-muted-foreground">
+                {r.reason}
+                {r.interval ? ` · interval ${r.interval}` : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 /** Presentational Compliance result. */
 export function ComplianceReportView({ result }: { result: ComplianceResult }) {
   const narrative = result?.narrative
@@ -118,12 +168,20 @@ export function ComplianceReportView({ result }: { result: ComplianceResult }) {
   const atRisk = result?.at_risk_assets ?? []
   return (
     <div className="space-y-4">
-      <Badge variant="outline">{narrative?.generation_mode === 'llm' ? 'Model summary · record-based checks' : narrative?.generation_mode === 'manual_evidence' ? 'Model unavailable · record-based checks' : narrative?.generation_mode === 'no_evidence' ? 'No linked rule evidence' : 'Stored summary · generation mode unrecorded'}</Badge>
+      <Badge variant="outline">{narrative?.generation_mode === 'table' ? 'Computed from the status table · no model' : narrative?.generation_mode === 'llm' ? 'Checked model summary · status table from records' : narrative?.generation_mode === 'manual_evidence' ? 'Model unavailable · record-based checks' : narrative?.generation_mode === 'no_evidence' ? 'No linked rule evidence' : 'Stored summary · generation mode unrecorded'}</Badge>
       <div className="flex items-center gap-2">
         <StatusDot tone={posture.tone} />
         <span className="text-sm font-semibold">{posture.label}</span>
       </div>
       {narrative?.summary && <p className="text-sm leading-relaxed">{narrative.summary}</p>}
+      {narrative?.model_claims && narrative.model_claims.length > 0 && (
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          {narrative.model_claims.map((c, i) => (
+            <li key={i}>{c.text}</li>
+          ))}
+        </ul>
+      )}
+      <ObligationTable result={result} />
 
       <div>
         <p className="mb-2 text-xs font-medium text-muted-foreground">

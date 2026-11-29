@@ -1,0 +1,39 @@
+{
+  "_comment": "WP-20 synthetic compliance records in the demo connector format: current, due-soon, stale, never-completed, undated, unreadable and contradictory obligations. As-of date for the gate: 2026-11-29.",
+  "connectors": [
+    {
+      "name": "Synthetic Compliance Register",
+      "description": "Compliance and permit register of audit rules",
+      "records": [
+        {"record_id": "SREG-1", "asset_tag": "SYN-A", "rule_id": "RULE-SYN-LUBE", "interval_days": 90, "description": "Lubricate every 90 days"},
+        {"record_id": "SREG-2", "asset_tag": "SYN-A", "rule_id": "RULE-SYN-FILTER", "frequency": "monthly", "description": "Replace the filter monthly"},
+        {"record_id": "SREG-3", "asset_tag": "SYN-B", "rule_id": "RULE-SYN-LUBE", "interval": "90 days", "description": "Lubricate every 90 days"},
+        {"record_id": "SREG-4", "asset_tag": "SYN-C", "rule_id": "RULE-SYN-LUBE", "interval_days": 90, "description": "Lubricate every 90 days"},
+        {"record_id": "SREG-5", "asset_tag": "SYN-D", "rule_id": "RULE-SYN-CAL", "description": "Calibrate the gauge"},
+        {"record_id": "SREG-6", "asset_tag": "SYN-D", "rule_id": "RULE-SYN-LUBE", "interval_days": 90, "description": "Lubricate every 90 days"},
+        {"record_id": "SREG-7", "asset_tag": "SYN-E", "rule_id": "RULE-SYN-LUBE", "interval_days": 90, "description": "Lubricate every 90 days"},
+        {"record_id": "SREG-8", "asset_tag": "SYN-E", "rule_id": "RULE-SYN-LUBE", "interval_days": 180, "description": "Lubricate every 180 days"},
+        {"record_id": "SREG-9", "asset_tag": "SYN-E", "rule_id": "RULE-SYN-PATCH", "frequency": "quarterly", "description": "Patch quarterly"},
+        {"record_id": "SREG-10", "asset_tag": "SYN-F", "rule_id": "RULE-SYN-TEST", "interval_months": 1, "description": "Test monthly"},
+        {"record_id": "SREG-11", "asset_tag": "SYN-G", "rule_id": "RULE-SYN-LUBE", "interval": "when needed", "description": "Lubricate when needed"}
+      ]
+    },
+    {
+      "name": "Synthetic Work Orders",
+      "description": "CMMS work order and maintenance history",
+      "records": [
+        {"record_id": "SWO-1", "asset_tag": "SYN-A", "rule_id": "RULE-SYN-LUBE", "status": "completed", "completion_date": "2026-10-01", "description": "Lubricated"},
+        {"record_id": "SWO-2", "asset_tag": "SYN-A", "rule_id": "RULE-SYN-FILTER", "status": "completed", "completion_date": "2026-11-05", "description": "Filter replaced"},
+        {"record_id": "SWO-3", "asset_tag": "SYN-B", "rule_id": "RULE-SYN-LUBE", "status": "completed", "completion_date": "2026-05-01", "description": "Lubricated"},
+        {"record_id": "SWO-4", "asset_tag": "SYN-C", "rule_id": "RULE-SYN-LUBE", "status": "open", "due_date": "2026-11-01", "description": "Lubrication scheduled"},
+        {"record_id": "SWO-5", "asset_tag": "SYN-D", "rule_id": "RULE-SYN-CAL", "status": "completed", "completion_date": "2026-09-01", "description": "Calibrated"},
+        {"record_id": "SWO-6", "asset_tag": "SYN-D", "rule_id": "RULE-SYN-LUBE", "status": "completed", "description": "Lubricated, date not recorded"},
+        {"record_id": "SWO-7", "asset_tag": "SYN-E", "rule_id": "RULE-SYN-LUBE", "status": "completed", "completion_date": "2026-10-20", "description": "Lubricated"},
+        {"record_id": "SWO-8", "asset_tag": "SYN-E", "rule_id": "RULE-SYN-PATCH", "status": "completed", "completion_date": "2026-10-10", "description": "Patched"},
+        {"record_id": "SWO-9", "asset_tag": "SYN-E", "rule_id": "RULE-SYN-PATCH", "status": "cancelled", "completion_date": "2026-10-10", "description": "Patch cancelled"},
+        {"record_id": "SWO-10", "asset_tag": "SYN-F", "rule_id": "RULE-SYN-TEST", "status": "completed", "completion_date": "2026-12-15", "description": "Tested"},
+        {"record_id": "SWO-11", "asset_tag": "SYN-G", "rule_id": "RULE-SYN-LUBE", "status": "completed", "completion_date": "2026-11-01", "description": "Lubricated"}
+      ]
+    }
+  ]
+}

@@ -84,7 +84,7 @@ async def main():
         check("RCA does not invent failures on healthy equipment", benign['report'].get('generation_mode')=='no_evidence' and not benign['report']['hypotheses'])
         compliance = build_compliance_graph()
         before = (await compliance.ainvoke({"conn":conn,"question":"Does the old inspection satisfy the 2026 obligation?","asset_hint":"SN-900001","stages":[]}))['result']
-        check("old-period and unrelated completions cannot satisfy the obligation", len(before['at_risk_assets'])==1 and before['narrative']['posture']=='at_risk' and before['narrative'].get('generation_mode')=='llm', result=before)
+        check("old-period and unrelated completions cannot satisfy the obligation", len(before['at_risk_assets'])==1 and before['narrative']['posture']=='at_risk' and before['narrative'].get('generation_mode')=='table', result=before)
         empty = (await compliance.ainvoke({"conn":conn,"asset_hint":"SN-900002","stages":[]}))['result']
         check("no rules means unknown, not compliant", empty['assessed_rule_links']==0 and empty['narrative']['posture']=='unknown' and empty['narrative'].get('generation_mode')=='no_evidence')
         chat = build_chat_graph()
@@ -93,7 +93,7 @@ async def main():
         rca_chat = (await chat.ainvoke({'conn':conn,'message':'What is the root cause of the alarm on SN-900001?','stages':[]}))['result']
         check('chat dispatches RCA with actual model evidence', rca_chat['intent']=='rca' and rca_chat['report']['generation_mode']=='llm' and rca_chat['report']['hypotheses'], result=rca_chat)
         compliance_chat = (await chat.ainvoke({'conn':conn,'message':'Check compliance for SN-900001','stages':[]}))['result']
-        check('chat dispatches compliance against recorded obligations', compliance_chat['intent']=='compliance' and compliance_chat['narrative']['generation_mode']=='llm' and compliance_chat['narrative']['posture']=='at_risk', result=compliance_chat)
+        check('chat dispatches compliance against recorded obligations', compliance_chat['intent']=='compliance' and compliance_chat['narrative']['generation_mode']=='table' and compliance_chat['narrative']['posture']=='at_risk', result=compliance_chat)
         incidents_chat = (await chat.ainvoke({'conn':conn,'message':'Which recent incidents have been logged?','stages':[]}))['result']
         check('chat incident listing cites current ledger rather than historical PDFs', incidents_chat['answer_mode']=='computed' and 'evaluation operations:incident' in incidents_chat['citations'], result=incidents_chat)
         found = await hybrid_search(conn, "What vibration alarm and inspection obligation are recorded for pump P-101?", k=6)
@@ -102,7 +102,7 @@ async def main():
         update = {**operations[3], "period":"2026", "description":"Vibration inspection completed for Pump P-101 serial SN-900001 under rule R-EVAL for period 2026."}
         final = await ingest({"evaluation operations":[update]})
         after = (await compliance.ainvoke({"conn":conn,"question":"Is the linked 2026 inspection obligation now satisfied?","asset_hint":"SN-900001","stages":[]}))['result']
-        check("current rule/period completion satisfies only the linked obligation", not after['at_risk_assets'] and after['assessed_rule_links']==1 and after['narrative'].get('generation_mode')=='llm', result=after)
+        check("current rule/period completion satisfies only the linked obligation", not after['at_risk_assets'] and after['assessed_rule_links']==1 and after['narrative'].get('generation_mode')=='table', result=after)
         new_uid = (await resolve_mention(conn,"SN-900001")).asset.unified_id
         check("record revision preserves canonical ID and archives old evidence", new_uid==uid and final['summary']['updated']==1 and await conn.fetchval("select count(*) from source_record_revisions r join source_records s on s.id=r.source_record_id where s.record_id='evaluation operations:old_completion'")==1)
         await ingest({'evaluation registry':[record('new-observation','SN-900001','Pump P-101','New asset evidence for the same installed Pump P-101 serial SN-900001')]})

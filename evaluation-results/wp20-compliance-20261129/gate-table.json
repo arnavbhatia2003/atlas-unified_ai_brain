@@ -1,0 +1,624 @@
+{
+  "2026-11-29": {
+    "narrative": {
+      "generation_mode": "table",
+      "summary": "As of 2026-11-29, 12 obligation(s): 1 compliant, 1 due soon, 1 overdue, 4 never completed, 3 unknown, 2 conflicting. Status from recorded obligations only; not legal certification.",
+      "posture": "at_risk",
+      "contradictions": [
+        "asset:SYN-E RULE-SYN-LUBE: conflicting records: intervals 180 days, 90 days.",
+        "asset:SYN-E RULE-SYN-PATCH: conflicting records: work orders dated 2026-10-10 are both completed and not completed."
+      ],
+      "unresolved": [
+        "asset:SYN-D RULE-SYN-CAL: unknown: the rule has no readable interval.",
+        "asset:SYN-D RULE-SYN-LUBE: unknown: the completed work order has no completion date.",
+        "asset:SYN-G RULE-SYN-LUBE: unknown: the rule has no readable interval (unreadable: interval=when needed)."
+      ]
+    },
+    "rows": [
+      {
+        "asset": "asset:P-101",
+        "rule": "RULE-VIB-Q",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-11-29",
+        "evidence": [
+          "Compliance Register:REG-1"
+        ],
+        "work_orders": []
+      },
+      {
+        "asset": "asset:SYN-A",
+        "rule": "RULE-SYN-FILTER",
+        "status": "due_soon",
+        "interval": "1 month",
+        "last_completed": "2026-11-05",
+        "due": "2026-12-05",
+        "days": 6,
+        "reason": "due soon, in 6 days: last completed 2026-11-05 (Synthetic Work Orders:SWO-2), due 2026-12-05",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-2"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-2"
+        ]
+      },
+      {
+        "asset": "asset:SYN-A",
+        "rule": "RULE-SYN-LUBE",
+        "status": "compliant",
+        "interval": "90 days",
+        "last_completed": "2026-10-01",
+        "due": "2026-12-30",
+        "days": 31,
+        "reason": "compliant: last completed 2026-10-01 (Synthetic Work Orders:SWO-1), next due 2026-12-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-1"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-1"
+        ]
+      },
+      {
+        "asset": "asset:SYN-B",
+        "rule": "RULE-SYN-LUBE",
+        "status": "overdue",
+        "interval": "90 days",
+        "last_completed": "2026-05-01",
+        "due": "2026-07-30",
+        "days": 122,
+        "reason": "overdue by 122 days: last completed 2026-05-01 (Synthetic Work Orders:SWO-3), due 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-3"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-3"
+        ]
+      },
+      {
+        "asset": "asset:SYN-C",
+        "rule": "RULE-SYN-LUBE",
+        "status": "never_completed",
+        "interval": "90 days",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-11-29",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-4"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-4"
+        ]
+      },
+      {
+        "asset": "asset:SYN-D",
+        "rule": "RULE-SYN-CAL",
+        "status": "unknown",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "unknown: the rule has no readable interval",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-5"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-5"
+        ]
+      },
+      {
+        "asset": "asset:SYN-D",
+        "rule": "RULE-SYN-LUBE",
+        "status": "unknown",
+        "interval": "90 days",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "unknown: the completed work order has no completion date",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-6"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-6"
+        ]
+      },
+      {
+        "asset": "asset:SYN-E",
+        "rule": "RULE-SYN-LUBE",
+        "status": "conflicting",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "conflicting records: intervals 180 days, 90 days",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-7",
+          "Synthetic Compliance Register:SREG-8"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-7"
+        ]
+      },
+      {
+        "asset": "asset:SYN-E",
+        "rule": "RULE-SYN-PATCH",
+        "status": "conflicting",
+        "interval": "3 months",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "conflicting records: work orders dated 2026-10-10 are both completed and not completed",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-9"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-8",
+          "Synthetic Work Orders:SWO-9"
+        ]
+      },
+      {
+        "asset": "asset:SYN-F",
+        "rule": "RULE-SYN-TEST",
+        "status": "never_completed",
+        "interval": "1 month",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-11-29",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-10"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-10"
+        ]
+      },
+      {
+        "asset": "asset:SYN-G",
+        "rule": "RULE-SYN-LUBE",
+        "status": "unknown",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "unknown: the rule has no readable interval (unreadable: interval=when needed)",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-11"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-11"
+        ]
+      },
+      {
+        "asset": "asset:db-prod-02",
+        "rule": "RULE-PATCH-Q",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-11-29",
+        "evidence": [
+          "Compliance Register:REG-2"
+        ],
+        "work_orders": []
+      }
+    ]
+  },
+  "2026-12-20": {
+    "narrative": {
+      "generation_mode": "table",
+      "summary": "As of 2026-12-20, 12 obligation(s): 1 compliant, 1 due soon, 2 overdue, 3 never completed, 3 unknown, 2 conflicting. Status from recorded obligations only; not legal certification.",
+      "posture": "at_risk",
+      "contradictions": [
+        "asset:SYN-E RULE-SYN-LUBE: conflicting records: intervals 180 days, 90 days.",
+        "asset:SYN-E RULE-SYN-PATCH: conflicting records: work orders dated 2026-10-10 are both completed and not completed."
+      ],
+      "unresolved": [
+        "asset:SYN-D RULE-SYN-CAL: unknown: the rule has no readable interval.",
+        "asset:SYN-D RULE-SYN-LUBE: unknown: the completed work order has no completion date.",
+        "asset:SYN-G RULE-SYN-LUBE: unknown: the rule has no readable interval (unreadable: interval=when needed)."
+      ]
+    },
+    "rows": [
+      {
+        "asset": "asset:P-101",
+        "rule": "RULE-VIB-Q",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-12-20",
+        "evidence": [
+          "Compliance Register:REG-1"
+        ],
+        "work_orders": []
+      },
+      {
+        "asset": "asset:SYN-A",
+        "rule": "RULE-SYN-FILTER",
+        "status": "overdue",
+        "interval": "1 month",
+        "last_completed": "2026-11-05",
+        "due": "2026-12-05",
+        "days": 15,
+        "reason": "overdue by 15 days: last completed 2026-11-05 (Synthetic Work Orders:SWO-2), due 2026-12-05",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-2"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-2"
+        ]
+      },
+      {
+        "asset": "asset:SYN-A",
+        "rule": "RULE-SYN-LUBE",
+        "status": "due_soon",
+        "interval": "90 days",
+        "last_completed": "2026-10-01",
+        "due": "2026-12-30",
+        "days": 10,
+        "reason": "due soon, in 10 days: last completed 2026-10-01 (Synthetic Work Orders:SWO-1), due 2026-12-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-1"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-1"
+        ]
+      },
+      {
+        "asset": "asset:SYN-B",
+        "rule": "RULE-SYN-LUBE",
+        "status": "overdue",
+        "interval": "90 days",
+        "last_completed": "2026-05-01",
+        "due": "2026-07-30",
+        "days": 143,
+        "reason": "overdue by 143 days: last completed 2026-05-01 (Synthetic Work Orders:SWO-3), due 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-3"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-3"
+        ]
+      },
+      {
+        "asset": "asset:SYN-C",
+        "rule": "RULE-SYN-LUBE",
+        "status": "never_completed",
+        "interval": "90 days",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-12-20",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-4"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-4"
+        ]
+      },
+      {
+        "asset": "asset:SYN-D",
+        "rule": "RULE-SYN-CAL",
+        "status": "unknown",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "unknown: the rule has no readable interval",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-5"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-5"
+        ]
+      },
+      {
+        "asset": "asset:SYN-D",
+        "rule": "RULE-SYN-LUBE",
+        "status": "unknown",
+        "interval": "90 days",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "unknown: the completed work order has no completion date",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-6"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-6"
+        ]
+      },
+      {
+        "asset": "asset:SYN-E",
+        "rule": "RULE-SYN-LUBE",
+        "status": "conflicting",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "conflicting records: intervals 180 days, 90 days",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-7",
+          "Synthetic Compliance Register:SREG-8"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-7"
+        ]
+      },
+      {
+        "asset": "asset:SYN-E",
+        "rule": "RULE-SYN-PATCH",
+        "status": "conflicting",
+        "interval": "3 months",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "conflicting records: work orders dated 2026-10-10 are both completed and not completed",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-9"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-8",
+          "Synthetic Work Orders:SWO-9"
+        ]
+      },
+      {
+        "asset": "asset:SYN-F",
+        "rule": "RULE-SYN-TEST",
+        "status": "compliant",
+        "interval": "1 month",
+        "last_completed": "2026-12-15",
+        "due": "2027-01-15",
+        "days": 26,
+        "reason": "compliant: last completed 2026-12-15 (Synthetic Work Orders:SWO-10), next due 2027-01-15",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-10"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-10"
+        ]
+      },
+      {
+        "asset": "asset:SYN-G",
+        "rule": "RULE-SYN-LUBE",
+        "status": "unknown",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "unknown: the rule has no readable interval (unreadable: interval=when needed)",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-11"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-11"
+        ]
+      },
+      {
+        "asset": "asset:db-prod-02",
+        "rule": "RULE-PATCH-Q",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-12-20",
+        "evidence": [
+          "Compliance Register:REG-2"
+        ],
+        "work_orders": []
+      }
+    ]
+  },
+  "2026-07-30": {
+    "narrative": {
+      "generation_mode": "table",
+      "summary": "As of 2026-07-30, 12 obligation(s): 1 due soon, 8 never completed, 1 unknown, 2 conflicting. Status from recorded obligations only; not legal certification.",
+      "posture": "at_risk",
+      "contradictions": [
+        "asset:SYN-E RULE-SYN-LUBE: conflicting records: intervals 180 days, 90 days.",
+        "asset:SYN-E RULE-SYN-PATCH: conflicting records: work orders dated 2026-10-10 are both completed and not completed."
+      ],
+      "unresolved": [
+        "asset:SYN-D RULE-SYN-LUBE: unknown: the completed work order has no completion date."
+      ]
+    },
+    "rows": [
+      {
+        "asset": "asset:P-101",
+        "rule": "RULE-VIB-Q",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Compliance Register:REG-1"
+        ],
+        "work_orders": []
+      },
+      {
+        "asset": "asset:SYN-A",
+        "rule": "RULE-SYN-FILTER",
+        "status": "never_completed",
+        "interval": "1 month",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-2"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-2"
+        ]
+      },
+      {
+        "asset": "asset:SYN-A",
+        "rule": "RULE-SYN-LUBE",
+        "status": "never_completed",
+        "interval": "90 days",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-1"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-1"
+        ]
+      },
+      {
+        "asset": "asset:SYN-B",
+        "rule": "RULE-SYN-LUBE",
+        "status": "due_soon",
+        "interval": "90 days",
+        "last_completed": "2026-05-01",
+        "due": "2026-07-30",
+        "days": 0,
+        "reason": "due soon, in 0 days: last completed 2026-05-01 (Synthetic Work Orders:SWO-3), due 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-3"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-3"
+        ]
+      },
+      {
+        "asset": "asset:SYN-C",
+        "rule": "RULE-SYN-LUBE",
+        "status": "never_completed",
+        "interval": "90 days",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-4"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-4"
+        ]
+      },
+      {
+        "asset": "asset:SYN-D",
+        "rule": "RULE-SYN-CAL",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-5"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-5"
+        ]
+      },
+      {
+        "asset": "asset:SYN-D",
+        "rule": "RULE-SYN-LUBE",
+        "status": "unknown",
+        "interval": "90 days",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "unknown: the completed work order has no completion date",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-6"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-6"
+        ]
+      },
+      {
+        "asset": "asset:SYN-E",
+        "rule": "RULE-SYN-LUBE",
+        "status": "conflicting",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "conflicting records: intervals 180 days, 90 days",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-7",
+          "Synthetic Compliance Register:SREG-8"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-7"
+        ]
+      },
+      {
+        "asset": "asset:SYN-E",
+        "rule": "RULE-SYN-PATCH",
+        "status": "conflicting",
+        "interval": "3 months",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "conflicting records: work orders dated 2026-10-10 are both completed and not completed",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-9"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-8",
+          "Synthetic Work Orders:SWO-9"
+        ]
+      },
+      {
+        "asset": "asset:SYN-F",
+        "rule": "RULE-SYN-TEST",
+        "status": "never_completed",
+        "interval": "1 month",
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-10"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-10"
+        ]
+      },
+      {
+        "asset": "asset:SYN-G",
+        "rule": "RULE-SYN-LUBE",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Synthetic Compliance Register:SREG-11"
+        ],
+        "work_orders": [
+          "Synthetic Work Orders:SWO-11"
+        ]
+      },
+      {
+        "asset": "asset:db-prod-02",
+        "rule": "RULE-PATCH-Q",
+        "status": "never_completed",
+        "interval": null,
+        "last_completed": null,
+        "due": null,
+        "days": null,
+        "reason": "never completed: no completed work order on or before 2026-07-30",
+        "evidence": [
+          "Compliance Register:REG-2"
+        ],
+        "work_orders": []
+      }
+    ]
+  }
+}

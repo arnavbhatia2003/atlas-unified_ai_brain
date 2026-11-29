@@ -16,7 +16,8 @@ from typing import Annotated, Literal
 from asyncpg import UndefinedTableError
 from fastapi import APIRouter, File, Header, Path, Query, Request, UploadFile, HTTPException
 from fastapi.responses import StreamingResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from datetime import date
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from app.db import get_pool
 from app.engine.graph.model import asset_node, rule_node
@@ -123,6 +124,7 @@ class ComplianceRequest(BaseModel):
     question: str = Field(default="", max_length=2000)
     rule: _Hint | None = None
     asset: _Hint | None = None
+    as_of: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$"), AfterValidator(lambda v: date.fromisoformat(v).isoformat())] | None = None
 
 
 _turns: dict[str, deque[float]] = defaultdict(deque)

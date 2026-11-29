@@ -249,14 +249,30 @@ export interface AtRiskAsset {
 }
 
 export interface ComplianceNarrative {
-  generation_mode?: 'llm' | 'manual_evidence' | 'no_evidence'
+  generation_mode?: 'table' | 'llm' | 'manual_evidence' | 'no_evidence'
   summary: string
   posture: 'compliant' | 'at_risk' | 'unknown'
   contradictions: string[]
   unresolved: string[]
+  model_claims?: { text: string; support: { citation: string; quote: string }[] }[]
+}
+
+export interface ObligationRow {
+  id: string
+  asset: string
+  rule: string
+  status: 'compliant' | 'due_soon' | 'overdue' | 'never_completed' | 'unknown' | 'conflicting'
+  interval: string | null
+  last_completed: string | null
+  due: string | null
+  days: number | null
+  reason: string
 }
 
 export interface ComplianceResult {
+  as_of?: string
+  obligations?: ObligationRow[]
+  certification?: string
   assessed_rule_links?: number
   scope: 'rule' | 'asset' | 'none'
   rule_id: string | null

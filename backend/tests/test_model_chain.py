@@ -473,7 +473,7 @@ def test_report_narratives_use_the_answer_chain_and_never_reach_flash_lite(membe
     calls = members(chain_config(), {'first': Status(503), 'second': '{}', 'third': 'unused', 'lite': 'unused'})
     llm.get_answer_model.cache_clear(); llm.get_fast_chat_model.cache_clear()
     try:
-        evidence = {'at_risk': [{'asset': 'test', 'rule': 'R1'}], 'observed_failures': [{'citation': 'INC-1', 'detail': 'Alarm'}]}
+        evidence = {'obligations': [{'id': 'O1', 'sentence': 'test R1: never completed.'}], 'observed_failures': [{'citation': 'INC-1', 'detail': 'Alarm'}]}
         run_in_budget(lambda: module._default_reason('Analyze', evidence))
     finally:
         llm.get_answer_model.cache_clear(); llm.get_fast_chat_model.cache_clear()

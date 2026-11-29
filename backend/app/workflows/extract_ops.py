@@ -287,10 +287,11 @@ async def rebuild_operational_edges(
     await conn.execute("delete from edges where layer = 'operational'")
 
 
-    seen: set[tuple[str, str, str]] = set()
+    seen: set[tuple[str, str, str, str | None]] = set()
 
     async def add_edge(src: str, rel: RelationType, tgt: str, meta: dict[str, Any]) -> None:
-        key = (src, rel.value, tgt)
+        # One obligation edge per rule record, so compliance can see records that disagree (WP-20).
+        key = (src, rel.value, tgt, meta.get("citation") if rel is RelationType.SUBJECT_TO else None)
         if key in seen:
             return
         seen.add(key)
@@ -355,7 +356,8 @@ async def rebuild_operational_edges(
         elif kind == "rule":
             rid_val = (ext.get("rule_id") or raw.get("rule_id") or _slug(ext.get("observation", ""))).strip()
             if rid_val:
-                await add_edge(asset, RelationType.SUBJECT_TO, rule_node(rid_val), base_meta)
+                interval = {k: v for k, v in raw.items() if v not in (None, "") and re.search("interval|frequency", k, re.I)}
+                await add_edge(asset, RelationType.SUBJECT_TO, rule_node(rid_val), {**base_meta, "interval": interval})
                 counts["rules"] += 1
 
         for sensor in ext.get("sensors", []) or []:

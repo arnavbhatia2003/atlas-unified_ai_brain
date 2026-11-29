@@ -113,6 +113,11 @@ class Settings(BaseSettings):
     # 30 s: none of 478 successful Super VL ledger replies took longer (max 27.3 s); 68 took over 15 s.
     chat_fallback_timeout_seconds: float = Field(default=30, gt=0, le=120, alias="CHAT_FALLBACK_TIMEOUT_SECONDS")
 
+    # Compliance (WP-20): an obligation due within this many days is "due soon". The model summary is off by default;
+    # when on, it cites status rows and its claims are checked like chat claims.
+    compliance_due_soon_days: int = Field(default=14, ge=0, alias="COMPLIANCE_DUE_SOON_DAYS")
+    compliance_model_summary: bool = Field(default=False, alias="COMPLIANCE_MODEL_SUMMARY")
+
     # Hosted page readers (D-05, WP-09): scanned, table, figure and OCR-layer pages go to two-pass Parse, then OCR v2.
     document_extraction_enabled: bool = Field(default=True, alias="DOCUMENT_EXTRACTION_ENABLED")
     # Gemini handwriting transcription of scanned pages (Hydrogen, then Flash-Lite). Google's free tier may use inputs
