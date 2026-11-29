@@ -10,7 +10,44 @@ from dotenv import load_dotenv
 from app.config import ENV_FILE, get_settings
 
 
-async def run(action, document_id=None, job_output=None, probe=False, cache_action='stats', namespace=None):
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def release_record(settings, out_dir=ROOT / 'evaluation-results' / 'releases'):
+    """Write the versions this checkout would run with, plus the plan's evidence rows (WP-21). No secrets, no network."""
+    import json
+    import subprocess
+    from datetime import datetime, timezone
+    from app.config import chat_chain, visual_models
+    from app.services.documents import PARSER_VERSION
+    from app.workflows.rubrics import PROMPT_VERSIONS
+    git = lambda *args: subprocess.run(('git', *args), cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    sha = git('rev-parse', 'HEAD')
+    rows = []
+    for line in (ROOT / 'docs/IMPLEMENTATION_PLAN.md').read_text(encoding='utf-8').split('## Work package status', 1)[-1].splitlines():
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        if len(cells) == 5 and cells[0].isdigit():
+            rows.append(dict(zip(('wp', 'title', 'status', 'commits', 'evidence'), cells)))
+    record = {
+        'created_at': datetime.now(timezone.utc).isoformat(), 'git_sha': sha,
+        'uncommitted_changes': bool(git('status', '--porcelain', '--untracked-files=no')),
+        'prompt_versions': PROMPT_VERSIONS,
+        'model_chains': {role: [f'{p}:{m}' for p, m in chat_chain(settings, role)] for role in ('answer', 'fast')},
+        'visual_models': sorted(visual_models(settings)),
+        'embedding_model': settings.embedding_model if settings.embeddings_enabled else None, 'rerank_model': settings.rerank_model,
+        'parser_version': PARSER_VERSION, 'chunking_version': settings.chunking_version,
+        'cache': {'enabled': settings.cache_enabled, 'page_cache_max_mb': settings.page_cache_max_mb},
+        'evaluation_evidence': [{**r, 'present': bool(r['evidence']) and (ROOT / r['evidence']).is_dir()} for r in rows if r['evidence']],
+        # Known limits: every plan row that is not plainly done, in its own recorded words.
+        'known_limits': [f"WP-{r['wp']} {r['title']}: {r['status']}" for r in rows if not r['status'].startswith('Done')],
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f"release-{sha[:12]}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
+    path.write_text(json.dumps(record, indent=2), encoding='utf-8')
+    return path
+
+
+async def run(action, document_id=None, job_output=None, probe=False, cache_action='stats', namespace=None, older_than_days=30):
     load_dotenv(ENV_FILE)
     try:
         settings = get_settings()
@@ -45,8 +82,16 @@ async def run(action, document_id=None, job_output=None, probe=False, cache_acti
             return await reembed(settings)
         if action == 'preflight':
             return await preflight(probe)
+        if action == 'release-record':
+            print(f'Release record written: {release_record(settings)}')
+            return 0
         conn = await asyncpg.connect(settings.database_url, timeout=10)
         try:
+            if action == 'prune-checkpoints':
+                from app.services.checkpoints import prune_checkpoints
+                threads = await prune_checkpoints(conn, older_than_days)
+                print(f'Removed checkpoints of {threads} finished run(s) older than {older_than_days} days. Run rows, stages and events are unchanged.')
+                return 0
             if action == 'cache':
                 from app.services import cache
                 if cache_action == 'clear':
@@ -173,13 +218,16 @@ async def reembed(settings):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "vector-index", "import-figure-hints", "reembed", "preflight", "cache"))
+    parser.add_argument("action", choices=("check", "check-model", "init-db", "upgrade", "vector-index", "import-figure-hints", "reembed", "preflight", "cache", "release-record", "prune-checkpoints"))
     parser.add_argument('cache_action', nargs='?', choices=('stats', 'clear'), default='stats', help='cache: show stats or clear entries')
     parser.add_argument('--namespace', choices=('query_embedding', 'rerank', 'topic', 'claim_verdict', 'answer', 'page_render'), help='cache clear: one namespace')
     parser.add_argument('--document-id', type=int)
     parser.add_argument('--job-output', type=Path)
     parser.add_argument('--probe', action='store_true', help='preflight: one tiny real call per role (can spend quota)')
+    parser.add_argument('--older-than-days', type=int, default=30, help='prune-checkpoints: finished runs older than this')
     args = parser.parse_args()
     if args.action == 'import-figure-hints' and (args.document_id is None or not 1 <= args.document_id <= 2**63 - 1 or args.job_output is None):
         parser.error('import-figure-hints requires --document-id and --job-output')
-    raise SystemExit(asyncio.run(run(args.action, args.document_id, args.job_output, args.probe, args.cache_action, args.namespace)))
+    if args.older_than_days < 1:
+        parser.error('--older-than-days must be at least 1')
+    raise SystemExit(asyncio.run(run(args.action, args.document_id, args.job_output, args.probe, args.cache_action, args.namespace, args.older_than_days)))

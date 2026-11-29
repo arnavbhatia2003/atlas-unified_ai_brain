@@ -692,6 +692,17 @@ Do not pipe a binary backup through Windows PowerShell text redirection.
 A public-schema-only Supabase backup excludes provider auth/storage and may omit extension creation. Inspect `pg_restore --list`; install pgvector in the original namespace before restoring. If the target already has an empty public schema, use a reviewed restore list that omits the duplicate SCHEMA public entry. Do not drop the source database or its volume to make a restore work.
 Use `pg_restore --exit-on-error --no-owner --no-acl --use-list=restore.list --dbname=TARGET backup.dump` only against the separately prepared target. Verify document counts and decode an original file to compare its SHA-256 with the source manifest. Merely listing a backup does not verify recovery.
 The 28 October restore check recovered all 17 documents from the pre-change backup and matched the original uploaded PDF's byte hash. Failed setup attempts were retained beside the passing check.
+The 29 November rehearsal (WP-21) dumped the test database with `pg_dump -Fc` (211 list entries) and restored it into a new scratch database in 3.7 s. Row counts matched for runs, run events, run items, parses, originals, passages and checkpoints, and all 3 originals matched their SHA-256. An attempt into an already existing scratch database failed and is retained.
+
+### Release record and checkpoint pruning
+- `manage.py release-record` writes `evaluation-results/releases/release-<sha>-<time>.json`: the Git SHA and whether tracked files differ, prompt version hashes, both model chains, visual, embedding and rerank models, parser and chunking versions, cache settings, the evidence paths in IMPLEMENTATION_PLAN.md's status table and, as known limits, every row there that is not done. It reads no secret and calls no service.
+- `manage.py prune-checkpoints --older-than-days 30` deletes the checkpoint threads of runs that finished before the cutoff, and threads whose run row the startup prune already removed. Run rows, stages and events stay. Unfinished and paused runs keep their threads. Finished chat turns already delete their own thread.
+
+### Load and restart limits (WP-21, 29 November 2026)
+Measured offline on the test database with the test provider, embeddings off and memory sampled every 0.25 s (`evaluation-results/wp21-scale-recovery-20261129/`):
+- 20 queued 20-page uploads with a restart after the fifth finished: all 20 done in 5.3 s; the interrupted run resumed on its second attempt. Two chat runs ran alongside an upload and finished. Peak backend memory 132 MB; free RAM stayed at 796 MB or more.
+- One 1,000-page native-text PDF with a restart while it ran: done on the second attempt, 1,000 pages and 1,000 passages, 1.4 s, peak 143 MB. Its pages hold one short line each, so this bounds queue and parse overhead, not dense manuals or embedding time.
+- Restart tests cover every run kind: chat turn, RCA, compliance, connector sync, records import, document ingest and reprocess, and asset extraction. All 16 passed.
 
 Graph publication is transactional. Its fingerprint must match current source records before asset workflows run. A failed publication preserves the previous graph but blocks its use against changed records; sync/retry before diagnosis. Selected-document questions do not depend on the asset graph.
 Before hosting, verify the actual domain, certificate, login, upload, answer, refusal, provider failure and recovery on that host. The local gateway image build and configuration check do not establish a deployed TLS service.

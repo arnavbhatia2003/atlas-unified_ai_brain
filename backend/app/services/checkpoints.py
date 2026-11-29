@@ -60,6 +60,20 @@ async def close_checkpointer():
         await asyncio.to_thread(saver.conn.close)
 
 
+async def prune_checkpoints(conn, older_than_days):
+    """Delete checkpoint threads of runs finished more than `older_than_days` ago (WP-21); returns the thread count.
+
+    Runs, stages and events stay. A thread whose run row is gone belongs to a run the startup prune already removed
+    (finished over 30 days ago), so it goes too. Unfinished and recent runs keep their threads for resumption."""
+    async with conn.transaction():
+        threads = [r['thread_id'] for r in await conn.fetch("""select distinct c.thread_id from checkpoints c
+            where not exists(select 1 from runs r where r.id=c.thread_id
+                             and (r.finished_at is null or r.finished_at >= now() - make_interval(days => $1)))""", older_than_days)]
+        for table in ('checkpoint_writes', 'checkpoint_blobs', 'checkpoints'):
+            await conn.execute(f'delete from {table} where thread_id = any($1::text[])', threads)
+    return len(threads)
+
+
 def setup_checkpoints(database_url):
     """Create or migrate the checkpoint tables (manage.py upgrade)."""
     from psycopg import Connection
