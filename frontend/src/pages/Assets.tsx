@@ -1,3 +1,4 @@
+import { LoadError } from '@/components/LoadError'
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 
@@ -11,7 +12,7 @@ import { useAsync } from '@/lib/useAsync'
 import type { AssetSummary } from '@/lib/types'
 
 export function Assets() {
-  const { data, loading, error } = useAsync<AssetSummary[]>((s) => api.assets(s))
+  const { data, loading, error, reload } = useAsync<AssetSummary[]>((s) => api.assets(s))
   const [query, setQuery] = useState('')
 
   const filtered = useMemo(() => {
@@ -53,9 +54,7 @@ export function Assets() {
         </Card>
       ) : error ? (
         <Card className="py-5">
-          <p className="px-5 text-sm text-critical">
-            Couldn't load assets. Is the backend running?
-          </p>
+          <LoadError error={error} what="assets" onRetry={reload} />
         </Card>
       ) : filtered.length === 0 ? (
         <Card className="py-10">

@@ -1,3 +1,4 @@
+import { LoadError } from '@/components/LoadError'
 import { useState } from 'react'
 import { CheckCircle2, GitMerge, Loader2, Split, X } from 'lucide-react'
 
@@ -49,9 +50,7 @@ export function Review() {
         </Card>
       ) : error ? (
         <Card className="py-5">
-          <p className="px-5 text-sm text-critical">
-            Couldn't load the review queue. Is the backend running?
-          </p>
+          <LoadError error={error} what="the review queue" onRetry={reload} />
         </Card>
       ) : !data || data.length === 0 ? (
         <Card className="py-12">

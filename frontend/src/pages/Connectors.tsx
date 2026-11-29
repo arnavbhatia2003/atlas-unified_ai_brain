@@ -1,3 +1,4 @@
+import { LoadError } from '@/components/LoadError'
 import { useMemo, useRef, useState } from 'react'
 import {
   Check,
@@ -94,9 +95,7 @@ export function Connectors() {
         </Card>
       ) : error ? (
         <Card className="py-5">
-          <p className="px-5 text-sm text-critical">
-            Couldn't load connectors. Is the backend running?
-          </p>
+          <LoadError error={error} what="connectors" onRetry={reload} />
         </Card>
       ) : !data || data.length === 0 ? (
         <Card className="py-12">

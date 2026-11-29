@@ -1,3 +1,4 @@
+import { LoadError } from '@/components/LoadError'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Maximize2, Minus, Plus, SlidersHorizontal } from 'lucide-react'
 
@@ -39,7 +40,7 @@ function useIsDesktop() {
 
 export function KnowledgeGraph() {
   const isDesktop = useIsDesktop()
-  const { data, loading, error } = useAsync<GraphData>((s) => api.graph(undefined, s))
+  const { data, loading, error, reload } = useAsync<GraphData>((s) => api.graph(undefined, s))
   const canvasRef = useRef<GraphCanvasHandle>(null)
   const [selected, setSelected] = useState<GraphNode | null>(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -153,7 +154,7 @@ export function KnowledgeGraph() {
           {loading ? (
             <Skeleton className="m-4 h-[520px] rounded-xl" />
           ) : error ? (
-            <EmptyCanvas message={/fetch|network/i.test(error) ? "Couldn't reach the backend. Is it running?" : `${error.replace(/Sync the sources or retry ingestion/, 'Open Connectors and sync, or re-run asset extraction,')}`} />
+            <div className="flex h-[560px] items-center justify-center p-6"><LoadError error={error} what="the graph" onRetry={reload} /></div>
           ) : display && display.nodes.length > 0 ? (
             <GraphSphere
               ref={canvasRef}
