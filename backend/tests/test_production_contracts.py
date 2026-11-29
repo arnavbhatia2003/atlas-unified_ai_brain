@@ -760,6 +760,33 @@ def test_document_hard_delete_removes_only_that_version_then_its_source(monkeypa
     asyncio.run(scenario())
 
 
+def test_an_asset_hint_by_tag_resolves_through_its_source_records():
+    """Tags are weak identifiers and never stored in asset_identifiers; "PV-201" must still find the asset."""
+    from app import db
+    from app.workflows.resolve_mention import resolve_mention
+    async def scenario():
+        pool = await db.init_pool(); system = f'tags-{uuid4().hex[:8]}'; uid = f'ua-{uuid4().hex[:12]}'
+        tag = f'PV-{uuid4().hex[:6]}'
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute("insert into unified_assets(unified_id,asset_name) values($1,'Air receiver')", uid)
+                rec = await conn.fetchval("insert into source_records(system,record_id,raw_json) values($1,$2,$3::jsonb) returning id",
+                                          system, f'{system}:R1', json.dumps({'record_id': 'R1', 'asset_tag': tag, 'status': 'open'}))
+                await conn.execute("insert into asset_source_records(unified_id,source_record_id,confidence,method) values($1,$2,1,'anchor')", uid, rec)
+                await conn.executemany("insert into discovered_fields(system,field_name,detected_concept,role) values($1,$2,$3,$4)",
+                                       [(system, 'asset_tag', 'asset_tag', 'probable_anchor'), (system, 'status', 'alphanumeric_id', 'descriptive')])
+                found = await resolve_mention(conn, tag.lower())
+                assert found.resolved and found.asset.unified_id == uid and found.matches[0].matched_on.startswith('asset_tag=')
+                assert not (await resolve_mention(conn, 'open')).resolved  # Descriptive fields are not identifiers.
+        finally:
+            async with pool.acquire() as conn:
+                await conn.execute("delete from discovered_fields where system=$1", system)
+                await conn.execute("delete from source_records where system=$1", system)
+                await conn.execute("delete from unified_assets where unified_id=$1", uid)
+            await db.close_pool()
+    asyncio.run(scenario())
+
+
 def test_repeatedly_interrupted_job_is_terminal_instead_of_a_restart_loop():
     from app.services.document_jobs import RunRegistry, RUN_SQL
     async def scenario():

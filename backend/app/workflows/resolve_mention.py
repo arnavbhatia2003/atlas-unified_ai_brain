@@ -53,6 +53,31 @@ async def _exact(conn: asyncpg.Connection, mention: str) -> list[AssetMatch]:
         )
         for r in rows
     ]
+    # Tags are weak identifiers, so they never become merge anchors or asset_identifiers rows.
+    # A user still names assets by tag ("PV-201"): match it exactly against the anchor-like
+    # fields of each asset's own source records.
+    if not matches:
+        tag_rows = await conn.fetch(
+            """
+            select distinct ua.unified_id, ua.asset_name, ua.needs_review, df.field_name
+            from source_records sr
+            join asset_source_records asr on asr.source_record_id = sr.id
+            join unified_assets ua on ua.unified_id = asr.unified_id
+            join discovered_fields df on df.system = sr.system and df.field_name <> 'record_id'
+                 and df.role in ('anchor', 'probable_anchor')
+            where lower(sr.raw_json->>df.field_name) = lower($1)
+            """,
+            mention,
+        )
+        matches.extend(
+            AssetMatch(
+                unified_id=r["unified_id"],
+                asset_name=r["asset_name"],
+                matched_on=f'{r["field_name"]}={mention}',
+                needs_review=r["needs_review"],
+            )
+            for r in tag_rows
+        )
     name_rows = await conn.fetch(
         "select unified_id, asset_name, needs_review from unified_assets "
         "where lower(asset_name) = lower($1) or unified_id = $1",

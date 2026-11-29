@@ -40,6 +40,8 @@ def unsupported_values(answer: str, sources: list[tuple[str, str]]) -> list[tupl
     """Numbers in a sentence that cites [n] but appear in none of its cited sources (the wrong-value guard)."""
     found = []
     flat = [re.sub(r'(?<=\d)[,\s](?=\d{3}\b)', '', text) for _, text in sources]
+    # "limit is 95 C.[1] Next" cites [1] for the sentence before it, not the one after.
+    answer = re.sub(r'([.!?])((?:\s*\[\d+\])+)', r'\2\1', answer)
     for sentence in _SENTENCE.findall(answer):
         cited = [int(n) for n in _CITE.findall(sentence) if 1 <= int(n) <= len(sources)]
         if not cited:
@@ -113,7 +115,10 @@ async def converse(message: str, history: list[dict], sources: list[tuple[str, s
     messages = [SystemMessage(content=SYSTEM)]
     for turn in history:  # Already token-bounded by the caller, newest turns whole.
         messages.append((HumanMessage if turn['role'] == 'user' else AIMessage)(content=turn['content']))
-    messages.append(HumanMessage(content=[{'type': 'text', 'text': human}, *images] if images else human))
+    # Pictures go first and the user's message last: with the question before them, the model
+    # described the pictures or repeated its previous answer instead of answering (29 Nov demo check).
+    note = {'type': 'text', 'text': 'Page images for the sources follow. Use them only where they help answer the user message below.'}
+    messages.append(HumanMessage(content=[note, *images, {'type': 'text', 'text': human}] if images else human))
     try:
         result = await _stream(messages, prefs, len(sources))
     except Exception:

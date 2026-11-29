@@ -1,1 +1,4 @@
 backend/tests/fixtures/manual_exam/controlled/*.pdf binary
+*.png binary
+*.jpg binary
+*.pdf binary

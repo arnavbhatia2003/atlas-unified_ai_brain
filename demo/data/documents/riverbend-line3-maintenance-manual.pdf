@@ -1,0 +1,219 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 9 0 R 11 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Title (Riverbend Line 3 and Utilities Maintenance Manual) /Author (Riverbend Reliability Engineering) >>
+endobj
+6 0 obj
+<< /Length 2992 >>
+stream
+BT /F2 20 Tf 50 800 Td (Riverbend Process Plant) Tj ET
+BT /F2 13 Tf 50 772 Td (Line 3 and Utilities - Equipment Maintenance Manual) Tj ET
+BT /F1 10 Tf 50 746 Td (Document RB-MM-003, Revision C, issued 4 August 2026. Owner: Reliability Engineering.) Tj ET
+BT /F1 10 Tf 50 732 Td (This manual covers the Line 3 feed pump set and the compressed air system at the Riverbend) Tj ET
+BT /F1 10 Tf 50 718 Td (site. It is a fictional document written for the Atlas demonstration. Follow site permits and) Tj ET
+BT /F1 10 Tf 50 704 Td (the manufacturer's instructions; this manual does not replace them.) Tj ET
+BT /F2 11.5 Tf 50 684 Td (1. Equipment covered) Tj ET
+0.6 G 0.5 w 50 677 m 545 677 l S
+BT /F2 8.5 Tf 53.0 666 Td (Tag) Tj ET
+BT /F2 8.5 Tf 152.0 666 Td (Equipment) Tj ET
+BT /F2 8.5 Tf 251.0 666 Td (Serial number) Tj ET
+BT /F2 8.5 Tf 350.0 666 Td (Manufacturer / model) Tj ET
+BT /F2 8.5 Tf 449.0 666 Td (Location) Tj ET
+50 662 m 545 662 l S
+BT /F1 8.5 Tf 53.0 651 Td (P-101) Tj ET
+BT /F1 8.5 Tf 152.0 651 Td (Feed pump) Tj ET
+BT /F1 8.5 Tf 251.0 651 Td (SN-GF-4471) Tj ET
+BT /F1 8.5 Tf 350.0 651 Td (Grundfos CR 64-2) Tj ET
+BT /F1 8.5 Tf 449.0 651 Td (Line 3) Tj ET
+50 648 m 545 648 l S
+BT /F1 8.5 Tf 53.0 637 Td (M-101) Tj ET
+BT /F1 8.5 Tf 152.0 637 Td (Pump motor, 15 kW) Tj ET
+BT /F1 8.5 Tf 251.0 637 Td (SN-ABB-77120) Tj ET
+BT /F1 8.5 Tf 350.0 637 Td (ABB M3BP 160) Tj ET
+BT /F1 8.5 Tf 449.0 637 Td (Line 3) Tj ET
+50 634 m 545 634 l S
+BT /F1 8.5 Tf 53.0 623 Td (TT-110) Tj ET
+BT /F1 8.5 Tf 152.0 623 Td (Bearing thermocouple, type K) Tj ET
+BT /F1 8.5 Tf 251.0 623 Td (SN-TC-0931) Tj ET
+BT /F1 8.5 Tf 350.0 623 Td (Omega KQXL) Tj ET
+BT /F1 8.5 Tf 449.0 623 Td (Line 3) Tj ET
+50 620 m 545 620 l S
+BT /F1 8.5 Tf 53.0 609 Td (C-301) Tj ET
+BT /F1 8.5 Tf 152.0 609 Td (Air compressor, 37 kW) Tj ET
+BT /F1 8.5 Tf 251.0 609 Td (SN-AC-30117) Tj ET
+BT /F1 8.5 Tf 350.0 609 Td (Atlas Copco GA 37) Tj ET
+BT /F1 8.5 Tf 449.0 609 Td (Utilities) Tj ET
+50 606 m 545 606 l S
+BT /F1 8.5 Tf 53.0 595 Td (PV-201) Tj ET
+BT /F1 8.5 Tf 152.0 595 Td (Air receiver, 2000 L) Tj ET
+BT /F1 8.5 Tf 251.0 595 Td (SN-PV-2019-044) Tj ET
+BT /F1 8.5 Tf 350.0 595 Td (Boge LBV 2000) Tj ET
+BT /F1 8.5 Tf 449.0 595 Td (Utilities) Tj ET
+50 592 m 545 592 l S
+BT /F1 8.5 Tf 53.0 581 Td (PRV-201) Tj ET
+BT /F1 8.5 Tf 152.0 581 Td (Pressure relief valve) Tj ET
+BT /F1 8.5 Tf 251.0 581 Td (SN-LES-55810) Tj ET
+BT /F1 8.5 Tf 350.0 581 Td (LESER 441) Tj ET
+BT /F1 8.5 Tf 449.0 581 Td (Utilities) Tj ET
+50 578 m 545 578 l S
+BT /F2 11.5 Tf 50 555 Td (2. Responsibilities) Tj ET
+BT /F1 10 Tf 50 537 Td (The shift technician performs daily checks. The reliability engineer reviews vibration trends) Tj ET
+BT /F1 10 Tf 50 523 Td (monthly. A competent person examines PV-201 and PRV-201 under the written scheme of) Tj ET
+BT /F1 10 Tf 50 509 Td (examination. Record every task as a work order in the CMMS with the rule ID it satisfies.) Tj ET
+BT /F1 8 Tf 50 30 Td (RB-MM-003 Rev C - Riverbend Process Plant - fictional demo document) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 2916 >>
+stream
+BT /F2 11.5 Tf 50 794 Td (3. Feed pump P-101 and motor M-101) Tj ET
+BT /F1 10 Tf 50 776 Td (Rated duty: 64 m3/h at 52 m head, 2900 rpm. Maximum liquid temperature 120 degC.) Tj ET
+BT /F2 11.5 Tf 50 756 Td (3.1 Lubrication) Tj ET
+BT /F1 10 Tf 50 738 Td (Grease both motor bearings every 2,000 running hours with Shell Gadus S2 V220 2.) Tj ET
+BT /F1 10 Tf 50 724 Td (Apply 15 g to the drive-end bearing and 10 g to the non-drive-end bearing. Do not over-grease;) Tj ET
+BT /F1 10 Tf 50 710 Td (excess grease raises bearing temperature for up to 4 hours after the task.) Tj ET
+BT /F2 11.5 Tf 50 690 Td (3.2 Condition limits) Tj ET
+0.6 G 0.5 w 50 683 m 545 683 l S
+BT /F2 8.5 Tf 53.0 672 Td (Measurement) Tj ET
+BT /F2 8.5 Tf 176.75 672 Td (Normal) Tj ET
+BT /F2 8.5 Tf 300.5 672 Td (Alarm) Tj ET
+BT /F2 8.5 Tf 424.25 672 Td (Trip / stop) Tj ET
+50 668 m 545 668 l S
+BT /F1 8.5 Tf 53.0 657 Td (Vibration, DE bearing \(mm/s RMS\)) Tj ET
+BT /F1 8.5 Tf 176.75 657 Td (below 2.8) Tj ET
+BT /F1 8.5 Tf 300.5 657 Td (4.5) Tj ET
+BT /F1 8.5 Tf 424.25 657 Td (7.1) Tj ET
+50 654 m 545 654 l S
+BT /F1 8.5 Tf 53.0 643 Td (Bearing temperature TT-110 \(degC\)) Tj ET
+BT /F1 8.5 Tf 176.75 643 Td (below 70) Tj ET
+BT /F1 8.5 Tf 300.5 643 Td (85) Tj ET
+BT /F1 8.5 Tf 424.25 643 Td (95) Tj ET
+50 640 m 545 640 l S
+BT /F1 8.5 Tf 53.0 629 Td (Discharge flow drop from rated) Tj ET
+BT /F1 8.5 Tf 176.75 629 Td (below 5 %) Tj ET
+BT /F1 8.5 Tf 300.5 629 Td (10 %) Tj ET
+BT /F1 8.5 Tf 424.25 629 Td (20 %) Tj ET
+50 626 m 545 626 l S
+BT /F1 8.5 Tf 53.0 615 Td (Coupling alignment \(mm offset\)) Tj ET
+BT /F1 8.5 Tf 176.75 615 Td (0.05 or less) Tj ET
+BT /F1 8.5 Tf 300.5 615 Td (0.10) Tj ET
+BT /F1 8.5 Tf 424.25 615 Td (-) Tj ET
+50 612 m 545 612 l S
+BT /F1 10 Tf 50 595 Td (If vibration exceeds the alarm limit, check lubrication first, then coupling alignment, then) Tj ET
+BT /F1 10 Tf 50 581 Td (the mechanical seal. Stop the pump at the trip limit and raise a priority 1 work order.) Tj ET
+BT /F2 11.5 Tf 50 561 Td (3.3 Quarterly vibration survey \(rule RULE-VIB-Q\)) Tj ET
+BT /F1 10 Tf 50 543 Td (Measure DE and NDE bearings in horizontal, vertical and axial directions every 90 days.) Tj ET
+BT /F1 10 Tf 50 529 Td (Record readings in the CMMS work order and attach the trend plot.) Tj ET
+BT /F2 11.5 Tf 50 509 Td (3.4 Mechanical seal replacement) Tj ET
+BT /F1 10 Tf 50 491 Td (1. Isolate M-101 at the motor control centre and apply a personal lock.) Tj ET
+BT /F1 10 Tf 50 477 Td (2. Close the suction and discharge valves and drain the pump casing.) Tj ET
+BT /F1 10 Tf 50 463 Td (3. Remove the coupling guard and the coupling spacer.) Tj ET
+BT /F1 10 Tf 50 449 Td (4. Replace the cartridge seal; tighten the seal clamp screws to 12 Nm.) Tj ET
+BT /F1 10 Tf 50 435 Td (5. Realign the coupling to 0.05 mm or better and record the final readings.) Tj ET
+BT /F1 8 Tf 50 30 Td (RB-MM-003 Rev C - Riverbend Process Plant - fictional demo document) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 3260 >>
+stream
+BT /F2 11.5 Tf 50 794 Td (4. Compressed air system) Tj ET
+BT /F1 10 Tf 50 776 Td (C-301 supplies PV-201. The receiver has a maximum allowable pressure \(PS\) of 11 bar and a) Tj ET
+BT /F1 10 Tf 50 762 Td (safe operating limit of 10 bar. PRV-201 is set to 11 bar and must never be isolated.) Tj ET
+BT /F2 11.5 Tf 50 742 Td (4.1 Daily checks) Tj ET
+BT /F1 10 Tf 50 724 Td (Drain condensate from PV-201 at the start of each shift. Check that the C-301 unload pressure) Tj ET
+BT /F1 10 Tf 50 710 Td (is 9.5 bar and the load pressure is 8.5 bar. Report any pressure above 10 bar at once.) Tj ET
+BT /F2 11.5 Tf 50 690 Td (4.2 Inspection and test intervals) Tj ET
+0.6 G 0.5 w 50 683 m 545 683 l S
+BT /F2 8.5 Tf 53.0 672 Td (Rule ID) Tj ET
+BT /F2 8.5 Tf 176.75 672 Td (Asset) Tj ET
+BT /F2 8.5 Tf 300.5 672 Td (Task) Tj ET
+BT /F2 8.5 Tf 424.25 672 Td (Interval) Tj ET
+50 668 m 545 668 l S
+BT /F1 8.5 Tf 53.0 657 Td (RULE-PSSR-EXAM) Tj ET
+BT /F1 8.5 Tf 176.75 657 Td (PV-201) Tj ET
+BT /F1 8.5 Tf 300.5 657 Td (Written scheme examination) Tj ET
+BT /F1 8.5 Tf 424.25 657 Td (24 months) Tj ET
+50 654 m 545 654 l S
+BT /F1 8.5 Tf 53.0 643 Td (RULE-PRV-TEST) Tj ET
+BT /F1 8.5 Tf 176.75 643 Td (PRV-201) Tj ET
+BT /F1 8.5 Tf 300.5 643 Td (Relief valve bench test) Tj ET
+BT /F1 8.5 Tf 424.25 643 Td (12 months) Tj ET
+50 640 m 545 640 l S
+BT /F1 8.5 Tf 53.0 629 Td (RULE-COMP-SERVICE) Tj ET
+BT /F1 8.5 Tf 176.75 629 Td (C-301) Tj ET
+BT /F1 8.5 Tf 300.5 629 Td (Compressor service) Tj ET
+BT /F1 8.5 Tf 424.25 629 Td (4,000 running hours) Tj ET
+50 626 m 545 626 l S
+BT /F1 8.5 Tf 53.0 615 Td (RULE-VIB-Q) Tj ET
+BT /F1 8.5 Tf 176.75 615 Td (P-101) Tj ET
+BT /F1 8.5 Tf 300.5 615 Td (Vibration survey) Tj ET
+BT /F1 8.5 Tf 424.25 615 Td (90 days) Tj ET
+50 612 m 545 612 l S
+BT /F2 11.5 Tf 50 589 Td (5. Troubleshooting) Tj ET
+0.6 G 0.5 w 50 582 m 545 582 l S
+BT /F2 8.5 Tf 53.0 571 Td (Symptom) Tj ET
+BT /F2 8.5 Tf 218.0 571 Td (Likely cause) Tj ET
+BT /F2 8.5 Tf 383.0 571 Td (Action) Tj ET
+50 567 m 545 567 l S
+BT /F1 8.5 Tf 53.0 556 Td (High vibration and bearing temperature) Tj ET
+BT /F1 8.5 Tf 218.0 556 Td (Low or degraded grease) Tj ET
+BT /F1 8.5 Tf 383.0 556 Td (Relubricate; recheck after 4 h) Tj ET
+50 553 m 545 553 l S
+BT /F1 8.5 Tf 53.0 542 Td (Vibration stays high after greasing) Tj ET
+BT /F1 8.5 Tf 218.0 542 Td (Misalignment or bearing wear) Tj ET
+BT /F1 8.5 Tf 383.0 542 Td (Check alignment; plan bearing change) Tj ET
+50 539 m 545 539 l S
+BT /F1 8.5 Tf 53.0 528 Td (Receiver pressure above 10 bar) Tj ET
+BT /F1 8.5 Tf 218.0 528 Td (C-301 unloader valve stuck) Tj ET
+BT /F1 8.5 Tf 383.0 528 Td (Stop C-301; inspect unloader) Tj ET
+50 525 m 545 525 l S
+BT /F1 8.5 Tf 53.0 514 Td (Relief valve lifts below set pressure) Tj ET
+BT /F1 8.5 Tf 218.0 514 Td (Worn seat or wrong set point) Tj ET
+BT /F1 8.5 Tf 383.0 514 Td (Replace PRV-201; test before use) Tj ET
+50 511 m 545 511 l S
+BT /F2 11.5 Tf 50 488 Td (6. Isolation and safety) Tj ET
+BT /F1 10 Tf 50 470 Td (Never work on PV-201 or its pipework under pressure. Isolate C-301, vent the receiver to) Tj ET
+BT /F1 10 Tf 50 456 Td (0 bar, and confirm on the gauge before you open any joint. Use the site permit-to-work.) Tj ET
+BT /F1 8 Tf 50 30 Td (RB-MM-003 Rev C - Riverbend Process Plant - fictional demo document) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000134 00000 n 
+0000000231 00000 n 
+0000000333 00000 n 
+0000000457 00000 n 
+0000003501 00000 n 
+0000003637 00000 n 
+0000006605 00000 n 
+0000006741 00000 n 
+0000010054 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R /Info 5 0 R >>
+startxref
+10192
+%%EOF

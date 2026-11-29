@@ -56,6 +56,13 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`, or the browser blocks API calls). More options are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Open **http://localhost:5173**. More options are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
+5. Optional demo data (a fictional plant, Riverbend) with the backend running. `reset_data.py` deletes **all** Atlas data and asks first:
+```powershell
+backend/.venv/Scripts/python.exe demo/reset_data.py
+backend/.venv/Scripts/python.exe demo/seed_data.py
+```
+The seed creates seven connectors and uploads four PDFs from `demo/data/`. Files in `demo/data/extra` and `demo/data/images` are for live uploads.
 
 UCS503P Software Engineering project, Thapar Institute. [MIT licence](LICENSE).

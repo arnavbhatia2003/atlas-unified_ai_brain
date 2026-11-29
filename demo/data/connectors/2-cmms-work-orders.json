@@ -1,0 +1,11 @@
+[
+  {"record_id": "WO-2001", "asset_tag": "P-101", "serial_number": "SN-GF-4471", "rule_id": "RULE-VIB-Q", "status": "completed", "completion_date": "2026-10-15", "description": "Quarterly vibration survey on feed pump P-101: DE bearing 3.1 mm/s RMS, NDE 2.4 mm/s RMS"},
+  {"record_id": "WO-2002", "asset_tag": "P-101", "serial_number": "SN-GF-4471", "status": "completed", "completion_date": "2026-05-12", "description": "Replaced mechanical seal and realigned coupling on feed pump P-101 to 0.04 mm"},
+  {"record_id": "WO-2003", "asset_tag": "P-101", "serial_number": "SN-GF-4471", "status": "completed", "completion_date": "2026-07-02", "description": "Regreased M-101 bearings after vibration alarm; 15 g DE, 10 g NDE"},
+  {"record_id": "WO-2004", "asset_tag": "PV-201", "serial_number": "SN-PV-2019-044", "rule_id": "RULE-PSSR-EXAM", "status": "completed", "completion_date": "2024-09-10", "description": "Written scheme examination of air receiver PV-201 by the competent person; no defects"},
+  {"record_id": "WO-2005", "asset_tag": "PRV-201", "serial_number": "SN-LES-55810", "rule_id": "RULE-PRV-TEST", "status": "completed", "completion_date": "2025-12-05", "description": "Bench test of relief valve PRV-201; lifted at 11.0 bar, reseated at 10.2 bar"},
+  {"record_id": "WO-2006", "asset_tag": "db-prod-02", "serial_number": "SN-DELL-9K2Q", "rule_id": "RULE-PATCH-Q", "status": "open", "due_date": "2026-12-15", "description": "Quarterly security patching of db-prod-02 scheduled"},
+  {"record_id": "WO-2007", "asset_tag": "UPS-1", "serial_number": "SN-APC-6602", "rule_id": "RULE-UPS-BATT", "status": "completed", "completion_date": "2026-11-02", "description": "UPS-1 battery autonomy test passed, 14 minutes at 60 % load"},
+  {"record_id": "WO-2008", "asset_tag": "UPS-1", "serial_number": "SN-APC-6602", "rule_id": "RULE-UPS-BATT", "status": "cancelled", "completion_date": "2026-11-02", "description": "UPS-1 battery autonomy test cancelled; contractor not on site"},
+  {"record_id": "WO-2009", "asset_tag": "C-301", "serial_number": "SN-AC-30117", "rule_id": "RULE-COMP-SERVICE", "status": "completed", "completion_date": "2026-08-20", "description": "Compressor C-301 service: oil, oil filter and air filter changed"}
+]

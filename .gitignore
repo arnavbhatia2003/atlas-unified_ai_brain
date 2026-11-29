@@ -31,7 +31,7 @@ dataset_train.csv
 MetroPT2.csv
 *.pdf
 !backend/tests/fixtures/manual_exam/controlled/*.pdf
-demo/hse-maintenance-scan.png
+!demo/data/**/*.pdf
 *.docx
 iki-soft-ui.html
 
@@ -84,3 +84,6 @@ docs/images/*.json
 docs/images/*visual-check*
 docs/project-readiness.md
 docs/architecture/manus-brief-pdf.md
+
+# Demo walkthrough stays local
+demo/finaldemosuite.md

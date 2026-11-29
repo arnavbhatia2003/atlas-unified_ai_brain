@@ -1,0 +1,8 @@
+[
+  {"record_id": "REG-1", "asset_tag": "P-101", "serial_number": "SN-GF-4471", "rule_id": "RULE-VIB-Q", "interval_days": 90, "description": "Rotating equipment must complete a documented vibration survey every 90 days"},
+  {"record_id": "REG-2", "asset_tag": "PV-201", "serial_number": "SN-PV-2019-044", "rule_id": "RULE-PSSR-EXAM", "interval_months": 24, "description": "Pressure vessels must be examined under the written scheme of examination every 24 months"},
+  {"record_id": "REG-3", "asset_tag": "PRV-201", "serial_number": "SN-LES-55810", "rule_id": "RULE-PRV-TEST", "interval_months": 12, "description": "Pressure relief valves must be bench tested every 12 months"},
+  {"record_id": "REG-4", "asset_tag": "db-prod-02", "serial_number": "SN-DELL-9K2Q", "rule_id": "RULE-PATCH-Q", "frequency": "quarterly", "description": "Production database servers must complete security patching every quarter"},
+  {"record_id": "REG-5", "asset_tag": "UPS-1", "serial_number": "SN-APC-6602", "rule_id": "RULE-UPS-BATT", "interval_days": 180, "description": "UPS battery autonomy must be tested every 180 days"},
+  {"record_id": "REG-6", "asset_tag": "C-301", "serial_number": "SN-AC-30117", "rule_id": "RULE-COMP-SERVICE", "interval": "every 4,000 running hours", "description": "Air compressors must be serviced every 4,000 running hours"}
+]

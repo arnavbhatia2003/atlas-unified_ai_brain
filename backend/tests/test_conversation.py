@@ -115,3 +115,22 @@ def test_conversational_mode_routes_without_the_topic_classifier(monkeypatch):
     assert asyncio.run(route('why did pump P-101 fail?'))['intent'] == 'rca'
     assert asyncio.run(route('explain how this bus works', document_ids=[3, 4]))['intent'] == 'ask'
     assert asyncio.run(route('quote your previous message'))['intent'] == 'help'
+    # Combined small talk skips retrieval; a real question after a greeting does not.
+    assert asyncio.run(route('Hi, thanks!'))['intent'] == 'help'
+    assert asyncio.run(route('hello and thank you'))['intent'] == 'help'
+    assert asyncio.run(route('hi, what is the PV-201 limit?'))['intent'] == 'ask'
+
+
+def test_a_citation_after_the_full_stop_belongs_to_that_sentence():
+    sources = [('manual', 'Normal below 70; alarm 85; trip 95'), ('topology', 'TT-110 measures the bearing')]
+    answer = 'TT-110 measures the bearing.[2] Alarm is 85 C and trip is 95 C.[1] Normal is below 71 C.[1]'
+    assert conversation.unsupported_values(answer, sources) == [('71', 1)]
+
+
+def test_page_images_come_before_the_user_message(monkeypatch):
+    seen = {}
+    fake_chain(monkeypatch, [AIMessageChunk(content='Answer.')], seen)
+    asyncio.run(conversation.converse('And the temperature?', [], [('manual, page 2', 'Alarm 85')],
+                                      images=[{'type': 'image', 'base64': 'AA==', 'mime_type': 'image/png'}]))
+    content = seen['messages'][-1].content
+    assert content[1]['type'] == 'image' and content[-1]['text'].endswith('User message: And the temperature?')

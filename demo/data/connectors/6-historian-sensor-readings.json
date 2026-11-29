@@ -1,0 +1,6 @@
+[
+  {"record_id": "HIST-1", "asset_tag": "TT-110", "serial_number": "SN-TC-0931", "timestamp": "2026-07-01T06:00:00Z", "signal": "bearing_temp_degC", "value": 68, "description": "TT-110 bearing temperature reading, normal"},
+  {"record_id": "HIST-2", "asset_tag": "TT-110", "serial_number": "SN-TC-0931", "timestamp": "2026-07-01T09:00:00Z", "signal": "bearing_temp_degC", "value": 92, "description": "TT-110 bearing temperature reading above the 85 degC alarm"},
+  {"record_id": "HIST-3", "asset_tag": "PV-201", "serial_number": "SN-PV-2019-044", "timestamp": "2026-11-20T14:05:00Z", "signal": "receiver_pressure_bar", "value": 10.6, "description": "PV-201 receiver pressure reading above the 10 bar safe operating limit"},
+  {"record_id": "HIST-4", "asset_tag": "sw-core-7", "serial_number": "SN-CSCO-3311", "timestamp": "2026-11-24T18:30:00Z", "signal": "crc_errors_per_min", "value": 412, "description": "sw-core-7 Eth1/49 CRC error rate reading"}
+]

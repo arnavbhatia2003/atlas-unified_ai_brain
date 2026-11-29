@@ -1,0 +1,8 @@
+[
+  {"record_id": "TOPO-1", "asset_tag": "P-101", "serial_number": "SN-GF-4471", "depends_on": "M-101", "description": "Feed pump P-101 is driven by motor M-101"},
+  {"record_id": "TOPO-2", "asset_tag": "TT-110", "serial_number": "SN-TC-0931", "depends_on": "P-101", "description": "Thermocouple TT-110 measures the P-101 drive-end bearing"},
+  {"record_id": "TOPO-3", "asset_tag": "PV-201", "serial_number": "SN-PV-2019-044", "depends_on": "C-301", "description": "Air receiver PV-201 is charged by compressor C-301"},
+  {"record_id": "TOPO-4", "asset_tag": "PRV-201", "serial_number": "SN-LES-55810", "depends_on": "PV-201", "description": "Relief valve PRV-201 protects air receiver PV-201"},
+  {"record_id": "TOPO-5", "asset_tag": "db-prod-02", "serial_number": "SN-DELL-9K2Q", "depends_on": "sw-core-7", "description": "db-prod-02 sits behind and depends on core aggregation switch sw-core-7"},
+  {"record_id": "TOPO-6", "asset_tag": "sw-core-7", "serial_number": "SN-CSCO-3311", "depends_on": "UPS-1", "description": "Core switch sw-core-7 is powered from UPS-1"}
+]

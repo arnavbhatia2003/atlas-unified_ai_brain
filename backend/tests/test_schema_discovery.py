@@ -136,3 +136,18 @@ def test_a_dependency_reference_never_merges_with_the_asset_it_names():
     result = resolve(normalize_records("register", register, disc))
     supply = result.cluster_of("register:reg-0")
     assert supply.members == ["register:reg-0"] and result.cluster_of("register:reg-1").decision != MergeDecision.AUTO_MERGED
+
+
+def test_named_serial_and_tag_fields_with_structured_codes_are_anchors():
+    """29 Nov: SN-GF-4471-style serials stayed probable, so no record merged across sources."""
+    register = [{"record_id": f"AR-{i}", "serial_number": f"SN-GF-{4400 + i}", "asset_tag": f"P-{100 + i}",
+                 "location": "Line 3"} for i in range(6)]
+    by_name = {f.field_name: f for f in discover_schema(register).fields}
+    assert by_name["serial_number"].role == FieldRole.ANCHOR
+    assert by_name["serial_number"].detected_concept == CanonicalConcept.SERIAL_NUMBER
+    # Event logs repeat one asset's serial; repetition must not demote the field.
+    incidents = [{"record_id": f"INC-{i}", "serial_number": "SN-GF-4471", "description": "Vibration alarm"} for i in range(4)]
+    assert {f.field_name: f for f in discover_schema(incidents).fields}["serial_number"].role == FieldRole.ANCHOR
+    # A weak concept name (tag weight 0.60) is not enough on its own.
+    assert by_name["asset_tag"].role != FieldRole.ANCHOR
+

@@ -1,0 +1,11 @@
+[
+  {"record_id": "AR-P101", "asset_name": "Feed pump P-101, Grundfos CR 64-2 on Line 3", "serial_number": "SN-GF-4471", "asset_tag": "P-101", "manufacturer": "Grundfos", "model": "CR 64-2", "location": "Line 3", "criticality": "A"},
+  {"record_id": "AR-M101", "asset_name": "Pump motor M-101, ABB M3BP 160, 15 kW", "serial_number": "SN-ABB-77120", "asset_tag": "M-101", "manufacturer": "ABB", "model": "M3BP 160", "location": "Line 3", "criticality": "A"},
+  {"record_id": "AR-TT110", "asset_name": "Bearing thermocouple TT-110 (type K) on P-101", "serial_number": "SN-TC-0931", "asset_tag": "TT-110", "manufacturer": "Omega", "model": "KQXL", "location": "Line 3", "criticality": "B"},
+  {"record_id": "AR-C301", "asset_name": "Air compressor C-301, Atlas Copco GA 37", "serial_number": "SN-AC-30117", "asset_tag": "C-301", "manufacturer": "Atlas Copco", "model": "GA 37", "location": "Utilities", "criticality": "A"},
+  {"record_id": "AR-PV201", "asset_name": "Compressed air receiver PV-201, 2000 L, PS 11 bar", "serial_number": "SN-PV-2019-044", "asset_tag": "PV-201", "manufacturer": "Boge", "model": "LBV 2000", "location": "Utilities", "criticality": "A"},
+  {"record_id": "AR-PRV201", "asset_name": "Pressure relief valve PRV-201 on receiver PV-201, set 11 bar", "serial_number": "SN-LES-55810", "asset_tag": "PRV-201", "manufacturer": "LESER", "model": "441", "location": "Utilities", "criticality": "A"},
+  {"record_id": "AR-DB02", "asset_name": "Database server db-prod-02, Dell PowerEdge R760", "serial_number": "SN-DELL-9K2Q", "asset_tag": "db-prod-02", "manufacturer": "Dell", "model": "PowerEdge R760", "location": "DC-East A14", "criticality": "A"},
+  {"record_id": "AR-SW07", "asset_name": "Core aggregation switch sw-core-7, Cisco Nexus 9300", "serial_number": "SN-CSCO-3311", "asset_tag": "sw-core-7", "manufacturer": "Cisco", "model": "Nexus 9300", "location": "DC-East A01", "criticality": "A"},
+  {"record_id": "AR-UPS1", "asset_name": "UPS-1, APC Galaxy VS 40 kVA, feeds rack row A", "serial_number": "SN-APC-6602", "asset_tag": "UPS-1", "manufacturer": "APC", "model": "Galaxy VS", "location": "DC-East plant room", "criticality": "A"}
+]

@@ -55,7 +55,7 @@ def table(edges: list[dict], as_of: str = AS_OF) -> dict[tuple[str, str], dict]:
 
 @pytest.fixture
 def gate_edges(monkeypatch):
-    return project(ROOT / "demo" / "demo_corpus.json", Path(__file__).parent / "fixtures" / "compliance" / "synthetic_records.json",
+    return project(Path(__file__).parent / "fixtures" / "compliance" / "demo_corpus.json", Path(__file__).parent / "fixtures" / "compliance" / "synthetic_records.json",
                    monkeypatch=monkeypatch)
 
 

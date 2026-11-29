@@ -1,0 +1,6 @@
+[
+  {"record_id": "FA-88001", "fixed_asset_no": "FA-88001", "serial_number": "SN-GF-4471", "name": "Pump, centrifugal, Line 3 feed", "cost_centre": "CC-310", "acquired": "2019-03-14"},
+  {"record_id": "FA-88002", "fixed_asset_no": "FA-88002", "serial_number": "SN-PV-2019-044", "name": "Air receiver 2000 litre", "cost_centre": "CC-900", "acquired": "2019-06-01"},
+  {"record_id": "FA-88003", "fixed_asset_no": "FA-88003", "serial_number": "SN-GF-5120", "name": "Feed pump Line 3 (spare unit)", "tag": "P-101B", "cost_centre": "CC-310", "acquired": "2021-02-09"},
+  {"record_id": "FA-91010", "fixed_asset_no": "FA-91010", "serial_number": "SN-DELL-9K2Q", "name": "Server, rack, database production 02", "cost_centre": "CC-IT2", "acquired": "2025-01-20"}
+]

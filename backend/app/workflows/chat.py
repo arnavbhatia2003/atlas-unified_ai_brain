@@ -1459,7 +1459,9 @@ def build_chat_graph(checkpointer=None) -> Any:
         if refused:
             return {"stages": ["route"], "intent": "guard", "guard": {"scope": "injection"}}
         conversational = re.sub(r"[.!?,]+$", "", msg.strip()).casefold()
-        if conversational in _GREETINGS | _ACKNOWLEDGMENTS or _CAPABILITY_PAT.search(msg) or _CONVERSATION_ONLY.search(msg):
+        # "Hi, thanks!" is two small-talk phrases; each part must be one, or it is a real question.
+        parts = [p.strip() for p in re.split(r"[,.!?;]+|\band\b", conversational) if p.strip()]
+        if (parts and all(p in _GREETINGS | _ACKNOWLEDGMENTS for p in parts)) or _CAPABILITY_PAT.search(msg) or _CONVERSATION_ONLY.search(msg):
             return {"stages": ["route"], "intent": "help"}
         if _conversational_mode():
             # 29 Nov design: no topic classifier; the answer model sees everything and keeps to scope by its prompt.

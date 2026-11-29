@@ -189,6 +189,17 @@ def _classify_field(
         and pattern_concept == semantic_concept
         and is_anchor_eligible(semantic_concept)
     )
+    # Rule 2b: the name IS an identifier concept (serial_number, asset_tag, tag) and every
+    # sampled value looks like a structured code. Uniqueness is not required: event logs
+    # and work orders repeat the same asset's tag by design. Without this, real serials
+    # such as "SN-GF-4471" stayed probable and no record ever merged (0 of 39 pairs).
+    rule2b = (
+        semantic_score >= 0.95
+        and is_anchor_eligible(semantic_concept)
+        and weight_of(semantic_concept) >= PROBABLE_MIN_WEIGHT
+        and pattern_concept in (CanonicalConcept.ALPHANUMERIC_ID, semantic_concept)
+        and pattern_ratio >= 1.0
+    )
     # Rule 3 (generalized from the doc): a plausible but weak/generic identifier
     # that is unique and NOT clearly a descriptive concept -> propose to a human.
     # (The doc's literal "semantic < 0.50" is one instance of this; generalizing
@@ -207,6 +218,8 @@ def _classify_field(
         role, detected, confidence = FieldRole.ANCHOR, pattern_concept, pattern_weight
     elif rule2:
         role, detected, confidence = FieldRole.ANCHOR, semantic_concept, semantic_score
+    elif rule2b:
+        role, detected, confidence = FieldRole.ANCHOR, semantic_concept, weight_of(semantic_concept)
     elif rule3:
         # Prefer a plausible weak-identifier semantic label (e.g. asset_tag)
         # over the bare generic pattern concept when the name supports it.

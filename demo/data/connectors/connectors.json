@@ -1,0 +1,13 @@
+{
+  "_comment": "Seed order and settings for demo/seed_data.py. Each file holds a plain JSON array, so it can also be imported by hand on the Connectors page. The description picks the relation label, so keep its keywords.",
+  "connectors": [
+    {"file": "1-plant-asset-register.json", "name": "Plant Asset Register", "description": "Master asset register and equipment catalog", "kind": "manual"},
+    {"file": "2-cmms-work-orders.json", "name": "CMMS Work Orders", "description": "CMMS work order history (Maximo)", "kind": "manual"},
+    {"file": "3-scada-incident-log.json", "name": "SCADA Incident Log", "description": "SCADA incident and failure log", "kind": "manual"},
+    {"file": "4-network-and-process-topology.json", "name": "Network and Process Topology", "description": "Network topology and dependency map", "kind": "api",
+     "endpoint": "https://raw.githubusercontent.com/arnavbhatia2003/atlas-unified_ai_brain/main/demo/data/connectors/4-network-and-process-topology.json"},
+    {"file": "5-compliance-register.json", "name": "Compliance Register", "description": "Compliance and permit register of audit rules", "kind": "manual"},
+    {"file": "6-historian-sensor-readings.json", "name": "Historian Sensor Readings", "description": "Process historian sensor telemetry readings", "kind": "manual"},
+    {"file": "7-erp-fixed-assets.json", "name": "ERP Fixed Assets", "description": "ERP fixed-asset crosswalk", "kind": "manual"}
+  ]
+}

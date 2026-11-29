@@ -642,7 +642,8 @@ def get_fast_chat_model() -> ModelChain:
 @lru_cache
 def get_extract_model() -> ModelChain:
     """Bounded fast-chain client for structured extraction."""
-    return ModelChain('fast', 0.0, {'nvidia': 640, 'google_genai': 4096}, get_settings().chat_fast_thinking_level)
+    # A table page with six assets needs ~1,000 output tokens; 640 truncated it and failed the whole run.
+    return ModelChain('fast', 0.0, {'nvidia': 2048, 'google_genai': 4096}, get_settings().chat_fast_thinking_level)
 
 
 def json_response_format(name: str, schema: dict) -> dict:

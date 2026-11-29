@@ -1,6 +1,13 @@
 # Reliability audit
 
 Review date: 6 November 2026. Scope: the existing working checkout.
+## Identity, tag lookup and extraction fixes from the demo seed — 29 November 2026
+Evidence: `evaluation-results/identity-rule2b-20261129/` (eval_identity.py, lexical, before and after).
+- First failed stage: schema discovery. A `serial_number` field with values such as SN-GF-4471 stayed a probable anchor, so no record merged. Rule 2b now makes a field an anchor when its name matches an anchor-eligible concept (score at least 0.95) and every sampled value is a structured code. Labelled pairs: 0 false merges before and after. Missed matches fell from 39 of 39 to 36 of 39; most remaining pairs share only a tag, which stays a weak identifier by design.
+- Asset hints by tag ("PV-201") found nothing because tags never become identifiers. resolve_mention now matches the hint exactly against anchor-like fields of each asset's own source records.
+- Asset extraction failed with a truncation ValueError on a table page with six assets. The NVIDIA output cap for extraction rose from 640 to 2048 tokens.
+- Demo seed on the test database: 10 assets, 0 review items, 93 edges. Compliance showed compliant, due soon, overdue, conflicting, unknown and never completed. RCA for db-prod-02 traced the cause to the sw-core-7 uplink. Two chat answers were cited from the manual and the records. Without an asset or rule, compliance still reports "no rules linked to this scope".
+- Chat: with retrieved page images placed after the question, the model repeated its previous answer to "And what about bearing temperature?" and described the images in reply to "Hi, thanks!". The images now come first, with a note, and the user message last. Combined small talk routes to the help reply. A citation written after the full stop now counts for its own sentence, which removed false "Check" notes. The live re-check answered both correctly.
 ## Scenario, red-team and rehearsal run, WP-22 — 29 November 2026
 Frozen build 2a1e834. Development and regression cases only. The section 8 gate failed. Evidence: `evaluation-results/wp22-rehearsal-20261129/summary.json`.
 - First failed stage: answer quality in generation and the claim checks. Answerable text cases passed 28 of 40 (70%, target 85%). False abstentions were 10 of 40 (25%, target 10%), stopped by the claim_verdicts, arithmetic and completeness_verdict gates.
