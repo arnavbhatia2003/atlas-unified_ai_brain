@@ -62,14 +62,18 @@ async def check_models(settings=None) -> dict:
                 if status in (401, 403):
                     from app.services.llm import reject_credential
                     reject_credential(provider, status)
-    missing = [{"role": role, "provider": p, "model": m} for role, members in roles.items()
+    # The reranker is served from ai.api.nvidia.com/v1/retrieval, which /v1/models never lists, so its absence says
+    # nothing; a real retirement shows at run time as HTTP 404/410 and retrieval falls back to RRF order.
+    unlisted = [{"role": "rerank", "provider": p, "model": m} for p, m in roles.get("rerank", []) if p in catalogues and m not in catalogues[p]]
+    missing = [{"role": role, "provider": p, "model": m} for role, members in roles.items() if role != "rerank"
                for p, m in members if p in catalogues and m not in catalogues[p]]
-    # The reranker is served from ai.api.nvidia.com/v1/retrieval, which /v1/models does not cover: warn, never block.
     blocked = [role for role, members in roles.items() if role != "rerank" and all(p in catalogues and m not in catalogues[p] for p, m in members)]
-    last_result = {"ok": not missing and not unchecked, "checked": True, "missing": missing,
+    last_result = {"ok": not missing and not unchecked, "checked": True, "missing": missing, "not_listed": unlisted,
                    "unchecked": unchecked, "blocked_roles": blocked}
     for item in missing:
         logger.warning("Model preflight: %s (%s) for role %s is not in the provider model list", item["model"], item["provider"], item["role"])
+    for item in unlisted:
+        logger.info("Model preflight: reranker %s is served outside the model list; it is checked when first used", item["model"])
     for provider, error in unchecked.items():
         logger.warning("Model preflight: %s model list unavailable (%s)", provider, error)
     if blocked:

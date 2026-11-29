@@ -116,8 +116,8 @@ def test_model_preflight_warns_about_missing_and_unlisted_models_without_blockin
 def test_model_preflight_unlisted_reranker_warns_without_blocking_startup(monkeypatch):
     preflight, _ = mocked_lists(monkeypatch, {'nvidia': {'super', 'embed'}, 'google_genai': {'hydrogen', 'lite'}})
     result = asyncio.run(preflight.check_models(preflight_settings()))
-    assert result['blocked_roles'] == [] and result['ok'] is False
-    assert result['missing'] == [{'role': 'rerank', 'provider': 'nvidia', 'model': 'rerank'}]
+    assert result['blocked_roles'] == [] and result['ok'] is True and result['missing'] == []
+    assert result['not_listed'] == [{'role': 'rerank', 'provider': 'nvidia', 'model': 'rerank'}]
 
 
 @pytest.mark.parametrize('nvidia,google,role', [({'embed', 'rerank'}, {'lite'}, 'answer'), ({'super', 'rerank'}, {'hydrogen', 'lite'}, 'embedding')])
