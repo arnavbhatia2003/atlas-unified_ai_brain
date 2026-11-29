@@ -58,12 +58,4 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`, or the browser blocks API calls). More options are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-## Docs
-
-[Product](docs/PRODUCT.md) · [System design](docs/SYSTEM.md) · [Operations](docs/OPERATIONS.md) · [Evaluation](docs/EVALUATION.md) · [Architecture notes](docs/architecture/README.md)
-
-## Limits
-
-Answers come only from uploaded documents and synced records; there is no web search. RCA produces hypotheses and compliance checks recorded obligations — neither certifies safety or legal compliance.
-
-Built by Arnav Bhatia, with the interface from [Sukhesh's Atlas repository](https://github.com/Sukhesh-Garg07/Atlas_project). UCS503P Software Engineering project, Thapar Institute. [MIT licence](LICENSE).
+UCS503P Software Engineering project, Thapar Institute. [MIT licence](LICENSE).
