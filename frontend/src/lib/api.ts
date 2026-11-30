@@ -14,8 +14,9 @@ import type {
 
 // Build-time default backend address. Strip any trailing slash(es) so a
 // VITE_API_URL like "https://host/" doesn't produce double-slash paths
-// ("https://host//api/...") that 404.
-const BUILD_API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8001').replace(
+// ("https://host//api/...") that 404. An empty VITE_API_URL (for example an
+// empty variable in the host's build settings) counts as unset.
+const BUILD_API_URL = (import.meta.env.VITE_API_URL?.trim() || 'http://localhost:8001').replace(
   /\/+$/,
   '',
 )
@@ -44,10 +45,11 @@ export function setApiUrl(url: string) {
   }
 }
 
-// Demo mode: when the backend cannot be reached at all (network error),
-// reads serve the bundled Riverbend seed data (lib/demoData.ts) so the
-// hosted frontend still shows what Atlas looks like. Any successful real
-// response turns it off. Writes are refused with a clear message instead.
+// Demo mode: when the backend cannot be reached at all (network error, or
+// an address that returns a web page instead of API data), reads serve the
+// bundled Riverbend seed data (lib/demoData.ts) so the hosted frontend
+// still shows what Atlas looks like. Any successful real response turns it
+// off. Writes are refused with a clear message instead.
 let demoMode = false
 const demoListeners = new Set<() => void>()
 
@@ -98,8 +100,21 @@ async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
     const detail = await res.json().catch(() => null)
     throw new Error(typeof detail?.detail === 'string' ? detail.detail : `GET ${path} failed: ${res.status}`)
   }
-  setDemoMode(false)
-  return (await res.json()) as T
+  try {
+    const data = (await res.json()) as T
+    setDemoMode(false)
+    return data
+  } catch (e) {
+    // A 200 that is not JSON means the address does not point at the API
+    // (for example the static host's SPA fallback page). Treat it like an
+    // unreachable backend so demo mode can serve seed data.
+    const fixture = demoFixtureFor(path)
+    if (fixture !== undefined) {
+      setDemoMode(true)
+      return fixture as T
+    }
+    throw new Error('The backend address returned a web page instead of API data. Check the backend address in the sidebar.', { cause: e })
+  }
 }
 
 async function sendJSON<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -122,8 +137,15 @@ async function sendJSON<T>(method: string, path: string, body?: unknown): Promis
     const detail = await res.json().catch(() => null)
     throw new Error(typeof detail?.detail === 'string' ? detail.detail : `${method} ${path} failed: ${res.status}`)
   }
-  setDemoMode(false)
-  return (await res.json()) as T
+  try {
+    const data = (await res.json()) as T
+    setDemoMode(false)
+    return data
+  } catch (e) {
+    // Same as getJSON: a non-JSON 200 means the address is not the API.
+    setDemoMode(true)
+    throw new Error(DEMO_WRITE_MESSAGE, { cause: e })
+  }
 }
 
 export interface ConnectorCreate {
