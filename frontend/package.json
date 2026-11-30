@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "tunnel": "vite --mode tunnel --host 127.0.0.1 --port 5173"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
