@@ -15,7 +15,7 @@ import { Badge, StatusDot } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
-import { API_URL, LIVE_RUN, api, startAnswerRun, streamRun, type ConversationSummary } from '@/lib/api'
+import { apiUrl, LIVE_RUN, api, startAnswerRun, streamRun, type ConversationSummary } from '@/lib/api'
 import { useAsync } from '@/lib/useAsync'
 import { cn } from '@/lib/utils'
 import type { ChatResult, Citation, ComplianceResult, RcaResult } from '@/lib/types'
@@ -185,7 +185,7 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
     {matches && <div className="mb-3 space-y-2">
       <p role="status" className="text-muted-foreground">{matches.pages.length ? 'Possible locations from indexed figure labels. Check the original before selecting a page.' : 'No indexed figure label matched. Open the original and choose its physical page.'} {matches.truncated && 'Showing the first 20 matches.'}</p>
       {matches.pages.map(match => <div key={`${match.document_id}:${match.page}`} className="flex flex-wrap items-center gap-2">
-        <a className="underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${match.document_id}/file?sha256=${match.sha256}#page=${match.page}`}>{match.filename} · page {match.page}</a>
+        <a className="underline" target="_blank" rel="noreferrer" href={`${apiUrl()}/api/documents/${match.document_id}/file?sha256=${match.sha256}#page=${match.page}`}>{match.filename} · page {match.page}</a>
         <Button type="button" size="sm" variant="outline" onClick={() => setDraft(current => {
           const selected = (current[match.document_id] ?? '').split(',').map(value => value.trim()).filter(Boolean)
           return { ...current, [match.document_id]: [...new Set([...selected, String(match.page)])].join(', ') }
@@ -203,7 +203,7 @@ function VisualPagePicker({documents, pages, onApply}: {documents: {id:number; f
       onApply(next)
     }}>
       {documents.map(doc => <label key={doc.id} className="block space-y-1">
-        <span>{doc.filename} · <a className="underline" target="_blank" rel="noreferrer" href={`${API_URL}/api/documents/${doc.id}/file?sha256=${doc.sha256}`}>Open original ({doc.page_count} pages)</a></span>
+        <span>{doc.filename} · <a className="underline" target="_blank" rel="noreferrer" href={`${apiUrl()}/api/documents/${doc.id}/file?sha256=${doc.sha256}`}>Open original ({doc.page_count} pages)</a></span>
         {doc.page_count === 1 ? (
           <span className="flex items-center gap-2">
             <input type="checkbox" aria-label={`Include physical page 1 from ${doc.filename}`} checked={draft[doc.id] === '1'} onChange={event => setDraft({...draft,[doc.id]:event.target.checked ? '1' : ''})} />
@@ -827,5 +827,5 @@ function derivedLabel(citation?: Citation): string {
 
 function sourceUrl(citation: string, hash?: string): string {
   const parts = citation.split(':')
-  return `${API_URL}/api/documents/${encodeURIComponent(parts[1])}/file${hash ? `?sha256=${encodeURIComponent(hash)}` : ''}#page=${encodeURIComponent(parts[2].slice(1))}`
+  return `${apiUrl()}/api/documents/${encodeURIComponent(parts[1])}/file${hash ? `?sha256=${encodeURIComponent(hash)}` : ''}#page=${encodeURIComponent(parts[2].slice(1))}`
 }

@@ -37,11 +37,11 @@ Edit backend/.env in your editor. Never paste its contents into chat, tickets or
 | UPLOAD_STALL_SECONDS / UPLOAD_MIN_FREE_DISK_MB | Upload stall window and free-disk floor. | Defaults 600 and 1024. See Application inference budget. |
 | DOCLING_ENABLED | Local OCR/layout worker. | Keep false in the local app. Docling runs only in the student Codespace. Gemini original-page input is a separate path. |
 | REMOTE_PARSER_CODESPACE | Codespace that reads scanned upload pages. | Empty by default: scanned pages fail visibly. Set the full name from `gh codespace list`. See Remote parsing for uploads. |
-| FRONTEND_ORIGIN / FRONTEND_ORIGINS | Allowed browser origins. | Use the actual URL. CORS and unsafe-request origin checks use this list. |
+| FRONTEND_ORIGIN / FRONTEND_ORIGINS | Allowed browser origins. | Use the actual URL. CORS and unsafe-request origin checks use this list. For a hosted frontend, the exact pages.dev URL; see Hosted frontend on Cloudflare Pages. |
 | ATLAS_ACCESS_MODE | local or gateway. | Local accepts loopback clients; hosted Compose forces gateway mode. |
 | ATLAS_GATEWAY_TOKEN | Server-to-server gateway credential. | Use at least 32 random characters for hosted mode. Never put it in VITE_* variables. |
 | LANGCHAIN_TRACING_V2 / LANGSMITH_TRACING | External trace export. | Keep both false unless you intend to export source text and answers. |
-| VITE_API_URL | Browser's backend URL, in frontend/.env. | Use http://localhost:8001 locally. Never put a secret in VITE_* settings. |
+| VITE_API_URL | Browser's backend URL, in frontend/.env. | Use http://localhost:8001 locally. Never put a secret in VITE_* settings. Build-time default only: each visitor can override it in the app (sidebar -> Backend); the choice is kept in that browser. |
 
 Atlas reads no SUPABASE_URL or SUPABASE_KEY; it connects to Postgres directly. The Supabase client packages were removed in WP-15.
 Backend settings load backend/.env regardless of the launch folder.
@@ -666,6 +666,19 @@ Compose sets the backend origin to https://DOMAIN and gateway mode. The frontend
 docker compose --env-file backend/.env -f deploy/docker-compose.yml config --quiet
 docker compose --env-file backend/.env -f deploy/docker-compose.yml up -d --build
 ```
+
+### Hosted frontend on Cloudflare Pages
+
+The frontend is a static build and can be hosted separately from the backend, for example on Cloudflare Pages (free). One public copy serves every visitor; each visitor still runs their own backend (local development or Docker, README options A and B) and brings their own API keys. The hosted page carries only the interface.
+
+Build settings: root directory `frontend`, build command `npm run build`, output directory `dist`. `frontend/public/_redirects` gives the single-page app its fallback route, so deep links such as `/ask` load. `VITE_API_URL` in the Pages build settings is only the default backend address baked into the bundle; never put a secret in a `VITE_*` variable.
+
+Each visitor sets their backend address in the app (sidebar -> Backend -> Change address). The choice is kept in that browser (`localStorage` key `atlas.apiUrl`) and overrides the build default. The sidebar shows the connection state: connected, unreachable, or answered but unhealthy (see `/api/health`). A page that cannot load names the same address in its error, so a visitor who has not started a backend yet sees what to start and where to change the address.
+
+Backend side, per visitor:
+- Set `FRONTEND_ORIGIN` in `backend/.env` to the exact hosted frontend URL (for example `https://your-atlas.pages.dev`, no trailing slash) and restart the backend. Preview deployments have different origins; add each one comma-separated to `FRONTEND_ORIGINS`, or test against the production URL. Do not use a wildcard to solve an origin error.
+- Local mode accepts loopback clients only, so with a local backend the browser must run on the same machine as the backend. The hosted page can be opened from anywhere; its API calls still go to the visitor's own machine.
+- A gateway-mode backend behind the Caddy login cannot be called cross-origin from the hosted page: the browser does not send the gateway login on API calls, and no token enters browser assets. For a hosted backend, use the VM Compose stack above, which serves its own frontend copy on the same HTTPS origin.
 
 After a model-key or internal-token change, recreate the affected services. Keep the same internal token in the gateway and backend:
 

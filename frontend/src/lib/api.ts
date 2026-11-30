@@ -11,15 +11,40 @@ import type {
   WorkflowEvent,
 } from './types'
 
-// Strip any trailing slash(es) so a VITE_API_URL like "https://host/" doesn't
-// produce double-slash paths ("https://host//api/...") that 404.
-export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8001').replace(
+// Build-time default backend address. Strip any trailing slash(es) so a
+// VITE_API_URL like "https://host/" doesn't produce double-slash paths
+// ("https://host//api/...") that 404.
+const BUILD_API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8001').replace(
   /\/+$/,
   '',
 )
+const API_URL_KEY = 'atlas.apiUrl'
+
+/** The backend this browser talks to: the address saved in the app
+ *  (sidebar -> Backend) wins over the build-time VITE_API_URL default. */
+export function apiUrl(): string {
+  try {
+    const saved = localStorage.getItem(API_URL_KEY)
+    if (saved) return saved.replace(/\/+$/, '')
+  } catch {
+    // Storage unavailable (private mode, blocked cookies): use the default.
+  }
+  return BUILD_API_URL
+}
+
+/** Save a backend address for this browser; empty restores the build default. */
+export function setApiUrl(url: string) {
+  const clean = url.trim().replace(/\/+$/, '')
+  try {
+    if (clean) localStorage.setItem(API_URL_KEY, clean)
+    else localStorage.removeItem(API_URL_KEY)
+  } catch {
+    // Ignore: the build default still applies.
+  }
+}
 
 async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${apiUrl()}${path}`, {
     headers: { Accept: 'application/json' },
     signal,
   })
@@ -31,7 +56,7 @@ async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 async function sendJSON<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${apiUrl()}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -67,7 +92,7 @@ export const api = {
   importRecords: async (file: File): Promise<{ records: Record<string, unknown>[] }> => {
     const body = new FormData()
     body.append('file', file)
-    const response = await fetch(`${API_URL}/api/connectors/import`, { method: 'POST', body })
+    const response = await fetch(`${apiUrl()}/api/connectors/import`, { method: 'POST', body })
     if (!response.ok) {
       const error = await response.json()
       throw new Error(error.detail ?? 'File import failed')
@@ -159,7 +184,7 @@ export async function* streamWorkflow(
   body: unknown,
   signal?: AbortSignal,
 ): AsyncGenerator<WorkflowEvent> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${apiUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
     body: JSON.stringify(body),
@@ -220,7 +245,7 @@ export interface Conversation extends ConversationSummary {
 /** Start an answer-lane run (chat, RCA, compliance). Returns its IDs; follow it with streamRun.
  *  The POST's own tail is dropped: a run never depends on the request that created it. */
 export async function startAnswerRun(path: string, body: unknown): Promise<{ runId: string; conversationId: string | null }> {
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${apiUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify(body),
@@ -241,7 +266,7 @@ export async function* streamRun(runId: string, signal?: AbortSignal, after = 0)
   let cursor = after
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(`${API_URL}/api/runs/${runId}/stream?after=${cursor}`, { headers: { Accept: 'text/event-stream' }, signal })
+      const res = await fetch(`${apiUrl()}/api/runs/${runId}/stream?after=${cursor}`, { headers: { Accept: 'text/event-stream' }, signal })
       for await (const ev of readSSE(res, `GET /api/runs/${runId}/stream`)) {
         if (typeof ev._id === 'number') cursor = ev._id
         yield ev
@@ -265,7 +290,7 @@ export async function startDocumentUpload(files: File[], extractAssets = false):
   const fd = new FormData()
   for (const f of files) fd.append('files', f)
   // Do NOT set Content-Type — the browser adds the multipart boundary.
-  const res = await fetch(`${API_URL}/api/documents/ingest?extract_assets=${extractAssets}`, {
+  const res = await fetch(`${apiUrl()}/api/documents/ingest?extract_assets=${extractAssets}`, {
     method: 'POST',
     headers: { Accept: 'application/json' },
     body: fd,

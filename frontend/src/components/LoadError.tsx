@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { streamWorkflow } from '@/lib/api'
+import { apiUrl, streamWorkflow } from '@/lib/api'
 import type { WorkflowEvent } from '@/lib/types'
 
 const PENDING = /graph has not been published/i
@@ -28,7 +28,7 @@ export function LoadError({ error, what, onRetry }: { error: string; what: strin
   }
 
   const message = /failed to fetch|networkerror|load failed/i.test(error)
-    ? `Couldn't reach the backend to load ${what}. Start it on port 8001, then retry.`
+    ? `Couldn't reach the backend at ${apiUrl()} to load ${what}. Start it there, or change the backend address in the sidebar, then retry.`
     : PENDING.test(error)
       ? 'Source records changed after the graph was last built, for example after an interrupted asset extraction. Rebuild the graph to use it again.'
       : `Couldn't load ${what}: ${error}`
