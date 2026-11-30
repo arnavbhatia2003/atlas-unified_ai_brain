@@ -1,3 +1,4 @@
+import { demoFixtureFor } from './demoData'
 import type {
   AssetDoc,
   AssetSummary,
@@ -43,28 +44,85 @@ export function setApiUrl(url: string) {
   }
 }
 
+// Demo mode: when the backend cannot be reached at all (network error),
+// reads serve the bundled Riverbend seed data (lib/demoData.ts) so the
+// hosted frontend still shows what Atlas looks like. Any successful real
+// response turns it off. Writes are refused with a clear message instead.
+let demoMode = false
+const demoListeners = new Set<() => void>()
+
+export function isDemoMode(): boolean {
+  return demoMode
+}
+
+export function onDemoModeChange(fn: () => void): () => void {
+  demoListeners.add(fn)
+  return () => { demoListeners.delete(fn) }
+}
+
+function setDemoMode(on: boolean) {
+  if (demoMode === on) return
+  demoMode = on
+  demoListeners.forEach(fn => fn())
+}
+
+const DEMO_WRITE_MESSAGE = 'Demo mode: no backend is connected. Connect your backend to do this — see the setup guide in the README.'
+
+function isNetworkError(e: unknown): boolean {
+  return e instanceof TypeError
+}
+
+function assertNotDemo() {
+  if (demoMode) throw new Error(DEMO_WRITE_MESSAGE)
+}
+
 async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${apiUrl()}${path}`, {
-    headers: { Accept: 'application/json' },
-    signal,
-  })
+  let res: Response
+  try {
+    res = await fetch(`${apiUrl()}${path}`, {
+      headers: { Accept: 'application/json' },
+      signal,
+    })
+  } catch (e) {
+    // Backend unreachable (not an HTTP error): serve seed data in demo mode.
+    if (!signal?.aborted && isNetworkError(e)) {
+      const fixture = demoFixtureFor(path)
+      if (fixture !== undefined) {
+        setDemoMode(true)
+        return fixture as T
+      }
+    }
+    throw e
+  }
   if (!res.ok) {
     const detail = await res.json().catch(() => null)
     throw new Error(typeof detail?.detail === 'string' ? detail.detail : `GET ${path} failed: ${res.status}`)
   }
+  setDemoMode(false)
   return (await res.json()) as T
 }
 
 async function sendJSON<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${apiUrl()}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  assertNotDemo()
+  let res: Response
+  try {
+    res = await fetch(`${apiUrl()}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch (e) {
+    if (isNetworkError(e)) {
+      setDemoMode(true)
+      throw new Error(DEMO_WRITE_MESSAGE, { cause: e })
+    }
+    throw e
+  }
   if (!res.ok) {
     const detail = await res.json().catch(() => null)
     throw new Error(typeof detail?.detail === 'string' ? detail.detail : `${method} ${path} failed: ${res.status}`)
   }
+  setDemoMode(false)
   return (await res.json()) as T
 }
 
@@ -90,6 +148,7 @@ export const api = {
   createConnector: (body: ConnectorCreate) =>
     sendJSON<Connector>('POST', '/api/connectors', body),
   importRecords: async (file: File): Promise<{ records: Record<string, unknown>[] }> => {
+    assertNotDemo()
     const body = new FormData()
     body.append('file', file)
     const response = await fetch(`${apiUrl()}/api/connectors/import`, { method: 'POST', body })
@@ -184,6 +243,7 @@ export async function* streamWorkflow(
   body: unknown,
   signal?: AbortSignal,
 ): AsyncGenerator<WorkflowEvent> {
+  assertNotDemo()
   const res = await fetch(`${apiUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -245,6 +305,7 @@ export interface Conversation extends ConversationSummary {
 /** Start an answer-lane run (chat, RCA, compliance). Returns its IDs; follow it with streamRun.
  *  The POST's own tail is dropped: a run never depends on the request that created it. */
 export async function startAnswerRun(path: string, body: unknown): Promise<{ runId: string; conversationId: string | null }> {
+  assertNotDemo()
   const res = await fetch(`${apiUrl()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'Idempotency-Key': crypto.randomUUID() },
@@ -263,6 +324,7 @@ export async function startAnswerRun(path: string, body: unknown): Promise<{ run
 /** Follow a run: replay its events after `after`, then the live tail. It reconnects after a dropped
  *  connection from the last event ID and ends with the `_end` event. Aborting only detaches. */
 export async function* streamRun(runId: string, signal?: AbortSignal, after = 0): AsyncGenerator<WorkflowEvent> {
+  assertNotDemo()
   let cursor = after
   for (let attempt = 0; ; attempt++) {
     try {
@@ -283,6 +345,7 @@ export async function* streamRun(runId: string, signal?: AbortSignal, after = 0)
 /** Upload PDFs (multipart) and START a background ingest job. Returns the job id
  *  immediately; the job keeps running server-side even if the page is left. */
 export async function startDocumentUpload(files: File[], extractAssets = false): Promise<IngestJob> {
+  assertNotDemo()
   if (!files.length || files.length > 8) throw new Error('Choose between one and eight documents')
   if (files.some(f => f.size > 50 * 1024 * 1024) || files.reduce((total, f) => total + f.size, 0) > 100 * 1024 * 1024) {
     throw new Error('Limit: 50 MB per document, 100 MB per upload')

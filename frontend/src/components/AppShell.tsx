@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import {
   Boxes,
@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-import { api, apiUrl, LIVE_RUN, setApiUrl, type ModelPreflight, type RunSummary } from '@/lib/api'
+import { api, apiUrl, isDemoMode, LIVE_RUN, onDemoModeChange, setApiUrl, type ModelPreflight, type RunSummary } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -128,6 +128,23 @@ function BackendStatus({ collapsed }: { collapsed: boolean }) {
         </button>
       )}
     </section>
+  )
+}
+
+/** Shown while the app serves bundled seed data because no backend is
+ *  reachable (lib/api.ts demo mode). Any real API response hides it. */
+function DemoBanner() {
+  const demo = useSyncExternalStore(onDemoModeChange, isDemoMode, () => false)
+  if (!demo) return null
+  return (
+    <div role="status" className="mb-4 border border-border bg-card px-4 py-3 text-xs">
+      <p className="font-medium uppercase tracking-[0.14em]">Demo mode — seed data</p>
+      <p className="mt-1 text-muted-foreground">
+        No backend is connected, so you are seeing the Riverbend sample data. Uploads, chat and changes are disabled.
+        Connect your own backend to use your data: set its address under Backend in the sidebar, then follow the{' '}
+        <a className="underline underline-offset-2 hover:text-foreground" href="https://github.com/arnavbhatia2003/atlas-unified_ai_brain#run-atlas" target="_blank" rel="noreferrer">setup guide</a>.
+      </p>
+    </div>
   )
 }
 
@@ -310,7 +327,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main content — margin follows the sidebar width via the CSS var */}
       <main className="px-4 pb-24 pt-6 transition-[margin] duration-200 ease-out md:ml-[var(--sidebar-w)] md:px-8 md:pb-10 lg:px-12">
-        <div className="mx-auto w-full max-w-6xl">{children}</div>
+        <div className="mx-auto w-full max-w-6xl"><DemoBanner />{children}</div>
       </main>
 
       {/* Mobile bottom tab bar */}

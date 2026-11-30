@@ -100,6 +100,8 @@ Use this when you want one private hosted copy. The backend port is not publishe
 
 With a local backend, open the page in a browser on the same machine: local mode only accepts loopback clients.
 
+**What you see before a backend is connected (demo mode).** The frontend bundles the Riverbend seed data (the same records `demo/seed_data.py` loads). When no backend is reachable, every page shows that sample data — overview, assets, knowledge graph, documents, connectors, review queue, a sample conversation and sample RCA/compliance history — under a "Demo mode — seed data" banner. Nothing is configured yet and nothing you do is saved: uploads, chat, syncs and review decisions are refused with a message. To use your own data, run a backend (option A or B above), set its address in the sidebar under **Backend**, and set `FRONTEND_ORIGIN` on the backend as in step 3 above. The banner disappears on the first successful response and the pages show your data instead. If the backend answers but reports a problem (health 503), the real error is shown and no sample data is substituted — fix the backend, then reload.
+
 **Local** — build and serve it yourself:
 
 ```powershell
