@@ -1,4 +1,4 @@
-# Atlas — Unified Asset Intelligence
+# Atlas
 
 An AI copilot for industrial asset management. Ask questions of your manuals and asset records, get cited answers, and trace failures through a knowledge graph. Runs locally.
 
