@@ -196,7 +196,7 @@ def test_embedding_429_sets_waiting_then_resumes(ingest):
     asyncio.run(scenario())
 
 
-def test_embedding_budget_refusal_waits_keeps_custody_and_survives_restart(ingest):
+def test_embedding_budget_refusal_finishes_keyword_only_keeps_custody_and_survives_restart(ingest):
     tag = uuid4().hex
     data = _unique(pdf_bytes(['Gauge reads 4 V at rest.']), tag)
     calls = []
@@ -205,17 +205,18 @@ def test_embedding_budget_refusal_waits_keeps_custody_and_survives_restart(inges
         return _vectors(texts)
     async def scenario():
         async with ingest([('wp07-budget-' + tag, 'gauge.pdf', data)], embed) as env:
-            # One passage allows ceil(1/50) x 2 = 2 calls; both were already used by an earlier attempt of this run.
+            # One passage allows ceil(1/50) x 2 + 2 x 1 = 4 calls; all were already used by an earlier attempt of this run.
+            # A spent budget never resets, so the upload finishes keyword-only instead of blocking the lane (30 Nov).
             await env.pool.execute("""insert into chat_model_attempts(run_id,model,status,reserved_tokens,provider,kind,item,pending)
-                select $1,$2,'succeeded',10,'nvidia','embedding',$3,false from generate_series(1,2)""", env.row['id'], env.model, 'embed:' + sha256_of(data))
-            for _ in range(2):  # A restart does not reset the retained stage allowance.
+                select $1,$2,'succeeded',10,'nvidia','embedding',$3,false from generate_series(1,4)""", env.row['id'], env.model, 'embed:' + sha256_of(data))
+            for _ in range(1):  # The retained stage allowance is already spent; no new call is sent.
                 await _rerun(env)
                 run = await env.pool.fetchrow('select status,wait_reason,inputs from runs where id=$1', env.row['id'])
-                assert run['status'] == 'waiting' and 'budget' in run['wait_reason'] and run['inputs'] == env.row['inputs']
+                assert run['status'] == 'done'  # A finished job clears its inputs; the original is checked below.
             assert calls == []
             doc = await env.pool.fetchrow('select id,status,parsed from document_parses where sha256=$1', sha256_of(data))
-            assert doc['status'] == 'parsed'
             raw = json.loads(doc['parsed'])['raw']
+            assert raw['semantic_index'] == 'incomplete'
             assert 'original_pdf_b64' not in raw and 'original_image_b64' not in raw
             original = await env.pool.fetchrow('select sha256,mime,size,bytes from document_originals where document_id=$1', doc['id'])
             assert bytes(original['bytes']) == data and original['sha256'] == sha256_of(data) and original['size'] == len(data) and original['mime'] == 'application/pdf'

@@ -515,9 +515,12 @@ async def ingest_documents_events(items: list[tuple[str, str, bytes]], *, extrac
                 await _cursor(pool, run_id, sha, "embed", document_id=parse_id, cursor={"embedded": embedded, "total": total})
                 progress.put_nowait({"step": "embedding", "message": f"{filename}: semantic index {embedded} of {total} passages",
                                      "filename": filename, "parse_id": parse_id, "embedded": embedded, "total": total})
-            # Embedding budget: ceil(passages / 50) x 2 calls per document, retained across restarts. It is bounded by
-            # calls, not estimated tokens; pacing waits are allowed because the run is in the background.
-            with chat_budget(budget_id, notify, persistent=True, max_wait=0 if run_id else None, max_calls=max(1, math.ceil(passages / 50) * 2),
+            # Embedding budget: ceil(passages / 50) x 2 calls per document, retained across restarts, plus room to isolate
+            # passages the provider rejects (halving a 50-passage batch costs up to 2 x 50 calls). Without it one
+            # content-screening 422 exhausted the 4-call budget and the upload waited forever (30 Nov live demo).
+            # Bounded by calls, not estimated tokens; pacing waits are allowed because the run is in the background.
+            with chat_budget(budget_id, notify, persistent=True, max_wait=0 if run_id else None,
+                             max_calls=max(1, math.ceil(passages / 50) * 2 + 2 * passages),
                              max_tokens=math.inf, timeout=stage_seconds, item=f"embed:{sha}"):
                 parsed.raw['semantic_index'] = await index_document_embeddings(pool, parse_id, progress=covered)
             async with pool.acquire() as conn:

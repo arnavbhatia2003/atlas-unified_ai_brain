@@ -143,15 +143,22 @@ async def index_document_embeddings(pool, document_id, progress=None):
         return status
     # Bound each batch; the shared provider limiter also applies to these calls.
     from app.services.chat_budget import ChatBudgetExceeded, waiting_enabled
+    from app.services.document_jobs import RunWaiting
     from app.services.telemetry import stage
     for start in range(0, len(rows), 50):
         async with stage(None, 'upload', 'embed', f'{document_id}:{start}') as timeline:
             try:
                 embedded = await embed(rows[start:start+50])
-            except ChatBudgetExceeded as error:
+            except (ChatBudgetExceeded, RunWaiting) as error:
+                if isinstance(error, RunWaiting) and 'budget' not in str(getattr(error, 'reason', error)):
+                    raise  # A rate-limit wait resumes by itself; only a spent budget never resets.
                 if not waiting_enabled():
                     raise
-                await _wait_for_embeddings(pool, document_id, record, model, str(error), refused=True)
+                # A spent budget never resets for this upload, so waiting would block the ingest lane for hours.
+                # Finish keyword-only; Reprocess retries the semantic index.
+                timeline.update(status='failed', error_class='budget_exhausted')
+                async with pool.acquire() as conn:
+                    return await record(conn, "incomplete")
             if not embedded:
                 timeline.update(status='failed', error_class='provider_unavailable')
                 if waiting_enabled():
